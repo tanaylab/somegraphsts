@@ -10,7 +10,7 @@ import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
 import { type DrawnGraph, point_labels_annotations, validate_graph } from "../src/render/graphs.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import type { BundledFont, FontConfiguration, PointsGraph } from "../src/schema/types.ts";
+import { type BundledFont, type FontConfiguration, PixelSize, type PointsGraph } from "../src/schema/types.ts";
 import {
     read_graph_input,
     read_invalid_fixture,
@@ -69,6 +69,33 @@ export async function drawn_size(page: Page): Promise<readonly [number, number] 
     return page.evaluate(() => {
         const svg = document.querySelector("#somegraphs-graph svg.main-svg");
         return svg === null ? null : ([Number(svg.getAttribute("width")), Number(svg.getAttribute("height"))] as const);
+    });
+}
+
+/**
+ * Where the page's `<body>` says the data of its graph is drawn: its `data-left`, `data-top`, `data-width` and
+ * `data-height`.
+ *
+ * @param page The page.
+ * @returns The attributes, or null for each which the body doesn't have.
+ */
+export async function body_data_area(page: Page): Promise<readonly (string | null)[]> {
+    return page.evaluate(() =>
+        ["data-left", "data-top", "data-width", "data-height"].map((name) => document.body.getAttribute(name)),
+    );
+}
+
+/**
+ * The area which Plotly drew the plot of the main subplot of the figure in (the `xy` subplot's area of drags), from the
+ * figure's top-left corner, as texts of numbers.
+ *
+ * @param page The page.
+ * @returns The left, the top, the width and the height.
+ */
+export async function drawn_plot_area(page: Page): Promise<readonly (string | null)[]> {
+    return page.evaluate(() => {
+        const area = document.querySelector("#somegraphs-graph .draglayer .xy .nsewdrag");
+        return ["x", "y", "width", "height"].map((name) => area?.getAttribute(name) ?? null);
     });
 }
 
@@ -755,7 +782,7 @@ export function expect_labels_placed_for(
     set_text_measurer(length_text_width);
     const placed_annotations = point_labels_annotations(
         graph,
-        { size: shown.size },
+        { size: new PixelSize(shown.size) },
         {
             shown_ranges,
             placed: null,

@@ -103,6 +103,7 @@ import {
     FontConfiguration,
     LegendConfiguration,
     NamedPalette,
+    PixelSize,
     ScaleConfiguration,
     SizesConfiguration,
     type SizesConfigurationOptions,
@@ -2019,7 +2020,8 @@ describe("finalize_layout", () => {
     it("lays out the free size, grown to fit the least plot, and states it", () => {
         const figure = new FigureConfiguration({ minimal_net_data_size: { width: 800, height: 100 } });
         const passes: (number | null)[][] = [];
-        finalize_layout(figure, default_data_sizing(figure), { width: 600, height: 300 }, (size, plot_size) => {
+        const free_size = new PixelSize({ width: 600, height: 300 });
+        finalize_layout(figure, default_data_sizing(figure), free_size, (size, plot_size) => {
             passes.push([size.width, size.height, plot_size.width, plot_size.height]);
             return layout_of(20);
         });
@@ -2032,7 +2034,8 @@ describe("finalize_layout", () => {
     it("keeps a configured size, whatever the free size", () => {
         const figure = new FigureConfiguration({ size: { height: 200 } });
         const passes: (number | null)[][] = [];
-        finalize_layout(figure, default_data_sizing(figure), { width: 500, height: 999 }, (size, plot_size) => {
+        const free_size = new PixelSize({ width: 500, height: 999 });
+        finalize_layout(figure, default_data_sizing(figure), free_size, (size, plot_size) => {
             passes.push([size.width, size.height, plot_size.width, plot_size.height]);
             return layout_of(20);
         });
@@ -2081,6 +2084,31 @@ describe("finalize_layout", () => {
             [null, null, 300, 236],
             [330, 256, 300, 236],
         ]);
+    });
+
+    it("gives the sizes of the final layout, with the data area after the leading overheads", () => {
+        const figure = new FigureConfiguration({ data_size: { width: 300, height: 200 } });
+        const sizing: DataSizing = { ...annotated_sizing(figure), leading_overheads: { width: 0, height: 18 } };
+        const [layout, sizes] = finalize_layout(figure, sizing, null, () => layout_of(20));
+        assert.deepEqual(layout, layout_of(20));
+        assert.deepEqual(
+            [
+                [sizes.figure.width, sizes.figure.height],
+                [sizes.plot.left, sizes.plot.top, sizes.plot.width, sizes.plot.height],
+                [sizes.data.left, sizes.data.top, sizes.data.width, sizes.data.height],
+                [sizes.used_data.left, sizes.used_data.top, sizes.used_data.width, sizes.used_data.height],
+                [sizes.net_data.width, sizes.net_data.height],
+                [sizes.minimal.width, sizes.minimal.height],
+            ],
+            [
+                [330, 256],
+                [20, 10, 300, 236],
+                [20, 28, 300, 200],
+                [20, 28, 300, 200],
+                [292, 200],
+                [138, 156],
+            ],
+        );
     });
 
     it("lays out again until the margins settle, a few times at most", () => {

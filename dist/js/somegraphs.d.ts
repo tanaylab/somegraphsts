@@ -5536,12 +5536,12 @@ export interface PlotlyFigure {
 	/** The frames of an animation (none). */
 	readonly frames: PlotlyObject[];
 }
-/** A size in pixels, which may be fractional. */
-export interface Size {
-	/** The width. */
-	readonly width: number;
-	/** The height. */
-	readonly height: number;
+/** The Plotly figure of a graph, which {@link graph_to_figure} gives, with its sizes. */
+export interface GraphFigure {
+	/** The figure. */
+	readonly figure: PlotlyFigure;
+	/** The sizes of the figure, in whole pixels, as it is laid out. */
+	readonly sizes: GraphSizes;
 }
 /** A graph of a kind which is drawn. */
 export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
@@ -5554,14 +5554,19 @@ export interface GraphToFigureOptions {
 	 */
 	placement?: HeatmapGraphPlacement;
 	/**
-	 * The size in pixels of the figure along each dimension which the graph's configuration leaves free (it gives
-	 * neither its `size` nor its `data_size`), instead of Plotly's default size. As with the default size, the figure
-	 * is grown if needed to fit the graph. The figure's layout then states its width and its height.
+	 * The size in whole pixels of the figure along each dimension which the graph's configuration leaves free (it
+	 * gives neither its `size` nor its `data_size`), instead of Plotly's default size. As with the default size, the
+	 * figure is grown if needed to fit the graph. The figure's layout then states its width and its height.
 	 */
-	size?: Size;
+	size?: PixelSize;
 }
 /**
- * The Plotly figure of a graph, after validating it.
+ * The Plotly figure of a graph, after validating it, with its sizes.
+ *
+ * The sizes (see {@link GraphSizes}) are those which the figure is laid out for, in whole pixels. A dimension which the
+ * layout doesn't state (it is `null`) is laid out at Plotly's default size, grown if the graph needs more. Plotly draws
+ * such a dimension at its own size, but the sizes hold the one it is laid out for. With the same scale, the `used_data`
+ * is the part of the data area which the plot is laid out in (see below). Plotly may shrink it again after a zoom.
  *
  * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
  * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
@@ -5681,10 +5686,10 @@ export interface GraphToFigureOptions {
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
- * @returns The figure.
+ * @returns The figure, with its sizes.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): PlotlyFigure;
+export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): GraphFigure;
 /**
  * The error of a font which a figure bundles, which can't be fetched or loaded. Its message names the font's URL.
  */
@@ -5881,9 +5886,21 @@ export interface ShowGraphOptions {
 	 * URLs. These fonts are loaded from their bytes, rather than from their URLs.
 	 */
 	fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
+	/**
+	 * Called with the sizes of the drawn figure (see {@link graph_to_figure}): once it is first drawn, and again each
+	 * time a resize draws it with other sizes.
+	 */
+	on_sizes?: (sizes: GraphSizes) => void;
 }
 /** A graph which {@link show_graph} shows in an element. */
 export interface ShownGraph {
+	/**
+	 * The sizes of the latest figure of the graph which Plotly drew (see {@link graph_to_figure}). A resize changes
+	 * them once its figure is drawn.
+	 *
+	 * @throws {Error} If the graph is closed, or another {@link show_graph} in its element replaced it.
+	 */
+	readonly sizes: GraphSizes;
 	/**
 	 * Stop showing the graph: stop watching the element's size and the hovers, and remove the figure, with the error
 	 * box over it (if any).
@@ -5906,6 +5923,11 @@ export interface ShownGraph {
  * nothing else.
  *
  * The figure is drawn again whenever the element's client size changes, at most once per animation frame.
+ *
+ * The shown graph's `sizes` are those of the latest figure which Plotly drew (see {@link graph_to_figure}). The
+ * `on_sizes` option (if any) is called with them once the figure is first drawn, before the call returns. It is called
+ * again each time a resize draws a figure with other sizes. A zoom, a pan, or placing the labels of the points again
+ * keeps the sizes, so it doesn't call it. It isn't called once the graph is closed or replaced.
  *
  * The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
  * legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
@@ -5991,7 +6013,8 @@ export interface ShownGraph {
  *
  * @param element The element.
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.
+ * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, and the
+ * function which gets the sizes of the drawn figure.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
  * @throws {FontLoadError} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
@@ -6025,6 +6048,11 @@ export declare function show_error(element: HTMLElement, error: unknown): void;
  * this when it loads. It reads the graph and its placement from the page, then shows the graph through
  * {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses, so these fonts are
  * loaded from these bytes. A small page holds none, so they are loaded from their URLs.
+ *
+ * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
+ * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left
+ * corner. They are set once the figure is first drawn, and again whenever a resize changes them (see the `on_sizes`
+ * of {@link show_graph}).
  *
  * Any error is shown in the element by {@link show_error}, and thrown. This includes the errors of reading the page,
  * and those of {@link show_graph} (e.g. an {@link InvalidGraphError}, or a {@link FontLoadError}).

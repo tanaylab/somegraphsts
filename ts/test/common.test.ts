@@ -19,6 +19,7 @@ import {
     is_default_scale,
     NAMED_COLOR_SCALES,
     parts_hover,
+    round_to_even,
     sind,
     validate_axis_configuration,
     validate_bands_configuration,
@@ -1113,6 +1114,15 @@ describe("float32_text", () => {
     it("writes a number beyond the Float32 range in full", () => {
         assert.equal(float32_text(1e39), "1e+39");
         assert.equal(float32_text(-1.5e300), "-1.5e+300");
+    });
+});
+
+describe("round_to_even", () => {
+    it("rounds to the nearest integer, and a number halfway between two integers to the even one", () => {
+        assert.deepEqual(
+            [0.4, 0.5, 0.6, 1.5, 2.5, 3.5, -0.5, -1.5, -2.5, 7].map((value) => round_to_even(value)),
+            [0, 0, 1, 2, 2, 4, -0, -2, -2, 7],
+        );
     });
 });
 

@@ -14,9 +14,11 @@ import {
     type ColorsConfiguration,
     type FigureConfiguration,
     FontConfiguration,
+    GraphSizes,
     LegendConfiguration,
     type LineStyle,
     MaybePixelSize,
+    type PixelSize,
     ScaleConfiguration,
     type SizesConfiguration,
     type ValuesOrientation,
@@ -2240,7 +2242,7 @@ export function set_layout_margins(
 
 // The size of the plot's area in pixels which the configured margins leave in the figure (or in its free size, see
 // `free_figure_size`), before the margins grow to hold the content of their sides.
-function configured_plot_pixel_size(figure: FigureConfiguration, free_size: Size | null): Size {
+function configured_plot_pixel_size(figure: FigureConfiguration, free_size: PixelSize | null): Size {
     const margins = figure.margins;
     const default_size = free_figure_size(free_size);
     return {
@@ -2251,7 +2253,7 @@ function configured_plot_pixel_size(figure: FigureConfiguration, free_size: Size
 
 // The size of a figure along the dimensions which its configuration leaves free: the given `free_size`, if any, or
 // else Plotly's default size.
-function free_figure_size(free_size: Size | null): Size {
+function free_figure_size(free_size: PixelSize | null): Size {
     return free_size ?? { width: PLOTLY_DEFAULT_WIDTH, height: PLOTLY_DEFAULT_HEIGHT };
 }
 
@@ -2263,11 +2265,14 @@ export type PixelsSpent = readonly (readonly [string, number])[];
  * screen axis, on annotations and dendrograms. They don't depend on the plot's size. The `gaps` are the pixels of the
  * gaps within its data area along each screen axis, between groups of entries or between sub-graphs. They don't depend
  * on the plot's size either. The `least_net_size` is the least size of the net data area: the data area less its
- * `gaps`.
+ * `gaps`. The `leading_overheads` are the part of the `overheads` before the data area: left of it (the `width`) and
+ * above it (the `height`). The rest are right of it and below it.
  */
 export interface DataSizing {
     /** The pixels spent beside the data area, along the width and along the height. */
     readonly overheads: { readonly width: PixelsSpent; readonly height: PixelsSpent };
+    /** The pixels of the overheads left of the data area (the width) and above it (the height). */
+    readonly leading_overheads: Size;
     /** The pixels of the gaps within the data area, along the width and along the height. */
     readonly gaps: { readonly width: PixelsSpent; readonly height: PixelsSpent };
     /** The least size of the net data area. */
@@ -2283,13 +2288,19 @@ export interface DataSizing {
 export function default_data_sizing(figure: FigureConfiguration): DataSizing {
     return {
         overheads: { width: [], height: [] },
+        leading_overheads: { width: 0, height: 0 },
         gaps: { width: [], height: [] },
         least_net_size: { width: figure.minimal_net_data_size.width, height: figure.minimal_net_data_size.height },
     };
 }
 
-// The total of the pixels spent along an axis.
-function spent_pixels(spent: PixelsSpent): number {
+/**
+ * The total of the pixels spent along an axis.
+ *
+ * @param spent The pixels spent.
+ * @returns The total.
+ */
+export function spent_pixels(spent: PixelsSpent): number {
     return spent.reduce((total, [, pixels]) => total + pixels, 0);
 }
 
@@ -2349,19 +2360,23 @@ export function validate_data_size(figure: FigureConfiguration, sizing: DataSizi
  * size which doesn't fit it is an error. The final layout states every dimension, except one which is of Plotly's
  * default size.
  *
+ * The sizes of the final layout are those of its figure. The plot's area is the figure less the final margins. The data
+ * area is the plot's area less the overheads. It starts after the leading overheads. Its data uses all of it. The net
+ * data area is the data area less the gaps. The minimal figure holds the final margins and the least plot's size.
+ *
  * @param figure The configuration of the figure.
  * @param sizing The sizing of the graph's data area.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @param build_layout Build the layout of the graph for a size of the figure and of the plot.
- * @returns The final layout.
+ * @returns The final layout, and its sizes.
  * @throws {InvalidGraphError} If a configured size or data size is too small.
  */
 export function finalize_layout(
     figure: FigureConfiguration,
     sizing: DataSizing,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     build_layout: (size: MaybePixelSize, plot_size: Size) => PlotlyLayout,
-): PlotlyLayout {
+): readonly [PlotlyLayout, GraphSizes] {
     validate_data_size(figure, sizing);
 
     // The first pass only finds the margins, so its plot is at least the least plot.
@@ -2383,35 +2398,63 @@ export function finalize_layout(
 
     // The margins depend a little on the figure's size, which depends on the margins, so the passes repeat until the
     // margins settle (they do at once in practice).
-    let layout = build_fitting_layout(figure, sizing, free_size, margins, build_layout);
+    let [layout, figure_size] = build_fitting_layout(figure, sizing, free_size, margins, build_layout);
     for (let pass = 3; pass <= MAX_LAYOUT_PASSES; pass += 1) {
         const final_margins = layout_margins(layout);
         if (final_margins.every((margin, index) => margin === margins[index])) {
             break;
         }
         margins = final_margins;
-        layout = build_fitting_layout(figure, sizing, free_size, margins, build_layout);
+        [layout, figure_size] = build_fitting_layout(figure, sizing, free_size, margins, build_layout);
     }
-    return layout;
+    return [layout, layout_sizes(layout, figure_size, sizing)];
 }
 
-// Build the layout of a graph for the size of the figure which fits the `margins`. The figure's size in the layout
-// holds the configured `size`, and the dimensions which are given by the configured `data_size` or by the `free_size`.
+// Build the layout of a graph for the size of the figure which fits the `margins`, and give it with this size. The
+// figure's size in the layout holds the configured `size`, and the dimensions which are given by the configured
+// `data_size` or by the `free_size`.
 function build_fitting_layout(
     figure: FigureConfiguration,
     sizing: DataSizing,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     margins: Margins,
     build_layout: (size: MaybePixelSize, plot_size: Size) => PlotlyLayout,
-): PlotlyLayout {
+): readonly [PlotlyLayout, Size] {
     const [left, right, top, bottom] = margins;
     const figure_size = fitting_figure_size(figure, sizing, free_size, margins);
     const stated_length = (field: "width" | "height") =>
         free_size === null && figure.data_size[field] === null ? figure.size[field] : figure_size[field];
     const size = new MaybePixelSize({ width: stated_length("width"), height: stated_length("height") });
-    return build_layout(size, {
+    const layout = build_layout(size, {
         width: figure_size.width - left - right,
         height: figure_size.height - top - bottom,
+    });
+    return [layout, figure_size];
+}
+
+// The sizes of the final `layout` of a graph, whose figure is of the `figure_size`, with the `sizing` of its data area
+// (see `finalize_layout`).
+function layout_sizes(layout: PlotlyLayout, figure_size: Size, sizing: DataSizing): GraphSizes {
+    const [left, right, top, bottom] = layout_margins(layout);
+    const plot_width = figure_size.width - left - right;
+    const plot_height = figure_size.height - top - bottom;
+    const data = {
+        left: left + sizing.leading_overheads.width,
+        top: top + sizing.leading_overheads.height,
+        width: plot_width - spent_pixels(sizing.overheads.width),
+        height: plot_height - spent_pixels(sizing.overheads.height),
+    };
+    const least_plot_size = least_plot_pixel_size(sizing);
+    return new GraphSizes({
+        figure: { width: figure_size.width, height: figure_size.height },
+        plot: { left, top, width: plot_width, height: plot_height },
+        data,
+        used_data: data,
+        net_data: {
+            width: data.width - spent_pixels(sizing.gaps.width),
+            height: data.height - spent_pixels(sizing.gaps.height),
+        },
+        minimal: { width: left + right + least_plot_size.width, height: top + bottom + least_plot_size.height },
     });
 }
 
@@ -2426,7 +2469,7 @@ function layout_margins(layout: PlotlyLayout): Margins {
 function fitting_figure_size(
     figure: FigureConfiguration,
     sizing: DataSizing,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     margins: Margins,
 ): Size {
     const [left, right, top, bottom] = margins;

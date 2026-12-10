@@ -1,7 +1,7 @@
-// Showing the graph of a page which `graph_to_html` wrote: reading its messages and its fonts, and showing the graph in
-// the element which fills the window.
+// Showing the graph of a page which `graph_to_html` wrote: reading its messages and its fonts, showing the graph in the
+// element which fills the window, and keeping where its data is drawn in the page's body.
 
-import { type BundledFont, from_wire } from "../schema/types.ts";
+import { type BundledFont, from_wire, type GraphSizes } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
 import { used_fonts } from "./bundled_fonts.ts";
 import type { DrawnGraph } from "./graphs.ts";
@@ -27,6 +27,11 @@ interface PageGraph {
  * {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses, so these fonts are
  * loaded from these bytes. A small page holds none, so they are loaded from their URLs.
  *
+ * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
+ * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left
+ * corner. They are set once the figure is first drawn, and again whenever a resize changes them (see the `on_sizes`
+ * of {@link show_graph}).
+ *
  * Any error is shown in the element by {@link show_error}, and thrown. This includes the errors of reading the page,
  * and those of {@link show_graph} (e.g. an {@link InvalidGraphError}, or a {@link FontLoadError}).
  *
@@ -42,7 +47,17 @@ export async function show_page(): Promise<ShownGraph> {
         show_error(element, error);
         throw error;
     }
-    return show_graph(element, page_graph.graph, page_graph.options);
+    return show_graph(element, page_graph.graph, { ...page_graph.options, on_sizes: set_body_data_area });
+}
+
+// Set the `data-*` attributes of the page's `<body>` to where the graph's data is drawn: the `used_data` of its sizes.
+function set_body_data_area(sizes: GraphSizes): void {
+    const used_data = sizes.used_data;
+    const dataset = document.body.dataset;
+    dataset["left"] = String(used_data.left);
+    dataset["top"] = String(used_data.top);
+    dataset["width"] = String(used_data.width);
+    dataset["height"] = String(used_data.height);
 }
 
 // The graph of the page, and the options to show it with.

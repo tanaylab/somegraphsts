@@ -16,6 +16,7 @@ import {
     type ContinuousPalette,
     type FigureConfiguration,
     type FontConfiguration,
+    type GraphSizes,
     type HoverFormat,
     LegendConfiguration,
     type LineConfiguration,
@@ -1666,6 +1667,14 @@ export interface PlotlyFigure {
     readonly frames: PlotlyObject[];
 }
 
+/** The Plotly figure of a graph, which {@link graph_to_figure} gives, with its sizes. */
+export interface GraphFigure {
+    /** The figure. */
+    readonly figure: PlotlyFigure;
+    /** The sizes of the figure, in whole pixels, as it is laid out. */
+    readonly sizes: GraphSizes;
+}
+
 /**
  * The number of a hovered point in Plotly's hover event: its (0-based) index in its trace, or the (0-based) row and
  * column of a heatmap's cell.
@@ -1729,6 +1738,18 @@ export interface Size {
     readonly width: number;
     /** The height. */
     readonly height: number;
+}
+
+/**
+ * The integer nearest a number, as Julia's `round(Int, value)` computes it: a number halfway between two integers is
+ * rounded to the even one.
+ *
+ * @param value The number.
+ * @returns The integer.
+ */
+export function round_to_even(value: number): number {
+    const rounded = Math.round(value);
+    return rounded - value === 0.5 && rounded % 2 !== 0 ? rounded - 1 : rounded;
 }
 
 /**

@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { FontLoadError } from "../src/render/bundled_fonts.ts";
+import type { GraphFigure } from "../src/render/common.ts";
 import { type DrawnGraph, graph_to_figure, type GraphToFigureOptions } from "../src/render/graphs.ts";
 import {
     FONTS_ELEMENT_ID,
@@ -17,7 +18,7 @@ import {
 import type { PlotlyLibrary } from "../src/render/show_graph.ts";
 import { show_page } from "../src/render/show_page.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { to_wire } from "../src/schema/types.ts";
+import { PixelSize, to_wire } from "../src/schema/types.ts";
 import { create_stub_element, StubNode } from "./dom_stubs.ts";
 import {
     fetch_event,
@@ -86,14 +87,19 @@ class StubResizeObserver {
 // The globals of a page which `show_page` uses.
 const page_globals = globalThis as unknown as Record<string, unknown>;
 
+// The `data-*` attributes of the stub page's `<body>`, by their names in its `dataset`.
+let body_dataset: Record<string, string> = {};
+
 beforeEach(() => {
     events.length = 0;
     elements.clear();
+    body_dataset = {};
     page_globals["document"] = {
         // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
         getElementById: (id: string) => elements.get(id) ?? null,
         fonts: STUB_FONT_SET,
         createElement: create_stub_element,
+        body: { dataset: body_dataset },
     };
     page_globals["Plotly"] = STUB_PLOTLY;
     page_globals["ResizeObserver"] = StubResizeObserver;
@@ -133,9 +139,14 @@ function fill_page(graph_message: string, placement_message: string, fonts_text?
     return element;
 }
 
+// The figure of a graph at the stub element's size, with its sizes.
+function element_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): GraphFigure {
+    return graph_to_figure(graph, { ...options, size: new PixelSize({ width: 640, height: 480 }) });
+}
+
 // The event of drawing a graph at the stub element's size.
 function drawn_event(graph: DrawnGraph, options: GraphToFigureOptions = {}): string {
-    return `newPlot ${JSON.stringify(graph_to_figure(graph, { ...options, size: { width: 640, height: 480 } }))}`;
+    return `newPlot ${JSON.stringify(element_figure(graph, options).figure)}`;
 }
 
 // Expect `show_page` to fail with an error, which the element of the graph shows in an error box. Return the kind of
@@ -176,6 +187,23 @@ describe("show_page", () => {
         fill_page(page_message(to_wire(graph)), page_message(to_wire(placement)));
         await show_page();
         assert.deepEqual(events, [drawn_event(graph, { placement })]);
+    });
+
+    it("keeps where the data is drawn in the page's body", async () => {
+        const name = "heatmap.annotations.dendogram";
+        const graph = fixture_graph(name);
+        const placement = read_graph_placement(name);
+        fill_page(page_message(to_wire(graph)), page_message(to_wire(placement)));
+        assert.deepEqual(body_dataset, {});
+        const shown_graph = await show_page();
+        const { left, top, width, height } = element_figure(graph, { placement }).sizes.used_data;
+        assert.deepEqual(body_dataset, {
+            left: String(left),
+            top: String(top),
+            width: String(width),
+            height: String(height),
+        });
+        assert.notDeepEqual([left, top], [shown_graph.sizes.plot.left, shown_graph.sizes.plot.top]);
     });
 
     it("loads the fonts of a standalone page from their bytes in the page", async () => {

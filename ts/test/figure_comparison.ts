@@ -2,9 +2,11 @@
 // compare within a relative tolerance, and at a pixel path also within a pixel. So do the numbers inside a text which
 // is a list of numbers or an SVG path. At a color path, the channels of a color may differ by 1. Everything else
 // compares exactly. A few values of a few fixtures differ deliberately, and are listed with our values. SomeGraphs.jl
-// gives the `z` of a heatmap as a binary array, which is decoded into rows, as ours are.
+// gives the `z` of a heatmap as a binary array, which is decoded into rows, as ours are. The sizes of the figures are
+// compared the same way, as JSON. A deliberate difference of a margin moves the sizes which follow it.
 
 import type { PlotlyFigure } from "../src/render/common.ts";
+import { type GraphSizes, to_wire } from "../src/schema/types.ts";
 
 // A pattern of the paths of pixel values, where numbers may also differ by a pixel, and why. The path is written as
 // `first_difference` writes it, with `[*]` for any index (e.g. `layout.annotations[*].xshift`). It covers every path
@@ -24,6 +26,21 @@ export const PIXEL_PATHS: readonly PixelPath[] = [
             "2.015, while SomeGraphs.jl used tables of Kaleido's Lato 2.007, so a text may be a bit wider or narrower.",
     },
 ];
+
+// The pixel paths of the sizes of the figures: all of them.
+export const SIZES_PIXEL_PATHS: readonly PixelPath[] = [
+    "figure",
+    "plot",
+    "data",
+    "used_data",
+    "net_data",
+    "minimal",
+].map((path) => ({
+    path,
+    reason:
+        "The sizes follow the margins, which may differ by a pixel (see `layout.margin`). E.g. the plot's width is " +
+        "what the margins leave of the figure's width.",
+}));
 
 // A pattern of the paths of colors, where each channel of a color may also differ by 1, and why. The path is written
 // as for a `PixelPath`. A color is `#RRGGBB`, `#RRGGBBAA`, `rgb(R, G, B)` or `rgba(R, G, B, A)`. Its format must be
@@ -516,6 +533,61 @@ export function json_figure(figure: PlotlyFigure): unknown {
             ArrayBuffer.isView(value) ? Array.from(value as Float32Array) : value,
         ),
     );
+}
+
+// The sizes of a figure as JSON: the value of their wire form, an object of whole pixels per field.
+export function json_sizes(sizes: GraphSizes): unknown {
+    return (JSON.parse(to_wire(sizes).json) as { value: unknown }).value;
+}
+
+// Each side of the margins of a figure (by Plotly's name of its margin): the field of the sizes of the edge of a
+// rectangle on that side (`null` for the right and the bottom, which follow from the others), and the field of the
+// length along the side's axis.
+const MARGIN_SIDES: Readonly<
+    Record<string, { readonly edge: "left" | "top" | null; readonly length: "width" | "height" }>
+> = {
+    l: { edge: "left", length: "width" },
+    r: { edge: null, length: "width" },
+    t: { edge: "top", length: "height" },
+    b: { edge: null, length: "height" },
+};
+
+// The path of a margin of a figure, with its side.
+const MARGIN_PATH = /^layout\.margin\.([lrtb])$/;
+
+// The sizes we expect for a fixture: SomeGraphs.jl's `julia_sizes`, as JSON (see `json_sizes`), with each deliberate
+// difference of a margin of the fixture carried into them. Our margin may be wider by some pixels than the one in
+// SomeGraphs.jl's `julia_figure`. Then the edge of the plot's area on its side moves inward by as many pixels. The data
+// area, its used part and the net data area move with it. The minimal figure grows by as many pixels. The figure keeps
+// its size.
+export function expected_sizes(fixture: string, julia_sizes: GraphSizes, julia_figure: unknown): unknown {
+    const sizes = json_sizes(julia_sizes) as Record<string, Record<string, number>>;
+    const layout = is_container(julia_figure) ? julia_figure["layout"] : undefined;
+    const julia_margin = (is_container(layout) ? layout["margin"] : undefined) as Record<string, number> | undefined;
+    for (const difference of DELIBERATE_DIFFERENCES) {
+        const side = MARGIN_PATH.exec(difference.path)?.[1];
+        if (difference.fixture !== fixture || side === undefined) {
+            continue;
+        }
+        const julia_length = julia_margin?.[side];
+        if (julia_length === undefined) {
+            throw new Error(`${fixture}: no ${difference.path} in SomeGraphs.jl's figure`);
+        }
+        const { edge, length } = MARGIN_SIDES[side] as (typeof MARGIN_SIDES)[string];
+        const growth = (difference.value as number) - julia_length;
+        for (const field of ["plot", "data", "used_data"]) {
+            const rectangle = sizes[field] as Record<string, number>;
+            if (edge !== null) {
+                rectangle[edge] = (rectangle[edge] as number) + growth;
+            }
+            rectangle[length] = (rectangle[length] as number) - growth;
+        }
+        const net_data = sizes["net_data"] as Record<string, number>;
+        net_data[length] = (net_data[length] as number) - growth;
+        const minimal = sizes["minimal"] as Record<string, number>;
+        minimal[length] = (minimal[length] as number) + growth;
+    }
+    return sizes;
 }
 
 // Give an object of SomeGraphs.jl's figure the value of a field of the same object of our figure, if both objects exist

@@ -1,8 +1,9 @@
 # Capture a graph of SomeGraphs.jl's tests as the parity fixtures of SomeGraphs.js: the graph as the wire JSON of the
-# schema's structs, its Plotly figure as JSON, and a heatmap's placement as wire JSON. The tests' `test_html` calls
-# `capture_graph` (see `test_html_hook.jl`). A graph which fails to validate or to draw is captured with its error by
-# `capture_invalid_graph`, which the patched SomeGraphs.jl calls (see `src.patch`). The placement cases call
-# `capture_placement`, which writes a heatmap and its placement, without its figure (see `placement_cases.jl`).
+# schema's structs, its Plotly figure as JSON, and the sizes of the figure and a heatmap's placement as wire JSON. The
+# tests' `test_html` calls `capture_graph` (see `test_html_hook.jl`). A graph which fails to validate or to draw is
+# captured with its error by `capture_invalid_graph`, which the patched SomeGraphs.jl calls (see `src.patch`). The
+# placement cases call `capture_placement`, which writes a heatmap and its placement, without its figure (see
+# `placement_cases.jl`).
 #
 # The converter maps SomeGraphs.jl's structs to the schema's structs of the same names, field by field. The fields which
 # `differences.json` lists as missing from the schema (the caches of drawing) are skipped. The schema fields which it
@@ -88,9 +89,10 @@ const BUFFER_ELEMENT_TYPES = Dict(
     capture_graph(graph::SomeGraphs.Graph, page_path::AbstractString)::Nothing
 
 Write the parity fixtures of a `graph` whose page is saved at `page_path` (`<name>.html`): `<name>.input.json` (the
-graph, before it is drawn), `<name>.figure.json` (its `StaticFigure`) and, for a heatmap, `<name>.placement.json` (its
-placement, after it is drawn). If the graph or its placement can't be converted, the error is added to
-`capture_failures.txt` beside the page, and the files of the graph which follow it aren't written.
+graph, before it is drawn), `<name>.figure.json` (its `StaticFigure`), `<name>.sizes.json` (the `GraphSizes` of this
+figure) and, for a heatmap, `<name>.placement.json` (its placement, after it is drawn). If the graph, its sizes or its
+placement can't be converted, the error is added to `capture_failures.txt` beside the page, and the files of the graph
+which follow it aren't written.
 """
 function capture_graph(graph::SomeGraphs.Graph, page_path::AbstractString)::Nothing
     if !endswith(page_path, ".html")
@@ -106,6 +108,17 @@ function capture_graph(graph::SomeGraphs.Graph, page_path::AbstractString)::Noth
     write_json("$(name_path).input.json", input_case)
     figure = SomeGraphs.graph_to_figure(graph; kind = SomeGraphs.StaticFigure)
     write_json("$(name_path).figure.json", figure_json(figure))
+    sizes = graph.configuration.figure.final_sizes
+    if sizes === nothing
+        error("drawing the graph $(page_path) left no sizes")
+    end
+    sizes_case = captured_case(page_path) do
+        return wire_case("GraphSizes", schema_value(sizes))
+    end
+    if sizes_case === nothing
+        return nothing
+    end
+    write_json("$(name_path).sizes.json", sizes_case)
     if graph isa SomeGraphs.HeatmapGraph
         placement = graph.configuration.final_placement
         if placement === nothing

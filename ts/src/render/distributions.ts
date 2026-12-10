@@ -14,14 +14,15 @@ import {
     type DistributionStyle,
     type FontConfiguration,
     type MaybePixelSize,
+    type PixelSize,
 } from "../schema/types.ts";
 import {
+    type GraphFigure,
     hovered_point_index,
     is_categorical_axis,
     is_default_axis,
     type MaybeRange,
     parts_hover,
-    type PlotlyFigure,
     type PlotlyObject,
     type Range,
     type Size,
@@ -133,19 +134,19 @@ export function validate_any_distribution_graph(graph: AnyDistributionGraph): vo
 }
 
 /**
- * The Plotly figure of a distribution graph, after validating it (see `graph_to_figure`).
+ * The Plotly figure of a distribution graph, after validating it, with its sizes (see `graph_to_figure`).
  *
  * @param graph The graph.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index.
- * @returns The figure.
+ * @returns The figure, with its sizes.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function any_distribution_graph_to_figure(
     graph: AnyDistributionGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): PlotlyFigure {
+): GraphFigure {
     validate_any_distribution_graph(graph);
     return graph instanceof DistributionGraph
         ? distribution_graph_to_figure(graph, free_size, hover_per_trace)
@@ -556,12 +557,12 @@ function axes_letters(distribution: DistributionConfiguration): readonly ["x" | 
     return distribution.values_orientation === "VerticalValues" ? ["y", "x"] : ["x", "y"];
 }
 
-// The Plotly figure of a valid distribution graph (see `graph_to_figure`).
+// The Plotly figure of a valid distribution graph, with its sizes (see `graph_to_figure`).
 function distribution_graph_to_figure(
     graph: DistributionGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): PlotlyFigure {
+): GraphFigure {
     const configuration = graph.configuration;
     const distribution = graph.data.distribution;
     const implicit_values_range: MaybeRange = { minimum: null, maximum: null };
@@ -598,12 +599,12 @@ function distribution_graph_to_figure(
     });
 }
 
-// The Plotly figure of a valid distributions graph (see `graph_to_figure`).
+// The Plotly figure of a valid distributions graph, with its sizes (see `graph_to_figure`).
 function distributions_graph_to_figure(
     graph: DistributionsGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): PlotlyFigure {
+): GraphFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const is_separate = configuration.sub_graphs.separate;
@@ -697,6 +698,7 @@ function distributions_data_sizing(graph: DistributionsGraph): DataSizing {
     const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
     return {
         overheads: { width: [], height: [] },
+        leading_overheads: { width: 0, height: 0 },
         gaps: is_vertical ? { width: gaps, height: [] } : { width: [], height: gaps },
         least_net_size: is_vertical
             ? { width: Math.max(width, least_density_length), height }
@@ -705,14 +707,14 @@ function distributions_data_sizing(graph: DistributionsGraph): DataSizing {
 }
 
 // The Plotly figure of the `traces` of a distribution graph, with its layout (see `distribution_layout`) for the final
-// size of the figure (see `finalize_layout` for the `free_size`). A `Log10Base` value axis adds the traces of its twin
-// log axis.
+// size of the figure (see `finalize_layout` for the `free_size`), and its sizes. A `Log10Base` value axis adds the
+// traces of its twin log axis.
 function distribution_figure(
     graph: AnyDistributionGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     traces: PlotlyObject[],
     options: Omit<DistributionLayoutOptions, "size" | "plot_size" | "sides_content">,
-): PlotlyFigure {
+): GraphFigure {
     const configuration = graph.configuration;
     if (configuration.value_axis.scale.log_base === "Log10Base") {
         const [value_axis_letter] = axes_letters(configuration.distribution);
@@ -727,7 +729,7 @@ function distribution_figure(
         graph instanceof DistributionGraph
             ? default_data_sizing(configuration.figure)
             : distributions_data_sizing(graph);
-    const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) =>
+    const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) =>
         distribution_layout(graph, {
             ...options,
             size,
@@ -735,7 +737,7 @@ function distribution_figure(
             sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size),
         }),
     );
-    return plotly_figure(traces, layout);
+    return { figure: plotly_figure(traces, layout), sizes };
 }
 
 // The Plotly `histnorm` of the density axis of a histogram: counts (`null`), fractions or percents. Other styles have

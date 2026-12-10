@@ -19,6 +19,8 @@ import { FontConfiguration, PointsGraph } from "../src/schema/types.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
 import { harfbuzz_text_width, LATO_FONTS, LATO_WOFF2_PATHS, register_fonts } from "../test/text_measurer.ts";
 import {
+    body_data_area,
+    drawn_plot_area,
     drawn_postscript_names,
     drawn_size,
     expect_drawn_in_lato,
@@ -114,6 +116,24 @@ for (const [kind, name] of KIND_FIXTURES) {
         expect(errors).toEqual([]);
     });
 }
+
+test("a standalone page's body holds where the data is drawn, and follows a resize", async ({ page }) => {
+    const graph = fixture_graph("points");
+    graph.configuration.figure.size = { width: null, height: null };
+    const { requests, errors } = await open_offline(page, await write_page("data_area", graph));
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    // The data of a points graph is drawn in its whole plot.
+    await expect.poll(() => body_data_area(page)).toEqual(await drawn_plot_area(page));
+    const first_area = await body_data_area(page);
+    expect(first_area.every((value) => value !== null && /^\d+$/.test(value))).toBe(true);
+
+    await page.setViewportSize({ width: 900, height: 650 });
+    await expect.poll(() => drawn_size(page)).toEqual([900, 650]);
+    await expect.poll(() => body_data_area(page)).not.toEqual(first_area);
+    expect(await body_data_area(page)).toEqual(await drawn_plot_area(page));
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+});
 
 test("a standalone page shows the error of an invalid graph in an error box, and throws it", async ({ page }) => {
     const graph = invalid_graph();

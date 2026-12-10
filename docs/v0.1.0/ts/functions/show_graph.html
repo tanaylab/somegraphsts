@@ -26,6 +26,10 @@ the element's client size (inside its borders), but never less than the graph ne
 <a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives keeps its size. The element may hold
 nothing else.</p>
 <p>The figure is drawn again whenever the element's client size changes, at most once per animation frame.</p>
+<p>The shown graph's <code>sizes</code> are those of the latest figure which Plotly drew (see <a href="graph_to_figure.html" class="tsd-kind-function">graph_to_figure</a>). The
+<code>on_sizes</code> option (if any) is called with them once the figure is first drawn, before the call returns. It is called
+again each time a resize draws a figure with other sizes. A zoom, a pan, or placing the labels of the points again
+keeps the sizes, so it doesn't call it. It isn't called once the graph is closed or replaced.</p>
 <p>The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
 legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
 again, and when a graph shown next in the element has the same data, the same scale configuration of each axis, and
@@ -105,7 +109,8 @@ later call started keeps the figure: the later call replaces it, or shows its er
 <div class="tsd-comment tsd-typography"><p>The graph.</p>
 </div></li>
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/ShowGraphOptions.html" class="tsd-signature-type tsd-kind-interface">ShowGraphOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
-<div class="tsd-comment tsd-typography"><p>The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.</p>
+<div class="tsd-comment tsd-typography"><p>The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, and the
+function which gets the sizes of the drawn figure.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><span class="tsd-signature-symbol">&gt;</span></h4><p>The shown graph, to close when it is no longer shown.</p>
 

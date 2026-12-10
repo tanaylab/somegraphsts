@@ -12,6 +12,7 @@ import {
     figure_datarevision,
     graph_to_figure,
     graph_to_labeled_figure,
+    type GraphToFigureOptions,
     point_labels_annotations,
 } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
@@ -26,8 +27,17 @@ import {
 } from "../src/render/show_graph.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { BundledFont, FontConfiguration, HeatmapGraph, NamedPalette, PointsGraph } from "../src/schema/types.ts";
+import {
+    BundledFont,
+    FontConfiguration,
+    type GraphSizes,
+    HeatmapGraph,
+    NamedPalette,
+    PixelSize,
+    PointsGraph,
+} from "../src/schema/types.ts";
 import { create_stub_element, stub_computed_style, StubNode } from "./dom_stubs.ts";
+import { json_sizes } from "./figure_comparison.ts";
 import {
     BROKEN_FAMILY,
     fetch_event,
@@ -46,6 +56,14 @@ type PlotlyCall = readonly [string, ...unknown[]];
 
 // A figure which Plotly's react draws.
 type ReactFigure = Parameters<PlotlyLibrary["react"]>[1];
+
+// The error of getting the sizes of a shown graph which a later call replaced.
+const REPLACED_SIZES_ERROR = new Error("can't get the sizes of a shown graph which another show_graph replaced");
+
+// The figure of a graph at the client size of its element, with the other options of `graph_to_figure`.
+function element_figure(graph: DrawnGraph, size: Size, options: GraphToFigureOptions = {}): PlotlyFigure {
+    return graph_to_figure(graph, { ...options, size: new PixelSize(size) }).figure;
+}
 
 // A stub Plotly, which records its calls, with a copy of each figure as it was given. As Plotly, it keeps the traces
 // and the layout it shows in the element, which are the objects it was given. It keeps the user's view (see
@@ -338,7 +356,7 @@ describe("show_graph", () => {
         const graph = fixture_graph("points");
         const element = new StubElement(640, 480);
         await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
-        assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+        assert.deepEqual(calls, [["newPlot", element_figure(graph, { width: 640, height: 480 })]]);
         assert.equal(the_observer().observed, element);
     });
 
@@ -400,7 +418,7 @@ describe("show_graph", () => {
         }
         assert.equal(frames.size, 1);
         run_frames();
-        const figure = graph_to_figure(graph, { size: { width: 640, height: 520 } });
+        const figure = element_figure(graph, { width: 640, height: 520 });
         assert.deepEqual(calls.slice(1), [["react", figure]]);
         assert.deepEqual([figure.layout["width"], figure.layout["height"]], [900, 520]);
     });
@@ -436,14 +454,15 @@ describe("show_graph", () => {
         next_graph.configuration.x_axis.title = "An X title";
         const next_shown = await show_graph(element.element, next_graph, { plotly });
         assert.deepEqual(calls, [
-            ["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })],
-            ["react", graph_to_figure(next_graph, { size: { width: 640, height: 480 } })],
+            ["newPlot", element_figure(graph, { width: 640, height: 480 })],
+            ["react", element_figure(next_graph, { width: 640, height: 480 })],
         ]);
         assert.equal(observer?.observed, null);
         assert.equal(observers[1]?.observed, element);
         assert.throws(() => {
             shown.close();
         }, new Error("can't close a shown graph which another show_graph replaced"));
+        assert.throws(() => shown.sizes, REPLACED_SIZES_ERROR);
         next_shown.close();
         assert.deepEqual(calls.slice(2), [["purge"]]);
     });
@@ -502,7 +521,7 @@ describe("show_graph", () => {
             const next_graph = fixture_graph(name) as PointsGraph;
             edit(next_graph);
             await show_graph(element.element, next_graph, { plotly });
-            const next_figure = graph_to_figure(next_graph, { size: { width: 640, height: 480 } });
+            const next_figure = element_figure(next_graph, { width: 640, height: 480 });
             assert.deepEqual(
                 calls.slice(1),
                 is_view_kept ? [["react", next_figure]] : [["purge"], ["newPlot", next_figure]],
@@ -529,7 +548,7 @@ describe("show_graph", () => {
         next_graph.configuration.x_axis.scale.percent = true;
         next_graph.configuration.y_axis.scale.percent = true;
         await show_graph(element.element, next_graph, { plotly });
-        const next_figure = graph_to_figure(next_graph, { size: { width: 640, height: 480 } });
+        const next_figure = element_figure(next_graph, { width: 640, height: 480 });
         for (const axis of ["xaxis", "yaxis"]) {
             const axis_layout = next_figure.layout[axis] as PlotlyObject;
             assert.deepEqual([axis_layout["range"] ?? null, axis_layout["autorange"]], [null, true], axis);
@@ -544,13 +563,11 @@ describe("show_graph", () => {
         const placement = read_graph_placement(name);
         const element = new StubElement(640, 480);
         await show_graph(element.element, graph, { plotly: stub_plotly(calls), placement });
-        const uirevision = graph_to_figure(graph, { placement, size: { width: 640, height: 480 } }).layout[
-            "uirevision"
-        ];
+        const uirevision = element_figure(graph, { width: 640, height: 480 }, { placement }).layout["uirevision"];
         element.client_width = 800;
         the_observer().trigger();
         run_frames();
-        const resized_figure = graph_to_figure(graph, { placement, size: { width: 800, height: 480 } });
+        const resized_figure = element_figure(graph, { width: 800, height: 480 }, { placement });
         assert.notEqual(resized_figure.layout["uirevision"], uirevision);
         assert.deepEqual(calls.slice(1), [
             ["react", { ...resized_figure, layout: { ...resized_figure.layout, uirevision } }],
@@ -650,7 +667,7 @@ describe("show_graph", () => {
             const element = new StubElement(640, 480);
             const graph = fixture_graph(name);
             const placement = graph instanceof HeatmapGraph ? { placement: await place_heatmap(graph) } : {};
-            const figure = graph_to_figure(graph, { ...placement, size: { width: 640, height: 480 } });
+            const figure = element_figure(graph, { width: 640, height: 480 }, placement);
             const shown = show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             graph.data.figure_title = "Another title";
             graph.configuration.figure.background_color = "#eeeeee";
@@ -718,7 +735,7 @@ describe("show_graph", () => {
             const graph = fixture_graph("points");
             const shown = await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             assert.deepEqual(element.children, []);
-            assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+            assert.deepEqual(calls, [["newPlot", element_figure(graph, { width: 640, height: 480 })]]);
             shown.close();
         });
 
@@ -745,15 +762,15 @@ describe("show_graph", () => {
             observer?.trigger();
             run_frames();
             assert.deepEqual(calls, [
-                ["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })],
-                ["react", graph_to_figure(graph, { size: { width: 640, height: 500 } })],
+                ["newPlot", element_figure(graph, { width: 640, height: 480 })],
+                ["react", element_figure(graph, { width: 640, height: 500 })],
             ]);
 
             const next_graph = fixture_graph("points.continuous.log2.legend.width");
             const next_shown = await show_graph(element.element, next_graph, { plotly: stub_plotly(calls) });
             assert.deepEqual(calls.slice(2), [
                 ["purge"],
-                ["newPlot", graph_to_figure(next_graph, { size: { width: 640, height: 500 } })],
+                ["newPlot", element_figure(next_graph, { width: 640, height: 500 })],
             ]);
             assert.deepEqual(element.children, []);
             assert.deepEqual(element.style, { position: "", isolation: "", visibility: "" });
@@ -911,7 +928,7 @@ describe("show_graph", () => {
                     earlier,
                     new FontLoadError(`can't fetch the font: ${HELD_FONT.url}\nTypeError: fetch failed`),
                 );
-                assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+                assert.deepEqual(calls, [["newPlot", element_figure(graph, { width: 640, height: 480 })]]);
                 assert.deepEqual(element.children, []);
                 assert.deepEqual(element.style, { position: "", isolation: "", visibility: "" });
                 later.close();
@@ -927,11 +944,12 @@ describe("show_graph", () => {
                 const later = await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
                 held.resolve();
                 const earlier_shown = await earlier;
-                assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+                assert.deepEqual(calls, [["newPlot", element_figure(graph, { width: 640, height: 480 })]]);
                 assert.deepEqual(element.children, []);
                 assert.throws(() => {
                     earlier_shown.close();
                 }, REPLACED_ERROR);
+                assert.throws(() => earlier_shown.sizes, REPLACED_SIZES_ERROR);
                 later.close();
                 assert.deepEqual(calls.slice(1), [["purge"]]);
             });
@@ -1301,7 +1319,7 @@ describe("show_graph", () => {
             const ordered_events = font_events.filter(is_ordered);
             assert.deepEqual(ordered_events.slice(0, -1).sort(), ["add File Font", "add Given Font", "add Lato"]);
             assert.equal(ordered_events.at(-1), "newPlot");
-            assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
+            assert.deepEqual(calls, [["newPlot", element_figure(graph, { width: 640, height: 480 })]]);
         });
 
         it("loads only the faces which the texts use, each with its weight and style", async () => {
@@ -1489,7 +1507,7 @@ describe("show_graph", () => {
             const graph = labeled_categories_graph();
             const element = new StubElement(640, 480);
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
-            const figure = graph_to_figure(graph, { size: { width: 640, height: 480 } });
+            const figure = element_figure(graph, { width: 640, height: 480 });
             const bar_trace = category_trace(figure, "Bar");
             const bar_annotations = labels_annotations(figure, ["B", "H"]);
             assert.equal(bar_annotations.length, 2);
@@ -1513,7 +1531,7 @@ describe("show_graph", () => {
             const graph = labeled_categories_graph();
             const element = new StubElement(640, 480);
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
-            const figure = graph_to_figure(graph, { size: { width: 700, height: 480 } });
+            const figure = element_figure(graph, { width: 700, height: 480 });
             const bar_trace = category_trace(figure, "Bar");
             restyle_trace(element, bar_trace, "legendonly");
             element.client_width = 700;
@@ -1619,7 +1637,7 @@ describe("show_graph", () => {
         ): PlotlyObject[] {
             return point_labels_annotations(
                 graph,
-                { size: figure_size },
+                { size: new PixelSize(figure_size) },
                 { shown_ranges, placed: null, trace_per_label_annotation: new Map() },
                 shown.layout["annotations"] as readonly PlotlyObject[],
             );
@@ -1677,7 +1695,7 @@ describe("show_graph", () => {
                 });
                 assert.equal(n_shown_placements, 1);
                 await settled();
-                const figure = graph_to_figure(graph, { size });
+                const figure = element_figure(graph, size);
 
                 const [[xs_range, ys_range], n_zoomed_placements] = counting_placements(() =>
                     zoom_middle(element, figure),
@@ -1709,7 +1727,7 @@ describe("show_graph", () => {
             const element = new StubElement(size.width, size.height);
             show_counted(element, graph, calls);
             await settled();
-            const figure = graph_to_figure(graph, { size });
+            const figure = element_figure(graph, size);
             zoom_middle(element, figure);
             const [, n_placements] = counting_placements(() => {
                 element.emit("plotly_relayout", { "annotations[0].ax": 5, "annotations[0].visible": false });
@@ -1735,7 +1753,7 @@ describe("show_graph", () => {
                 return [new Array<number>(n_labels).fill(10), new Array<number>(n_labels).fill(-10)];
             };
             void show_graph_placing_labels(element.element, graph, { plotly: stub_plotly(calls) }, fixed_place);
-            zoom_middle(element, graph_to_figure(graph, { size }));
+            zoom_middle(element, element_figure(graph, size));
             assert.equal(n_placements, 2);
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
@@ -1748,7 +1766,7 @@ describe("show_graph", () => {
             const graph = points_graph("points.labels");
             const element = new StubElement(size.width, size.height);
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
-            const figure = graph_to_figure(graph, { size });
+            const figure = element_figure(graph, size);
             zoom_middle(element, figure);
             await settled();
             relayout_ranges(
@@ -1770,7 +1788,7 @@ describe("show_graph", () => {
             the_observer().trigger();
             const [, n_placements] = counting_placements(run_frames);
             assert.equal(n_placements, 0);
-            assert.deepEqual(calls.slice(1), [["react", graph_to_figure(graph, { size: other_size })]]);
+            assert.deepEqual(calls.slice(1), [["react", element_figure(graph, other_size)]]);
         });
 
         it("places the labels again when a resize changes the data area", async () => {
@@ -1784,7 +1802,7 @@ describe("show_graph", () => {
             const [, n_placements] = counting_placements(run_frames);
             assert.equal(n_placements, 1);
             const resized_size = { width: other_size.width, height: size.height };
-            assert.deepEqual(calls.slice(1), [["react", graph_to_figure(graph, { size: resized_size })]]);
+            assert.deepEqual(calls.slice(1), [["react", element_figure(graph, resized_size)]]);
         });
 
         it("places the labels for the ranges which Plotly keeps when a resize draws the figure again", async () => {
@@ -1793,7 +1811,7 @@ describe("show_graph", () => {
             const element = new StubElement(size.width, size.height);
             show_counted(element, graph, calls);
             await settled();
-            const figure = graph_to_figure(graph, { size });
+            const figure = element_figure(graph, size);
             const xs = middle_half(figure_range(figure, "xaxis"));
             relayout_ranges(element, { xaxis: xs }, { "xaxis.range": [...xs] });
             await settled();
@@ -1804,10 +1822,10 @@ describe("show_graph", () => {
             assert.equal(n_placements, 1);
             const resized_figure = graph_to_labeled_figure(
                 graph,
-                { size: other_size },
+                { size: new PixelSize(other_size) },
                 { shown_ranges: [scaled_range(xs), null], placed: null, trace_per_label_annotation: new Map() },
                 new Map(),
-            );
+            ).figure;
             assert.deepEqual(calls.slice(2), [["react", resized_figure]]);
             assert.deepEqual((element.layout["xaxis"] as PlotlyObject)["range"], xs);
             await settled();
@@ -1837,7 +1855,7 @@ describe("show_graph", () => {
             const label_hovers = ["A", "C", "E", "I", "K"].map((name) => [name, { bgcolor: "#1f77b4" }]);
             assert.deepEqual(shown_hovers(), label_hovers);
 
-            zoom_middle(element, graph_to_figure(graph, { size }));
+            zoom_middle(element, element_figure(graph, size));
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
                 ["newPlot", "react"],
@@ -1861,14 +1879,14 @@ describe("show_graph", () => {
             const graph = points_graph("points");
             const element = new StubElement(size.width, size.height);
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
-            const ys = middle_half(figure_range(graph_to_figure(graph, { size }), "yaxis"));
+            const ys = middle_half(figure_range(element_figure(graph, size), "yaxis"));
             relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
             assert.equal(calls.length, 1);
             element.client_width = other_size.width;
             the_observer().trigger();
             run_frames();
             await settled();
-            const resized_figure = graph_to_figure(graph, { size: { width: other_size.width, height: size.height } });
+            const resized_figure = element_figure(graph, { width: other_size.width, height: size.height });
             assert.deepEqual(calls.slice(1), [["react", resized_figure]]);
             assert.deepEqual((element.layout["yaxis"] as PlotlyObject)["range"], ys);
         });
@@ -1879,13 +1897,13 @@ describe("show_graph", () => {
             const graph = points_graph("points.labels");
             const element = new StubElement(size.width, size.height);
             await show_graph(element.element, graph, { plotly });
-            const figure = graph_to_figure(graph, { size });
+            const figure = element_figure(graph, size);
             const zoomed_ranges = zoom_middle(element, figure);
             const next_graph = points_graph("points.labels");
             next_graph.configuration.figure.font_family = "Arimo, sans-serif";
             await show_graph(element.element, next_graph, { plotly });
             await settled();
-            const next_figure = graph_to_figure(next_graph, { size });
+            const next_figure = element_figure(next_graph, size);
             assert.deepEqual(
                 calls.map(([call_name]) => call_name),
                 ["newPlot", "react", "react", "react"],
@@ -1901,8 +1919,8 @@ describe("show_graph", () => {
             data_graph.data.figure_title = "Another title";
             await show_graph(element.element, data_graph, { plotly });
             await settled();
-            assert.deepEqual(calls.slice(4), [["purge"], ["newPlot", graph_to_figure(data_graph, { size })]]);
-            assert.deepEqual(element.layout["xaxis"], graph_to_figure(data_graph, { size }).layout["xaxis"]);
+            assert.deepEqual(calls.slice(4), [["purge"], ["newPlot", element_figure(data_graph, size)]]);
+            assert.deepEqual(element.layout["xaxis"], element_figure(data_graph, size).layout["xaxis"]);
         });
 
         // A stub Plotly whose drawing calls (`newPlot` and `react`) are pending until `resolve_draws`. It records each
@@ -2001,7 +2019,7 @@ describe("show_graph", () => {
                 await settled();
                 resolve_draws();
                 await shown;
-                zoom_middle(element, graph_to_figure(graph, { size }));
+                zoom_middle(element, element_figure(graph, size));
                 const drawn_names = (): string[] => calls.map(([call_name]) => call_name);
                 assert.deepEqual(drawn_names(), ["newPlot", "react"]);
                 action(element, plotly);
@@ -2021,7 +2039,7 @@ describe("show_graph", () => {
             const graph = points_graph("points.position.zero");
             const element = new StubElement(size.width, size.height);
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
-            const figure = graph_to_figure(graph, { size });
+            const figure = element_figure(graph, size);
             const x_axis = figure.layout["xaxis"] as PlotlyObject;
             assert.equal(x_axis["anchor"], "free");
             assert.equal(calls.length, 1);
@@ -2070,7 +2088,7 @@ describe("show_graph", () => {
             await settled();
             resolve_draws();
             await shown;
-            const figure = graph_to_figure(graph, { size });
+            const figure = element_figure(graph, size);
             let xs = figure_range(figure, "xaxis");
             zoom_middle(element, figure);
             assert.equal(calls.length, 2);
@@ -2095,7 +2113,7 @@ describe("show_graph", () => {
             const graph = points_graph("points.labels");
             const element = new StubElement(size.width, size.height);
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
-            const figure = graph_to_figure(graph, { size });
+            const figure = element_figure(graph, size);
             const reversed_xs = [...figure_range(figure, "xaxis")].reverse() as [number, number];
             relayout_ranges(element, { xaxis: reversed_xs }, { "xaxis.range": [...reversed_xs] });
             const reversed_annotations = fresh_annotations(graph, size, [scaled_range(reversed_xs), null], figure);
@@ -2118,6 +2136,67 @@ describe("show_graph", () => {
             assert.throws(() => {
                 element.emit("plotly_relayout", { "xaxis.autorange": true });
             }, new Error('invalid range of the Plotly xaxis: ["a",1]'));
+        });
+
+        it("gives the drawn figure's sizes after its first draw, and after a resize which changes them", async () => {
+            const calls: PlotlyCall[] = [];
+            const graph = points_graph("points.labels");
+            const element = new StubElement(size.width, size.height);
+            // The sizes which `on_sizes` got, as JSON.
+            const reported: unknown[] = [];
+            const on_sizes = (sizes: GraphSizes): void => {
+                reported.push(json_sizes(sizes));
+            };
+            const shown = await show_graph(element.element, graph, { plotly: stub_plotly(calls), on_sizes });
+            // The sizes of the figure of the graph at a size, as JSON.
+            const sizes_at = (figure_size: Size): unknown =>
+                json_sizes(graph_to_figure(graph, { size: new PixelSize(figure_size) }).sizes);
+            assert.deepEqual(reported, [sizes_at(size)]);
+            assert.deepEqual(json_sizes(shown.sizes), sizes_at(size));
+
+            // A zoom draws the figure again, with the labels placed again, and the same sizes.
+            zoom_middle(element, element_figure(graph, size));
+            await settled();
+            assert.equal(calls.length, 2);
+            assert.equal(reported.length, 1);
+
+            element.client_width = other_size.width;
+            the_observer().trigger();
+            run_frames();
+            const resized_size = { width: other_size.width, height: size.height };
+            // The sizes are those of the drawn figure: of the figure before the resize, until the resize is drawn.
+            assert.deepEqual(json_sizes(shown.sizes), sizes_at(size));
+            await settled();
+            assert.deepEqual(reported, [sizes_at(size), sizes_at(resized_size)]);
+            assert.deepEqual(json_sizes(shown.sizes), sizes_at(resized_size));
+
+            shown.close();
+            assert.throws(() => shown.sizes, new Error("can't get the sizes of a closed shown graph"));
+        });
+
+        it("doesn't give the sizes again after a resize which keeps them", async () => {
+            const calls: PlotlyCall[] = [];
+            // The figure's width is configured.
+            const graph = points_graph("points.continuous.log2.legend.width", true);
+            const element = new StubElement(size.width, size.height);
+            const reported: GraphSizes[] = [];
+            const shown = await show_graph(element.element, graph, {
+                plotly: stub_plotly(calls),
+                on_sizes: (sizes) => {
+                    reported.push(sizes);
+                },
+            });
+            element.client_width = other_size.width;
+            the_observer().trigger();
+            run_frames();
+            await settled();
+            assert.deepEqual(
+                calls.map(([call_name]) => call_name),
+                ["newPlot", "react"],
+            );
+            assert.equal(reported.length, 1);
+            assert.notEqual(shown.sizes, reported[0]);
+            assert.deepEqual(json_sizes(shown.sizes), json_sizes(reported[0] as GraphSizes));
         });
     });
 

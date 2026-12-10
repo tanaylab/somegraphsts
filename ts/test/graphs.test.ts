@@ -3,7 +3,7 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyFigure, PlotlyObject, Size, TraceHover } from "../src/render/common.ts";
+import type { PlotlyFigure, PlotlyObject, TraceHover } from "../src/render/common.ts";
 import {
     type DrawnGraph,
     figure_datarevision,
@@ -21,6 +21,8 @@ import {
     LineGraph,
     LinesGraph,
     NamedPalette,
+    type PixelRectangle,
+    PixelSize,
     PointsGraph,
     type ScaleConfiguration,
     SeriesBarsGraph,
@@ -32,10 +34,13 @@ import {
     DELIBERATE_DIFFERENCES,
     type DeliberateDifference,
     expected_figure,
+    expected_sizes,
     first_difference,
     json_figure,
+    json_sizes,
     PIXEL_PATHS,
     removed_hover_texts,
+    SIZES_PIXEL_PATHS,
 } from "./figure_comparison.ts";
 import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
 import {
@@ -46,6 +51,7 @@ import {
     read_graph_figure,
     read_graph_input,
     read_graph_placement,
+    read_graph_sizes,
     read_invalid_fixture,
     wire_case_value,
 } from "./parity_fixtures.ts";
@@ -90,8 +96,8 @@ const ACCEPTED_INVALID_FIXTURES: Readonly<Record<string, string>> = {
 // The fixtures which SomeGraphs.jl drew as images (`StaticFigure`), whose size their configuration leaves free, with
 // the size they were drawn at: Plotly's default. A same-scale graph with both ranges given fits its data to a known
 // size, and an image's size is known.
-const DRAWN_SIZES: Readonly<Record<string, Size>> = {
-    "points.same_scale.page": { width: 700, height: 450 },
+const DRAWN_SIZES: Readonly<Record<string, PixelSize>> = {
+    "points.same_scale.page": new PixelSize({ width: 700, height: 450 }),
 };
 
 // The paths of the typed arrays which are attributes of the traces (at a path), directly or in their objects. Plotly
@@ -161,12 +167,21 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
             };
             it(`draw ${name}`, () => {
                 const hover_per_trace = new Map<number, TraceHover>();
-                const drawn_figure = graph_to_labeled_figure(graph, options, null, hover_per_trace);
+                const { figure: drawn_figure, sizes } = graph_to_labeled_figure(graph, options, null, hover_per_trace);
                 assert.deepEqual(typed_attribute_paths(drawn_figure.data, "data"), []);
                 const figure = json_figure(drawn_figure);
-                const expected = expected_figure(name, read_graph_figure(name), figure, used_figure_differences);
+                const julia_figure = read_graph_figure(name);
+                const expected = expected_figure(name, julia_figure, figure, used_figure_differences);
                 const julia_hover_texts = removed_hover_texts(expected, figure);
                 assert.equal(first_difference(figure, expected, PIXEL_PATHS, COLOR_PATHS), null);
+                assert.equal(
+                    first_difference(
+                        json_sizes(sizes),
+                        expected_sizes(name, read_graph_sizes(name), julia_figure),
+                        SIZES_PIXEL_PATHS,
+                    ),
+                    null,
+                );
                 assert.deepEqual(
                     built_hover_texts(drawn_figure, hover_per_trace, julia_hover_texts),
                     julia_hover_texts,
@@ -480,35 +495,69 @@ describe("the size of the free dimensions of a figure", () => {
         ] as const) {
             const graph = fixture_graph<DrawnGraph>(name, graph_class);
             const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
-            const layout = graph_to_figure(graph, { ...placement, size: { width: 1000, height: 800 } }).layout;
-            assert.deepEqual([layout["width"], layout["height"]], [1000, 800], name);
+            const { figure, sizes } = graph_to_figure(graph, {
+                ...placement,
+                size: new PixelSize({ width: 1000, height: 800 }),
+            });
+            assert.deepEqual([figure.layout["width"], figure.layout["height"]], [1000, 800], name);
+            assert.deepEqual([sizes.figure.width, sizes.figure.height], [1000, 800], name);
         }
     });
 
     it("leaves a configured dimension as configured", () => {
         const graph = fixture_graph("points.continuous.log2.legend.width", PointsGraph);
-        const layout = graph_to_figure(graph, { size: { width: 500, height: 400 } }).layout;
+        const layout = graph_to_figure(graph, { size: new PixelSize({ width: 500, height: 400 }) }).figure.layout;
         assert.deepEqual([layout["width"], layout["height"]], [900, 400]);
     });
 
     it("grows to fit the graph", () => {
         const graph = fixture_graph("points", PointsGraph);
-        const layout = graph_to_figure(graph, { size: { width: 0, height: 0 } }).layout;
+        const { figure, sizes } = graph_to_figure(graph, { size: new PixelSize({ width: 0, height: 0 }) });
+        const layout = figure.layout;
         const margin = layout["margin"] as { l: number; r: number; t: number; b: number };
         const least_net_size = graph.configuration.figure.minimal_net_data_size;
         assert.equal(layout["width"], margin.l + margin.r + least_net_size.width);
         assert.equal(layout["height"], margin.t + margin.b + least_net_size.height);
+        assert.deepEqual([sizes.figure.width, sizes.figure.height], [layout["width"], layout["height"]]);
+        assert.deepEqual([sizes.minimal.width, sizes.minimal.height], [layout["width"], layout["height"]]);
     });
 
-    it("is a finite number of pixels, at least 0", () => {
+    it("is a whole number of pixels, at least 0", () => {
         const graph = fixture_graph("points", PointsGraph);
         for (const [size, message] of [
-            [{ width: -1, height: 0 }, "invalid width of the size of a figure: -1"],
-            [{ width: 0, height: Number.NaN }, "invalid height of the size of a figure: NaN"],
-            [{ width: Number.POSITIVE_INFINITY, height: 0 }, "invalid width of the size of a figure: Infinity"],
+            [new PixelSize({ width: -1, height: 0 }), "invalid width of the size of a figure: -1"],
+            [new PixelSize({ width: 0, height: -2 }), "invalid height of the size of a figure: -2"],
         ] as const) {
             assert.throws(() => graph_to_figure(graph, { size }), new Error(message));
         }
+        assert.throws(() => new PixelSize({ width: 600.5, height: 400 }), /PixelSize\.width/);
+    });
+});
+
+// The left, the top, the width and the height of a rectangle.
+function rectangle_fields(rectangle: PixelRectangle): number[] {
+    return [rectangle.left, rectangle.top, rectangle.width, rectangle.height];
+}
+
+describe("the sizes of a figure", () => {
+    it("are of the size which the figure is laid out at, also when its layout leaves a dimension free", () => {
+        const graph = fixture_graph("points", PointsGraph);
+        graph.configuration.figure.minimal_net_data_size = new PixelSize({ width: 900, height: 100 });
+        const { figure, sizes } = graph_to_figure(graph);
+        assert.equal(figure.layout["width"] ?? null, null);
+        assert.equal(figure.layout["height"] ?? null, null);
+        const margin = figure.layout["margin"] as { l: number; r: number; t: number; b: number };
+        assert.deepEqual([sizes.figure.width, sizes.figure.height], [margin.l + margin.r + 900, 450]);
+        const plot = [margin.l, margin.t, 900, 450 - margin.t - margin.b];
+        assert.deepEqual(rectangle_fields(sizes.plot), plot);
+        assert.deepEqual(rectangle_fields(sizes.data), plot);
+        assert.deepEqual(rectangle_fields(sizes.used_data), plot);
+        assert.notEqual(sizes.used_data, sizes.data);
+        assert.deepEqual([sizes.net_data.width, sizes.net_data.height], plot.slice(2));
+        assert.deepEqual(
+            [sizes.minimal.width, sizes.minimal.height],
+            [margin.l + margin.r + 900, margin.t + margin.b + 100],
+        );
     });
 });
 
@@ -516,7 +565,7 @@ describe("the font family of a figure", () => {
     // The font families of the layout of a graph's figure: of all its texts, and of its hover labels.
     function layout_font_families(graph: DrawnGraph, name: string): readonly [unknown, unknown] {
         const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
-        const layout = graph_to_figure(graph, placement).layout as {
+        const layout = graph_to_figure(graph, placement).figure.layout as {
             font: { family: unknown };
             hoverlabel: { font: { family: unknown } };
         };
@@ -573,9 +622,9 @@ const KIND_FIXTURES = [
 ] as const;
 
 // The figure of a graph, placed as the graph of a fixture (if it is a heatmap), at a size (by default, Plotly's).
-function fixture_figure(graph: DrawnGraph, name: string, size: Size | null = null): PlotlyFigure {
+function fixture_figure(graph: DrawnGraph, name: string, size: PixelSize | null = null): PlotlyFigure {
     const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
-    return graph_to_figure(graph, { ...placement, ...(size === null ? {} : { size }) });
+    return graph_to_figure(graph, { ...placement, ...(size === null ? {} : { size }) }).figure;
 }
 
 // A points graph of positive coordinates.
@@ -586,7 +635,7 @@ function positive_points_graph(): PointsGraph {
 describe("the uirevision of a figure", () => {
     // The `uirevision` of the figure of a graph, placed as the graph of a fixture (if it is a heatmap), at a size (by
     // default, Plotly's).
-    function uirevision_of(graph: DrawnGraph, name: string, size: Size | null = null): unknown {
+    function uirevision_of(graph: DrawnGraph, name: string, size: PixelSize | null = null): unknown {
         return fixture_figure(graph, name, size).layout["uirevision"];
     }
 
@@ -597,7 +646,7 @@ describe("the uirevision of a figure", () => {
             assert.match(String(uirevision), /^[0-9a-f]{16}$/, name);
             graph.configuration.figure.font_family = "Arimo, sans-serif";
             assert.equal(uirevision_of(graph, name), uirevision, name);
-            assert.equal(uirevision_of(graph, name, { width: 1000, height: 800 }), uirevision, name);
+            assert.equal(uirevision_of(graph, name, new PixelSize({ width: 1000, height: 800 })), uirevision, name);
         }
         const name = "points.continuous.log10.legend";
         const graph = fixture_graph(name, PointsGraph);
@@ -617,7 +666,7 @@ describe("the uirevision of a figure", () => {
         // The `range` (`null` if it has none) and the `autorange` of each axis of the figure of a graph.
         const axes_ranges = (graph: PointsGraph): unknown[] =>
             ["xaxis", "yaxis"].map((axis) => {
-                const axis_layout = graph_to_figure(graph).layout[axis] as PlotlyObject;
+                const axis_layout = graph_to_figure(graph).figure.layout[axis] as PlotlyObject;
                 return [axis_layout["range"] ?? null, axis_layout["autorange"]];
             });
         const free_ranges = [
@@ -690,7 +739,7 @@ describe("the uirevision of a figure", () => {
     it("changes with the size of a heatmap with gaps, whose ranges depend on it", () => {
         const graph = fixture_graph("heatmap.gaps", HeatmapGraph);
         assert.notEqual(
-            uirevision_of(graph, "heatmap.gaps", { width: 1000, height: 800 }),
+            uirevision_of(graph, "heatmap.gaps", new PixelSize({ width: 1000, height: 800 })),
             uirevision_of(graph, "heatmap.gaps"),
         );
     });
@@ -904,7 +953,7 @@ describe("the datarevision of a figure", () => {
     });
 
     it("rejects an array which holds a value which isn't a scalar", () => {
-        const figure = graph_to_figure(positive_points_graph());
+        const figure = graph_to_figure(positive_points_graph()).figure;
         (figure.data[0] as PlotlyObject)["x"] = [1, undefined];
         assert.throws(
             () => figure_datarevision(figure),

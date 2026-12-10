@@ -13,7 +13,7 @@ import type * as somegraphs_module from "../src/index.ts";
 import type { PlotlyPointNumber, TraceHover } from "../src/render/common.ts";
 import { graph_to_labeled_figure } from "../src/render/graphs.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
-import { HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
+import { HeatmapGraph, PixelSize, PointsGraph } from "../src/schema/types.ts";
 import { read_graph_input, read_placement_input, wire_case_value } from "../test/parity_fixtures.ts";
 import {
     click_legend_entry,
@@ -589,7 +589,7 @@ function expected_hover_text(graph_case: GraphCase, trace_index: number, point_n
               }
             : {};
     const hover_per_trace = new Map<number, TraceHover>();
-    graph_to_labeled_figure(graph, { ...options, size: ELEMENT_SIZE }, null, hover_per_trace);
+    graph_to_labeled_figure(graph, { ...options, size: new PixelSize(ELEMENT_SIZE) }, null, hover_per_trace);
     const trace_hover = hover_per_trace.get(trace_index);
     if (trace_hover === undefined) {
         throw new Error(`no hovers of the trace ${String(trace_index)} of ${graph_case.fixture}`);
@@ -1812,7 +1812,8 @@ async function figure_ranges(
     return page.evaluate((free_size) => {
         const { somegraphs, test_state } = window as unknown as TestWindow;
         const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
-        const layout = somegraphs.graph_to_figure(test_state.graph, { ...options, size: free_size }).layout;
+        const pixel_size = new somegraphs.PixelSize(free_size);
+        const layout = somegraphs.graph_to_figure(test_state.graph, { ...options, size: pixel_size }).figure.layout;
         return Object.fromEntries(
             ["xaxis", "yaxis"].map((axis) => [axis, (layout[axis] as { range?: [number, number] }).range]),
         );

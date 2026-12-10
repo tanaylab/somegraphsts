@@ -2,12 +2,27 @@
 // an element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the
 // labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
 // pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Drags which start inside
-// the plot area stay there, also over an axis inside it. Also showing why a graph can't be drawn, in a box in the
-// element.
+// the plot area stay there, also over an axis inside it. Reporting the sizes of the drawn figure. Also showing why a
+// graph can't be drawn, in a box in the element.
 
-import { clone_sharing_data, HeatmapGraph, type HeatmapGraphPlacement } from "../schema/types.ts";
+import {
+    clone_sharing_data,
+    type GraphSizes,
+    HeatmapGraph,
+    type HeatmapGraphPlacement,
+    PixelSize,
+    to_wire,
+} from "../schema/types.ts";
 import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
-import type { PlotlyFigure, PlotlyObject, PlotlyPointNumber, PointHover, Range, Size, TraceHover } from "./common.ts";
+import type {
+    GraphFigure,
+    PlotlyFigure,
+    PlotlyObject,
+    PlotlyPointNumber,
+    PointHover,
+    Range,
+    TraceHover,
+} from "./common.ts";
 import { error_box } from "./error_box.ts";
 import {
     type DrawnGraph,
@@ -90,10 +105,22 @@ export interface ShowGraphOptions {
      * URLs. These fonts are loaded from their bytes, rather than from their URLs.
      */
     fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
+    /**
+     * Called with the sizes of the drawn figure (see {@link graph_to_figure}): once it is first drawn, and again each
+     * time a resize draws it with other sizes.
+     */
+    on_sizes?: (sizes: GraphSizes) => void;
 }
 
 /** A graph which {@link show_graph} shows in an element. */
 export interface ShownGraph {
+    /**
+     * The sizes of the latest figure of the graph which Plotly drew (see {@link graph_to_figure}). A resize changes
+     * them once its figure is drawn.
+     *
+     * @throws {Error} If the graph is closed, or another {@link show_graph} in its element replaced it.
+     */
+    readonly sizes: GraphSizes;
     /**
      * Stop showing the graph: stop watching the element's size and the hovers, and remove the figure, with the error
      * box over it (if any).
@@ -312,8 +339,14 @@ const latest_calls = new WeakMap<HTMLElement, number>();
 // The error of closing a shown graph which another `show_graph` replaced.
 const REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show_graph replaced";
 
+// The error of getting the sizes of a shown graph which another `show_graph` replaced.
+const REPLACED_SIZES_ERROR_MESSAGE = "can't get the sizes of a shown graph which another show_graph replaced";
+
 // The shown graph of a call of `show_graph` which a later call on its element made stale before it drew anything.
 const STALE_GRAPH: ShownGraph = {
+    get sizes(): GraphSizes {
+        throw new Error(REPLACED_SIZES_ERROR_MESSAGE);
+    },
     close(): void {
         throw new Error(REPLACED_ERROR_MESSAGE);
     },
@@ -343,6 +376,11 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * nothing else.
  *
  * The figure is drawn again whenever the element's client size changes, at most once per animation frame.
+ *
+ * The shown graph's `sizes` are those of the latest figure which Plotly drew (see {@link graph_to_figure}). The
+ * `on_sizes` option (if any) is called with them once the figure is first drawn, before the call returns. It is called
+ * again each time a resize draws a figure with other sizes. A zoom, a pan, or placing the labels of the points again
+ * keeps the sizes, so it doesn't call it. It isn't called once the graph is closed or replaced.
  *
  * The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
  * legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
@@ -428,7 +466,8 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  *
  * @param element The element.
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, and the bytes of fonts.
+ * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, and the
+ * function which gets the sizes of the drawn figure.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
  * @throws {FontLoadError} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
@@ -510,14 +549,18 @@ export async function show_graph_placing_labels(
     const hover_per_trace = new Map<number, TraceHover>();
     // The line of each axis which is drawn across the plot of the shown figure, by the axis.
     const axis_lines = new Map<string, AxisLine>();
-    const sized_figure = (size: Size): PlotlyFigure => {
+    const sized_figure = (size: PixelSize): GraphFigure => {
         labels.trace_per_label_annotation.clear();
         hover_per_trace.clear();
         axis_lines.clear();
         return graph_to_labeled_figure(graph, { ...figure_options, size }, labels, hover_per_trace, axis_lines);
     };
-    // The figure which Plotly shows, as it was built. Plotly is only given copies of it (see `plotly_copy`).
-    let shown_figure = sized_figure(shown_size);
+    // The figure which Plotly shows, as it was built, and its sizes. Plotly is only given copies of it (see
+    // `plotly_copy`).
+    let { figure: shown_figure, sizes: shown_sizes } = sized_figure(shown_size);
+    // The sizes of the latest figure which Plotly drew, if any, and the latest sizes given to the `on_sizes`, if any.
+    let drawn_sizes: GraphSizes | null = null;
+    let reported_sizes: GraphSizes | null = null;
     // The `uirevision` of the shown figure. A resize keeps it, so Plotly keeps the user's view, also when the ranges
     // depend on the plot's size.
     const uirevision = shown_figure.layout["uirevision"] as string;
@@ -527,11 +570,17 @@ export async function show_graph_placing_labels(
     const is_reacting = replaced_graph?.plotly === plotly && replaced_graph.uirevision === uirevision;
     replaced_graph?.replace();
     hide_error(element);
-    // Draw the shown figure, fresh or over the figure which Plotly shows.
-    const draw_figure = (is_fresh: boolean): Promise<unknown> =>
-        is_fresh
+    // Draw the shown figure, fresh or over the figure which Plotly shows. Plotly is called at once. Once it drew the
+    // figure, its sizes are the drawn ones.
+    const draw_figure = (is_fresh: boolean): Promise<void> => {
+        const sizes = shown_sizes;
+        const drawing = is_fresh
             ? plotly.newPlot(element, plotly_copy(shown_figure))
             : plotly.react(element, plotly_copy(shown_figure));
+        return drawing.then(() => {
+            drawn_sizes = sizes;
+        });
+    };
     const replaced_plotly = replaced_graph?.plotly ?? null;
     // A figure drawn fresh which is drawn again at once (to follow what Plotly shows) is hidden until then, so the user
     // sees only the second draw.
@@ -551,6 +600,18 @@ export async function show_graph_placing_labels(
     // Whether the graph is closed, and whether it was closed by another graph which replaced it.
     let is_closed = false;
     let is_replaced = false;
+    // Give the drawn sizes to the `on_sizes` (if any), unless the graph is closed, or they are the sizes it got last.
+    const report_sizes = (): void => {
+        if (
+            options.on_sizes !== undefined &&
+            !is_closed &&
+            drawn_sizes !== null &&
+            (reported_sizes === null || !are_same_sizes(drawn_sizes, reported_sizes))
+        ) {
+            reported_sizes = drawn_sizes;
+            options.on_sizes(drawn_sizes);
+        }
+    };
 
     // Whether a hover label is shown.
     let is_hover_shown = false;
@@ -590,12 +651,14 @@ export async function show_graph_placing_labels(
         }
     };
     handlers.push(["plotly_relayout", free_strips], ["plotly_afterplot", free_strips]);
-    // Draw the shown figure again (e.g. with other annotations), then follow what Plotly shows. A label update reacts
-    // with the figure as it was built, so Plotly keeps the user's zoom and hidden traces (see `plotly_copy`). The
-    // returned promise settles when this draw, and the draws which follow it, do.
+    // Draw the shown figure again (e.g. with other annotations or another size), then report its sizes if they changed,
+    // and follow what Plotly shows. A label update reacts with the figure as it was built, so Plotly keeps the user's
+    // zoom and hidden traces (see `plotly_copy`). The returned promise settles when this draw, and the draws which
+    // follow it, do.
     const draw_again = (): Promise<void> =>
         request_draw(element, { purge: null, draw: draw_figure, is_fresh: false }).then(async () => {
             free_strips();
+            report_sizes();
             await follow_plotly();
         });
     // Place the lines of the axes which are drawn across the plot, and the labels of the points, for the ranges which
@@ -680,12 +743,14 @@ export async function show_graph_placing_labels(
         if (size.width !== shown_size.width || size.height !== shown_size.height) {
             shown_size = size;
             hide_hover();
-            const resized_figure = sized_figure(size);
+            const resized = sized_figure(size);
+            const resized_figure = resized.figure;
             resized_figure.layout["uirevision"] = uirevision;
             keep_user_ranges(resized_figure.layout, shown_figure.layout, plotly_element.layout);
             // The `datarevision` covers the kept ranges too.
             resized_figure.layout["datarevision"] = figure_datarevision(resized_figure);
             shown_figure = resized_figure;
+            shown_sizes = resized.sizes;
             void draw_again();
         }
     };
@@ -724,6 +789,16 @@ export async function show_graph_placing_labels(
     };
     shown_graphs.set(element, element_graph);
     const shown_graph: ShownGraph = {
+        get sizes(): GraphSizes {
+            if (is_replaced) {
+                throw new Error(REPLACED_SIZES_ERROR_MESSAGE);
+            }
+            if (is_closed) {
+                throw new Error("can't get the sizes of a closed shown graph");
+            }
+            // The shown graph is returned only once its figure is drawn.
+            return drawn_sizes as GraphSizes;
+        },
         close(): void {
             if (is_replaced) {
                 throw new Error(REPLACED_ERROR_MESSAGE);
@@ -739,6 +814,7 @@ export async function show_graph_placing_labels(
     try {
         await drawn;
         free_strips();
+        report_sizes();
         const followed = follow_plotly();
         // A hidden figure is shown once it is drawn again, if it is.
         if (end_hiding !== null && followed !== null) {
@@ -838,8 +914,13 @@ function global_plotly(): PlotlyLibrary {
 }
 
 // The client size of an element (inside its borders), in whole pixels.
-function client_size(element: HTMLElement): Size {
-    return { width: element.clientWidth, height: element.clientHeight };
+function client_size(element: HTMLElement): PixelSize {
+    return new PixelSize({ width: element.clientWidth, height: element.clientHeight });
+}
+
+// Whether 2 sizes of a figure are the same, in each of their fields.
+function are_same_sizes(sizes: GraphSizes, other_sizes: GraphSizes): boolean {
+    return to_wire(sizes).json === to_wire(other_sizes).json;
 }
 
 // Whether Plotly shows a trace: a click on the legend hides it (`"legendonly"`), and `false` hides it entirely.

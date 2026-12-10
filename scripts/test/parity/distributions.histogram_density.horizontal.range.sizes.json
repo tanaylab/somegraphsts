@@ -1,0 +1,12 @@
+{
+    "type": "GraphSizes",
+    "value": {
+        "figure": { "height": 450, "width": 700 },
+        "net_data": { "height": 395, "width": 661 },
+        "plot": { "left": 29, "height": 405, "top": 16, "width": 661 },
+        "data": { "left": 29, "height": 405, "top": 16, "width": 661 },
+        "used_data": { "left": 29, "height": 405, "top": 16, "width": 661 },
+        "minimal": { "height": 155, "width": 139 }
+    },
+    "buffers": []
+}

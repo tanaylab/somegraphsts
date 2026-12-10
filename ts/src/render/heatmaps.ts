@@ -16,6 +16,7 @@ import {
     type MatrixHoverLine,
     type MaybePixelSize,
     type OrderSource,
+    type PixelSize,
     type TreeSource,
     type ValuesOrientation,
     type VectorValuesData,
@@ -30,9 +31,9 @@ import {
     set_layout_legends,
 } from "./bars.ts";
 import {
+    type GraphFigure,
     hover_values_texts,
     joined_hover,
-    type PlotlyFigure,
     type PlotlyObject,
     type PlotlyPointNumber,
     type Size,
@@ -125,24 +126,24 @@ export function validate_heatmap_graph(graph: HeatmapGraph): void {
 }
 
 /**
- * The Plotly figure of a heatmap graph, after validating it (see `graph_to_figure`). The placement must fit the graph:
- * the order of each side lists each of its entries exactly once, and a side which shows a dendrogram has a tree of all
- * its entries.
+ * The Plotly figure of a heatmap graph, after validating it, with its sizes (see `graph_to_figure`). The placement must
+ * fit the graph: the order of each side lists each of its entries exactly once, and a side which shows a dendrogram has
+ * a tree of all its entries.
  *
  * @param graph The graph.
  * @param placement The placement of the rows and the columns.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index: the cells (see
  * {@link heatmap_cell_hover}), and the annotations of each side whose entries have hovers.
- * @returns The figure.
+ * @returns The figure, with its sizes.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function heatmap_graph_to_figure(
     graph: HeatmapGraph,
     placement: HeatmapGraphPlacement,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): PlotlyFigure {
+): GraphFigure {
     validate_heatmap_graph(graph);
     check_placement(graph, placement);
 
@@ -170,7 +171,7 @@ export function heatmap_graph_to_figure(
     const final_pass: { value: { readonly plot_size: Size; readonly sides_traces: SidesTraces } | null } = {
         value: null,
     };
-    const layout = finalize_layout(graph.configuration.figure, sizing, free_size, (size, plot_size) => {
+    const [layout, sizes] = finalize_layout(graph.configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_traces = heatmap_sides_traces(graph, drawings, dendrograms, {
             plot_size,
             next_colors_scale_index: next_colors_scale_index.value,
@@ -202,7 +203,7 @@ export function heatmap_graph_to_figure(
         push_far_names_trace(traces, graph, drawings[side]);
     }
 
-    return plotly_figure(traces, layout);
+    return { figure: plotly_figure(traces, layout), sizes };
 }
 
 // Fail unless the placement fits a valid heatmap graph: the order of each side lists each of its entries exactly once,
@@ -1849,13 +1850,20 @@ function entry_hover(graph: HeatmapGraph, side: HeatmapSide, entry_index: number
 }
 
 // The sizing of the data area of a valid heatmap graph, laid out by its placement. The entries of the rows are along
-// the height, and their annotations and dendrogram along the width. The columns are the other way around.
+// the height, and their annotations and dendrogram along the width. The columns are the other way around. The
+// annotations of the rows are left of the data area (their dendrogram is right of it), and the dendrogram of the
+// columns is above it (their annotations are below it).
 function heatmap_data_sizing(graph: HeatmapGraph, placement: HeatmapGraphPlacement): DataSizing {
     const rows = side_sizing(graph, placement, "rows");
     const columns = side_sizing(graph, placement, "columns");
     const minimal_net_size = graph.configuration.figure.minimal_net_data_size;
+    const rows_annotation_size = graph.configuration.rows.annotations;
     return {
         overheads: { width: rows.overheads, height: columns.overheads },
+        leading_overheads: {
+            width: side_annotations(graph.data.rows).length * (rows_annotation_size.size + rows_annotation_size.gap),
+            height: graph.configuration.columns.dendogram_size,
+        },
         gaps: { width: columns.gaps, height: rows.gaps },
         least_net_size: {
             width: Math.max(minimal_net_size.width, columns.least_entries_length),

@@ -4,7 +4,7 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { EMPTY_CATEGORY_COLOR, type PointHover, type TraceHover } from "../src/render/common.ts";
+import { EMPTY_CATEGORY_COLOR, type PlotlyFigure, type PointHover, type TraceHover } from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
@@ -584,14 +584,14 @@ function mirrored_stack_graph(vectors: readonly number[][]): SeriesBarsGraph {
 }
 
 // The figure of the valid series bars graph, changed.
-function changed_series_figure(change: (graph: SeriesBarsGraph) => void): ReturnType<typeof graph_to_figure> {
+function changed_series_figure(change: (graph: SeriesBarsGraph) => void): PlotlyFigure {
     const graph = series_bars_graph();
     change(graph);
-    return graph_to_figure(graph);
+    return graph_to_figure(graph).figure;
 }
 
 // The range of a Plotly axis of a layout.
-function axis_range(figure: ReturnType<typeof graph_to_figure>, axis: string): unknown {
+function axis_range(figure: PlotlyFigure, axis: string): unknown {
     return (figure.layout[axis] as Record<string, unknown>).range;
 }
 
@@ -676,15 +676,15 @@ describe("graph_to_figure of a series bars graph", () => {
     });
 
     it("ranges a stack of values over the running totals of its bars", () => {
-        assert.deepEqual(axis_range(graph_to_figure(stack_graph([[-8], [10]])), "yaxis"), [-8, 2]);
-        assert.deepEqual(axis_range(graph_to_figure(stack_graph([[10], [-8]], [1, 0])), "yaxis"), [-8, 2]);
+        assert.deepEqual(axis_range(graph_to_figure(stack_graph([[-8], [10]])).figure, "yaxis"), [-8, 2]);
+        assert.deepEqual(axis_range(graph_to_figure(stack_graph([[10], [-8]], [1, 0])).figure, "yaxis"), [-8, 2]);
         const figure = graph_to_figure(
             stack_graph([
                 [-5, 2, 1],
                 [1, 3, 0],
                 [2, 4, 1],
             ]),
-        );
+        ).figure;
         assert.equal(figure.layout.barmode, "stack");
         assert.deepEqual(figure.data[0]?.y, [-5, 2, 1]);
         assert.deepEqual(axis_range(figure, "yaxis"), [-5, 9]);
@@ -698,7 +698,7 @@ describe("graph_to_figure of a series bars graph", () => {
                 [3, 3],
                 [1, 1],
             ]),
-        );
+        ).figure;
         assert.deepEqual(axis_range(figure, "yaxis"), [4, -4]);
         assert.deepEqual(axis_range(figure, "yaxis2"), [-4, 4]);
     });
@@ -715,10 +715,10 @@ describe("graph_to_figure of a series bars graph", () => {
 });
 
 // The figure of the valid bars graph, changed.
-function changed_figure(change: (graph: BarsGraph) => void): ReturnType<typeof graph_to_figure> {
+function changed_figure(change: (graph: BarsGraph) => void): PlotlyFigure {
     const graph = bars_graph();
     change(graph);
-    return graph_to_figure(graph);
+    return graph_to_figure(graph).figure;
 }
 
 describe("graph_to_figure of a bars graph", () => {
@@ -763,7 +763,7 @@ describe("graph_to_figure of a bars graph", () => {
             keys: string[],
             is_legend_shown = true,
             mask: boolean[] | null = null,
-        ): ReturnType<typeof graph_to_figure> =>
+        ): PlotlyFigure =>
             changed_figure((graph) => {
                 const answers = annotation(values, "Answer");
                 answers.colors.palette = new CategoricalPalette({
@@ -775,7 +775,7 @@ describe("graph_to_figure of a bars graph", () => {
                 graph.data.bars.mask = mask;
             });
         // The names of the entries of the legend of a figure.
-        const legend_names = (figure: ReturnType<typeof graph_to_figure>): unknown[] =>
+        const legend_names = (figure: PlotlyFigure): unknown[] =>
             figure.data.filter((trace) => trace.showlegend === true).map((trace) => trace.name);
         // The entries are in the order of the palette. A key which no shown bar has gets no entry.
         const figure = figure_of(["yes", "", "no", "yes"], ["no", "A key of no bar", "", "yes"]);
@@ -808,7 +808,7 @@ describe("graph_to_figure of a bars graph", () => {
         const drawn_of = (
             values: string[],
             palette: AutomaticColors,
-        ): [ReturnType<typeof graph_to_figure>, [unknown[], unknown[]], [unknown[], unknown[]]] => {
+        ): [PlotlyFigure, [unknown[], unknown[]], [unknown[], unknown[]]] => {
             const graph = bars_graph();
             graph.data.bars.names = ["w", "x", "y", "z"];
             graph.data.colors.vector = values;
@@ -818,7 +818,7 @@ describe("graph_to_figure of a bars graph", () => {
             answers.colors.legend.show = true;
             graph.data.annotations = [answers];
             const hover_per_trace = new Map<number, TraceHover>();
-            const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+            const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace).figure;
             // The colors and the hover texts of the bars of a trace.
             const drawn = (trace_index: number): [unknown[], unknown[]] => {
                 const colors = (figure.data[trace_index]?.marker as { color: unknown[] }).color;
@@ -853,7 +853,7 @@ describe("graph_to_figure of a bars graph", () => {
         answers.colors.palette = new AutomaticColors();
         graph.data.annotations = [answers];
         const hover_per_trace = new Map<number, TraceHover>();
-        const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+        const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace).figure;
         const trace_index = figure.data.length - 1;
         const colors = (figure.data[trace_index]?.marker as { color: unknown[] }).color;
         assert.deepEqual(

@@ -51,6 +51,13 @@ right after the call, and the render doesn't see it.
 {@link graph_to_figure} validates a graph, then lays it out as a Plotly figure. A graph which can't be drawn throws an
 {@link InvalidGraphError}. Its message says what is wrong, and its `path` names the field of the problem.
 
+The figure comes with its sizes (a {@link GraphSizes}), in whole pixels, as it is laid out: the figure, the plot's
+area, the data area and the part of it the data is drawn in, the net data area, and the smallest figure the graph fits
+in. A figure whose configuration leaves its size free is laid out at Plotly's default size, or at the `size` option (a
+{@link PixelSize}). It grows if the graph needs more. A {@link PixelSize} holds whole pixels, so building one of a
+fractional size fails. {@link show_graph} gives the sizes of the figure it drew, as the shown graph's `sizes`, and to
+its `on_sizes` option when they change.
+
 The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 `font_family` of the figure's configuration (see {@link FigureConfiguration}). Each text also has its own font: its
 size, and whether it is bold and whether it is italic (see {@link FontConfiguration}). In a browser, a canvas measures
@@ -65,8 +72,10 @@ browser would.
 
 {@link graph_to_html} writes a graph as an HTML page. It is asynchronous, since it may fetch fonts. When the page
 loads, it calls {@link show_page}. This shows the graph filling the window, and draws it again when the window is
-resized. Any error (e.g. an invalid graph) is shown in the page, in an error box (see "Errors" below). A page is
-standalone (the default) or small:
+resized. The page's `<body>` holds where the graph's data is drawn as its `data-left`, `data-top`, `data-width` and
+`data-height` attributes, in whole pixels from the figure's top-left corner. They follow the window's size. Any error
+(e.g. an invalid graph) is shown in the page, in an error box (see "Errors" below). A page is standalone (the default)
+or small:
 
 - A standalone page holds plotly.js, the classic-script bundle `somegraphs.iife.js` (which defines the global
   `SomeGraphs`) and the graph. So it works offline, e.g. from a `file://` URL.

@@ -610,7 +610,7 @@ function heatmap_figure(
     graph: HeatmapGraph,
     placement: HeatmapGraphPlacement = entries_order_placement(graph),
 ): PlotlyFigure {
-    return json_figure(graph_to_figure(graph, { placement })) as PlotlyFigure;
+    return json_figure(graph_to_figure(graph, { placement }).figure) as PlotlyFigure;
 }
 
 // The heatmap trace of the figure of a heatmap graph.
@@ -641,7 +641,9 @@ describe("graph_to_figure of a heatmap graph", () => {
 
         const graph = heatmap_graph();
         graph.data.entries.matrix = new Matrix({ values: new Float64Array([0.1, 0.2, 0.3, 0.4]), rows: 2, columns: 2 });
-        const rows = (graph_to_figure(graph, { placement: entries_order_placement(graph) }).data[0] as PlotlyObject).z;
+        const rows = (
+            graph_to_figure(graph, { placement: entries_order_placement(graph) }).figure.data[0] as PlotlyObject
+        ).z;
         assert.ok(Array.isArray(rows) && rows.every((row) => row instanceof Float32Array));
         assert.deepEqual(
             rows.map((row) => Array.from(row)),
@@ -919,7 +921,7 @@ describe("graph_to_figure of a heatmap graph", () => {
             graph.data.rows.annotations = [annotation];
             const hover_per_trace = new Map<number, TraceHover>();
             const placement = entries_order_placement(graph);
-            const figure = graph_to_labeled_figure(graph, { placement }, null, hover_per_trace);
+            const figure = graph_to_labeled_figure(graph, { placement }, null, hover_per_trace).figure;
             const trace_index = figure.data.length - 1;
             const colors = (figure.data[trace_index]?.marker as { color: unknown[] }).color;
             return [colors, colors.map((_color, entry_index) => hover_per_trace.get(trace_index)?.(entry_index).text)];

@@ -52,8 +52,9 @@ valid_files() {
 N_PAGES=$(valid_files '*.html' | wc -l)
 N_INPUTS=$(valid_files '*.input.json' | wc -l)
 N_FIGURES=$(valid_files '*.figure.json' | wc -l)
-if [ "$N_INPUTS" -ne "$N_PAGES" ] || [ "$N_FIGURES" -ne "$N_PAGES" ]; then
-    echo "the capture wrote $N_INPUTS inputs and $N_FIGURES figures for $N_PAGES pages" >&2
+N_SIZES=$(valid_files '*.sizes.json' | wc -l)
+if [ "$N_INPUTS" -ne "$N_PAGES" ] || [ "$N_FIGURES" -ne "$N_PAGES" ] || [ "$N_SIZES" -ne "$N_PAGES" ]; then
+    echo "the capture wrote $N_INPUTS inputs, $N_FIGURES figures and $N_SIZES sizes for $N_PAGES pages" >&2
     exit 1
 fi
 if [ -e actual/invalid_rejected.txt ]; then

@@ -11,6 +11,7 @@ import {
     type FontConfiguration,
     type LegendConfiguration,
     type MaybePixelSize,
+    type PixelSize,
     ScaleConfiguration,
     type SeriesBarsGraph,
     type SeriesBarsGraphConfiguration,
@@ -21,11 +22,11 @@ import {
 import type { NumberArray } from "../schema_support.ts";
 import {
     cosd,
+    type GraphFigure,
     hovered_point_index,
     is_categorical_axis,
     type MaybeRange,
     parts_hover,
-    type PlotlyFigure,
     type PlotlyObject,
     type Range,
     sind,
@@ -100,6 +101,7 @@ import {
     type SidePanelItem,
     SidesContent,
     slanted_tick_labels_overlap_shifts,
+    spent_pixels,
     sub_graphs_gaps,
     sub_graphs_overheads,
     type SubGraph,
@@ -150,19 +152,19 @@ export function validate_any_bars_graph(graph: AnyBarsGraph): void {
 }
 
 /**
- * The Plotly figure of a bar graph, after validating it (see `graph_to_figure`).
+ * The Plotly figure of a bar graph, after validating it, with its sizes (see `graph_to_figure`).
  *
  * @param graph The graph.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
  * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index.
- * @returns The figure.
+ * @returns The figure, with its sizes.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function any_bars_graph_to_figure(
     graph: AnyBarsGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): PlotlyFigure {
+): GraphFigure {
     validate_any_bars_graph(graph);
     return graph instanceof BarsGraph
         ? bars_graph_to_figure(graph, free_size, hover_per_trace)
@@ -273,8 +275,15 @@ function bars_data_sizing(graph: BarsGraph): DataSizing {
     return {
         ...default_data_sizing(configuration.figure),
         overheads: is_vertical ? { width: [], height: overheads } : { width: overheads, height: [] },
+        leading_overheads: annotations_leading_overheads(overheads, is_vertical),
         gaps: is_vertical ? { width: gaps, height: [] } : { width: [], height: gaps },
     };
+}
+
+// The leading overheads of a bar graph, whose `overheads` are its annotations along the value axis (see `DataSizing`).
+// The annotations are at the start of the value axis: left of the bars if it is horizontal, else below them.
+function annotations_leading_overheads(overheads: PixelsSpent, is_vertical: boolean): Size {
+    return { width: is_vertical ? 0 : spent_pixels(overheads), height: 0 };
 }
 
 // The number of positions of the bars of a bar graph along the bar axis. For a bars graph, one per shown bar. For a
@@ -314,12 +323,12 @@ function bars_gaps(graph: AnyBarsGraph): PixelsSpent {
     return [[`${String(n_positions)} gaps between bars of ${String(gap)}`, n_positions * gap]];
 }
 
-// The Plotly figure of a valid bars graph (see `graph_to_figure`).
+// The Plotly figure of a valid bars graph, with its sizes (see `graph_to_figure`).
 function bars_graph_to_figure(
     graph: BarsGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): PlotlyFigure {
+): GraphFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;
@@ -394,15 +403,15 @@ function bars_graph_to_figure(
 }
 
 // The Plotly figure of the `traces` of a bar graph, with its layout (see `bars_layout`) for the final size of the
-// figure (see `finalize_layout` for the `free_size`).
+// figure (see `finalize_layout` for the `free_size`), and its sizes.
 function bars_figure(
     graph: AnyBarsGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     traces: readonly PlotlyObject[],
     options: Omit<BarsLayoutOptions, "size" | "plot_size" | "sides_content" | "has_tick_names">,
-): PlotlyFigure {
+): GraphFigure {
     const sizing = graph instanceof BarsGraph ? bars_data_sizing(graph) : series_bars_data_sizing(graph);
-    const layout = finalize_layout(graph.configuration.figure, sizing, free_size, (size, plot_size) =>
+    const [layout, sizes] = finalize_layout(graph.configuration.figure, sizing, free_size, (size, plot_size) =>
         bars_layout(graph, {
             ...options,
             size,
@@ -411,7 +420,7 @@ function bars_figure(
             has_tick_names: graph.data.bars.names !== null,
         }),
     );
-    return plotly_figure(traces, layout);
+    return { figure: plotly_figure(traces, layout), sizes };
 }
 
 // The sub-graphs of a bar graph along its value axis, with `n_annotations` and their extra gap from the data (see
@@ -878,6 +887,7 @@ function series_bars_data_sizing(graph: SeriesBarsGraph): DataSizing {
     const is_vertical = configuration.values_orientation === "VerticalValues";
     return {
         overheads: is_vertical ? { width: [], height: overheads } : { width: overheads, height: [] },
+        leading_overheads: annotations_leading_overheads(overheads, is_vertical),
         gaps: is_vertical ? { width: bar_gaps, height: value_axes_gaps } : { width: value_axes_gaps, height: bar_gaps },
         least_net_size: least_net_data_size(graph),
     };
@@ -919,12 +929,12 @@ function value_axes_gap(configuration: SeriesBarsGraphConfiguration): number | n
     return configuration.mirrored ? (gap ?? 0) : gap;
 }
 
-// The Plotly figure of a valid series bars graph (see `graph_to_figure`).
+// The Plotly figure of a valid series bars graph, with its sizes (see `graph_to_figure`).
 function series_bars_graph_to_figure(
     graph: SeriesBarsGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): PlotlyFigure {
+): GraphFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;

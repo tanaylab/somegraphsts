@@ -15,7 +15,7 @@ import { graph_to_figure, graph_to_labeled_figure } from "../src/render/graphs.t
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
-import { BundledFont, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
+import { BundledFont, HeatmapGraph, PixelSize, PointsGraph, to_wire } from "../src/schema/types.ts";
 import {
     graph_fixture_names,
     read_graph_input,
@@ -146,7 +146,8 @@ async function expected_figure(page: Page, size: { width: number; height: number
     return page.evaluate((free_size) => {
         const { somegraphs, test_state } = window as unknown as TestWindow;
         const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
-        return JSON.stringify(somegraphs.graph_to_figure(test_state.graph, { ...options, size: free_size }));
+        const pixel_size = new somegraphs.PixelSize(free_size);
+        return JSON.stringify(somegraphs.graph_to_figure(test_state.graph, { ...options, size: pixel_size }).figure);
     }, size);
 }
 
@@ -202,7 +203,7 @@ function fixture_hover_texts(name: string, trace_index: number): string[] {
             ? { placement: wire_case_value(read_placement_input(name)) as somegraphs_module.HeatmapGraphPlacement }
             : {};
     const hover_per_trace = new Map<number, TraceHover>();
-    const trace = graph_to_labeled_figure(graph, options, null, hover_per_trace).data[trace_index];
+    const trace = graph_to_labeled_figure(graph, options, null, hover_per_trace).figure.data[trace_index];
     const trace_hover = hover_per_trace.get(trace_index);
     if (trace === undefined || trace_hover === undefined) {
         throw new Error(`no hovers of the trace ${String(trace_index)} of ${name}`);
@@ -235,7 +236,8 @@ async function expect_point_label_like_plotly(
             const { somegraphs, Plotly: plotly, test_state } = window as unknown as TestWindow;
             test_state.shown.close();
             const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
-            const figure = somegraphs.graph_to_figure(test_state.graph, { ...options, size: free_size });
+            const pixel_size = new somegraphs.PixelSize(free_size);
+            const figure = somegraphs.graph_to_figure(test_state.graph, { ...options, size: pixel_size }).figure;
             const trace = figure.data[hovered_trace_index];
             if (trace === undefined) {
                 throw new Error("no hovered trace");
@@ -344,7 +346,7 @@ interface FigureAxis {
 // (in pixels).
 function figure_axes(graph: PointsGraph, size: Size): readonly [FigureAxis, FigureAxis, Size] {
     set_text_measurer(length_text_width);
-    const layout = graph_to_figure(graph, { size }).layout;
+    const layout = graph_to_figure(graph, { size: new PixelSize(size) }).figure.layout;
     const width = layout["width"];
     const height = layout["height"];
     if (typeof width !== "number" || typeof height !== "number") {
@@ -544,7 +546,8 @@ test("show_graph shows the hover of a heatmap's cell in a label like Plotly's ow
         const { somegraphs, Plotly: plotly, test_state } = window as unknown as TestWindow;
         test_state.shown.close();
         const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
-        const figure = somegraphs.graph_to_figure(test_state.graph, { ...options, size: { width: 640, height: 480 } });
+        const size = new somegraphs.PixelSize({ width: 640, height: 480 });
+        const figure = somegraphs.graph_to_figure(test_state.graph, { ...options, size }).figure;
         const cells_trace = figure.data.find((trace) => trace["type"] === "heatmap" && trace["hoverinfo"] === "none");
         if (cells_trace === undefined) {
             throw new Error("no cells trace");
@@ -1103,7 +1106,9 @@ test("show_graph draws the labels after a zoom and a click on the legend as Plot
         });
         const traces_visibility = element.data.map((trace) => trace["visible"]);
         test_state.shown.close();
-        const figure = somegraphs.graph_to_figure(test_state.graph, { size: free_size });
+        const figure = somegraphs.graph_to_figure(test_state.graph, {
+            size: new somegraphs.PixelSize(free_size),
+        }).figure;
         traces_visibility.forEach((visible, trace_index) => {
             if (visible !== undefined) {
                 (figure.data[trace_index] as PlotlyObject)["visible"] = visible;
@@ -1416,7 +1421,9 @@ for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
         await page.evaluate(
             async ({ element_ids, size }) => {
                 const test_window = window as unknown as TestWindow & { test_graph: somegraphs_module.DrawnGraph };
-                const figure = test_window.somegraphs.graph_to_figure(test_window.test_graph, { size });
+                const figure = test_window.somegraphs.graph_to_figure(test_window.test_graph, {
+                    size: new test_window.somegraphs.PixelSize(size),
+                }).figure;
                 for (const [element_id, visibility] of element_ids) {
                     const element = document.createElement("div");
                     element.id = element_id;
@@ -1591,13 +1598,13 @@ test("graph_to_figure places the labels of points in a page as in Node, compilin
                 graph_message.json,
                 graph_message.buffers.map((bytes) => Uint8Array.from(bytes)),
             ) as somegraphs_module.DrawnGraph;
-            return somegraphs.graph_to_figure(graph).layout.annotations;
+            return somegraphs.graph_to_figure(graph).figure.layout.annotations;
         },
         { graph_message, length_width: LENGTH_WIDTH },
     );
     set_text_measurer(length_text_width);
     const graph = wire_case_value(graph_input) as somegraphs_module.DrawnGraph;
-    const expected_annotations = graph_to_figure(graph).layout.annotations as readonly PlotlyObject[];
+    const expected_annotations = graph_to_figure(graph).figure.layout.annotations as readonly PlotlyObject[];
     expect(expected_annotations.filter((annotation) => "ax" in annotation)).toHaveLength(5);
     expect(annotations).toEqual(expected_annotations);
 });

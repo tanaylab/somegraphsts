@@ -10,13 +10,14 @@ import {
     type HeatmapGraphPlacement,
     LineGraph,
     LinesGraph,
+    type PixelSize,
     PointsGraph,
     SeriesBarsGraph,
     type ValuesOrientation,
 } from "../schema/types.ts";
 import type { NumberArray } from "../schema_support.ts";
 import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
-import type { PlotlyFigure, PlotlyObject, Size, TraceHover } from "./common.ts";
+import type { GraphFigure, PlotlyFigure, PlotlyObject, TraceHover } from "./common.ts";
 import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { KeyBuilder, type KeyScalar } from "./keys.ts";
@@ -42,11 +43,11 @@ export interface GraphToFigureOptions {
      */
     placement?: HeatmapGraphPlacement;
     /**
-     * The size in pixels of the figure along each dimension which the graph's configuration leaves free (it gives
-     * neither its `size` nor its `data_size`), instead of Plotly's default size. As with the default size, the figure
-     * is grown if needed to fit the graph. The figure's layout then states its width and its height.
+     * The size in whole pixels of the figure along each dimension which the graph's configuration leaves free (it
+     * gives neither its `size` nor its `data_size`), instead of Plotly's default size. As with the default size, the
+     * figure is grown if needed to fit the graph. The figure's layout then states its width and its height.
      */
-    size?: Size;
+    size?: PixelSize;
 }
 
 /**
@@ -78,7 +79,12 @@ function not_drawn_graph_error(): Error {
 }
 
 /**
- * The Plotly figure of a graph, after validating it.
+ * The Plotly figure of a graph, after validating it, with its sizes.
+ *
+ * The sizes (see {@link GraphSizes}) are those which the figure is laid out for, in whole pixels. A dimension which the
+ * layout doesn't state (it is `null`) is laid out at Plotly's default size, grown if the graph needs more. Plotly draws
+ * such a dimension at its own size, but the sizes hold the one it is laid out for. With the same scale, the `used_data`
+ * is the part of the data area which the plot is laid out in (see below). Plotly may shrink it again after a zoom.
  *
  * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
  * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
@@ -198,17 +204,17 @@ function not_drawn_graph_error(): Error {
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
- * @returns The figure.
+ * @returns The figure, with its sizes.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
-export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): PlotlyFigure {
+export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): GraphFigure {
     return graph_to_labeled_figure(graph, options, null, new Map());
 }
 
 /**
- * The Plotly figure of a graph, after validating it (see {@link graph_to_figure}), with the labels of its points placed
- * for the ranges which its axes show. It also gives the placement and the trace of the point of each label, and the
- * hover of each trace with hovers.
+ * The Plotly figure of a graph, after validating it, with its sizes (see {@link graph_to_figure}), with the labels of
+ * its points placed for the ranges which its axes show. It also gives the placement and the trace of the point of each
+ * label, and the hover of each trace with hovers.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
@@ -219,7 +225,7 @@ export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions
  * hovers has no entry.
  * @param axis_lines If given, gets the line of each axis of a scatter graph which is drawn across the plot, by the axis
  * (e.g. `xaxis`). Other graphs have no such lines.
- * @returns The figure.
+ * @returns The figure, with its sizes.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function graph_to_labeled_figure(
@@ -228,22 +234,23 @@ export function graph_to_labeled_figure(
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null = null,
-): PlotlyFigure {
-    const figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
+): GraphFigure {
+    const graph_figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
+    const figure = graph_figure.figure;
     figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
     figure.layout["datarevision"] = figure_datarevision(figure);
-    return figure;
+    return graph_figure;
 }
 
-// The Plotly figure of a graph by its kind (see `graph_to_labeled_figure`), without its `uirevision` and its
-// `datarevision`.
+// The Plotly figure of a graph by its kind, with its sizes (see `graph_to_labeled_figure`), without its `uirevision`
+// and its `datarevision`.
 function kind_figure(
     graph: DrawnGraph,
     options: GraphToFigureOptions,
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null,
-): PlotlyFigure {
+): GraphFigure {
     const placement = options.placement;
     const free_size = options.size ?? null;
     if (free_size !== null) {
@@ -382,7 +389,7 @@ export function point_labels_annotations(
     labels: PointLabels,
     shown_annotations: readonly PlotlyObject[],
 ): PlotlyObject[] {
-    const layout = kind_figure(graph, options, labels, new Map(), null).layout;
+    const layout = kind_figure(graph, options, labels, new Map(), null).figure.layout;
     if (labels.trace_per_label_annotation.size === 0) {
         throw new Error("internal error: the offsets of the labels of a graph without labels of points"); // UNTESTED
     }
@@ -404,11 +411,11 @@ export function point_labels_annotations(
     return annotations;
 }
 
-// Validate the size of the free dimensions of a figure: each is a finite number of pixels, at least 0.
-function validate_free_size(free_size: Size): void {
+// Validate the size of the free dimensions of a figure: each is at least 0 pixels.
+function validate_free_size(free_size: PixelSize): void {
     for (const field of ["width", "height"] as const) {
         const length = free_size[field];
-        if (!Number.isFinite(length) || length < 0) {
+        if (length < 0) {
             throw new Error(`invalid ${field} of the size of a figure: ${String(length)}`);
         }
     }

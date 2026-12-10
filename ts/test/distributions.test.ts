@@ -55,7 +55,7 @@ function changed_figure(
 ): { readonly data: PlotlyObject[]; readonly layout: PlotlyObject } {
     const graph = distribution_graph(style);
     change(graph);
-    return JSON.parse(JSON.stringify(graph_to_figure(graph))) as { data: PlotlyObject[]; layout: PlotlyObject };
+    return JSON.parse(JSON.stringify(graph_to_figure(graph).figure)) as { data: PlotlyObject[]; layout: PlotlyObject };
 }
 
 // A valid distributions graph of a style, with vertical values, in separate sub-graphs or overlaid: `Foo` of 4 values
@@ -98,7 +98,7 @@ function changed_distributions_figure(
 ): { readonly data: PlotlyObject[]; readonly layout: PlotlyObject } {
     const graph = distributions_graph(style, is_separate);
     change(graph);
-    return JSON.parse(JSON.stringify(graph_to_figure(graph))) as { data: PlotlyObject[]; layout: PlotlyObject };
+    return JSON.parse(JSON.stringify(graph_to_figure(graph).figure)) as { data: PlotlyObject[]; layout: PlotlyObject };
 }
 
 describe("validate_graph of a distribution graph", () => {

@@ -78,8 +78,9 @@ expect(dtype_of(json, "y") === "float32", "y written as float32");
 // each character as half the font size wide. A real one would shape the texts in the figures' font, in the face of the
 // text's font (bold, italic, both or neither).
 set_text_measurer((text, font) => (text.length * font.size) / 2);
-// The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames.
-const figure = graph_to_figure(graph);
+// The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames. It comes with
+// its sizes in whole pixels, e.g. where its data area is.
+const { figure, sizes } = graph_to_figure(graph);
 // An invalid graph throws an InvalidGraphError, whose path names the problem.
 graph.data.y.vector = [4, 5];
 let path = "";
@@ -95,6 +96,7 @@ try {
 
 expect(figure.data.length === 1, "a trace of the points");
 expect(figure.layout.width === 400, "the figure's width");
+expect(sizes.figure.width === 400, "the width of the figure's sizes");
 expect(path === "graph.data.y.vector", "the path of the problem");
 
 // What TypeScript rejects. These are only type-checked.

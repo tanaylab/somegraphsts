@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { GraphSizes } from "../src/schema/types.ts";
 import {
     ADDED_FIELDS,
     COLOR_PATHS,
@@ -8,11 +9,14 @@ import {
     DELIBERATE_DIFFERENCES,
     type DeliberateDifference,
     expected_figure,
+    expected_sizes,
     type FigureDifference,
     first_difference,
+    json_sizes,
     PIXEL_PATHS,
     type PixelPath,
     removed_hover_texts,
+    SIZES_PIXEL_PATHS,
 } from "./figure_comparison.ts";
 
 // A Plotly binary array of some values, in the typed array of its dtype, with an optional shape.
@@ -547,6 +551,67 @@ describe("expected_figure", () => {
         for (const { path, reason } of ADDED_FIELDS) {
             assert.notEqual(reason, "", path);
         }
+    });
+});
+
+describe("expected_sizes", () => {
+    // The sizes of SomeGraphs.jl's figure of 700 by 450 pixels, with margins of 30 on the left, 20 on the right, 10 on
+    // top and 40 at the bottom, and a data area with leading overheads of 5 by 6 pixels, and gaps of 7 by 8 pixels.
+    const julia_sizes = new GraphSizes({
+        figure: [700, 450],
+        plot: [30, 10, 650, 400],
+        data: [35, 16, 640, 390],
+        used_data: [35, 16, 640, 390],
+        net_data: [633, 382],
+        minimal: [200, 150],
+    });
+
+    it("are SomeGraphs.jl's sizes for a fixture without deliberate differences of its margins", () => {
+        assert.deepEqual(expected_sizes("points", julia_sizes, {}), json_sizes(julia_sizes));
+    });
+
+    it("carry a wider right margin or top margin into the sizes", () => {
+        const julia_figure = { layout: { margin: { l: 30, r: 15, t: 4, b: 40 } } };
+        assert.deepEqual(expected_sizes("distribution.box.horizontal.log10", julia_sizes, julia_figure), {
+            figure: { width: 700, height: 450 },
+            plot: { left: 30, top: 10, width: 644, height: 400 },
+            data: { left: 35, top: 16, width: 634, height: 390 },
+            used_data: { left: 35, top: 16, width: 634, height: 390 },
+            net_data: { width: 627, height: 382 },
+            minimal: { width: 206, height: 150 },
+        });
+        assert.deepEqual(expected_sizes("distribution.box.vertical.log10", julia_sizes, julia_figure), {
+            figure: { width: 700, height: 450 },
+            plot: { left: 30, top: 22, width: 650, height: 388 },
+            data: { left: 35, top: 28, width: 640, height: 378 },
+            used_data: { left: 35, top: 28, width: 640, height: 378 },
+            net_data: { width: 633, height: 370 },
+            minimal: { width: 200, height: 162 },
+        });
+    });
+
+    it("fail without the margin in SomeGraphs.jl's figure", () => {
+        assert.throws(
+            () => expected_sizes("distribution.box.horizontal.log10", julia_sizes, { layout: { margin: {} } }),
+            new Error("distribution.box.horizontal.log10: no layout.margin.r in SomeGraphs.jl's figure"),
+        );
+    });
+
+    it("compare within a pixel in each field", () => {
+        const paths = SIZES_PIXEL_PATHS.map(({ path }) => path);
+        assert.deepEqual(paths, ["figure", "plot", "data", "used_data", "net_data", "minimal"]);
+        for (const { path, reason } of SIZES_PIXEL_PATHS) {
+            assert.notEqual(reason, "", path);
+        }
+        const sizes = json_sizes(julia_sizes) as Record<string, Record<string, number>>;
+        (sizes["used_data"] as Record<string, number>)["width"] = 641;
+        assert.equal(first_difference(sizes, json_sizes(julia_sizes), SIZES_PIXEL_PATHS), null);
+        (sizes["minimal"] as Record<string, number>)["height"] = 152;
+        assert.deepEqual(first_difference(sizes, json_sizes(julia_sizes), SIZES_PIXEL_PATHS), {
+            path: "minimal.height",
+            actual: 152,
+            expected: 150,
+        });
     });
 });
 

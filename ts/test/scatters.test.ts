@@ -31,12 +31,13 @@ import {
     LineGraph,
     LinesGraph,
     NumberFormat,
+    PixelSize,
     Point,
     PointsGraph,
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
-import { first_difference, without_revisions } from "./figure_comparison.ts";
+import { first_difference, json_sizes, without_revisions } from "./figure_comparison.ts";
 import { read_graph_input, wire_case_value } from "./parity_fixtures.ts";
 
 // A valid points graph: 11 points, on a parabola.
@@ -57,7 +58,7 @@ function assert_invalid(change: (graph: PointsGraph) => void, path: string, mess
 // The hover text which the page builds for each point of a trace of the figure of a scatter graph.
 function trace_hover_texts(graph: PointsGraph | LineGraph | LinesGraph, trace_index: number): string[] {
     const hover_per_trace = new Map<number, TraceHover>();
-    const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+    const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace).figure;
     const trace_hover = hover_per_trace.get(trace_index);
     assert.ok(trace_hover !== undefined);
     const xs = figure.data[trace_index]?.["x"] as readonly unknown[];
@@ -402,7 +403,7 @@ describe("validate_graph of a points graph", () => {
 function changed_layout(change: (graph: PointsGraph) => void): Record<string, unknown> {
     const graph = points_graph();
     change(graph);
-    return graph_to_figure(graph).layout;
+    return graph_to_figure(graph).figure.layout;
 }
 
 // A category of the tests of categorical legends which no shown point or edge has. Its label is wider than the others.
@@ -434,7 +435,7 @@ function categorical_points_figure(
     graph.data.points.entities.mask = mask;
     graph.configuration.points.colors.palette = palette;
     graph.configuration.points.colors.legend.show = is_legend_shown;
-    return graph_to_figure(graph);
+    return graph_to_figure(graph).figure;
 }
 
 // The categories of the 11 points of the tests of categorical legends: `Foo` at the even indices, and `Bar` at the odd
@@ -515,7 +516,7 @@ describe("graph_to_figure of a points graph", () => {
             ["points.edges.categorical.legend.empty", ["Edges ", "Edges Baz", "Edges Foo"]],
             ["points.edges", ["Edges"]],
         ] as const) {
-            const figure = graph_to_figure(wire_case_value(read_graph_input(name)) as PointsGraph);
+            const figure = graph_to_figure(wire_case_value(read_graph_input(name)) as PointsGraph).figure;
             const edges = figure.data.filter((trace) => trace["mode"] === "lines");
             assert.ok(edges.length > 0, name);
             assert.deepEqual([...new Set(edges.map((trace) => trace["legendgroup"]))].sort(), [...groups], name);
@@ -568,13 +569,13 @@ describe("graph_to_figure of a points graph", () => {
             colors: ["red", "green", "blue"],
         });
         assert.deepEqual(
-            graph_to_figure(graph).data.map((trace) => trace.name),
+            graph_to_figure(graph).figure.data.map((trace) => trace.name),
             ["a", "b"],
         );
         // The mean position of "a" is 7, of "b" is 31 / 6, and "c" has no points.
         graph.data.points.entities.order = Array.from({ length: 11 }, (_value, index) => 10 - index);
         assert.deepEqual(
-            graph_to_figure(graph).data.map((trace) => trace.name),
+            graph_to_figure(graph).figure.data.map((trace) => trace.name),
             ["b", "a"],
         );
     });
@@ -646,7 +647,7 @@ describe("graph_to_figure of a points graph", () => {
         graph.data.edges.colors.vector = ["Foo", "Bar", "Foo", "Bar"];
         graph.configuration.edges.colors.palette = category_palette(["Foo", "Bar"]);
         graph.configuration.edges.colors.legend.show = true;
-        const figure = graph_to_figure(graph);
+        const figure = graph_to_figure(graph).figure;
         assert.deepEqual(
             Object.fromEntries(
                 figure.data
@@ -670,7 +671,7 @@ describe("graph_to_figure of a points graph", () => {
             graph.data.edges.entities.mask = [true, true, false, true];
             graph.configuration.edges.colors.palette = category_palette(keys);
             graph.configuration.edges.colors.legend.show = true;
-            return graph_to_figure(graph);
+            return graph_to_figure(graph).figure;
         };
         const categories = ["Foo", "Bar", UNSHOWN_CATEGORY, "Bar"];
         const figure = edges_figure(categories, ["Foo", "Bar"]);
@@ -697,14 +698,14 @@ describe("graph_to_figure of a points graph", () => {
                 return graph;
             };
             const graph = graph_of(null);
-            const figure = graph_to_figure(graph);
+            const figure = graph_to_figure(graph).figure;
             // The empty value is the first category, so its trace is the first.
             const empty_trace = figure.data[0] as PlotlyObject;
             assert.equal(empty_trace.name, "");
             assert.equal((empty_trace.marker as PlotlyObject).color, empty_color);
             assert.equal(empty_trace.showlegend, false);
             assert.deepEqual(trace_hover_texts(graph, 0), ["p0", "p5"]);
-            assert_same_default_colors(figure, graph_to_figure(graph_of(EMPTY_VALUE_HIDDEN_MASK)));
+            assert_same_default_colors(figure, graph_to_figure(graph_of(EMPTY_VALUE_HIDDEN_MASK)).figure);
         }
     });
 
@@ -716,7 +717,7 @@ describe("graph_to_figure of a points graph", () => {
                 graph.data.borders.colors.vector = EMPTY_VALUE_CATEGORIES;
                 graph.data.borders.mask = mask;
                 graph.configuration.borders.colors.palette = palette;
-                return graph_to_figure(graph);
+                return graph_to_figure(graph).figure;
             };
             const figure = figure_of(null);
             const empty_trace = figure.data[0] as PlotlyObject;
@@ -743,7 +744,7 @@ describe("graph_to_figure of a points graph", () => {
                 graph.configuration.edges.colors.palette = palette;
                 graph.configuration.edges.outline_width = 1;
                 graph.configuration.edges_over_points = false;
-                return graph_to_figure(graph);
+                return graph_to_figure(graph).figure;
             };
             assert_same_edges_colors(figure_of(null), figure_of([false, true, false, true]), empty_color);
         }
@@ -763,7 +764,7 @@ describe("graph_to_figure of a points graph", () => {
         // The points at 80, 90 and 100 are clamped.
         graph.configuration.x_axis.scale.maximum = 75;
         const hover_per_trace = new Map<number, TraceHover>();
-        const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace);
+        const figure = graph_to_labeled_figure(graph, {}, null, hover_per_trace).figure;
         const point_traces_indices = figure.data.flatMap((trace, trace_index) =>
             trace["customdata"] === undefined ? [] : [trace_index],
         );
@@ -804,7 +805,7 @@ describe("graph_to_figure of a points graph", () => {
     });
 
     it("draws nothing of borders or edges which are all hidden, whether their scales include hidden ones", () => {
-        const plain_figure = without_revisions(graph_to_figure(points_graph()));
+        const plain_figure = without_revisions(graph_to_figure(points_graph()).figure);
         for (const is_hidden_included of [true, false]) {
             const borders_graph = points_graph();
             borders_graph.data.borders.colors.vector = borders_graph.data.x.vector;
@@ -815,7 +816,7 @@ describe("graph_to_figure of a points graph", () => {
             borders_graph.configuration.borders.colors.scale.include_hidden = is_hidden_included;
             borders_graph.configuration.borders.sizes.scale.include_hidden = is_hidden_included;
             assert.deepEqual(
-                without_revisions(graph_to_figure(borders_graph)),
+                without_revisions(graph_to_figure(borders_graph).figure),
                 plain_figure,
                 `borders ${String(is_hidden_included)}`,
             );
@@ -834,7 +835,7 @@ describe("graph_to_figure of a points graph", () => {
             edges_graph.configuration.edges.colors.scale.include_hidden = is_hidden_included;
             edges_graph.configuration.edges.sizes.scale.include_hidden = is_hidden_included;
             assert.deepEqual(
-                without_revisions(graph_to_figure(edges_graph)),
+                without_revisions(graph_to_figure(edges_graph).figure),
                 plain_figure,
                 `edges ${String(is_hidden_included)}`,
             );
@@ -920,7 +921,7 @@ describe("graph_to_figure of a points graph", () => {
         assert.ok(graph instanceof PointsGraph);
         // The offsets of the labels, in the figure of the graph.
         const offsets = (): unknown[] =>
-            (graph_to_figure(graph).layout.annotations as Record<string, unknown>[]).map((annotation) => [
+            (graph_to_figure(graph).figure.layout.annotations as Record<string, unknown>[]).map((annotation) => [
                 annotation.ax,
                 annotation.ay,
             ]);
@@ -934,7 +935,7 @@ describe("graph_to_figure of a points graph", () => {
         const graph = wire_case_value(read_graph_input("points.labels"));
         assert.ok(graph instanceof PointsGraph);
         graph.configuration.same_scale = true;
-        const layout = graph_to_figure(graph).layout;
+        const layout = graph_to_figure(graph).figure.layout;
         const margin = layout.margin as Record<string, number>;
         const [x_range, y_range] = [layout.xaxis, layout.yaxis].map((axis) => {
             const [minimum, maximum] = (axis as { autorangeoptions: { include: [number, number] } }).autorangeoptions
@@ -970,17 +971,24 @@ describe("graph_to_figure of a points graph", () => {
         graph.configuration.figure.size.width = null;
         graph.configuration.figure.size.height = null;
         // Without a known size, Plotly shrinks the plot area itself.
-        assert.equal((graph_to_figure(graph).layout.xaxis as PlotlyObject)["domain"], undefined);
+        assert.equal((graph_to_figure(graph).figure.layout.xaxis as PlotlyObject)["domain"], undefined);
 
-        const free_layout = graph_to_figure(graph, { size: { width: 900, height: 400 } }).layout;
+        const free = graph_to_figure(graph, { size: new PixelSize({ width: 900, height: 400 }) });
+        const free_layout = free.figure.layout;
         const free_x_domain = (free_layout.xaxis as PlotlyObject)["domain"] as readonly [number, number];
         assert.ok(free_x_domain[1] < 1);
+        // The data is drawn in the part of the data area which the domains hold, from its left and its top.
+        const { data, used_data } = free.sizes;
+        assert.deepEqual([used_data.left, used_data.top, used_data.height], [data.left, data.top, data.height]);
+        assert.ok(Math.abs(used_data.width - free_x_domain[1] * data.width) <= 0.5);
+        assert.ok(used_data.width < data.width);
         graph.configuration.figure.size.width = free_layout.width as number;
         graph.configuration.figure.size.height = free_layout.height as number;
-        const sized_layout = graph_to_figure(graph).layout;
+        const sized = graph_to_figure(graph);
         for (const key of ["xaxis", "yaxis", "annotations"]) {
-            assert.deepEqual(free_layout[key], sized_layout[key], key);
+            assert.deepEqual(free_layout[key], sized.figure.layout[key], key);
         }
+        assert.deepEqual(json_sizes(sized.sizes), json_sizes(free.sizes));
     });
 
     it("gives each label its point's hover text, on its point's color", () => {
@@ -992,10 +1000,8 @@ describe("graph_to_figure of a points graph", () => {
         graph.configuration.labels.color = null;
         const labels: PointLabels = { shown_ranges: [null, null], placed: null, trace_per_label_annotation: new Map() };
         const hover_per_trace = new Map<number, TraceHover>();
-        const annotations = graph_to_labeled_figure(graph, {}, labels, hover_per_trace).layout.annotations as Record<
-            string,
-            unknown
-        >[];
+        const annotations = graph_to_labeled_figure(graph, {}, labels, hover_per_trace).figure.layout
+            .annotations as Record<string, unknown>[];
         const names = graph.data.points.entities.names as readonly string[];
         assert.equal(labels.trace_per_label_annotation.size, 5);
         for (const [annotation_index, trace_index] of labels.trace_per_label_annotation) {
@@ -1111,11 +1117,11 @@ describe("validate_graph of a line graph", () => {
 function assert_undrawn_line(change: (graph: LineGraph) => void, undrawn_line: Record<string, unknown>): void {
     const graph = line_graph();
     change(graph);
-    const solid_figure = graph_to_figure(graph);
+    const solid_figure = graph_to_figure(graph).figure;
     graph.configuration.line.style = null;
     const solid_traces = solid_figure.data.slice(0, -1);
     const solid_line_trace = solid_figure.data[solid_traces.length];
-    assert.deepEqual(graph_to_figure(graph), {
+    assert.deepEqual(graph_to_figure(graph).figure, {
         ...solid_figure,
         data: [...solid_traces, { ...solid_line_trace, line: undrawn_line }],
     });
@@ -1156,7 +1162,7 @@ describe("graph_to_figure of a line graph", () => {
     it("draws a dashed line", () => {
         const graph = line_graph();
         graph.configuration.line.style = "DashLine";
-        assert.deepEqual(graph_to_figure(graph).data[0]?.line, { dash: "dash" });
+        assert.deepEqual(graph_to_figure(graph).figure.data[0]?.line, { dash: "dash" });
     });
 });
 
@@ -1254,7 +1260,7 @@ describe("graph_to_figure of a lines graph", () => {
         (graph.data.lines[0] as LineData).x.title = "X";
         (graph.data.lines[1] as LineData).x.title = "X";
         (graph.data.lines[1] as LineData).y.title = "Y";
-        const annotations = graph_to_figure(graph).layout.annotations as Record<string, unknown>[];
+        const annotations = graph_to_figure(graph).figure.layout.annotations as Record<string, unknown>[];
         const titles = annotations.map((annotation) => [annotation.name, annotation.text]);
         assert.deepEqual(titles, [
             ["xaxis title", "X"],
@@ -1266,7 +1272,7 @@ describe("graph_to_figure of a lines graph", () => {
         const graph = lines_graph();
         graph.configuration.stacking = "StackValues";
         (graph.data.lines[1] as LineData).hover = "Bar";
-        const trace = graph_to_figure(graph).data[1];
+        const trace = graph_to_figure(graph).figure.data[1];
         assert.deepEqual(trace?.x, [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 90, 100]);
         assert.deepEqual(trace_hover_texts(graph, 1), new Array(12).fill("Bar"));
     });
@@ -1294,7 +1300,7 @@ describe("graph_to_figure of a lines graph", () => {
         const line = graph.data.lines[1] as LineData;
         line.x.vector = [0, 50, 50, 90];
         line.y.vector = [50, 25, 0, 0];
-        const figure = graph_to_figure(graph);
+        const figure = graph_to_figure(graph).figure;
         assert_close(
             figure.data.map((trace) => trace.x as number[]),
             [
@@ -1316,7 +1322,7 @@ describe("graph_to_figure of a lines graph", () => {
         const graph = lines_graph();
         const line = graph.data.lines[1] as LineData;
         line.x.vector = [90, 0];
-        assert.deepEqual(graph_to_figure(graph).data[1]?.x, [90, 0]);
+        assert.deepEqual(graph_to_figure(graph).figure.data[1]?.x, [90, 0]);
         graph.configuration.stacking = "StackValues";
         assert_rejected(
             graph,

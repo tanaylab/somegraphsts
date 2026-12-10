@@ -5,6 +5,7 @@ import {
     type AxisConfiguration,
     type Edge,
     type FontConfiguration,
+    type GraphSizes,
     type LabelDirection,
     type LabelsConfiguration,
     type LineData,
@@ -16,6 +17,7 @@ import {
     type LinesGraphData,
     type LineStyle,
     type MaybePixelSize,
+    type PixelSize,
     PointsGraph,
     type PointsGraphConfiguration,
     type PointsGraphData,
@@ -28,12 +30,13 @@ import {
     atand,
     categorical_colors_dict,
     float32_text,
+    type GraphFigure,
     hovered_point_index,
     type MaybeRange,
     parts_hover,
-    type PlotlyFigure,
     type PlotlyObject,
     type Range,
+    round_to_even,
     type Size,
     type TraceHover,
     validate_axis_configuration,
@@ -773,7 +776,7 @@ export function are_same_ranges(range: Range, other_range: Range): boolean {
 }
 
 /**
- * The Plotly figure of a scatter graph, after validating it (see `graph_to_figure`).
+ * The Plotly figure of a scatter graph, after validating it, with its sizes (see `graph_to_figure`).
  *
  * @param graph The graph.
  * @param free_size The size of the figure along the dimensions which its configuration leaves free, if any.
@@ -781,16 +784,16 @@ export function are_same_ranges(range: Range, other_range: Range): boolean {
  * placement, and the trace of each.
  * @param hover_per_trace Gets the hover of each trace with hovers, by the trace's (0-based) index.
  * @param axis_lines If given, gets the line of each axis which is drawn across the plot, by the axis (e.g. `xaxis`).
- * @returns The figure.
+ * @returns The figure, with its sizes.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function scatters_graph_to_figure(
     graph: ScattersGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null = null,
-): PlotlyFigure {
+): GraphFigure {
     validate_scatters_graph(graph);
     if (graph instanceof PointsGraph) {
         return points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_lines);
@@ -801,17 +804,17 @@ export function scatters_graph_to_figure(
     }
 }
 
-// The Plotly figure of a valid points graph (see `graph_to_figure`). The `labels` (if any) give the ranges to place the
-// labels of the points for, and their last placement, and get their placement and the trace of each. The
-// `hover_per_trace` gets the hover of each trace with hovers. The `axis_lines` (if any) get the line of each axis which
-// is drawn across the plot.
+// The Plotly figure of a valid points graph, with its sizes (see `graph_to_figure`). The `labels` (if any) give the
+// ranges to place the labels of the points for, and their last placement, and get their placement and the trace of
+// each. The `hover_per_trace` gets the hover of each trace with hovers. The `axis_lines` (if any) get the line of each
+// axis which is drawn across the plot.
 function points_graph_to_figure(
     graph: PointsGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null,
-): PlotlyFigure {
+): GraphFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
@@ -987,7 +990,7 @@ function points_graph_to_figure(
     // The plot's size in the last pass of the layout, which is the final one.
     const final_plot_size: { value: Size | null } = { value: null };
     const sizing = default_data_sizing(configuration.figure);
-    const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
+    const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         final_plot_size.value = plot_size;
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
@@ -1133,7 +1136,8 @@ function points_graph_to_figure(
         });
     }
 
-    return plotly_figure([...traces, ...sizes_legends_traces], layout);
+    set_used_data(sizes, layout);
+    return { figure: plotly_figure([...traces, ...sizes_legends_traces], layout), sizes };
 }
 
 // The color of the symbols in the legend of sizes. It is neutral, since the sizes don't depend on the colors.
@@ -1878,14 +1882,14 @@ function push_points_trace(
     push_part_trace(is_clamped_per_point, true);
 }
 
-// The Plotly figure of a valid line graph (see `graph_to_figure`). The `axis_lines` (if any) get the line of each axis
-// which is drawn across the plot.
+// The Plotly figure of a valid line graph, with its sizes (see `graph_to_figure`). The `axis_lines` (if any) get the
+// line of each axis which is drawn across the plot.
 function line_graph_to_figure(
     graph: LineGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null,
-): PlotlyFigure {
+): GraphFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const mask = data.points.mask;
@@ -1971,7 +1975,7 @@ function line_graph_to_figure(
           })
         : null;
     const sizing = default_data_sizing(configuration.figure);
-    const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
+    const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
             size,
@@ -1989,20 +1993,21 @@ function line_graph_to_figure(
         return layout;
     });
 
-    return plotly_figure(traces, layout);
+    set_used_data(sizes, layout);
+    return { figure: plotly_figure(traces, layout), sizes };
 }
 
 // The Plotly stack group of the stacked lines.
 const STACK_GROUP = "stacked";
 
-// The Plotly figure of a valid lines graph (see `graph_to_figure`). The `axis_lines` (if any) get the line of each axis
-// which is drawn across the plot.
+// The Plotly figure of a valid lines graph, with its sizes (see `graph_to_figure`). The `axis_lines` (if any) get the
+// line of each axis which is drawn across the plot.
 function lines_graph_to_figure(
     graph: LinesGraph,
-    free_size: Size | null,
+    free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null,
-): PlotlyFigure {
+): GraphFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const x_scale = configuration.x_axis.scale;
@@ -2183,7 +2188,7 @@ function lines_graph_to_figure(
     // The legend shows the names of the shown lines, in the order of the data.
     const legend_labels = lines.flatMap((line) => (line.is_shown && line.name !== null ? [line.name] : []));
     const sizing = default_data_sizing(configuration.figure);
-    const layout = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
+    const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
             size,
@@ -2215,7 +2220,8 @@ function lines_graph_to_figure(
         return layout;
     });
 
-    return plotly_figure(traces, layout);
+    set_used_data(sizes, layout);
+    return { figure: plotly_figure(traces, layout), sizes };
 }
 
 /**
@@ -2661,7 +2667,7 @@ function set_layout_same_scale(
 function fit_same_scale_domains(
     layout: PlotlyLayout,
     configuration: ScattersGraphConfiguration,
-    options: { readonly plot_size: Size; readonly free_size: Size | null },
+    options: { readonly plot_size: Size; readonly free_size: PixelSize | null },
 ): void {
     const figure_size = configuration.figure.size;
     const is_size_known = options.free_size !== null || (figure_size.width !== null && figure_size.height !== null);
@@ -2727,6 +2733,21 @@ function fit_same_scale_domains(
             }
         }
     }
+}
+
+// Set the used data area of the `sizes` of a scatter graph to the part of its data area which the domains of the axes
+// of its final `layout` hold. This is all of it, unless `fit_same_scale_domains` shrank them. Its pixels are rounded by
+// `round_to_even`.
+function set_used_data(sizes: GraphSizes, layout: PlotlyLayout): void {
+    const [x_start, x_end] = ((layout.xaxis as PlotlyObject).domain ?? [0, 1]) as readonly [number, number];
+    const [y_start, y_end] = ((layout.yaxis as PlotlyObject).domain ?? [0, 1]) as readonly [number, number];
+    const data = sizes.data;
+    sizes.used_data = {
+        left: data.left + round_to_even(x_start * data.width),
+        top: data.top + round_to_even((1 - y_end) * data.height),
+        width: round_to_even((x_end - x_start) * data.width),
+        height: round_to_even((y_end - y_start) * data.height),
+    };
 }
 
 // Draw the selection of a points graph (if any) as a Plotly selection, which outlines it and highlights the points

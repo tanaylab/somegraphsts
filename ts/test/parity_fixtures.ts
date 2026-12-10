@@ -1,12 +1,14 @@
 // The parity fixtures, which `make capture` captures from the tests of SomeGraphs.jl: each graph's wire case with the
-// figure SomeGraphs.jl drew for it, and each invalid graph's wire case with the error SomeGraphs.jl gave for it. Also
-// the placement fixtures, which `make capture_placements` captures: each heatmap's wire case with its placement.
+// figure SomeGraphs.jl drew for it and the sizes of this figure, and each invalid graph's wire case with the error
+// SomeGraphs.jl gave for it. Also the placement fixtures, which `make capture_placements` captures: each heatmap's
+// wire case with its placement.
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
     from_wire,
+    GraphSizes,
     type HeatmapGraph,
     HeatmapGraphPlacement,
     SCHEMA_VERSION,
@@ -148,6 +150,21 @@ export function ladder_tree(n_leaves: number): Tree {
  */
 export function read_graph_figure(name: string): unknown {
     return JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.figure.json`), "utf8"));
+}
+
+/**
+ * Read the sizes of the figure of the fixture of a graph, as SomeGraphs.jl laid it out.
+ *
+ * @param name The name of the fixture.
+ * @returns The sizes.
+ */
+export function read_graph_sizes(name: string): GraphSizes {
+    const wire_case = JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.sizes.json`), "utf8")) as WireCase;
+    const sizes = wire_case_value(wire_case);
+    if (!(sizes instanceof GraphSizes)) {
+        throw new Error(`the sizes of the fixture ${name} aren't a GraphSizes`);
+    }
+    return sizes;
 }
 
 /**
