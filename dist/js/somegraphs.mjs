@@ -76126,14 +76126,19 @@ is not above: ${String(minimum)}`
     );
   }
 }
+function has_no_log(value, log_regularization) {
+  return value + log_regularization <= 0;
+}
 function validate_has_log(where, value, scale_where, log_regularization, type) {
-  validate_is_above(
-    where,
-    value === null ? null : value + log_regularization,
-    0,
-    type,
-    `(${location(where)} + ${location(scale_where)}.log_regularization)`
-  );
+  if (value !== null && has_no_log(value, log_regularization)) {
+    validate_is_above(
+      where,
+      value + log_regularization,
+      0,
+      type,
+      `(${location(where)} + ${location(scale_where)}.log_regularization)`
+    );
+  }
 }
 function validate_is_at_most(where, value, maximum, type) {
   if (value !== null && value > maximum) {
@@ -79087,15 +79092,30 @@ function validate_matrix_colors(data_where, colors_data, configuration_where, co
 function validate_log_values(data_where, values, configuration_where, scale) {
   if (scale.log_base !== null) {
     const type = vector_number_type(values instanceof Matrix ? values.values : values);
-    const validate_log_value = (value, value_where) => {
-      if (scale.minimum === null || value >= scale.minimum) {
-        validate_has_log(value_where, value, [...configuration_where, "scale"], scale.log_regularization, type);
-      }
-    };
+    const scale_where = [...configuration_where, "scale"];
+    const is_invalid = (value) => (scale.minimum === null || value >= scale.minimum) && has_no_log(value, scale.log_regularization);
     if (values instanceof Matrix) {
-      validate_matrix_entries(data_where, values, validate_log_value);
+      for (let row = 0; row < values.rows; row += 1) {
+        for (let column = 0; column < values.columns; column += 1) {
+          const value = matrix_entry(values, row, column);
+          if (is_invalid(value)) {
+            validate_has_log(
+              [...data_where, row, column],
+              value,
+              scale_where,
+              scale.log_regularization,
+              type
+            );
+          }
+        }
+      }
     } else {
-      validate_vector_entries(data_where, values, null, validate_log_value);
+      for (let index = 0; index < values.length; index += 1) {
+        const value = values[index];
+        if (is_invalid(value)) {
+          validate_has_log([...data_where, index], value, scale_where, scale.log_regularization, type);
+        }
+      }
     }
   }
 }
@@ -79114,15 +79134,18 @@ specified for ${palette_text}`);
 function validate_values(data_where, values, axis_where, axis) {
   const scale = axis.scale;
   if (values !== null && scale.log_base !== null) {
-    validate_vector_entries(data_where, values, null, (value, value_where) => {
-      validate_has_log(
-        value_where,
-        value,
-        [...axis_where, "scale"],
-        scale.log_regularization,
-        vector_number_type(values)
-      );
-    });
+    for (let index = 0; index < values.length; index += 1) {
+      const value = values[index];
+      if (has_no_log(value, scale.log_regularization)) {
+        validate_has_log(
+          [...data_where, index],
+          value,
+          [...axis_where, "scale"],
+          scale.log_regularization,
+          vector_number_type(values)
+        );
+      }
+    }
   }
 }
 function validate_numeric_values(where, values, is_required) {

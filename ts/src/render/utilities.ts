@@ -25,7 +25,7 @@ import {
     type VectorEntitiesData,
     type VectorValuesData,
 } from "../schema/types.ts";
-import { Matrix, type NumberArray } from "../schema_support.ts";
+import { Matrix, matrix_entry, type NumberArray } from "../schema_support.ts";
 import {
     categorical_colors_dict,
     categorical_palette,
@@ -50,6 +50,7 @@ import {
 import { KeyBuilder } from "./keys.ts";
 import { text_width } from "./text_widths.ts";
 import {
+    has_no_log,
     InvalidGraphError,
     is_string_vector,
     location,
@@ -59,7 +60,6 @@ import {
     validate_is_color,
     validate_is_finite,
     validate_is_range,
-    validate_matrix_entries,
     validate_vector_entries,
     validate_vector_is_finite,
     vector_number_type,
@@ -279,15 +279,32 @@ function validate_log_values(
 ): void {
     if (scale.log_base !== null) {
         const type = vector_number_type(values instanceof Matrix ? values.values : values);
-        const validate_log_value = (value: number, value_where: Where): void => {
-            if (scale.minimum === null || value >= scale.minimum) {
-                validate_has_log(value_where, value, [...configuration_where, "scale"], scale.log_regularization, type);
-            }
-        };
+        const scale_where = [...configuration_where, "scale"];
+        // Whether a value has no log, and isn't clamped to the scale's minimum. Only such a value builds its path.
+        const is_invalid = (value: number): boolean =>
+            (scale.minimum === null || value >= scale.minimum) && has_no_log(value, scale.log_regularization);
         if (values instanceof Matrix) {
-            validate_matrix_entries(data_where, values, validate_log_value);
+            for (let row = 0; row < values.rows; row += 1) {
+                for (let column = 0; column < values.columns; column += 1) {
+                    const value = matrix_entry(values, row, column);
+                    if (is_invalid(value)) {
+                        validate_has_log(
+                            [...data_where, row, column],
+                            value,
+                            scale_where,
+                            scale.log_regularization,
+                            type,
+                        );
+                    }
+                }
+            }
         } else {
-            validate_vector_entries(data_where, values, null, validate_log_value);
+            for (let index = 0; index < values.length; index += 1) {
+                const value = values[index] as number;
+                if (is_invalid(value)) {
+                    validate_has_log([...data_where, index], value, scale_where, scale.log_regularization, type);
+                }
+            }
         }
     }
 }
@@ -327,15 +344,19 @@ export function validate_values(
 ): void {
     const scale = axis.scale;
     if (values !== null && scale.log_base !== null) {
-        validate_vector_entries(data_where, values, null, (value, value_where) => {
-            validate_has_log(
-                value_where,
-                value,
-                [...axis_where, "scale"],
-                scale.log_regularization,
-                vector_number_type(values),
-            );
-        });
+        // Only a value with no log builds its path.
+        for (let index = 0; index < values.length; index += 1) {
+            const value = values[index] as number;
+            if (has_no_log(value, scale.log_regularization)) {
+                validate_has_log(
+                    [...data_where, index],
+                    value,
+                    [...axis_where, "scale"],
+                    scale.log_regularization,
+                    vector_number_type(values),
+                );
+            }
+        }
     }
 }
 
