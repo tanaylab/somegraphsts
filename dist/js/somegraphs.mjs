@@ -79268,6 +79268,7 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
   const ticks_values = options.ticks_values ?? null;
   const ticks_labels = options.ticks_labels ?? null;
   const is_far_side = options.is_far_side ?? false;
+  const is_fixed_range = options.is_fixed_range ?? false;
   const labels_range2 = options.labels_range ?? (range === null || range.minimum === null || range.maximum === null ? null : { minimum: range.minimum, maximum: range.maximum });
   const domain = options.domain ?? null;
   const is_reversed = options.is_reversed ?? false;
@@ -79354,7 +79355,8 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
     anchor: line_place === null ? null : "free",
     position: line_place === null ? null : line_place.fraction,
     showline: line_place === null ? null : true,
-    side: is_far_side ? is_vertical_axis ? "right" : "top" : null
+    side: is_far_side ? is_vertical_axis ? "right" : "top" : null,
+    fixedrange: is_fixed_range ? true : null
   };
 }
 function push_edge_axis_title(layout, options) {
@@ -82501,7 +82503,8 @@ function set_layout_annotations(layout, options) {
       line_place: null,
       domain: plotly_sub_graph_domain(sub_graph, pixel_length),
       is_tick_axis: false,
-      is_plotly_log: false
+      is_plotly_log: false,
+      is_fixed_range: true
     });
   });
 }
@@ -82542,8 +82545,8 @@ function set_layout_colors_scales(layout, configured_colors_list, options) {
   }
 }
 function set_layout_legend_only_axes(layout) {
-  layout.xaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false };
-  layout.yaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false };
+  layout.xaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false, fixedrange: true };
+  layout.yaxis99 = { domain: [0, 1e-3], showgrid: false, showticklabels: false, fixedrange: true };
 }
 function push_plotly_annotation(plotly_annotations, options) {
   const { values_sub_graph, values_orientation, title, ticks_angle, font, font_family } = options;
@@ -83498,7 +83501,13 @@ function set_layout_tickless_density_axis(layout, axis, options) {
     plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
     plotly_axis_title.font = plotly_font(title_font);
   }
-  layout[axis] = { showticklabels: false, title: plotly_axis_title, automargin: true, domain: options.domain };
+  layout[axis] = {
+    showticklabels: false,
+    title: plotly_axis_title,
+    automargin: true,
+    domain: options.domain,
+    fixedrange: true
+  };
   add_labels(sides_content, {
     widths: [],
     positions: [],
@@ -84425,7 +84434,8 @@ function set_layout_side_strips(layout, graph, options) {
     range: { minimum: 0, maximum: dendrogram.max_height > 0 ? dendrogram.max_height : 1 },
     line_place: null,
     domain: plotly_sub_graph_domain(heatmap_sub_graph(graph, across_side, 0), pixel_length),
-    is_tick_axis: false
+    is_tick_axis: false,
+    is_fixed_range: true
   });
 }
 function axis_entries(entries, is_alternate, is_far) {
@@ -87689,14 +87699,15 @@ async function show_graph_placing_labels(element, graph, options, place) {
     ["plotly_hover", show_hover],
     ["plotly_unhover", hide_hover]
   ];
-  const free_strips = () => {
+  const free_gestures = () => {
     if (!is_closed) {
       free_interior_axis_strips(element);
+      pass_through_selections(element);
     }
   };
-  handlers.push(["plotly_relayout", free_strips], ["plotly_afterplot", free_strips]);
+  handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
   const draw_again = () => request_draw(element, { purge: null, draw: draw_figure, is_fresh: false }).then(async () => {
-    free_strips();
+    free_gestures();
     report_sizes();
     await follow_plotly();
   });
@@ -87832,7 +87843,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   };
   try {
     await drawn;
-    free_strips();
+    free_gestures();
     report_sizes();
     const followed = follow_plotly();
     if (end_hiding !== null && followed !== null) {
@@ -88010,10 +88021,18 @@ function free_interior_axis_strips(element) {
   for (const subplot of element.querySelectorAll(".draglayer > g")) {
     const plot_area = subplot.querySelector(".nsewdrag")?.getBoundingClientRect();
     for (const strip of subplot.querySelectorAll(AXIS_STRIPS_SELECTOR)) {
+      if (strip.onmousedown === null) {
+        continue;
+      }
       const box = strip.getBoundingClientRect();
       const is_inside = plot_area !== void 0 && Math.min(box.right, plot_area.right) - Math.max(box.left, plot_area.left) > 1 && Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
       strip.style.pointerEvents = is_inside ? "none" : "";
     }
+  }
+}
+function pass_through_selections(element) {
+  for (const path of element.querySelectorAll(".selectionlayer path")) {
+    path.style.pointerEvents = "none";
   }
 }
 function hover_layer(element) {

@@ -16,6 +16,7 @@
             "name": "",
             "transpose": true,
             "type": "heatmap",
+            "uid": "cc554b0eca93dbff",
             "x": [0.5, 1.5, 2.5, 3.5],
             "y": [0.5, 1.5, 2.5, 3.5],
             "z": { "bdata": "AAAAAAAAAEEAAOBAAAAAQAAAIEEAAKBAAACAPwAAEEEAAMBA", "dtype": "f4", "shape": "3,3" }

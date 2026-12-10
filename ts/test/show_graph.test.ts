@@ -128,10 +128,12 @@ interface StubBox {
     readonly bottom: number;
 }
 
-// A stub part of a figure which Plotly drew: its box in the page, and its inline style.
+// A stub part of a figure which Plotly drew: its box in the page, its inline style, and its handler of a press of the
+// mouse (`null` for a part which Plotly disabled).
 class StubPart {
     box: StubBox;
     readonly style = { pointerEvents: "" };
+    onmousedown: (() => void) | null = () => undefined;
 
     constructor(box: StubBox) {
         this.box = box;
@@ -166,15 +168,16 @@ class StubSubplot {
 }
 
 // A stub element of a page: its client size and position, the parts of the figure Plotly drew in it (each named by its
-// selector), its subplots, the traces and the layout Plotly shows in it, the user's view (the range of each axis which
-// the user changed, and the visibility of each trace which the user changed, by its `uid`), and the handlers of
-// Plotly's events. It holds the nodes of an error box as a stub node does.
+// selector), its subplots, the paths of its selections, the traces and the layout Plotly shows in it, the user's view
+// (the range of each axis which the user changed, and the visibility of each trace which the user changed, by its
+// `uid`), and the handlers of Plotly's events. It holds the nodes of an error box as a stub node does.
 class StubElement extends StubNode {
     // The inline style of the element: the parts which an error box sets, and the visibility which a draw sets.
     override readonly style = { position: "", isolation: "", visibility: "" };
     client_width: number;
     client_height: number;
     subplots: readonly StubSubplot[] = [];
+    selection_paths: readonly StubPart[] = [];
     data: PlotlyObject[] = [];
     layout: PlotlyObject = {};
     readonly user_ranges = new Map<string, readonly [number, number]>();
@@ -217,7 +220,10 @@ class StubElement extends StubNode {
 
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
     querySelectorAll(selector: string): readonly unknown[] {
-        return selector === ".draglayer > g" ? this.subplots : [];
+        if (selector === ".draglayer > g") {
+            return this.subplots;
+        }
+        return selector === ".selectionlayer path" ? this.selection_paths : [];
     }
 
     on(event_name: string, handler: Handler): void {
@@ -360,18 +366,44 @@ describe("show_graph", () => {
         assert.equal(the_observer().observed, element);
     });
 
-    it("frees the drags inside the plot area from the strips of the axes there", async () => {
+    it("frees the drags in the plot area from the axes' strips there, except those which Plotly disabled", async () => {
         const element = new StubElement(640, 480);
         const inside = new StubPart({ left: 10, top: 40, right: 90, bottom: 60 });
         const beside = new StubPart({ left: -20, top: 10, right: 1, bottom: 90 });
         beside.style.pointerEvents = "none";
+        const disabled = new StubPart({ left: 10, top: 100, right: 90, bottom: 120 });
+        disabled.style.pointerEvents = "none";
+        disabled.onmousedown = null;
         const plot_area = new StubPart({ left: 0, top: 0, right: 100, bottom: 100 });
-        element.subplots = [new StubSubplot(plot_area, [inside, beside])];
+        element.subplots = [new StubSubplot(plot_area, [inside, beside, disabled])];
         await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
-        assert.deepEqual([inside.style.pointerEvents, beside.style.pointerEvents], ["none", ""]);
+        assert.deepEqual(
+            [inside.style.pointerEvents, beside.style.pointerEvents, disabled.style.pointerEvents],
+            ["none", "", "none"],
+        );
         inside.box = { left: 10, top: 100, right: 90, bottom: 120 };
         element.emit("plotly_relayout", { "xaxis.range": [0, 1] });
-        assert.equal(inside.style.pointerEvents, "");
+        assert.deepEqual([inside.style.pointerEvents, disabled.style.pointerEvents], ["", "none"]);
+    });
+
+    it("lets the gestures inside the selections it draws through them, also when Plotly draws them again", async () => {
+        const element = new StubElement(640, 480);
+        const box = { left: 10, top: 10, right: 50, bottom: 50 };
+        element.selection_paths = [new StubPart(box), new StubPart(box)];
+        await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
+        assert.deepEqual(
+            element.selection_paths.map((path) => path.style.pointerEvents),
+            ["none", "none"],
+        );
+        for (const event_name of ["plotly_relayout", "plotly_afterplot"]) {
+            element.selection_paths = [new StubPart(box)];
+            element.emit(event_name, {});
+            assert.deepEqual(
+                element.selection_paths.map((path) => path.style.pointerEvents),
+                ["none"],
+                event_name,
+            );
+        }
     });
 
     it("draws with the global Plotly by default, and fails without it", async () => {

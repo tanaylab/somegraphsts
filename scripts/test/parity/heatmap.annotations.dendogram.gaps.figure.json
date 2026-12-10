@@ -16,6 +16,7 @@
             "name": "",
             "transpose": true,
             "type": "heatmap",
+            "uid": "cc554b0eca93dbff",
             "x": [0.5, 1.5, 2.5, 2.536968469619751, 3.536968469619751, 3.573937177658081, 4.573936939239502],
             "xaxis": "x2",
             "y": [0.5, 1.5, 1.548701286315918, 2.548701286315918, 3.548701286315918],
@@ -34,6 +35,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "7c40762d7cc32875",
             "width": 1,
             "x": [1.0, 2.0, 3.03696870803833, 4.07393741607666],
             "xaxis": "x2",
@@ -47,6 +49,7 @@
             "orientation": "h",
             "showlegend": false,
             "type": "bar",
+            "uid": "fbdcd3c197d1dd23",
             "width": 1,
             "x": [1.0, 1.0, 1.0],
             "y": [1.0, 2.048701286315918, 3.048701286315918],
@@ -59,6 +62,7 @@
             "name": "",
             "showlegend": false,
             "type": "scatter",
+            "uid": "a85c1702f621f556",
             "x": [
                 0.0,
                 9.165151596069336,
@@ -93,6 +97,7 @@
             "name": "",
             "showlegend": false,
             "type": "scatter",
+            "uid": "9b2861c9229bcf8f",
             "x": [
                 1.0,
                 1.0,
@@ -210,6 +215,7 @@
         "xaxis": {
             "automargin": true,
             "domain": [0.0, 0.02465331368148327],
+            "fixedrange": true,
             "range": [0.0, 1.0],
             "showgrid": false,
             "showticklabels": false,
@@ -229,6 +235,7 @@
         "xaxis3": {
             "automargin": true,
             "domain": [0.8767334371805191, 1.0],
+            "fixedrange": true,
             "range": [0.0, 14.094916343688965],
             "showgrid": false,
             "showticklabels": false,
@@ -237,6 +244,7 @@
         "yaxis": {
             "automargin": true,
             "domain": [0.0, 0.03892944008111954],
+            "fixedrange": true,
             "range": [0.0, 1.0],
             "showgrid": false,
             "showticklabels": false,
@@ -256,6 +264,7 @@
         "yaxis3": {
             "automargin": true,
             "domain": [0.8053527921438217, 1.0],
+            "fixedrange": true,
             "range": [0.0, 4.898979663848877],
             "showgrid": false,
             "showticklabels": false,

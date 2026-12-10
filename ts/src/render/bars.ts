@@ -1683,8 +1683,8 @@ export function annotations_legends(
 
 /**
  * Add to a layout the strips of annotations along the values axis: the axis of each, and its title (if any) as a
- * Plotly annotation (see `push_plotly_annotation`). The axis of an annotation has no ticks, and spans its strip (see
- * {@link SubGraph}). The `layout.annotations` must already be an array.
+ * Plotly annotation (see `push_plotly_annotation`). The axis of an annotation has no ticks, spans its strip (see
+ * {@link SubGraph}), and can't be zoomed or panned. The `layout.annotations` must already be an array.
  *
  * @param layout The layout.
  * @param options The data of the annotations, the sub-graphs along the values axis, the orientation of the values, the
@@ -1730,6 +1730,7 @@ export function set_layout_annotations(
             domain: plotly_sub_graph_domain(sub_graph, pixel_length),
             is_tick_axis: false,
             is_plotly_log: false,
+            is_fixed_range: true,
         });
     });
 }
@@ -1806,13 +1807,13 @@ export function set_layout_colors_scales(
 
 /**
  * Add to a layout the axes of the traces which are only entries of a legend (see `push_annotation_legend_trace`). They
- * are too small to see.
+ * are too small to see, and can't be zoomed or panned.
  *
  * @param layout The layout.
  */
 export function set_layout_legend_only_axes(layout: PlotlyLayout): void {
-    layout.xaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false };
-    layout.yaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false };
+    layout.xaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false, fixedrange: true };
+    layout.yaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false, fixedrange: true };
 }
 
 // Push the title of an annotation (if any) as a Plotly annotation, next to its strip, whose sub-graph is the

@@ -16,6 +16,7 @@
             "name": "",
             "transpose": true,
             "type": "heatmap",
+            "uid": "cc554b0eca93dbff",
             "x": [0.5, 1.5, 2.5, 3.5],
             "xaxis": "x2",
             "y": [0.5, 1.5, 2.5, 3.5],
@@ -30,6 +31,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "7c40762d7cc32875",
             "x": ["1", "2", "3"],
             "xaxis": "x2",
             "y": [1.0, 1.0, 1.0]
@@ -42,6 +44,7 @@
             "orientation": "h",
             "showlegend": false,
             "type": "bar",
+            "uid": "fbdcd3c197d1dd23",
             "x": [1.0, 1.0, 1.0],
             "y": ["1", "2", "3"],
             "yaxis": "y2"
@@ -53,6 +56,7 @@
             "name": "",
             "showlegend": false,
             "type": "scatter",
+            "uid": "9b2861c9229bcf8f",
             "x": [2.0, 2.0, 3.0, 3.0, null, 1.0, 1.0, 2.5, 2.5, null],
             "xaxis": "x2",
             "y": [0.0, 1.7320507764816284, 1.7320507764816284, 0.0, null, 0.0, 5.0, 5.0, 1.7320507764816284, null],
@@ -100,6 +104,7 @@
         "xaxis": {
             "automargin": true,
             "domain": [0.0, 0.02398800663650036],
+            "fixedrange": true,
             "range": [0.0, 1.0],
             "showgrid": false,
             "showticklabels": false,
@@ -119,6 +124,7 @@
         "yaxis": {
             "automargin": true,
             "domain": [0.0, 0.04010025039315224],
+            "fixedrange": true,
             "range": [0.0, 1.0],
             "showgrid": false,
             "showticklabels": false,
@@ -138,6 +144,7 @@
         "yaxis3": {
             "automargin": true,
             "domain": [0.7994987517595291, 1.0],
+            "fixedrange": true,
             "range": [0.0, 5.0],
             "showgrid": false,
             "showticklabels": false,

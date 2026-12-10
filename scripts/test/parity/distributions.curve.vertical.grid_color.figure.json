@@ -17,6 +17,7 @@
             "side": "positive",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "31169c0d6c3c59f6",
             "x0": 0.0,
             "y": [
                 0.75, 5.25, 5.5, 6.0, 6.199999809265137, 6.599999904632568, 6.800000190734863, 7.0, 7.199999809265137,
@@ -32,6 +33,7 @@
             "side": "positive",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "fd281a8d6b1b3ba8",
             "x0": 0.0,
             "xaxis": "x2",
             "y": [
@@ -92,8 +94,18 @@
         "plot_bgcolor": "white",
         "showlegend": false,
         "template": { "data": {}, "layout": {} },
-        "xaxis": { "automargin": true, "domain": [0.0, 0.49243570351973176], "showticklabels": false },
-        "xaxis2": { "automargin": true, "domain": [0.5075642964802682, 1.0], "showticklabels": false },
+        "xaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.49243570351973176],
+            "fixedrange": true,
+            "showticklabels": false
+        },
+        "xaxis2": {
+            "automargin": true,
+            "domain": [0.5075642964802682, 1.0],
+            "fixedrange": true,
+            "showticklabels": false
+        },
         "yaxis": {
             "automargin": true,
             "gridcolor": "red",

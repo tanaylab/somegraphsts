@@ -1348,7 +1348,7 @@ function push_series_annotations(
 
 // Set the Plotly density `axis` of a style which shows no density ticks (anything but a histogram or a cumulative
 // curve), with its `title` (if any) in the `title_font`, and its `domain` (if any, else the whole plot), and add the
-// title to the `sides_content`.
+// title to the `sides_content`. The axis only lays out the distributions' widths, so the user can't zoom or pan it.
 function set_layout_tickless_density_axis(
     layout: PlotlyLayout,
     axis: string,
@@ -1365,7 +1365,13 @@ function set_layout_tickless_density_axis(
         plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
         plotly_axis_title.font = plotly_font(title_font);
     }
-    layout[axis] = { showticklabels: false, title: plotly_axis_title, automargin: true, domain: options.domain };
+    layout[axis] = {
+        showticklabels: false,
+        title: plotly_axis_title,
+        automargin: true,
+        domain: options.domain,
+        fixedrange: true,
+    };
     add_labels(sides_content, {
         widths: [],
         positions: [],

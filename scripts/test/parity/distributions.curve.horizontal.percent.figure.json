@@ -17,6 +17,7 @@
             "side": "positive",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "31169c0d6c3c59f6",
             "x": [
                 75.0, 525.0, 550.0, 600.0, 620.0, 660.0, 680.0, 700.0, 720.0, 750.0, 750.0, 775.0, 815.0, 815.0, 865.0,
                 893.0, 920.0, 950.0, 1000.0, 1025.0, 1150.0, 1200.0, 1600.0, 2090.0, 2230.0, 2325.0
@@ -31,6 +32,7 @@
             "side": "positive",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "fd281a8d6b1b3ba8",
             "x": [
                 790.0, 540.0, 740.0, 620.0, 850.0, 550.0, 880.0, 850.0, 510.0, 850.0, 540.0, 840.0, 780.0, 470.0, 830.0,
                 520.0, 620.0, 840.0, 520.0, 790.0, 510.0, 470.0, 780.0, 690.0, 740.0, 830.0, 550.0, 760.0, 780.0, 790.0,
@@ -75,7 +77,17 @@
             "ticksuffix": "<sub>%</sub>",
             "zeroline": false
         },
-        "yaxis": { "automargin": true, "domain": [0.0, 0.48783454950898886], "showticklabels": false },
-        "yaxis2": { "automargin": true, "domain": [0.5121654504910111, 1.0], "showticklabels": false }
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.48783454950898886],
+            "fixedrange": true,
+            "showticklabels": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.5121654504910111, 1.0],
+            "fixedrange": true,
+            "showticklabels": false
+        }
     }
 }

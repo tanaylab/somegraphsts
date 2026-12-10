@@ -5964,6 +5964,9 @@ export interface ShownGraph {
  * inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
  * So such an axis can't be dragged by its middle or its ends.
  *
+ * A zoom, a pan, the wheel or a double click inside a selection the graph draws (see `SelectionData`) works as anywhere
+ * else in the plot area, and the selection stays drawn. A new box selection which starts inside it replaces it.
+ *
  * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
  * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
  * for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a

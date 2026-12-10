@@ -14,6 +14,7 @@
             "hoverinfo": "none",
             "mode": "lines",
             "type": "scatter",
+            "uid": "31169c0d6c3c59f6",
             "x": [
                 1.875061273574829, 2.7201592922210693, 2.7403626441955566, 2.778151273727417, 2.792391777038574,
                 2.8195438385009766, 2.8325088024139404, 2.8450980186462402, 2.857332468032837, 2.875061273574829,
@@ -32,6 +33,7 @@
             "hoverinfo": "none",
             "mode": "lines",
             "type": "scatter",
+            "uid": "fd281a8d6b1b3ba8",
             "x": [
                 2.6334683895111084, 2.653212547302246, 2.653212547302246, 2.6627578735351562, 2.6627578735351562,
                 2.67209792137146, 2.67209792137146, 2.681241273880005, 2.681241273880005, 2.6901960372924805,
@@ -65,8 +67,22 @@
             "y0": 0.0,
             "yaxis": "y2"
         },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x2", "yaxis": "y" },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x2", "yaxis": "y2" }
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "60f284e3bdf8c756",
+            "xaxis": "x2",
+            "yaxis": "y"
+        },
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "e226ab1d8ab86677",
+            "xaxis": "x2",
+            "yaxis": "y2"
+        }
     ],
     "frames": [],
     "layout": {

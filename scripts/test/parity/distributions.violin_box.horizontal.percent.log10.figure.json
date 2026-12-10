@@ -16,6 +16,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "31169c0d6c3c59f6",
             "x": [
                 1.875061273574829, 2.7201592922210693, 2.7403626441955566, 2.778151273727417, 2.792391777038574,
                 2.8195438385009766, 2.8325088024139404, 2.8450980186462402, 2.857332468032837, 2.875061273574829,
@@ -32,6 +33,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "fd281a8d6b1b3ba8",
             "x": [
                 2.897627115249634, 2.732393741607666, 2.869231700897217, 2.792391777038574, 2.9294190406799316,
                 2.7403626441955566, 2.9444825649261475, 2.9294190406799316, 2.7075700759887695, 2.9294190406799316,
@@ -92,8 +94,22 @@
             "y0": 0.0,
             "yaxis": "y2"
         },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x2", "yaxis": "y" },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x2", "yaxis": "y2" }
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "60f284e3bdf8c756",
+            "xaxis": "x2",
+            "yaxis": "y"
+        },
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "e226ab1d8ab86677",
+            "xaxis": "x2",
+            "yaxis": "y2"
+        }
     ],
     "frames": [],
     "layout": {
@@ -126,7 +142,17 @@
             "type": "log",
             "zeroline": false
         },
-        "yaxis": { "automargin": true, "domain": [0.0, 0.48783454950898886], "showticklabels": false },
-        "yaxis2": { "automargin": true, "domain": [0.5121654504910111, 1.0], "showticklabels": false }
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.48783454950898886],
+            "fixedrange": true,
+            "showticklabels": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.5121654504910111, 1.0],
+            "fixedrange": true,
+            "showticklabels": false
+        }
     }
 }

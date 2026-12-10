@@ -17,6 +17,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "box",
+            "uid": "31169c0d6c3c59f6",
             "x": [
                 6.228818893432617, 9.036173820495605, 9.103287696838379, 9.228818893432617, 9.276124000549316,
                 9.36632251739502, 9.409391403198242, 9.451210975646973, 9.491852760314941, 9.55074691772461,
@@ -35,6 +36,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "box",
+            "uid": "fd281a8d6b1b3ba8",
             "x": [
                 9.62570858001709, 9.076815605163574, 9.531381607055664, 9.276124000549316, 9.731319427490234,
                 9.103287696838379, 9.781359672546387, 9.731319427490234, 8.994353294372559, 9.731319427490234,
@@ -116,7 +118,17 @@
             "ticksuffix": "<sub>%</sub>",
             "zeroline": false
         },
-        "yaxis": { "automargin": true, "domain": [0.0, 0.48783454950898886], "showticklabels": false },
-        "yaxis2": { "automargin": true, "domain": [0.5121654504910111, 1.0], "showticklabels": false }
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.48783454950898886],
+            "fixedrange": true,
+            "showticklabels": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.5121654504910111, 1.0],
+            "fixedrange": true,
+            "showticklabels": false
+        }
     }
 }

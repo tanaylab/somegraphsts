@@ -52,8 +52,8 @@ type HoverTarget =
 
 // A graph the tests act on: a description, its fixture, an edit of its wire case (if any), where to hover it, whether
 // Plotly can select its points, its labels of points (none, placed for the ranges of its axes, or placed for the
-// lengthened ranges of the same scale), and whether lines of its axes are drawn across the plot (which follow a zoom
-// or a pan).
+// lengthened ranges of the same scale), whether lines of its axes are drawn across the plot (which follow a zoom or a
+// pan), and whether its y axis has a fixed range (which no zoom or pan changes).
 interface GraphCase {
     readonly description: string;
     readonly fixture: string;
@@ -62,6 +62,7 @@ interface GraphCase {
     readonly is_selectable: boolean;
     readonly labels: "none" | "placed" | "same_scale";
     readonly has_axis_lines: boolean;
+    readonly is_y_axis_fixed: boolean;
 }
 
 // The graphs of the tests of each interaction, one of each kind.
@@ -74,6 +75,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: true,
         labels: "placed",
         has_axis_lines: true,
+        is_y_axis_fixed: false,
     },
     {
         description: "a same_scale points graph with labels",
@@ -83,6 +85,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: true,
         labels: "same_scale",
         has_axis_lines: true,
+        is_y_axis_fixed: false,
     },
     {
         description: "a lines graph",
@@ -92,6 +95,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: false,
         labels: "none",
         has_axis_lines: true,
+        is_y_axis_fixed: false,
     },
     {
         description: "a bars graph",
@@ -101,6 +105,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: true,
         labels: "none",
         has_axis_lines: false,
+        is_y_axis_fixed: false,
     },
     {
         description: "a series bars graph",
@@ -110,6 +115,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: true,
         labels: "none",
         has_axis_lines: false,
+        is_y_axis_fixed: false,
     },
     {
         description: "a distribution graph",
@@ -119,6 +125,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: false,
         labels: "none",
         has_axis_lines: false,
+        is_y_axis_fixed: true,
     },
     {
         description: "a distributions graph",
@@ -128,6 +135,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: false,
         labels: "none",
         has_axis_lines: false,
+        is_y_axis_fixed: false,
     },
     {
         description: "a heatmap with names",
@@ -137,6 +145,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: false,
         labels: "none",
         has_axis_lines: false,
+        is_y_axis_fixed: false,
     },
     {
         description: "a heatmap with a dendrogram",
@@ -146,6 +155,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: false,
         labels: "none",
         has_axis_lines: false,
+        is_y_axis_fixed: false,
     },
     {
         description: "a heatmap with gaps",
@@ -155,6 +165,7 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_selectable: false,
         labels: "none",
         has_axis_lines: false,
+        is_y_axis_fixed: false,
     },
 ];
 
@@ -681,6 +692,17 @@ async function drag_dragger(page: Page, dragger: string, dx: number, dy: number)
     await page.mouse.up();
 }
 
+// Drag a dragger of the main subplot (see `drag_dragger`) of an axis with a fixed range, and expect the figure to show
+// the same ranges, without a draw.
+async function expect_inert_dragger(page: Page, dragger: string, dx: number, dy: number): Promise<void> {
+    const ranges = await shown_ranges(page);
+    const before = await draw_counts(page);
+    await drag_dragger(page, dragger, dx, dy);
+    await expect_settled(page, before, 0);
+    expect(await draw_counts(page)).toEqual(before);
+    expect(await shown_ranges(page)).toEqual(ranges);
+}
+
 // Turn the mouse wheel over the middle of the plot area, away from the user, which zooms out.
 async function wheel_plot(page: Page): Promise<void> {
     const box = await plot_area_box(page);
@@ -878,12 +900,15 @@ async function zoom_by_drag(page: Page, graph_case: GraphCase): Promise<void> {
     await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeLessThan(span(initial["xaxis"] ?? [0, 0]));
     await expect_settled(page, before, most_calls(graph_case));
     const zoomed = await shown_ranges(page);
-    for (const axis of ["xaxis", "yaxis"]) {
+    for (const axis of graph_case.is_y_axis_fixed ? ["xaxis"] : ["xaxis", "yaxis"]) {
         const range = zoomed[axis] ?? [0, 0];
         const initial_range = initial[axis] ?? [0, 0];
         expect(span(range)).toBeLessThan(span(initial_range));
         expect(range[0]).toBeGreaterThanOrEqual(Math.min(...initial_range));
         expect(range[1]).toBeLessThanOrEqual(Math.max(...initial_range));
+    }
+    if (graph_case.is_y_axis_fixed) {
+        expect(zoomed["yaxis"]).toEqual(initial["yaxis"]);
     }
     await expect_labels_follow(page, graph_case);
     await reset_view(page, graph_case, initial);
@@ -899,13 +924,17 @@ async function pan_by_drag(page: Page, graph_case: GraphCase): Promise<void> {
     await drag_plot(page, [0.5, 0.5], [0.3, 0.4]);
     await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
     await expect_settled(page, before, most_calls(graph_case));
-    // The drag moved the mouse left and up, so the plot shows larger xs and smaller ys.
+    // The drag moved the mouse left and up, so the plot shows larger xs and smaller ys (unless the y axis is fixed).
     const panned_x = await axis_range(page, "xaxis");
     const panned_y = await axis_range(page, "yaxis");
     const initial_x = initial["xaxis"] ?? [Number.NaN, Number.NaN];
     const initial_y = initial["yaxis"] ?? [Number.NaN, Number.NaN];
     expect(panned_x[0]).toBeGreaterThan(initial_x[0]);
-    expect(panned_y[0]).toBeLessThan(initial_y[0]);
+    if (graph_case.is_y_axis_fixed) {
+        expect(panned_y).toEqual(initial_y);
+    } else {
+        expect(panned_y[0]).toBeLessThan(initial_y[0]);
+    }
     expect(span(panned_x)).toBeCloseTo(span(initial_x), 6);
     expect(span(panned_y)).toBeCloseTo(span(initial_y), 6);
     await expect_labels_follow(page, graph_case);
@@ -987,6 +1016,11 @@ async function drag_axes_middles(page: Page, graph_case: GraphCase): Promise<voi
     expect(span(x_panned["xaxis"] ?? [0, 0])).toBeCloseTo(span(initial["xaxis"] ?? [0, 0]), 6);
     expect(x_panned["yaxis"]).toEqual(initial["yaxis"]);
     await expect_labels_follow(page, graph_case);
+    if (graph_case.is_y_axis_fixed) {
+        await expect_inert_dragger(page, "nsdrag", 0, 40);
+        await reset_view(page, graph_case, initial);
+        return;
+    }
 
     before = await draw_counts(page);
     await drag_dragger(page, "nsdrag", 0, 40);
@@ -1017,6 +1051,11 @@ async function drag_axes_ends(page: Page, graph_case: GraphCase): Promise<void> 
         expect(x_stretched["yaxis"]).toEqual(initial_y);
     }
     await expect_labels_follow(page, graph_case);
+    if (graph_case.is_y_axis_fixed) {
+        await expect_inert_dragger(page, "ndrag", 0, 30);
+        await reset_view(page, graph_case, initial);
+        return;
+    }
 
     const stretched_y = x_stretched["yaxis"] ?? [Number.NaN, Number.NaN];
     before = await draw_counts(page);
@@ -1299,7 +1338,8 @@ const INTERACTIONS: readonly Interaction[] = [
         step: drag_axes_ends,
         is_selection: false,
         // The corner dragger of the subplot of the dendrogram above the heatmap covers the top end of the heatmap's y
-        // axis, so a drag there stretches the dendrogram's axes instead.
+        // axis. The dendrogram's own axis has a fixed range, so a drag there stretches the left end of the heatmap's x
+        // axis instead.
         failure: (graph_case) =>
             graph_case.fixture === "heatmap.names.alternate.dendogram"
                 ? "the dendrogram's subplot covers the top end of the heatmap's y axis"
@@ -1800,6 +1840,97 @@ test("a double click deselects the user's selection, not the one a points graph 
     expect((await shown_selections(page)).selections).toEqual([]);
 });
 
+// The distinct computed `pointer-events` of the paths of the selections which the figure draws (Plotly draws 2 paths of
+// each), sorted.
+async function selections_pointer_events(page: Page): Promise<string[]> {
+    return page.evaluate(
+        (element_id) =>
+            [
+                ...new Set(
+                    [...document.querySelectorAll(`#${element_id} .selectionlayer path`)].map(
+                        (path) => getComputedStyle(path).pointerEvents,
+                    ),
+                ),
+            ].sort(),
+        TEST_ELEMENT_ID,
+    );
+}
+
+// A point inside the first selection which the figure draws, at fractions of the width and the height of its box, as
+// fractions of the width and the height of the plot area.
+async function in_selection(page: Page, at: readonly [number, number]): Promise<[number, number]> {
+    const plot = await plot_area_box(page);
+    const outline = await page.locator(`#${TEST_ELEMENT_ID} .selectionlayer path`).first().boundingBox();
+    if (outline === null) {
+        throw new Error("no drawn selection");
+    }
+    return [
+        (outline.x + at[0] * outline.width - plot.x) / plot.width,
+        (outline.y + at[1] * outline.height - plot.y) / plot.height,
+    ];
+}
+
+// Double-click a point of the plot area, at fractions of its width and its height, after waiting long enough for
+// Plotly to count only its two clicks (see `double_click_plot`).
+async function double_click_in_plot(page: Page, at: readonly [number, number]): Promise<void> {
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    const plot = await plot_area_box(page);
+    await page.mouse.dblclick(plot.x + at[0] * plot.width, plot.y + at[1] * plot.height);
+}
+
+// Plotly draws the outline of a selection over the plot area, where it would take every gesture inside the selection.
+test("a zoom, the wheel, a pan and a double click work inside the selection which a points graph gives", async ({
+    page,
+}) => {
+    await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    expect(await selections_pointer_events(page)).toEqual(["none"]);
+    const initial_x = await axis_range(page, "xaxis");
+
+    await drag_plot(page, await in_selection(page, [0.2, 0.2]), await in_selection(page, [0.8, 0.8]));
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeLessThan(span(initial_x));
+    expect(await selections_pointer_events(page)).toEqual(["none"]);
+    await double_click_in_plot(page, await in_selection(page, [0.5, 0.5]));
+    await expect.poll(async () => axis_range(page, "xaxis")).toEqual(initial_x);
+
+    const plot = await plot_area_box(page);
+    const [x, y] = await in_selection(page, [0.5, 0.5]);
+    await page.mouse.move(plot.x + x * plot.width, plot.y + y * plot.height);
+    for (let turn = 0; turn < 3; turn += 1) {
+        await page.mouse.wheel(0, 100);
+    }
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeGreaterThan(span(initial_x));
+    await double_click_in_plot(page, await in_selection(page, [0.5, 0.5]));
+    await expect.poll(async () => axis_range(page, "xaxis")).toEqual(initial_x);
+
+    await click_modebar(page, BUTTONS.pan);
+    await drag_plot(page, await in_selection(page, [0.7, 0.5]), await in_selection(page, [0.3, 0.5]));
+    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial_x);
+    expect(span(await axis_range(page, "xaxis"))).toBeCloseTo(span(initial_x), 6);
+    expect(await selections_pointer_events(page)).toEqual(["none"]);
+    await double_click_in_plot(page, await in_selection(page, [0.5, 0.5]));
+    await expect.poll(async () => axis_range(page, "xaxis")).toEqual(initial_x);
+    expect((await shown_selections(page)).selections).toHaveLength(1);
+});
+
+test("a box selection which starts inside the selection which a points graph gives replaces it", async ({ page }) => {
+    await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    const given = await shown_selections(page);
+    await click_modebar(page, BUTTONS.box_select);
+    await expect_selection(page, false, await in_selection(page, [0.5, 0.5]), [0.98, 0.98]);
+    const selected = await shown_selections(page);
+    expect(selected.selections).toHaveLength(1);
+    expect(selected.selections).not.toEqual(given.selections);
+    // Plotly makes the new selection the one which a drag moves (its `editSelection`), and draws it so without an
+    // event. The change of the drag mode relayouts, after which a zoom inside the new selection works.
+    await click_modebar(page, BUTTONS.zoom);
+    await expect.poll(async () => selections_pointer_events(page)).toEqual(["none"]);
+    const initial_x = await axis_range(page, "xaxis");
+    await drag_plot(page, await in_selection(page, [0.2, 0.2]), await in_selection(page, [0.8, 0.8]));
+    await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeLessThan(span(initial_x));
+});
+
 // The heatmap whose rows and columns have groups with gaps between them. The ranges of its axes depend on the plot's
 // size.
 const GAPS_CASE = GRAPH_CASES.find((graph_case) => graph_case.fixture === "heatmap.hovers.both.gaps") as GraphCase;
@@ -1916,6 +2047,7 @@ const INTERIOR_AXIS_CASE: GraphCase = {
     is_selectable: true,
     labels: "none",
     has_axis_lines: true,
+    is_y_axis_fixed: false,
 };
 
 // A box selection which starts on the strip of the x axis selects the points of the box, as one of the same box which
@@ -1972,6 +2104,99 @@ test("@gate the strips of an axis inside the plot take no drags, also after a zo
     await drag_dragger(page, "ndrag", 0, 30);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial_y);
 });
+
+// A handle which drags only axes with a fixed range (the middle or an end of one, or a corner of a subplot whose axes
+// both have one): its class, its box, and its computed `pointer-events`.
+interface FixedRangeHandle {
+    readonly handle: string;
+    readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
+    readonly pointer_events: string;
+}
+
+// The names of the axes with a fixed range of the shown figure, and their handles (see `FixedRangeHandle`). This uses
+// Plotly's internals, which have the axes, and the classes of the parts which Plotly draws: each subplot's group of
+// handles is classed by its axes (e.g. `x2y3`), and each handle by the directions it drags (e.g. `nsdrag`, `swdrag`).
+async function fixed_range_handles(page: Page): Promise<{ axes: string[]; handles: FixedRangeHandle[] }> {
+    return page.evaluate((element_id) => {
+        const element = (window as unknown as TestWindow).test_state.element as unknown as {
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+            readonly _fullLayout: Record<string, { readonly fixedrange?: unknown } | undefined>;
+        };
+        const axes = Object.keys(element._fullLayout).filter(
+            (key) => /^[xy]axis\d*$/.test(key) && element._fullLayout[key]?.fixedrange === true,
+        );
+        const handles: FixedRangeHandle[] = [];
+        for (const subplot of document.querySelectorAll(`#${element_id} .draglayer > g`)) {
+            const [, x_index, y_index] = /^x(\d*)y(\d*)$/.exec(subplot.getAttribute("class") ?? "") ?? [];
+            for (const node of subplot.querySelectorAll<SVGElement>(".drag")) {
+                const handle = [...node.classList].find((name) => /^[nsew]+drag$/.test(name)) ?? "";
+                const directions = handle.replace(/drag$/, "");
+                const dragged = [
+                    ...(/[ew]/.test(directions) ? [`xaxis${x_index ?? ""}`] : []),
+                    ...(/[ns]/.test(directions) ? [`yaxis${y_index ?? ""}`] : []),
+                ];
+                if (directions !== "nsew" && dragged.every((axis) => axes.includes(axis))) {
+                    const { x, y, width, height } = node.getBoundingClientRect();
+                    handles.push({
+                        handle,
+                        box: { x, y, width, height },
+                        pointer_events: getComputedStyle(node).pointerEvents,
+                    });
+                }
+            }
+        }
+        return { axes, handles };
+    }, TEST_ELEMENT_ID);
+}
+
+// The graphs whose axes which only lay out a part of the graph have a fixed range: the strip of an annotation and the
+// hidden axes of the legend's entries of bars, the density axis of a box, the density axes of separate violins, and
+// the strips of the annotations and the dendrograms of a heatmap.
+const FIXED_RANGE_FIXTURES = [
+    "bars.vertical.categorical.legend",
+    "distribution.box.vertical",
+    "distributions.violin.vertical",
+    "heatmap.annotations.dendogram",
+];
+
+for (const fixture of FIXED_RANGE_FIXTURES) {
+    test(`the handles of the axes of ${fixture} with a fixed range take no drags, also after a zoom`, async ({
+        page,
+    }) => {
+        await show_fixture(page, fixture, ELEMENT_SIZE);
+        await listen_to_plotly(page);
+        const { axes, handles } = await fixed_range_handles(page);
+        expect(handles.length).toBeGreaterThan(0);
+        expect(handles.filter(({ pointer_events }) => pointer_events !== "none")).toEqual([]);
+        // A drag where a handle is moves none of the axes with a fixed range, whatever takes it.
+        const ranges_of = async (): Promise<unknown[]> => {
+            const ranges = await shown_ranges(page);
+            return axes.map((axis) => ranges[axis]);
+        };
+        const fixed = await ranges_of();
+        for (const { box } of handles) {
+            await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+            await page.mouse.down();
+            await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 30, { steps: 10 });
+            await page.mouse.up();
+        }
+        await expect_settled(page, await draw_counts(page), 0);
+        expect(await ranges_of()).toEqual(fixed);
+        // A heatmap has no `xy` subplot (see `click_modebar`). The mouse over the figure's center shows the mode bar.
+        const before = await draw_counts(page);
+        const figure = await page.locator(`#${TEST_ELEMENT_ID}`).boundingBox();
+        if (figure === null) {
+            throw new Error("no figure");
+        }
+        await page.mouse.move(figure.x + figure.width / 2, figure.y + figure.height / 2);
+        await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="${BUTTONS.zoom_in}"]`).click();
+        await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBeGreaterThan(before.n_relayouts);
+        await expect_settled(page, before, 0);
+        expect(await ranges_of()).toEqual(fixed);
+        const zoomed = await fixed_range_handles(page);
+        expect(zoomed.handles.filter(({ pointer_events }) => pointer_events !== "none")).toEqual([]);
+    });
+}
 
 // Where the line of the x axis is drawn, and where the 0 of the y axis is (`null` if it is out of view), in pixels from
 // the top of the page. Also the top and the bottom of the plot area. This uses Plotly's internals, which place the y

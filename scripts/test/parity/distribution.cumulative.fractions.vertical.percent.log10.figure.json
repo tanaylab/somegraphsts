@@ -15,6 +15,7 @@
             "mode": "lines",
             "name": "Trace",
             "type": "scatter",
+            "uid": "ba9ec2ca31e693ea",
             "x": [
                 0.0036496350076049566, 0.007299270015209913, 0.014598540030419827, 0.018248174339532852,
                 0.03284671530127525, 0.036496348679065704, 0.047445256263017654, 0.051094889640808105,
@@ -60,7 +61,14 @@
                 4.176091194152832
             ]
         },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x", "yaxis": "y2" }
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "a1a5bebceae53fcf",
+            "xaxis": "x",
+            "yaxis": "y2"
+        }
     ],
     "frames": [],
     "layout": {

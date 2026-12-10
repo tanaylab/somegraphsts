@@ -59,6 +59,8 @@ nearest edge of the plot. The lines move in the same draw as the labels of the p
 <p>A drag which starts inside the plot area zooms, pans or selects there. This holds also over the line of an axis
 inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
 So such an axis can't be dragged by its middle or its ends.</p>
+<p>A zoom, a pan, the wheel or a double click inside a selection the graph draws (see <code>SelectionData</code>) works as anywhere
+else in the plot area, and the selection stays drawn. A new box selection which starts inside it replaces it.</p>
 <p>The traces of the figure have no hovers (see <code>graph_to_figure</code>). Instead, the hover of the point, bar or cell
 closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
 for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a

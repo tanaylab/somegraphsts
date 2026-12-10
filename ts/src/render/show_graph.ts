@@ -417,6 +417,9 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
  * So such an axis can't be dragged by its middle or its ends.
  *
+ * A zoom, a pan, the wheel or a double click inside a selection the graph draws (see `SelectionData`) works as anywhere
+ * else in the plot area, and the selection stays drawn. A new box selection which starts inside it replaces it.
+ *
  * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
  * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
  * for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a
@@ -643,21 +646,22 @@ export async function show_graph_placing_labels(
         ["plotly_hover", show_hover],
         ["plotly_unhover", hide_hover],
     ];
-    // Free the drags which start inside the plot area from the strips of the axes there (see
-    // `free_interior_axis_strips`), unless the graph is closed.
-    const free_strips = (): void => {
+    // Free the gestures inside the plot area from the strips of the axes there (see `free_interior_axis_strips`) and
+    // from the drawn selections (see `pass_through_selections`), unless the graph is closed.
+    const free_gestures = (): void => {
         if (!is_closed) {
             free_interior_axis_strips(element);
+            pass_through_selections(element);
         }
     };
-    handlers.push(["plotly_relayout", free_strips], ["plotly_afterplot", free_strips]);
+    handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
     // Draw the shown figure again (e.g. with other annotations or another size), then report its sizes if they changed,
     // and follow what Plotly shows. A label update reacts with the figure as it was built, so Plotly keeps the user's
     // zoom and hidden traces (see `plotly_copy`). The returned promise settles when this draw, and the draws which
     // follow it, do.
     const draw_again = (): Promise<void> =>
         request_draw(element, { purge: null, draw: draw_figure, is_fresh: false }).then(async () => {
-            free_strips();
+            free_gestures();
             report_sizes();
             await follow_plotly();
         });
@@ -813,7 +817,7 @@ export async function show_graph_placing_labels(
     };
     try {
         await drawn;
-        free_strips();
+        free_gestures();
         report_sizes();
         const followed = follow_plotly();
         // A hidden figure is shown once it is drawn again, if it is.
@@ -1085,11 +1089,15 @@ const AXIS_STRIPS_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
 // the plot area (e.g. at the other axis' zero), so a drag which starts on the strip drags only that axis. Each strip of
 // a subplot (a `.draglayer > g`) which overlaps the subplot's plot area (its `.nsewdrag`) by more than a pixel in both
 // directions takes no events of the mouse. Every other strip takes them as Plotly sets. The handles of the corners
-// stay as they are.
+// stay as they are. So does a strip which Plotly disabled (it has no handler of a press of the mouse, and takes no
+// events of the mouse), since its axis has a fixed range.
 function free_interior_axis_strips(element: HTMLElement): void {
     for (const subplot of element.querySelectorAll(".draglayer > g")) {
         const plot_area = subplot.querySelector(".nsewdrag")?.getBoundingClientRect();
         for (const strip of subplot.querySelectorAll<SVGElement>(AXIS_STRIPS_SELECTOR)) {
+            if (strip.onmousedown === null) {
+                continue;
+            }
             const box = strip.getBoundingClientRect();
             const is_inside =
                 plot_area !== undefined &&
@@ -1097,6 +1105,17 @@ function free_interior_axis_strips(element: HTMLElement): void {
                 Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
             strip.style.pointerEvents = is_inside ? "none" : "";
         }
+    }
+}
+
+// Let a zoom, a pan, the wheel or a double click inside a selection which the figure draws work there. This is a
+// workaround of Plotly, which has no option for it, so it relies on the classes of the parts which Plotly draws. Plotly
+// draws the paths of each selection (in the `.selectionlayer`) over the plot area, where they would take every event of
+// the mouse inside the selection. So these paths take no events of the mouse. A click on a selection then doesn't make
+// it the selection which a drag moves (Plotly's `editSelection`).
+function pass_through_selections(element: HTMLElement): void {
+    for (const path of element.querySelectorAll<SVGElement>(".selectionlayer path")) {
+        path.style.pointerEvents = "none";
     }
 }
 

@@ -1476,7 +1476,8 @@ function heatmap_layout(
 // annotations, each with its title (see `set_layout_annotations`), and the axis of its dendrogram (if any), whose range
 // is from 0 to the dendrogram's highest point. Their titles are in the side's `annotations_font`, and line up with the
 // tick labels of the other side. A dendrogram whose points are all at 0 (or which has none) has a range from 0 to 1,
-// since Plotly would widen a range of no length around 0, which would lift the lines off the dendrogram's base.
+// since Plotly would widen a range of no length around 0, which would lift the lines off the dendrogram's base. The
+// axis of the dendrogram can't be zoomed or panned.
 function set_layout_side_strips(
     layout: PlotlyLayout,
     graph: HeatmapGraph,
@@ -1520,6 +1521,7 @@ function set_layout_side_strips(
         line_place: null,
         domain: plotly_sub_graph_domain(heatmap_sub_graph(graph, across_side, 0), pixel_length),
         is_tick_axis: false,
+        is_fixed_range: true,
     });
 }
 

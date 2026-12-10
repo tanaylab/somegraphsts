@@ -15,6 +15,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "f6b7d49a5a6fdafc",
             "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7"],
             "y": [0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0],
             "yaxis": "y2"
@@ -25,6 +26,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "3d2bfde8f10fdae5",
             "x": ["Foo-0", "Foo-2", "Foo-3", "Foo-5", "Foo-6"],
             "y": [0.0, 4.0, 9.0, 25.0, 36.0],
             "yaxis": "y2"
@@ -37,6 +39,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "6cffbcd1ccf46c4e",
             "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7"],
             "y": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]
         }
@@ -75,6 +78,7 @@
         "yaxis": {
             "automargin": true,
             "domain": [0.0, 0.03950617462396622],
+            "fixedrange": true,
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],
             "showgrid": true,

@@ -15,6 +15,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "histogram",
+            "uid": "31169c0d6c3c59f6",
             "x": [
                 -0.1249387338757515, 0.7201592922210693, 0.7403627038002014, 0.778151273727417, 0.7923917174339294,
                 0.8195439577102661, 0.83250892162323, 0.8450980186462402, 0.8573324680328369, 0.8750612735748291,
@@ -30,6 +31,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "histogram",
+            "uid": "fd281a8d6b1b3ba8",
             "x": [
                 0.8976271152496338, 0.732393741607666, 0.8692317008972168, 0.7923917174339294, 0.9294189214706421,
                 0.7403627038002014, 0.944482684135437, 0.9294189214706421, 0.7075701951980591, 0.9294189214706421,
@@ -90,8 +92,22 @@
             "y0": 0.0,
             "yaxis": "y2"
         },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x2", "yaxis": "y" },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x2", "yaxis": "y2" }
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "60f284e3bdf8c756",
+            "xaxis": "x2",
+            "yaxis": "y"
+        },
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "e226ab1d8ab86677",
+            "xaxis": "x2",
+            "yaxis": "y2"
+        }
     ],
     "frames": [],
     "layout": {

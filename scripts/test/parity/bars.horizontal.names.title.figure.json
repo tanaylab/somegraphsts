@@ -15,6 +15,7 @@
             "orientation": "h",
             "showlegend": false,
             "type": "bar",
+            "uid": "51bef3aeb9129388",
             "x": [-1.0, 0.0, 1.0, 2.0],
             "y": ["Foo", "Bar", "Baz", "Vaz"]
         }

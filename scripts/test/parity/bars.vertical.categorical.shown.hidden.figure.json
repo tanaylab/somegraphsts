@@ -14,6 +14,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "51bef3aeb9129388",
             "x": ["1", "3", "4"],
             "y": [-1.0, 1.0, 2.0],
             "yaxis": "y2"
@@ -25,6 +26,7 @@
             "name": "yes",
             "showlegend": true,
             "type": "bar",
+            "uid": "2c363d55af4f9b8f",
             "x": [0],
             "x0": 0,
             "xaxis": "x99",
@@ -39,6 +41,7 @@
             "name": "no",
             "showlegend": true,
             "type": "bar",
+            "uid": "5a620bc7d15aa1f7",
             "x": [0],
             "x0": 0,
             "xaxis": "x99",
@@ -53,6 +56,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "6cffbcd1ccf46c4e",
             "x": ["1", "3", "4"],
             "y": [1.0, 1.0, 1.0]
         }
@@ -111,10 +115,11 @@
         "showlegend": true,
         "template": { "data": {}, "layout": {} },
         "xaxis": { "automargin": true, "showgrid": false, "showticklabels": false },
-        "xaxis99": { "domain": [0.0, 0.001], "showgrid": false, "showticklabels": false },
+        "xaxis99": { "domain": [0.0, 0.001], "fixedrange": true, "showgrid": false, "showticklabels": false },
         "yaxis": {
             "automargin": true,
             "domain": [0.0, 0.03809523954987526],
+            "fixedrange": true,
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],
             "showgrid": true,
@@ -131,6 +136,6 @@
             "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": true
         },
-        "yaxis99": { "domain": [0.0, 0.001], "showgrid": false, "showticklabels": false }
+        "yaxis99": { "domain": [0.0, 0.001], "fixedrange": true, "showgrid": false, "showticklabels": false }
     }
 }

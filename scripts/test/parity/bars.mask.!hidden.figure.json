@@ -16,6 +16,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "51bef3aeb9129388",
             "x": ["Foo", "Bar"],
             "y": [-1.0, 0.0],
             "yaxis": "y2"
@@ -28,6 +29,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "6cffbcd1ccf46c4e",
             "x": ["Foo", "Bar"],
             "y": [1.0, 1.0]
         }
@@ -67,6 +69,7 @@
         "yaxis": {
             "automargin": true,
             "domain": [0.0, 0.03950617462396622],
+            "fixedrange": true,
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],
             "showgrid": true,

@@ -17,6 +17,7 @@
             "side": "positive",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "31169c0d6c3c59f6",
             "x": [
                 0.75, 5.25, 5.5, 6.0, 6.199999809265137, 6.599999904632568, 6.800000190734863, 7.0, 7.199999809265137,
                 7.5, 7.5, 7.75, 8.149999618530273, 8.149999618530273, 8.649999618530273, 8.930000305175781,
@@ -32,6 +33,7 @@
             "side": "positive",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "fd281a8d6b1b3ba8",
             "x": [
                 7.900000095367432, 5.400000095367432, 7.400000095367432, 6.199999809265137, 8.5, 5.5, 8.800000190734863,
                 8.5, 5.099999904632568, 8.5, 5.400000095367432, 8.399999618530273, 7.800000190734863, 4.699999809265137,
@@ -101,7 +103,17 @@
             "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
             "zeroline": false
         },
-        "yaxis": { "automargin": true, "domain": [0.0, 0.48783454950898886], "showticklabels": false },
-        "yaxis2": { "automargin": true, "domain": [0.5121654504910111, 1.0], "showticklabels": false }
+        "yaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.48783454950898886],
+            "fixedrange": true,
+            "showticklabels": false
+        },
+        "yaxis2": {
+            "automargin": true,
+            "domain": [0.5121654504910111, 1.0],
+            "fixedrange": true,
+            "showticklabels": false
+        }
     }
 }

@@ -15,6 +15,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "histogram",
+            "uid": "31169c0d6c3c59f6",
             "x0": 0.0,
             "y": [
                 6.228818893432617, 9.036173820495605, 9.103287696838379, 9.228818893432617, 9.276124000549316,
@@ -31,6 +32,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "histogram",
+            "uid": "fd281a8d6b1b3ba8",
             "x0": 0.0,
             "xaxis": "x2",
             "y": [

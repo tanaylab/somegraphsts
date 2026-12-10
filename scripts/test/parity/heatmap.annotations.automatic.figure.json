@@ -16,6 +16,7 @@
             "name": "",
             "transpose": true,
             "type": "heatmap",
+            "uid": "cc554b0eca93dbff",
             "x": [0.5, 1.5, 2.5, 3.5, 4.5],
             "xaxis": "x2",
             "y": [0.5, 1.5, 2.5, 3.5],
@@ -33,6 +34,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "7c40762d7cc32875",
             "x": ["1", "2", "3", "4"],
             "xaxis": "x2",
             "y": [1.0, 1.0, 1.0, 1.0]
@@ -44,6 +46,7 @@
             "name": "maybe",
             "showlegend": true,
             "type": "bar",
+            "uid": "69880a7c956e07dc",
             "x": [0],
             "x0": 0,
             "xaxis": "x99",
@@ -58,6 +61,7 @@
             "name": "no",
             "showlegend": true,
             "type": "bar",
+            "uid": "360b3e9eaa46dfeb",
             "x": [0],
             "x0": 0,
             "xaxis": "x99",
@@ -72,6 +76,7 @@
             "name": "yes",
             "showlegend": true,
             "type": "bar",
+            "uid": "0d4ab821a2a07cf3",
             "x": [0],
             "x0": 0,
             "xaxis": "x99",
@@ -86,6 +91,7 @@
             "orientation": "h",
             "showlegend": false,
             "type": "bar",
+            "uid": "fbdcd3c197d1dd23",
             "x": [1.0, 1.0, 1.0],
             "y": ["1", "2", "3"],
             "yaxis": "y2"
@@ -161,6 +167,7 @@
         "xaxis": {
             "automargin": true,
             "domain": [0.0, 0.02867383509874344],
+            "fixedrange": true,
             "range": [0.0, 1.0],
             "showgrid": false,
             "showticklabels": false,
@@ -174,10 +181,11 @@
             "showticklabels": false,
             "zeroline": false
         },
-        "xaxis99": { "domain": [0.0, 0.001], "showgrid": false, "showticklabels": false },
+        "xaxis99": { "domain": [0.0, 0.001], "fixedrange": true, "showgrid": false, "showticklabels": false },
         "yaxis": {
             "automargin": true,
             "domain": [0.0, 0.03818615898489952],
+            "fixedrange": true,
             "range": [0.0, 1.0],
             "showgrid": false,
             "showticklabels": false,
@@ -191,6 +199,6 @@
             "showticklabels": false,
             "zeroline": false
         },
-        "yaxis99": { "domain": [0.0, 0.001], "showgrid": false, "showticklabels": false }
+        "yaxis99": { "domain": [0.0, 0.001], "fixedrange": true, "showgrid": false, "showticklabels": false }
     }
 }

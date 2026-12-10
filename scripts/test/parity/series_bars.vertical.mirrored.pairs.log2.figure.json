@@ -28,6 +28,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "f6b7d49a5a6fdafc",
             "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7", "Foo-8", "Foo-9", "Foo-10"],
             "y": [
                 1.0e6, 1.0000025849626064e6, 1.0000034594316483e6, 1.000004e6, 1.0000043923172951e6, 1.00000470043993e6,
@@ -55,6 +56,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "3d2bfde8f10fdae5",
             "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7", "Foo-8", "Foo-9", "Foo-10"],
             "y": [
                 1.0e6, 1.000001e6, 1.0000023219280243e6, 1.0000033219280243e6, 1.0000040874629021e6, 1.00000470043993e6,
@@ -83,6 +85,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "ccb1065e96d479a6",
             "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7", "Foo-8", "Foo-9", "Foo-10"],
             "y": [
                 1.0000056724252701e6, 1.0000055235619545e6, 1.0000053575520515e6, 1.0000051699252129e6,
@@ -110,6 +113,7 @@
             "orientation": "v",
             "showlegend": false,
             "type": "bar",
+            "uid": "51d5a8b77a3bdf4a",
             "x": ["Foo-0", "Foo-1", "Foo-2", "Foo-3", "Foo-4", "Foo-5", "Foo-6", "Foo-7", "Foo-8", "Foo-9", "Foo-10"],
             "y": [
                 1.0000066582117081e6, 1.0000063575520515e6, 1.0000060223679543e6, 1.0000056438560486e6,

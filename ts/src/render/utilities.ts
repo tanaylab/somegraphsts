@@ -680,6 +680,9 @@ export interface AxisLinePlace {
  * `domain` (if any) is the part of the plot's area the axis spans. If `is_far_side`, the axis is on the far side of the
  * plot: right of it for a vertical axis, above it for a horizontal one (see {@link SidesContent}).
  *
+ * If `is_fixed_range`, the user can't zoom or pan the axis. This is for an axis which only lays out a part of the graph
+ * (e.g. the length of the strip of an annotation, or the height of a dendrogram).
+ *
  * If `is_plotly_log`, a `Log10Base` axis is a Plotly log axis, which picks its own ticks for the real (not log) values.
  * The coordinates on such an axis must be given by {@link plotly_axis_values}. The `range` is still the scaled (log)
  * range.
@@ -702,8 +705,8 @@ export interface AxisLinePlace {
  * range (if any, either of whose ends may be `null`), the (scaled) range of its tick labels (by default, its range),
  * the values and the labels of its explicit ticks (by default, none), where its line is drawn across the plot (if it
  * is), its domain (by default, the whole plot), whether it has ticks (by default, it does), whether it is reversed (by
- * default, it isn't), whether a `Log10Base` axis is a Plotly log axis (by default, it is), and whether it is on the far
- * side of the plot (by default, it isn't).
+ * default, it isn't), whether a `Log10Base` axis is a Plotly log axis (by default, it is), whether it is on the far
+ * side of the plot (by default, it isn't), and whether the user can't zoom or pan it (by default, they can).
  */
 export function set_layout_axis(
     layout: PlotlyLayout,
@@ -723,12 +726,14 @@ export function set_layout_axis(
         readonly is_reversed?: boolean;
         readonly is_plotly_log?: boolean;
         readonly is_far_side?: boolean;
+        readonly is_fixed_range?: boolean;
     },
 ): void {
     const { sides_content, font_family, title, range, line_place } = options;
     const ticks_values = options.ticks_values ?? null;
     const ticks_labels = options.ticks_labels ?? null;
     const is_far_side = options.is_far_side ?? false;
+    const is_fixed_range = options.is_fixed_range ?? false;
     const labels_range =
         options.labels_range ??
         (range === null || range.minimum === null || range.maximum === null
@@ -825,6 +830,7 @@ export function set_layout_axis(
         position: line_place === null ? null : line_place.fraction,
         showline: line_place === null ? null : true,
         side: is_far_side ? (is_vertical_axis ? "right" : "top") : null,
+        fixedrange: is_fixed_range ? true : null,
     };
 }
 

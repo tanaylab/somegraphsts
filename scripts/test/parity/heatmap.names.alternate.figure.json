@@ -16,6 +16,7 @@
             "name": "",
             "transpose": true,
             "type": "heatmap",
+            "uid": "cc554b0eca93dbff",
             "x": [0.5, 1.5, 2.5, 3.5, 4.5],
             "y": [0.5, 1.5, 2.5, 3.5],
             "z": {
@@ -24,8 +25,22 @@
                 "shape": "4,3"
             }
         },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x", "yaxis": "y3" },
-        { "hoverinfo": "skip", "showlegend": false, "type": "scatter", "xaxis": "x3", "yaxis": "y" }
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "26b68b9e2f7eb59b",
+            "xaxis": "x",
+            "yaxis": "y3"
+        },
+        {
+            "hoverinfo": "skip",
+            "showlegend": false,
+            "type": "scatter",
+            "uid": "ce363422e5494028",
+            "xaxis": "x3",
+            "yaxis": "y"
+        }
     ],
     "frames": [],
     "layout": {

@@ -17,6 +17,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "box",
+            "uid": "31169c0d6c3c59f6",
             "x0": 0.0,
             "y": [
                 -0.41503751277923584, 2.392317533493042, 2.4594316482543945, 2.5849626064300537, 2.632268190383911,
@@ -34,6 +35,7 @@
             "scalegroup": "Distributions",
             "spanmode": "hard",
             "type": "box",
+            "uid": "fd281a8d6b1b3ba8",
             "x0": 0.0,
             "xaxis": "x2",
             "y": [
@@ -103,8 +105,18 @@
         "plot_bgcolor": "white",
         "showlegend": false,
         "template": { "data": {}, "layout": {} },
-        "xaxis": { "automargin": true, "domain": [0.0, 0.4923195084556937], "showticklabels": false },
-        "xaxis2": { "automargin": true, "domain": [0.5076804915443063, 1.0], "showticklabels": false },
+        "xaxis": {
+            "automargin": true,
+            "domain": [0.0, 0.4923195084556937],
+            "fixedrange": true,
+            "showticklabels": false
+        },
+        "xaxis2": {
+            "automargin": true,
+            "domain": [0.5076804915443063, 1.0],
+            "fixedrange": true,
+            "showticklabels": false
+        },
         "yaxis": {
             "automargin": true,
             "gridcolor": "lightgrey",

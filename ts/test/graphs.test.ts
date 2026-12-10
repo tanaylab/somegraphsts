@@ -561,6 +561,79 @@ describe("the sizes of a figure", () => {
     });
 });
 
+// Only the axes of the entries and of the values can be zoomed or panned. An axis which only lays out a part of a graph
+// has a fixed range.
+describe("the axes of a figure with a fixed range", () => {
+    // The names of the axes with a fixed range of the figure of a fixture's graph, sorted.
+    function fixed_range_axes(name: string, graph_class: new (...args: never[]) => DrawnGraph): string[] {
+        const graph = fixture_graph(name, graph_class);
+        const placement = graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {};
+        const layout = graph_to_figure(graph, placement).figure.layout;
+        return Object.keys(layout)
+            .filter((key) => /^[xy]axis\d*$/.test(key) && (layout[key] as PlotlyObject).fixedrange === true)
+            .sort();
+    }
+
+    it("are none of a graph of points, lines or plain bars", () => {
+        for (const [name, graph_class] of [
+            ["points", PointsGraph],
+            ["line", LineGraph],
+            ["lines", LinesGraph],
+            ["bars.vertical", BarsGraph],
+            ["series_bars.vertical", SeriesBarsGraph],
+        ] as const) {
+            assert.deepEqual(fixed_range_axes(name, graph_class), [], name);
+        }
+    });
+
+    it("are the strip of each annotation of bars, and the hidden axes of the legend's entries", () => {
+        assert.deepEqual(fixed_range_axes("bars.vertical.categorical.legend", BarsGraph), [
+            "xaxis99",
+            "yaxis",
+            "yaxis99",
+        ]);
+        assert.deepEqual(fixed_range_axes("series_bars.horizontal.categorical.legend", SeriesBarsGraph), [
+            "xaxis",
+            "xaxis99",
+            "yaxis99",
+        ]);
+    });
+
+    it("are the density axes of a box, a violin or a curve, but not of a histogram or a cumulative curve", () => {
+        for (const [name, axes] of [
+            ["distribution.box.vertical", ["xaxis"]],
+            ["distribution.violin.horizontal", ["yaxis"]],
+            ["distribution.curve.vertical", ["xaxis"]],
+            ["distribution.histogram.vertical", []],
+            ["distribution.cumulative.counts.vertical", []],
+        ] as const) {
+            assert.deepEqual(fixed_range_axes(name, DistributionGraph), axes, name);
+        }
+        for (const [name, axes] of [
+            ["distributions.box.vertical", ["xaxis", "xaxis2"]],
+            ["distributions.histogram.vertical", []],
+            ["distributions.cumulative.counts.vertical", []],
+        ] as const) {
+            assert.deepEqual(fixed_range_axes(name, DistributionsGraph), axes, name);
+        }
+    });
+
+    it("are the strips of the annotations and the dendrograms of a heatmap, and the hidden axes of its legend", () => {
+        assert.deepEqual(fixed_range_axes("heatmap.annotations.dendogram", HeatmapGraph), [
+            "xaxis",
+            "xaxis3",
+            "yaxis",
+            "yaxis3",
+        ]);
+        assert.deepEqual(fixed_range_axes("heatmap.annotations.legend", HeatmapGraph), [
+            "xaxis",
+            "xaxis99",
+            "yaxis",
+            "yaxis99",
+        ]);
+    });
+});
+
 describe("the font family of a figure", () => {
     // The font families of the layout of a graph's figure: of all its texts, and of its hover labels.
     function layout_font_families(graph: DrawnGraph, name: string): readonly [unknown, unknown] {

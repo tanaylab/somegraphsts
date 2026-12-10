@@ -14,6 +14,7 @@
             "orientation": "h",
             "showlegend": false,
             "type": "bar",
+            "uid": "51bef3aeb9129388",
             "x": [-1.0, 0.0, 1.0, 2.0],
             "xaxis": "x2",
             "y": ["1", "2", "3", "4"]
@@ -25,6 +26,7 @@
             "orientation": "h",
             "showlegend": false,
             "type": "bar",
+            "uid": "6cffbcd1ccf46c4e",
             "x": [1.0, 1.0, 1.0, 1.0],
             "y": ["1", "2", "3", "4"]
         }
@@ -56,6 +58,7 @@
         "xaxis": {
             "automargin": true,
             "domain": [0.0, 0.0238450076431036],
+            "fixedrange": true,
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],
             "showgrid": true,

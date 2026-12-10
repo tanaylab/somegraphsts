@@ -16,6 +16,7 @@
             "orientation": "h",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "ba9ec2ca31e693ea",
             "x": [
                 6.303780555725098, 5.754887580871582, 6.209453582763672, 5.954196453094482, 6.409390926361084,
                 5.781359672546387, 6.4594316482543945, 6.409390926361084, 5.672425270080566, 6.409390926361084,
@@ -93,6 +94,6 @@
             "tickprefix": "<sub>2</sub>",
             "zeroline": false
         },
-        "yaxis": { "automargin": true, "showticklabels": false }
+        "yaxis": { "automargin": true, "fixedrange": true, "showticklabels": false }
     }
 }

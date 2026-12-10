@@ -16,6 +16,7 @@
             "orientation": "v",
             "spanmode": "hard",
             "type": "violin",
+            "uid": "ba9ec2ca31e693ea",
             "y": [
                 12.947636604309082, 12.398743629455566, 12.853309631347656, 12.598052024841309, 13.053247451782227,
                 12.425215721130371, 13.103287696838379, 13.053247451782227, 12.31628131866455, 13.053247451782227,
@@ -84,7 +85,7 @@
         "plot_bgcolor": "white",
         "showlegend": false,
         "template": { "data": {}, "layout": {} },
-        "xaxis": { "automargin": true, "showticklabels": false },
+        "xaxis": { "automargin": true, "fixedrange": true, "showticklabels": false },
         "yaxis": {
             "automargin": true,
             "gridcolor": "lightgrey",

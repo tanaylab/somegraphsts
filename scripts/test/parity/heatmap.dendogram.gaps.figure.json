@@ -16,6 +16,7 @@
             "name": "",
             "transpose": true,
             "type": "heatmap",
+            "uid": "cc554b0eca93dbff",
             "x": [
                 0.5, 1.5, 1.5346620082855225, 2.5346620082855225, 2.569324016571045, 3.569324016571045,
                 4.569324016571045
@@ -34,6 +35,7 @@
             "name": "",
             "showlegend": false,
             "type": "scatter",
+            "uid": "a85c1702f621f556",
             "x": [
                 0.0,
                 9.165151596069336,
@@ -67,6 +69,7 @@
             "name": "",
             "showlegend": false,
             "type": "scatter",
+            "uid": "9b2861c9229bcf8f",
             "x": [
                 3.069324016571045,
                 3.069324016571045,
@@ -164,6 +167,7 @@
         "xaxis2": {
             "automargin": true,
             "domain": [0.8800599724054337, 1.0],
+            "fixedrange": true,
             "range": [0.0, 14.094916343688965],
             "showgrid": false,
             "showticklabels": false,
@@ -183,6 +187,7 @@
         "yaxis2": {
             "automargin": true,
             "domain": [0.8053527921438217, 1.0],
+            "fixedrange": true,
             "range": [0.0, 1.7320507764816284],
             "showgrid": false,
             "showticklabels": false,
