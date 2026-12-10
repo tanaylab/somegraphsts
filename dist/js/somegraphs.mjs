@@ -77625,14 +77625,35 @@ its status is ${String(response.status)}`);
   }
   return new Uint8Array(await response.arrayBuffer());
 }
+var page_faces = /* @__PURE__ */ new Map();
 async function load_fonts(fonts, given_bytes) {
-  if (fonts.length === 0) {
-    return;
+  await Promise.all(fonts.map(async (font) => page_face(font, given_bytes?.get(font.url)).loading));
+}
+function page_face(font, bytes) {
+  const key = `${font.family.toLowerCase()}
+${face_name(font)}`;
+  const known = page_faces.get(key);
+  if (known !== void 0) {
+    if (known.url !== font.url) {
+      throw new FontLoadError(
+        `can't load the font: ${font.url}
+the page loaded the ${face_name(font)} face of the font family: ${font.family}
+from: ${known.url}`
+      );
+    }
+    return known;
   }
-  const faces = await Promise.all(fonts.map(async (font) => loaded_face(font, given_bytes?.get(font.url))));
-  for (const face of faces) {
-    document.fonts.add(face);
-  }
+  const face = { url: font.url, loading: added_face(font, bytes) };
+  page_faces.set(key, face);
+  face.loading.catch(() => {
+    if (page_faces.get(key) === face) {
+      page_faces.delete(key);
+    }
+  });
+  return face;
+}
+async function added_face(font, bytes) {
+  document.fonts.add(await loaded_face(font, bytes));
   forget_text_widths();
 }
 async function loaded_face(font, bytes) {

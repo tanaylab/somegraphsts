@@ -88,28 +88,70 @@ export async function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayB
     return new Uint8Array(await response.arrayBuffer());
 }
 
+// A face of a family which the page holds or is loading: the URL of its font, and its loading, which adds it to the
+// page.
+interface PageFace {
+    readonly url: string;
+    readonly loading: Promise<void>;
+}
+
+// The faces which the page holds or is loading, by their family's name in lower case and their face's name.
+const page_faces = new Map<string, PageFace>();
+
 /**
  * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
  * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
  * an `https:` font is fetched (see {@link fetched_font}), and a `file:` font is loaded from its URL (a page can't fetch
- * a `file:` URL, so its integrity isn't checked). Once all are added, the widths measured so far are forgotten, as
- * they may be of other fonts.
+ * a `file:` URL, so its integrity isn't checked).
+ *
+ * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
+ * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
+ * so far are forgotten, as they may be of other fonts. A face can't be loaded from another URL than the one the page
+ * loaded it from, as the page would then hold 2 faces of one name.
  *
  * @param fonts The fonts.
  * @param given_bytes The bytes of some of the fonts, by their URLs.
- * @throws {FontLoadError} If a font can't be fetched or loaded.
+ * @throws {FontLoadError} If a font can't be fetched or loaded, or the page loaded its face from another URL.
  */
 export async function load_fonts(
     fonts: readonly BundledFont[],
     given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
 ): Promise<void> {
-    if (fonts.length === 0) {
-        return;
+    await Promise.all(fonts.map(async (font) => page_face(font, given_bytes?.get(font.url)).loading));
+}
+
+/** Forget the faces which the page holds, so each is loaded again. For the tests, whose pages are stubs. */
+export function forget_page_faces(): void {
+    page_faces.clear();
+}
+
+// The face of a font which the page holds or is loading. It starts loading it if the page has no face of its name.
+function page_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | undefined): PageFace {
+    const key = `${font.family.toLowerCase()}\n${face_name(font)}`;
+    const known = page_faces.get(key);
+    if (known !== undefined) {
+        if (known.url !== font.url) {
+            throw new FontLoadError(
+                `can't load the font: ${font.url}\n` +
+                    `the page loaded the ${face_name(font)} face of the font family: ${font.family}\n` +
+                    `from: ${known.url}`,
+            );
+        }
+        return known;
     }
-    const faces = await Promise.all(fonts.map(async (font) => loaded_face(font, given_bytes?.get(font.url))));
-    for (const face of faces) {
-        document.fonts.add(face);
-    }
+    const face: PageFace = { url: font.url, loading: added_face(font, bytes) };
+    page_faces.set(key, face);
+    face.loading.catch(() => {
+        if (page_faces.get(key) === face) {
+            page_faces.delete(key);
+        }
+    });
+    return face;
+}
+
+// Load the face of a font, add it to the page, and forget the widths measured so far.
+async function added_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | undefined): Promise<void> {
+    document.fonts.add(await loaded_face(font, bytes));
     forget_text_widths();
 }
 

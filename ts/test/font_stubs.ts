@@ -5,6 +5,7 @@
 
 import { readFileSync } from "node:fs";
 
+import { forget_page_faces } from "../src/render/bundled_fonts.ts";
 import { FACE_FIELDS, type FacesPaths, LATO_FONTS, LATO_WOFF2_PATHS } from "./text_measurer.ts";
 
 /** The bytes of the WOFF2 of each face of Lato 2.015, which the stub `fetch` serves at its URL. */
@@ -69,9 +70,10 @@ function stub_fetch(url: string, options?: RequestInit): Promise<Response> {
 const page_globals = globalThis as unknown as Record<string, unknown>;
 const real_fetch = globalThis.fetch;
 
-/** Replace `fetch` and `FontFace` by their stubs, and forget the events so far. */
+/** Replace `fetch` and `FontFace` by their stubs, and forget the events and the page's faces so far. */
 export function install_font_stubs(): void {
     font_events.length = 0;
+    forget_page_faces();
     page_globals["fetch"] = stub_fetch;
     page_globals["FontFace"] = StubFontFace;
 }

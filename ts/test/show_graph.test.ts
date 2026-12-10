@@ -885,10 +885,17 @@ describe("show_graph", () => {
                 };
             }
 
-            // A points graph which bundles the held font.
-            function held_font_graph(): DrawnGraph {
+            // A held font of another family, which the page doesn't hold when the held font is loaded.
+            const OTHER_HELD_FONT = new BundledFont({
+                family: "Other Held Font",
+                url: "https://fonts.example/other_held.woff2",
+                integrity: LATO_FONTS.regular.integrity,
+            });
+
+            // A points graph which bundles a held font.
+            function held_font_graph(font: BundledFont = HELD_FONT): DrawnGraph {
                 const graph = fixture_graph("points");
-                graph.configuration.figure.fonts = [HELD_FONT];
+                graph.configuration.figure.fonts = [font];
                 return graph;
             }
 
@@ -967,7 +974,9 @@ describe("show_graph", () => {
                 );
 
                 const failing_held = hold_fetch();
-                const failing = show_graph(element.element, held_font_graph(), { plotly: stub_plotly(calls) });
+                const failing = show_graph(element.element, held_font_graph(OTHER_HELD_FONT), {
+                    plotly: stub_plotly(calls),
+                });
                 show_error(element.element, new Error("another error of a host"));
                 failing_held.reject();
                 await assert.rejects(failing, FontLoadError);
@@ -1288,12 +1297,10 @@ describe("show_graph", () => {
                     "load Given Font",
                 ].sort(),
             );
-            assert.deepEqual(font_events.filter(is_ordered), [
-                "add Lato",
-                "add File Font",
-                "add Given Font",
-                "newPlot",
-            ]);
+            // Each face is added once it is loaded, and all of them before the drawing.
+            const ordered_events = font_events.filter(is_ordered);
+            assert.deepEqual(ordered_events.slice(0, -1).sort(), ["add File Font", "add Given Font", "add Lato"]);
+            assert.equal(ordered_events.at(-1), "newPlot");
             assert.deepEqual(calls, [["newPlot", graph_to_figure(graph, { size: { width: 640, height: 480 } })]]);
         });
 
@@ -1310,16 +1317,70 @@ describe("show_graph", () => {
                 lato_event("normal normal", "regular"),
             ]);
 
-            // The figure's title isn't shown (the graph has none), but its face is still used.
+            // The figure's title isn't shown (the graph has none), but its face is still used. It is the only face
+            // which the page doesn't hold already.
             font_events.length = 0;
             assert.equal(graph.data.figure_title, null);
             graph.configuration.figure.title_font.is_italic = true;
             await show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly([]) });
-            assert.deepEqual(face_events(), [
-                lato_event("bold italic", "bold_italic"),
-                lato_event("bold normal", "bold"),
-                lato_event("normal normal", "regular"),
+            assert.deepEqual(face_events(), [lato_event("bold italic", "bold_italic")]);
+        });
+
+        it("loads each face into the page once, also for graphs shown at once", async () => {
+            const graph = fonts_graph([LATO_FONTS.regular]);
+            await Promise.all([
+                show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly([]) }),
+                show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly([]) }),
             ]);
+            await show_graph(new StubElement(640, 480).element, graph, { plotly: stub_plotly([]) });
+            assert.deepEqual(
+                font_events.filter((event) => !event.startsWith("load ")),
+                [
+                    fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string),
+                    `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
+                    "add Lato",
+                ],
+            );
+        });
+
+        it("loads a face again after it failed to load", async () => {
+            globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
+            await expect_font_error(
+                LATO_FONTS.regular,
+                new FontLoadError(`can't fetch the font: ${LATO_FONTS.regular.url}\nits status is 404`),
+            );
+            install_font_stubs();
+            await show_graph(new StubElement(640, 480).element, fonts_graph([LATO_FONTS.regular]), {
+                plotly: stub_plotly([]),
+            });
+            assert.ok(font_events.includes("add Lato"));
+        });
+
+        it("fails, drawing nothing, if the page loaded a face of the font from another URL", async () => {
+            const element = new StubElement(640, 480);
+            const calls: PlotlyCall[] = [];
+            await show_graph(element.element, fonts_graph([LATO_FONTS.regular]), { plotly: stub_plotly(calls) });
+            // The family's name is compared ignoring case.
+            const other_font = new BundledFont({
+                family: "lato",
+                url: GIVEN_FONT.url,
+                integrity: GIVEN_FONT.integrity,
+            });
+            await assert.rejects(
+                show_graph(element.element, fonts_graph([other_font]), {
+                    plotly: stub_plotly(calls),
+                    fonts: new Map([[other_font.url, new Uint8Array([1, 2, 3])]]),
+                }),
+                new FontLoadError(
+                    `can't load the font: ${other_font.url}\n` +
+                        "the page loaded the regular face of the font family: lato\n" +
+                        `from: ${LATO_FONTS.regular.url}`,
+                ),
+            );
+            assert.deepEqual(
+                calls.map(([name]) => name),
+                ["newPlot"],
+            );
         });
 
         it("fails, drawing nothing, if a font can't be fetched or loaded", async () => {
@@ -1367,6 +1428,8 @@ describe("show_graph", () => {
                 };
                 assert.equal(await probe_measurements(fonts_graph([])), 0);
                 assert.equal(await probe_measurements(fonts_graph([LATO_FONTS.regular])), 1);
+                // The page holds the face already, so the widths are kept.
+                assert.equal(await probe_measurements(fonts_graph([LATO_FONTS.regular])), 0);
             } finally {
                 set_text_measurer(harfbuzz_text_width);
             }
