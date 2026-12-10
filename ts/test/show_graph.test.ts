@@ -145,15 +145,44 @@ class StubPart {
     }
 }
 
-// A stub subplot of a figure which Plotly drew (a `.draglayer > g`): its plot area (its `.nsewdrag`), and the strips
-// which drag its axes.
-class StubSubplot {
-    readonly plot_area: StubPart;
-    readonly strips: readonly StubPart[];
+// A subplot which Plotly computed (internal to Plotly): its axes, and the name of the subplot it is drawn over, if it
+// is of an axis which overlays another (else `undefined`).
+interface StubPlot {
+    readonly xaxis: PlotlyObject;
+    readonly yaxis: PlotlyObject;
+    readonly mainplot: string | undefined;
+}
 
-    constructor(plot_area: StubPart, strips: readonly StubPart[]) {
+// The axes of a subplot which Plotly computed for a lone subplot.
+const LONE_PLOT: StubPlot = { xaxis: {}, yaxis: {}, mainplot: undefined };
+
+// A stub subplot of a figure which Plotly drew: its name, the subplot which Plotly computed, and its handles (in a
+// `.draglayer > g` whose class is the name): its plot area (its `.nsewdrag`, if any), the strips which drag its axes,
+// and its corners.
+class StubSubplot {
+    readonly name: string;
+    readonly plot: StubPlot;
+    readonly plot_area: StubPart | null;
+    readonly strips: readonly StubPart[];
+    readonly corners: readonly StubPart[];
+
+    constructor(
+        name: string,
+        plot: StubPlot,
+        plot_area: StubPart | null,
+        strips: readonly StubPart[],
+        corners: readonly StubPart[] = [],
+    ) {
+        this.name = name;
+        this.plot = plot;
         this.plot_area = plot_area;
         this.strips = strips;
+        this.corners = corners;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
+    getAttribute(attribute: string): string | null {
+        return attribute === "class" ? this.name : null;
     }
 
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
@@ -162,9 +191,26 @@ class StubSubplot {
     }
 
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
-    querySelectorAll(): readonly StubPart[] {
-        return this.strips;
+    querySelectorAll(selector: string): readonly StubPart[] {
+        switch (selector) {
+            case ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag":
+                return this.strips;
+            case ".nwdrag, .nedrag, .swdrag, .sedrag":
+                return this.corners;
+            case ".drag":
+                return [...(this.plot_area === null ? [] : [this.plot_area]), ...this.strips, ...this.corners];
+            default:
+                throw new Error(`no handles of the stub subplot by: ${selector}`);
+        }
     }
+}
+
+// Show the handles of some subplots in a stub element, with the subplots which Plotly computed for them.
+function show_subplots(element: StubElement, subplots: readonly StubSubplot[]): void {
+    element.subplots = subplots;
+    Object.assign(element, {
+        _fullLayout: { _plots: Object.fromEntries(subplots.map((subplot) => [subplot.name, subplot.plot])) },
+    });
 }
 
 // A stub element of a page: its client size and position, the parts of the figure Plotly drew in it (each named by its
@@ -375,7 +421,7 @@ describe("show_graph", () => {
         disabled.style.pointerEvents = "none";
         disabled.onmousedown = null;
         const plot_area = new StubPart({ left: 0, top: 0, right: 100, bottom: 100 });
-        element.subplots = [new StubSubplot(plot_area, [inside, beside, disabled])];
+        show_subplots(element, [new StubSubplot("xy", LONE_PLOT, plot_area, [inside, beside, disabled])]);
         await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
         assert.deepEqual(
             [inside.style.pointerEvents, beside.style.pointerEvents, disabled.style.pointerEvents],
@@ -384,6 +430,120 @@ describe("show_graph", () => {
         inside.box = { left: 10, top: 100, right: 90, bottom: 120 };
         element.emit("plotly_relayout", { "xaxis.range": [0, 1] });
         assert.deepEqual([inside.style.pointerEvents, disabled.style.pointerEvents], ["", "none"]);
+    });
+
+    it("frees the handles of other subplots from the corners of each subplot which shares an axis", async () => {
+        const element = new StubElement(640, 480);
+        const shared_axis = {};
+        const lone_axes = { xaxis: {}, yaxis: {} };
+        // A dendrogram over its heatmap, which share the x axis, and a lone subplot beside them, which an axis of names
+        // on its far side overlays (and matches).
+        const heatmap_corner = new StubPart({ left: -20, top: -20, right: 0, bottom: 0 });
+        const dendrogram_corner = new StubPart({ left: -20, top: -60, right: 0, bottom: -40 });
+        const lone_corner = new StubPart({ left: 200, top: -20, right: 220, bottom: 0 });
+        lone_corner.style.pointerEvents = "none";
+        const disabled_corner = new StubPart({ left: 300, top: -20, right: 320, bottom: 0 });
+        disabled_corner.style.pointerEvents = "none";
+        disabled_corner.onmousedown = null;
+        const far_strip = new StubPart({ left: 300, top: 0, right: 320, bottom: 100 });
+        const plot_area = (left: number): StubPart => new StubPart({ left, top: 0, right: left + 100, bottom: 100 });
+        show_subplots(element, [
+            new StubSubplot(
+                "xy",
+                { xaxis: shared_axis, yaxis: {}, mainplot: undefined },
+                plot_area(0),
+                [],
+                [heatmap_corner],
+            ),
+            new StubSubplot(
+                "xy2",
+                { xaxis: shared_axis, yaxis: {}, mainplot: undefined },
+                plot_area(0),
+                [],
+                [dendrogram_corner],
+            ),
+            new StubSubplot(
+                "x3y3",
+                { ...lone_axes, mainplot: undefined },
+                plot_area(200),
+                [],
+                [lone_corner, disabled_corner],
+            ),
+            new StubSubplot(
+                "x3y4",
+                { xaxis: lone_axes.xaxis, yaxis: { overlaying: "y3", matches: "y3" }, mainplot: "x3y3" },
+                null,
+                [far_strip],
+            ),
+        ]);
+        await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
+        assert.deepEqual(
+            [heatmap_corner, dendrogram_corner, lone_corner, disabled_corner, far_strip].map(
+                (handle) => handle.style.pointerEvents,
+            ),
+            ["none", "none", "", "none", ""],
+        );
+    });
+
+    it("frees the handles of an axis from those of its twin, except those which Plotly disabled", async () => {
+        const element = new StubElement(640, 480);
+        const x_axis = {};
+        const twin_strip = new StubPart({ left: -20, top: 10, right: 0, bottom: 90 });
+        const disabled_strip = new StubPart({ left: -20, top: 0, right: 0, bottom: 10 });
+        disabled_strip.style.pointerEvents = "all";
+        disabled_strip.onmousedown = null;
+        show_subplots(element, [
+            new StubSubplot("xy", { xaxis: x_axis, yaxis: {}, mainplot: undefined }, null, []),
+            new StubSubplot("xy2", { xaxis: x_axis, yaxis: { overlaying: "y" }, mainplot: "xy" }, null, [
+                twin_strip,
+                disabled_strip,
+            ]),
+        ]);
+        await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
+        assert.deepEqual([twin_strip.style.pointerEvents, disabled_strip.style.pointerEvents], ["none", "all"]);
+    });
+
+    it("fails on handles of a subplot which Plotly didn't compute", async () => {
+        const element = new StubElement(640, 480);
+        element.subplots = [new StubSubplot("xy", LONE_PLOT, null, [])];
+        await assert.rejects(
+            show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) }),
+            new Error("no Plotly subplot of the drag handles of: xy"),
+        );
+    });
+
+    it("keeps a twin axis at the range of the axis it overlays, in one draw, and draws nothing if it is", async () => {
+        const calls: PlotlyCall[] = [];
+        const graph = fixture_graph("distribution.histogram.vertical.log10");
+        const element = new StubElement(640, 480);
+        await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
+        const figure = element_figure(graph, { width: 640, height: 480 });
+        assert.deepEqual(calls, [["newPlot", figure]]);
+        const twin_layout = figure.layout["yaxis2"] as PlotlyObject;
+        assert.equal(twin_layout["overlaying"], "y");
+        // A drag of an end of the hidden linear axis moves it alone, and a zoom moves both axes.
+        const [low, high] = twin_layout["range"] as readonly [number, number];
+        const gestures: readonly (readonly [string, readonly string[], readonly [number, number]])[] = [
+            ["a drag", ["yaxis"], [low, high + 1]],
+            ["a zoom", ["yaxis", "yaxis2"], [low + 0.1, high - 0.1]],
+        ];
+        for (const [gesture, axes, range] of gestures) {
+            const n_calls: number = calls.length;
+            for (const axis of axes) {
+                (element.layout[axis] as PlotlyObject)["range"] = [...range];
+                element.user_ranges.set(axis, range);
+            }
+            element.emit("plotly_relayout", { "yaxis.range": [...range] });
+            await settled();
+            assert.deepEqual(
+                calls.slice(n_calls),
+                [["react", { ...figure, layout: { ...figure.layout, yaxis2: { ...twin_layout, range: [...range] } } }]],
+                gesture,
+            );
+            element.emit("plotly_relayout", { "xaxis.range": [0, 1] });
+            await settled();
+            assert.equal(calls.length, n_calls + 1, gesture);
+        }
     });
 
     it("lets the gestures inside the selections it draws through them, also when Plotly draws them again", async () => {

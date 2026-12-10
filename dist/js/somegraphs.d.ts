@@ -5964,6 +5964,16 @@ export interface ShownGraph {
  * inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
  * So such an axis can't be dragged by its middle or its ends.
  *
+ * No handle which drags the axes of a subplot (the middle or an end of an axis, or a corner) lies over a handle of
+ * another subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked
+ * subplots of series bars) can't be dragged by its corners. Its axes can still be dragged by their middles and their
+ * ends.
+ *
+ * The log axis of a distribution (a twin axis, see `set_layout_twin_log_axis`) is drawn over a hidden linear axis of
+ * the logs of the values, and always shows its range. A drag of the middle or an end of the axis drags the linear
+ * axis, and a zoom or a pan moves both. The log axis follows the linear axis in the same draw as the labels of the
+ * points and the lines of the axes.
+ *
  * A zoom, a pan, the wheel or a double click inside a selection the graph draws (see `SelectionData`) works as anywhere
  * else in the plot area, and the selection stays drawn. A new box selection which starts inside it replaces it.
  *

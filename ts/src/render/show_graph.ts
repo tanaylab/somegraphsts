@@ -2,8 +2,9 @@
 // an element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the
 // labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
 // pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Drags which start inside
-// the plot area stay there, also over an axis inside it. Reporting the sizes of the drawn figure. Also showing why a
-// graph can't be drawn, in a box in the element.
+// the plot area stay there, also over an axis inside it. A handle of a subplot never takes the drags of another's. A
+// twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn figure. Also showing why a graph
+// can't be drawn, in a box in the element.
 
 import {
     clone_sharing_data,
@@ -417,6 +418,16 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
  * So such an axis can't be dragged by its middle or its ends.
  *
+ * No handle which drags the axes of a subplot (the middle or an end of an axis, or a corner) lies over a handle of
+ * another subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked
+ * subplots of series bars) can't be dragged by its corners. Its axes can still be dragged by their middles and their
+ * ends.
+ *
+ * The log axis of a distribution (a twin axis, see `set_layout_twin_log_axis`) is drawn over a hidden linear axis of
+ * the logs of the values, and always shows its range. A drag of the middle or an end of the axis drags the linear
+ * axis, and a zoom or a pan moves both. The log axis follows the linear axis in the same draw as the labels of the
+ * points and the lines of the axes.
+ *
  * A zoom, a pan, the wheel or a double click inside a selection the graph draws (see `SelectionData`) works as anywhere
  * else in the plot area, and the selection stays drawn. A new box selection which starts inside it replaces it.
  *
@@ -646,11 +657,12 @@ export async function show_graph_placing_labels(
         ["plotly_hover", show_hover],
         ["plotly_unhover", hide_hover],
     ];
-    // Free the gestures inside the plot area from the strips of the axes there (see `free_interior_axis_strips`) and
-    // from the drawn selections (see `pass_through_selections`), unless the graph is closed.
+    // Free the gestures inside the plot area from the strips of the axes there, and the handles of each subplot from
+    // those of the others (see `disable_overlapping_handles`), and the gestures inside the drawn selections from them
+    // (see `pass_through_selections`), unless the graph is closed.
     const free_gestures = (): void => {
         if (!is_closed) {
-            free_interior_axis_strips(element);
+            disable_overlapping_handles(element);
             pass_through_selections(element);
         }
     };
@@ -665,11 +677,11 @@ export async function show_graph_placing_labels(
             report_sizes();
             await follow_plotly();
         });
-    // Place the lines of the axes which are drawn across the plot, and the labels of the points, for the ranges which
-    // Plotly shows. Show each label only while Plotly shows its trace. Draw these changes together, if any. Plotly
-    // shows other ranges after a zoom, a pan or a reset, and when it keeps the user's zoom in a figure drawn again. It
-    // shows or hides traces after a click on the legend, and when it keeps the user's hidden traces. Returns the
-    // promise of the draw of these changes (see `draw_again`), or `null` if nothing changes.
+    // Place the lines of the axes which are drawn across the plot, the labels of the points, and the ranges of the twin
+    // axes, for the ranges which Plotly shows. Show each label only while Plotly shows its trace. Draw these changes
+    // together, if any. Plotly shows other ranges after a zoom, a pan or a reset, and when it keeps the user's zoom in
+    // a figure drawn again. It shows or hides traces after a click on the legend, and when it keeps the user's hidden
+    // traces. Returns the promise of the draw of these changes (see `draw_again`), or `null` if nothing changes.
     const follow_plotly = (): Promise<void> | null => {
         if (is_closed) {
             return null;
@@ -680,8 +692,9 @@ export async function show_graph_placing_labels(
             plotly_element.layout,
             plotly_element._fullLayout,
         );
+        const twin_ranges = moved_twin_axes(shown_figure.layout, plotly_element.layout);
         const annotations = followed_annotations();
-        if (positions === null && annotations === null) {
+        if (positions === null && twin_ranges === null && annotations === null) {
             return null;
         }
         const layout = { ...shown_figure.layout };
@@ -690,6 +703,10 @@ export async function show_graph_placing_labels(
         }
         for (const [axis, position] of positions ?? []) {
             layout[axis] = { ...(layout[axis] as PlotlyObject), position };
+        }
+        // Plotly computes no data from a range, so the `datarevision` stays.
+        for (const [axis, range] of twin_ranges ?? []) {
+            layout[axis] = { ...(layout[axis] as PlotlyObject), range: [...range] };
         }
         shown_figure = { ...shown_figure, layout };
         return draw_again();
@@ -1043,6 +1060,31 @@ function moved_axis_lines(
 // The largest difference between positions of an axis line (as fractions of the plot) which is a rounding error.
 const POSITION_TOLERANCE = 1e-9;
 
+// The ranges which a zoom or a pan moves the twin axes to (see `is_twin_axis`), by the axis, or `null` if none moves.
+// A twin axis shows the range which Plotly shows on the axis it overlays (in its `plotly_layout`). A twin log axis is a
+// Plotly log axis, whose range is of the logs of its values, over a linear axis of these logs, so both have the same
+// range. A range moves only if it differs from the one in the `shown_layout`.
+function moved_twin_axes(
+    shown_layout: PlotlyObject,
+    plotly_layout: PlotlyObject,
+): Map<string, readonly [number, number]> | null {
+    let ranges: Map<string, readonly [number, number]> | null = null;
+    for (const [axis, axis_layout] of Object.entries(shown_layout)) {
+        if (!PLOTLY_AXIS_KEY.test(axis) || !is_twin_axis(axis_layout as PlotlyObject)) {
+            continue;
+        }
+        // Plotly names the overlaid axis by its id (e.g. `y2` for `yaxis2`).
+        const overlaid_axis = ((axis_layout as PlotlyObject)["overlaying"] as string).replace(/^([xy])/, "$1axis");
+        const range = layout_axis_range(plotly_layout, overlaid_axis);
+        const shown_range = layout_axis_range(shown_layout, axis);
+        if (range[0] !== shown_range[0] || range[1] !== shown_range[1]) {
+            ranges ??= new Map();
+            ranges.set(axis, range);
+        }
+    }
+    return ranges;
+}
+
 // The range which an axis shows in Plotly's `layout`. Plotly keeps it there, also when it computes it (autorange).
 function layout_axis_range(layout: PlotlyObject, axis: string): readonly [number, number] {
     const range = (layout[axis] as PlotlyObject | undefined)?.["range"];
@@ -1083,18 +1125,59 @@ function are_same_offsets(
 // The CSS selector of the strips which Plotly draws to drag the middle or an end of an axis.
 const AXIS_STRIPS_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
 
+// The CSS selector of the handles which Plotly draws at the corners of a subplot. Each drags an end of both its axes.
+const SUBPLOT_CORNERS_SELECTOR = ".nwdrag, .nedrag, .swdrag, .sedrag";
+
+// A subplot which Plotly computed (internal to Plotly): its axes, as Plotly computed them, and the name of the subplot
+// it is drawn over, if it is of an axis which overlays another (else `undefined`).
+interface PlotlySubplot {
+    readonly xaxis: PlotlyObject;
+    readonly yaxis: PlotlyObject;
+    readonly mainplot: string | undefined;
+}
+
 // Let the drags which start inside the plot area of a subplot zoom, pan or select there, also over the strip which
-// drags an axis inside it. This is a workaround of Plotly, which has no option for it, so it relies on the classes of
-// the parts which Plotly draws. Plotly puts the strip of an axis beside the axis' line, also when the line is inside
-// the plot area (e.g. at the other axis' zero), so a drag which starts on the strip drags only that axis. Each strip of
-// a subplot (a `.draglayer > g`) which overlaps the subplot's plot area (its `.nsewdrag`) by more than a pixel in both
-// directions takes no events of the mouse. Every other strip takes them as Plotly sets. The handles of the corners
-// stay as they are. So does a strip which Plotly disabled (it has no handler of a press of the mouse, and takes no
-// events of the mouse), since its axis has a fixed range.
-function free_interior_axis_strips(element: HTMLElement): void {
-    for (const subplot of element.querySelectorAll(".draglayer > g")) {
-        const plot_area = subplot.querySelector(".nsewdrag")?.getBoundingClientRect();
-        for (const strip of subplot.querySelectorAll<SVGElement>(AXIS_STRIPS_SELECTOR)) {
+// drags an axis inside it, and let no handle of a subplot take the drags of another's. This is a workaround of Plotly,
+// which has no option for it, so it relies on the classes of the parts which Plotly draws, and on the subplots which
+// Plotly computed. The handles of each subplot are in a `.draglayer > g`, whose class is the subplot's name (e.g.
+// `xy2`).
+//
+// Plotly puts the strip of an axis beside the axis' line, also when the line is inside the plot area (e.g. at the other
+// axis' zero), so a drag which starts on the strip drags only that axis. Each strip of a subplot which overlaps the
+// subplot's plot area (its `.nsewdrag`) by more than a pixel in both directions takes no events of the mouse. Every
+// other strip takes them as Plotly sets.
+//
+// The corners of a subplot which shares an axis with another subplot (e.g. a dendrogram and its heatmap) take no events
+// of the mouse. Such a corner only drags an end of each of its axes, which their own strips do too. Plotly puts it
+// beside the plot area, where it may lie over a handle of the other subplot, and take its drags. The corners of every
+// other subplot take the events as Plotly sets. The subplot of an axis which overlays another has no corners, and
+// shares no axis here.
+//
+// Every handle of the subplot of a twin axis (see `is_twin_axis`) takes no events of the mouse. Its strips lie over
+// those of the axis it overlays, and would drag the twin alone. A drag there drags the axis it overlays, which the twin
+// follows (see `moved_twin_axes`).
+//
+// A handle which Plotly disabled (it has no handler of a press of the mouse, and takes no events of the mouse), since
+// its axes have a fixed range, stays as it is.
+function disable_overlapping_handles(element: HTMLElement): void {
+    const subplots = plotly_subplots(element as PlotlyElement);
+    const main_subplots = [...subplots.values()].filter((subplot) => subplot.mainplot === undefined);
+    for (const handles of element.querySelectorAll(".draglayer > g")) {
+        const name = handles.getAttribute("class") ?? "";
+        const subplot = subplots.get(name);
+        if (subplot === undefined) {
+            throw new Error(`no Plotly subplot of the drag handles of: ${name}`);
+        }
+        if (subplot.mainplot !== undefined && (is_twin_axis(subplot.xaxis) || is_twin_axis(subplot.yaxis))) {
+            for (const handle of handles.querySelectorAll<SVGElement>(".drag")) {
+                if (handle.onmousedown !== null) {
+                    handle.style.pointerEvents = "none";
+                }
+            }
+            continue;
+        }
+        const plot_area = handles.querySelector(".nsewdrag")?.getBoundingClientRect();
+        for (const strip of handles.querySelectorAll<SVGElement>(AXIS_STRIPS_SELECTOR)) {
             if (strip.onmousedown === null) {
                 continue;
             }
@@ -1105,7 +1188,29 @@ function free_interior_axis_strips(element: HTMLElement): void {
                 Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
             strip.style.pointerEvents = is_inside ? "none" : "";
         }
+        const is_sharing_axis = main_subplots.some(
+            (other) => other !== subplot && (other.xaxis === subplot.xaxis || other.yaxis === subplot.yaxis),
+        );
+        for (const corner of handles.querySelectorAll<SVGElement>(SUBPLOT_CORNERS_SELECTOR)) {
+            if (corner.onmousedown !== null) {
+                corner.style.pointerEvents = is_sharing_axis ? "none" : "";
+            }
+        }
     }
+}
+
+// The subplots which Plotly computed for the figure it drew in an element (internal to Plotly), by their names. None if
+// it computed none.
+function plotly_subplots(element: PlotlyElement): ReadonlyMap<string, PlotlySubplot> {
+    const plots = (element._fullLayout?.["_plots"] ?? {}) as Readonly<Record<string, PlotlySubplot>>;
+    return new Map(Object.entries(plots));
+}
+
+// Whether an axis of a Plotly layout (as built, or as Plotly computed it) is a twin: it is drawn over another axis,
+// with ticks of its own (see `set_layout_twin_log_axis`). An axis which also matches the axis it overlays (e.g. the
+// names on the far side of a heatmap) moves with it, so it isn't a twin.
+function is_twin_axis(axis: PlotlyObject): boolean {
+    return typeof axis["overlaying"] === "string" && axis["matches"] === undefined;
 }
 
 // Let a zoom, a pan, the wheel or a double click inside a selection which the figure draws work there. This is a

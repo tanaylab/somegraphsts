@@ -1286,13 +1286,11 @@ async function select_after_fresh_draw(page: Page, graph_case: GraphCase): Promi
 }
 
 // An interaction which a test of each graph does: the title of the test (given the graph's description), the step
-// which does and checks it (see `expect_modebar_buttons`), whether it selects points, and the reason it fails on a
-// graph, if it does.
+// which does and checks it (see `expect_modebar_buttons`), and whether it selects points.
 interface Interaction {
     readonly title: (description: string) => string;
     readonly step: (page: Page, graph_case: GraphCase) => Promise<void>;
     readonly is_selection: boolean;
-    readonly failure: (graph_case: GraphCase) => string | null;
 }
 
 // The interactions of the tests of each graph.
@@ -1301,125 +1299,100 @@ const INTERACTIONS: readonly Interaction[] = [
         title: (description) => `the mode bar of ${description} has Plotly's buttons of a cartesian figure`,
         step: expect_modebar_buttons,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `a drag zooms ${description}, and a double click resets the zoom`,
         step: zoom_by_drag,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `a drag in the pan mode pans ${description}`,
         step: pan_by_drag,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `the mode bar zooms ${description} in and out, autoscales it, and resets its axes`,
         step: zoom_by_modebar,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `the mouse wheel zooms ${description} out`,
         step: zoom_by_wheel,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `dragging the middles of the axes of ${description} pans each axis alone`,
         step: drag_axes_middles,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `dragging the ends of the axes of ${description} stretches each end alone`,
         step: drag_axes_ends,
         is_selection: false,
-        // The corner dragger of the subplot of the dendrogram above the heatmap covers the top end of the heatmap's y
-        // axis. The dendrogram's own axis has a fixed range, so a drag there stretches the left end of the heatmap's x
-        // axis instead.
-        failure: (graph_case) =>
-            graph_case.fixture === "heatmap.names.alternate.dendogram"
-                ? "the dendrogram's subplot covers the top end of the heatmap's y axis"
-                : null,
     },
     {
         title: (description) => `typing an end of the x axis of ${description} into its range box shows it`,
         step: type_range_end,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `typing an end of the x axis of ${description} past its other end reverses it`,
         step: type_reversed_range_end,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `typing an end of the x axis of ${description} equal to its other end keeps it`,
         step: type_empty_range_end,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `the mode bar downloads ${description} as a PNG`,
         step: download_png,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) =>
             `${description} shows its hover after a zoom, a configuration edit, a resize and a data edit`,
         step: hover_after_changes,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) => `resizing the window keeps ${description} as it is`,
         step: resize_window,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) =>
             `${description} keeps the zoom after a configuration edit, until a double click resets it`,
         step: zoom_then_configuration_edit,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) =>
             `${description} keeps the pan mode after a configuration edit, but not after a data edit`,
         step: pan_mode_across_shows,
         is_selection: false,
-        failure: () => null,
     },
     {
         title: (description) =>
             `a box selection selects the points of ${description}, and a double click deselects them`,
         step: box_select_and_deselect,
         is_selection: true,
-        failure: () => null,
     },
     {
         title: (description) => `a lasso selection selects the points of ${description}`,
         step: lasso_select_and_deselect,
         is_selection: true,
-        failure: () => null,
     },
     {
         title: (description) => `${description} keeps a selection when the figure is drawn again`,
         step: keep_selection_on_redraw,
         is_selection: true,
-        failure: () => null,
     },
     {
         title: (description) => `a box selection of ${description} still works after a data edit draws it fresh`,
         step: select_after_fresh_draw,
         is_selection: true,
-        failure: () => null,
     },
 ];
 
@@ -1429,8 +1402,6 @@ for (const graph_case of GRAPH_CASES) {
             continue;
         }
         test(interaction.title(graph_case.description), async ({ page }) => {
-            const failure = interaction.failure(graph_case);
-            test.fail(failure !== null, failure ?? "");
             await show_case(page, graph_case);
             await interaction.step(page, graph_case);
         });
@@ -2195,6 +2166,212 @@ for (const fixture of FIXED_RANGE_FIXTURES) {
         expect(await ranges_of()).toEqual(fixed);
         const zoomed = await fixed_range_handles(page);
         expect(zoomed.handles.filter(({ pointer_events }) => pointer_events !== "none")).toEqual([]);
+    });
+}
+
+// A box in the page, in pixels.
+interface PageBox {
+    readonly left: number;
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+}
+
+// A handle which drags the axes of a subplot: the name of its subplot (e.g. `xy2`), its class (e.g. `swdrag`), its box,
+// whether it takes events of the mouse, whether Plotly disabled it (it has no handler of a press of the mouse, since
+// its axes have a fixed range), and the names of the axes it drags.
+interface DragHandle {
+    readonly subplot: string;
+    readonly handle: string;
+    readonly box: PageBox;
+    readonly is_active: boolean;
+    readonly is_disabled_by_plotly: boolean;
+    readonly axes: readonly string[];
+}
+
+// The handles of the subplots of the shown figure (see `DragHandle`). This uses the classes of the parts which Plotly
+// draws (see `fixed_range_handles`).
+async function drag_handles(page: Page): Promise<DragHandle[]> {
+    return page.evaluate((element_id) => {
+        const handles: DragHandle[] = [];
+        for (const subplot of document.querySelectorAll(`#${element_id} .draglayer > g`)) {
+            const subplot_name = subplot.getAttribute("class") ?? "";
+            const [, x_index, y_index] = /^x(\d*)y(\d*)$/.exec(subplot_name) ?? [];
+            for (const node of subplot.querySelectorAll<SVGElement>(".drag")) {
+                const handle = [...node.classList].find((name) => /^[nsew]+drag$/.test(name)) ?? "";
+                const directions = handle.replace(/drag$/, "");
+                const { left, top, right, bottom } = node.getBoundingClientRect();
+                handles.push({
+                    subplot: subplot_name,
+                    handle,
+                    box: { left, top, right, bottom },
+                    is_active: getComputedStyle(node).pointerEvents !== "none",
+                    is_disabled_by_plotly: node.onmousedown === null,
+                    axes: [
+                        ...(/[ew]/.test(directions) ? [`xaxis${x_index ?? ""}`] : []),
+                        ...(/[ns]/.test(directions) ? [`yaxis${y_index ?? ""}`] : []),
+                    ],
+                });
+            }
+        }
+        return handles;
+    }, TEST_ELEMENT_ID);
+}
+
+// The name of a handle: its subplot's, then its class (e.g. `xy2 swdrag`).
+function handle_name(handle: DragHandle): string {
+    return `${handle.subplot} ${handle.handle}`;
+}
+
+// The box where the boxes of two handles overlap, if they do by more than a pixel in both directions, else `null`.
+function handles_overlap(handle: DragHandle, other_handle: DragHandle): PageBox | null {
+    const left = Math.max(handle.box.left, other_handle.box.left);
+    const top = Math.max(handle.box.top, other_handle.box.top);
+    const right = Math.min(handle.box.right, other_handle.box.right);
+    const bottom = Math.min(handle.box.bottom, other_handle.box.bottom);
+    return right - left > 1 && bottom - top > 1 ? { left, top, right, bottom } : null;
+}
+
+// The name of the handle which the mouse at a point of the page would press (see `handle_name`), or the tag and the
+// classes of the part which it would press, if it isn't a handle.
+async function pressed_handle(page: Page, x: number, y: number): Promise<string> {
+    return page.evaluate(
+        ({ x, y }) => {
+            const node = document.elementFromPoint(x, y);
+            if (node === null) {
+                return "nothing";
+            }
+            const handle = [...node.classList].find((name) => /^[nsew]+drag$/.test(name));
+            return handle === undefined
+                ? `not a handle: ${node.tagName} ${node.getAttribute("class") ?? ""}`
+                : `${node.parentElement?.getAttribute("class") ?? ""} ${handle}`;
+        },
+        { x, y },
+    );
+}
+
+// A distribution whose values have a log scale. Its log axis (`yaxis2`) is a twin axis, drawn over a hidden linear axis
+// (`yaxis`) of the logs of the values.
+const TWIN_FIXTURE = "distribution.histogram.vertical.log10";
+
+// Expect the twin axis to show the range of the linear axis.
+async function expect_twin_follows(page: Page): Promise<void> {
+    const ranges = await shown_ranges(page);
+    expect(ranges["yaxis2"]).toEqual(ranges["yaxis"]);
+}
+
+// Do a gesture which moves the linear axis, wait until it moves, and expect the figure to settle after at most one call
+// of plotly.js, with the twin axis at the range of the linear axis.
+async function expect_twin_follows_gesture(page: Page, gesture: () => Promise<void>): Promise<void> {
+    const initial_y = await axis_range(page, "yaxis");
+    const before = await draw_counts(page);
+    await gesture();
+    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial_y);
+    await expect_settled(page, before, 1);
+    await expect_twin_follows(page);
+}
+
+test("the log axis of a distribution follows a zoom, a pan, and drags of the linear axis", async ({ page }) => {
+    await show_fixture(page, TWIN_FIXTURE, ELEMENT_SIZE);
+    await listen_to_plotly(page);
+    await expect_twin_follows(page);
+    await expect_twin_follows_gesture(page, async () => {
+        await drag_plot(page, [0.3, 0.3], [0.7, 0.7]);
+    });
+    await click_modebar(page, BUTTONS.pan);
+    await expect_twin_follows_gesture(page, async () => {
+        await drag_plot(page, [0.5, 0.5], [0.4, 0.3]);
+    });
+    await click_modebar(page, BUTTONS.zoom);
+    // The strips of the twin axis lie over those of the linear axis, and take no drags.
+    await expect_twin_follows_gesture(page, async () => {
+        await drag_dragger(page, "ndrag", 0, 30);
+    });
+    await expect_twin_follows_gesture(page, async () => {
+        await drag_dragger(page, "nsdrag", 0, 40);
+    });
+});
+
+// The graphs whose subplots have handles which may overlap: the graphs of the tests of each interaction, a heatmap with
+// annotations and dendrograms, series bars in stacked subplots, and a distribution with a twin axis.
+const OVERLAP_FIXTURES = [
+    ...new Set([
+        ...GRAPH_CASES.map((graph_case) => graph_case.fixture),
+        "heatmap.annotations.dendogram",
+        "series_bars.vertical.both",
+        TWIN_FIXTURE,
+    ]),
+];
+
+for (const fixture of OVERLAP_FIXTURES) {
+    test(`no active handles of different subplots of ${fixture} overlap`, async ({ page }) => {
+        await show_fixture(page, fixture, ELEMENT_SIZE);
+        const active_handles = (await drag_handles(page)).filter((handle) => handle.is_active);
+        const overlaps = active_handles.flatMap((handle, index) =>
+            active_handles
+                .slice(index + 1)
+                .filter((other) => other.subplot !== handle.subplot && handles_overlap(handle, other) !== null)
+                .map((other) => `${handle_name(handle)} / ${handle_name(other)}`),
+        );
+        expect(overlaps).toEqual([]);
+    });
+}
+
+// The graphs whose subplots share axes, where a corner of a subplot lies over a handle of another subplot.
+const SHARED_AXES_FIXTURES = [
+    "heatmap.names.alternate.dendogram",
+    "heatmap.annotations.dendogram",
+    "series_bars.vertical.both",
+    "distributions.hovers",
+];
+
+// The pixels of each drag of a handle, in each direction.
+const HANDLE_DRAG = 20;
+
+for (const fixture of SHARED_AXES_FIXTURES) {
+    test(`a drag where a handle of ${fixture} lies over an active one drags the axes of the active one`, async ({
+        page,
+    }) => {
+        await show_fixture(page, fixture, ELEMENT_SIZE);
+        await listen_to_plotly(page);
+        const handles = await drag_handles(page);
+        // The handles which take no events of the mouse, unless Plotly disabled them, over active handles.
+        const covered = handles.flatMap((freed) =>
+            freed.is_active || freed.is_disabled_by_plotly
+                ? []
+                : handles.flatMap((active) => {
+                      const box =
+                          active.is_active && active.subplot !== freed.subplot ? handles_overlap(freed, active) : null;
+                      return box === null ? [] : [{ freed, active, box }];
+                  }),
+        );
+        expect(covered.length).toBeGreaterThan(0);
+        for (const { freed, active, box } of covered) {
+            const description = `${handle_name(freed)} over ${handle_name(active)}`;
+            const x = (box.left + box.right) / 2;
+            const y = (box.top + box.bottom) / 2;
+            expect(await pressed_handle(page, x, y), description).toBe(handle_name(active));
+            // The drag moves toward the middle of the active handle, so it stays on its axes.
+            const dx = (active.box.left + active.box.right) / 2 < x ? -HANDLE_DRAG : HANDLE_DRAG;
+            const dy = (active.box.top + active.box.bottom) / 2 < y ? -HANDLE_DRAG : HANDLE_DRAG;
+            const ranges = await shown_ranges(page);
+            const before = await draw_counts(page);
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + dx, y + dy, { steps: 10 });
+            await page.mouse.up();
+            await expect
+                .poll(async () => {
+                    const moved = await shown_ranges(page);
+                    return active.axes.filter((axis) => String(moved[axis]) !== String(ranges[axis]));
+                }, description)
+                .not.toEqual([]);
+            await expect_settled(page, before, 0);
+            const moved = await shown_ranges(page);
+            for (const axis of freed.axes.filter((axis) => !active.axes.includes(axis))) {
+                expect(moved[axis], `${description}: ${axis}`).toEqual(ranges[axis]);
+            }
+        }
     });
 }
 

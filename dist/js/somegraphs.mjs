@@ -87724,7 +87724,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   ];
   const free_gestures = () => {
     if (!is_closed) {
-      free_interior_axis_strips(element);
+      disable_overlapping_handles(element);
       pass_through_selections(element);
     }
   };
@@ -87744,8 +87744,9 @@ async function show_graph_placing_labels(element, graph, options, place) {
       plotly_element.layout,
       plotly_element._fullLayout
     );
+    const twin_ranges = moved_twin_axes(shown_figure.layout, plotly_element.layout);
     const annotations = followed_annotations();
-    if (positions === null && annotations === null) {
+    if (positions === null && twin_ranges === null && annotations === null) {
       return null;
     }
     const layout = { ...shown_figure.layout };
@@ -87754,6 +87755,9 @@ async function show_graph_placing_labels(element, graph, options, place) {
     }
     for (const [axis, position] of positions ?? []) {
       layout[axis] = { ...layout[axis], position };
+    }
+    for (const [axis, range] of twin_ranges ?? []) {
+      layout[axis] = { ...layout[axis], range: [...range] };
     }
     shown_figure = { ...shown_figure, layout };
     return draw_again();
@@ -88016,6 +88020,22 @@ function moved_axis_lines(axis_lines, shown_layout, plotly_layout2, plotly_full_
   return positions;
 }
 var POSITION_TOLERANCE = 1e-9;
+function moved_twin_axes(shown_layout, plotly_layout2) {
+  let ranges = null;
+  for (const [axis, axis_layout] of Object.entries(shown_layout)) {
+    if (!PLOTLY_AXIS_KEY2.test(axis) || !is_twin_axis(axis_layout)) {
+      continue;
+    }
+    const overlaid_axis = axis_layout["overlaying"].replace(/^([xy])/, "$1axis");
+    const range = layout_axis_range(plotly_layout2, overlaid_axis);
+    const shown_range = layout_axis_range(shown_layout, axis);
+    if (range[0] !== shown_range[0] || range[1] !== shown_range[1]) {
+      ranges ??= /* @__PURE__ */ new Map();
+      ranges.set(axis, range);
+    }
+  }
+  return ranges;
+}
 function layout_axis_range(layout, axis) {
   const range = layout[axis]?.["range"];
   if (!Array.isArray(range) || range.length !== 2 || typeof range[0] !== "number" || typeof range[1] !== "number") {
@@ -88040,10 +88060,26 @@ function are_same_offsets(annotations, other_annotations, label_annotations) {
   return true;
 }
 var AXIS_STRIPS_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
-function free_interior_axis_strips(element) {
-  for (const subplot of element.querySelectorAll(".draglayer > g")) {
-    const plot_area = subplot.querySelector(".nsewdrag")?.getBoundingClientRect();
-    for (const strip of subplot.querySelectorAll(AXIS_STRIPS_SELECTOR)) {
+var SUBPLOT_CORNERS_SELECTOR = ".nwdrag, .nedrag, .swdrag, .sedrag";
+function disable_overlapping_handles(element) {
+  const subplots = plotly_subplots(element);
+  const main_subplots = [...subplots.values()].filter((subplot) => subplot.mainplot === void 0);
+  for (const handles of element.querySelectorAll(".draglayer > g")) {
+    const name = handles.getAttribute("class") ?? "";
+    const subplot = subplots.get(name);
+    if (subplot === void 0) {
+      throw new Error(`no Plotly subplot of the drag handles of: ${name}`);
+    }
+    if (subplot.mainplot !== void 0 && (is_twin_axis(subplot.xaxis) || is_twin_axis(subplot.yaxis))) {
+      for (const handle of handles.querySelectorAll(".drag")) {
+        if (handle.onmousedown !== null) {
+          handle.style.pointerEvents = "none";
+        }
+      }
+      continue;
+    }
+    const plot_area = handles.querySelector(".nsewdrag")?.getBoundingClientRect();
+    for (const strip of handles.querySelectorAll(AXIS_STRIPS_SELECTOR)) {
       if (strip.onmousedown === null) {
         continue;
       }
@@ -88051,7 +88087,22 @@ function free_interior_axis_strips(element) {
       const is_inside = plot_area !== void 0 && Math.min(box.right, plot_area.right) - Math.max(box.left, plot_area.left) > 1 && Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
       strip.style.pointerEvents = is_inside ? "none" : "";
     }
+    const is_sharing_axis = main_subplots.some(
+      (other) => other !== subplot && (other.xaxis === subplot.xaxis || other.yaxis === subplot.yaxis)
+    );
+    for (const corner of handles.querySelectorAll(SUBPLOT_CORNERS_SELECTOR)) {
+      if (corner.onmousedown !== null) {
+        corner.style.pointerEvents = is_sharing_axis ? "none" : "";
+      }
+    }
   }
+}
+function plotly_subplots(element) {
+  const plots = element._fullLayout?.["_plots"] ?? {};
+  return new Map(Object.entries(plots));
+}
+function is_twin_axis(axis) {
+  return typeof axis["overlaying"] === "string" && axis["matches"] === void 0;
 }
 function pass_through_selections(element) {
   for (const path of element.querySelectorAll(".selectionlayer path")) {
