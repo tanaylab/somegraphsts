@@ -5974,8 +5974,11 @@ export interface ShownGraph {
  * axis, and a zoom or a pan moves both. The log axis follows the linear axis in the same draw as the labels of the
  * points and the lines of the axes.
  *
- * A zoom, a pan, the wheel or a double click inside a selection the graph draws (see `SelectionData`) works as anywhere
- * else in the plot area, and the selection stays drawn. A new box selection which starts inside it replaces it.
+ * Inside a drawn selection (one the graph gives, see `SelectionData`, or one the user draws), Plotly takes the mouse
+ * for the selection, in every drag mode. There, a drag, the wheel or a double click changes no axis, and the points
+ * show no hover. A click on the selection makes it the active one. So does a drag which starts and ends inside it. A
+ * drag inside the active selection moves it, also in the zoom or the pan mode. A selection the user just drew is the
+ * active one.
  *
  * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
  * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it

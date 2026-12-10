@@ -428,8 +428,11 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * axis, and a zoom or a pan moves both. The log axis follows the linear axis in the same draw as the labels of the
  * points and the lines of the axes.
  *
- * A zoom, a pan, the wheel or a double click inside a selection the graph draws (see `SelectionData`) works as anywhere
- * else in the plot area, and the selection stays drawn. A new box selection which starts inside it replaces it.
+ * Inside a drawn selection (one the graph gives, see `SelectionData`, or one the user draws), Plotly takes the mouse
+ * for the selection, in every drag mode. There, a drag, the wheel or a double click changes no axis, and the points
+ * show no hover. A click on the selection makes it the active one. So does a drag which starts and ends inside it. A
+ * drag inside the active selection moves it, also in the zoom or the pan mode. A selection the user just drew is the
+ * active one.
  *
  * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
  * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
@@ -658,12 +661,10 @@ export async function show_graph_placing_labels(
         ["plotly_unhover", hide_hover],
     ];
     // Free the gestures inside the plot area from the strips of the axes there, and the handles of each subplot from
-    // those of the others (see `disable_overlapping_handles`), and the gestures inside the drawn selections from them
-    // (see `pass_through_selections`), unless the graph is closed.
+    // those of the others (see `disable_overlapping_handles`), unless the graph is closed.
     const free_gestures = (): void => {
         if (!is_closed) {
             disable_overlapping_handles(element);
-            pass_through_selections(element);
         }
     };
     handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
@@ -1211,17 +1212,6 @@ function plotly_subplots(element: PlotlyElement): ReadonlyMap<string, PlotlySubp
 // names on the far side of a heatmap) moves with it, so it isn't a twin.
 function is_twin_axis(axis: PlotlyObject): boolean {
     return typeof axis["overlaying"] === "string" && axis["matches"] === undefined;
-}
-
-// Let a zoom, a pan, the wheel or a double click inside a selection which the figure draws work there. This is a
-// workaround of Plotly, which has no option for it, so it relies on the classes of the parts which Plotly draws. Plotly
-// draws the paths of each selection (in the `.selectionlayer`) over the plot area, where they would take every event of
-// the mouse inside the selection. So these paths take no events of the mouse. A click on a selection then doesn't make
-// it the selection which a drag moves (Plotly's `editSelection`).
-function pass_through_selections(element: HTMLElement): void {
-    for (const path of element.querySelectorAll<SVGElement>(".selectionlayer path")) {
-        path.style.pointerEvents = "none";
-    }
 }
 
 // The layer of the hover labels of the figure Plotly drew in an element.

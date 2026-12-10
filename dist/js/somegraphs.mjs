@@ -87725,7 +87725,6 @@ async function show_graph_placing_labels(element, graph, options, place) {
   const free_gestures = () => {
     if (!is_closed) {
       disable_overlapping_handles(element);
-      pass_through_selections(element);
     }
   };
   handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
@@ -88103,11 +88102,6 @@ function plotly_subplots(element) {
 }
 function is_twin_axis(axis) {
   return typeof axis["overlaying"] === "string" && axis["matches"] === void 0;
-}
-function pass_through_selections(element) {
-  for (const path of element.querySelectorAll(".selectionlayer path")) {
-    path.style.pointerEvents = "none";
-  }
 }
 function hover_layer(element) {
   return plotly_part(element, "g.hoverlayer");
