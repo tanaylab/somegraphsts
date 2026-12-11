@@ -21,6 +21,11 @@ Non-goals are:
 
   - Get the data of the graphs. This is the job of the data sources, which come from outside of this package.
 
+## Terminology
+
+The terms used for graphs, data sources and editors, in every language, are defined in
+[TERMINOLOGY.md](TERMINOLOGY.md).
+
 ## Architecture
 
   - `c/` holds the C sources of the numeric functions, and their tests. They are compiled to WebAssembly, and natively

@@ -1,0 +1,131 @@
+# Terminology
+
+The terms of SomeGraphs and of the packages built on it, in every language. This page covers everything that isn't
+specific to one analysis package. The terms of the metacells analysis packages are in the `TERMINOLOGY.md` of
+`metacellsgraphsts`, which refers to this page and doesn't repeat it.
+
+- "Graph" is never used alone. It is always qualified: graph type, graph object, analysis graph.
+- "Query" means only DAF's query strings.
+- "TBD" marks a decision not made yet. "New" marks a package not written yet.
+
+## Packages
+
+Bottom-up. A version is the package's `version` field, and the commit it was read at.
+
+| Package | Language | Scope | Version described |
+| --- | --- | --- | --- |
+| somegraphsts | TS | graph types schema, type generator, renderer, puts and copies | 0.1.0 (83b6bb5) |
+| somegraphsts/editor | TS | generic widgets, editor, editor protocol | new |
+| somegraphspy | Python | graph object API, puts and copies, `[editor]` extra | 0.2.0 (d363468) |
+| SomeGraphs.jl | Julia | graph object API, puts and copies, editor extension | 0.2.0 (bd66e508) |
+| somegraphsr | R | graph object API, puts and copies | new |
+
+- `somegraphsts` is this repository, to be renamed from SomeGraphs.js. `somegraphsts/editor` is a bundle of it.
+- The puts and copies are a TS template in `somegraphsts`. Python, Julia and R port it.
+- An analysis package is one package, in one language, built on these. It defines kinds and analysis graphs, with
+  their data access. `metacellsgraphsts` and `MetacellsGraphs.jl` are analysis packages.
+- A coherent snapshot of the docs needs a release tag per package. None exists yet.
+
+## Entities
+
+### Entities: What they are
+
+| Level | Entity | What it is | Example |
+| --- | --- | --- | --- |
+| Drawing | Graph type | A kind of drawing | points, heatmap, bars |
+| Drawing | Graph object | One instance of a graph type | a points graph object |
+| Drawing | View | A named role in a graph type | the points' colors |
+| Drawing | Plotly figure | Plotly traces and layout, compiled from a graph object | |
+| Drawing | Drawing | What render makes from a graph object | an interactive drawing, an SVG |
+| Drawing | Renderer | Renders graph objects into drawings | |
+| Data | Kind | A type of data source | fixed; the metacells kinds |
+| Data | Data source | One data object of a kind | a daf file |
+| Data | Property | A quantity a kind puts into a view | size 6 (fixed) |
+| Analysis | Analysis graph | A graph about the data, on one graph type | gene-gene (on points) |
+| Analysis | Slot | An analysis graph parameter that fills a view | gene-gene's colors |
+| Analysis | Recipe | Parameters, slots and defaults, as data | gene-gene: `x_gene`, colors |
+| Analysis | Ingredients | A recipe's name and argument values, as data | gene-gene of Foxa1, Gata4 |
+| Editing | Widget | A control for one parameter type | number box, property picker |
+| Editing | Editor | Widgets for one recipe's ingredients, plus the drawing | gene-gene editor |
+| Editing | Host | Holds the data source, serves the editor | Jupyter kernel, a page's worker |
+| Editing | Tweak | A change after the graph object is built | figure size |
+
+- One recipe has many possible sets of ingredients. An ingredient is one argument value (`x_gene = Foxa1`).
+- A drawing is interactive (in a browser page, or saved in an HTML file) or static (a PNG or an SVG file). "Drawing"
+  alone means either.
+
+### Entities: Where they live
+
+"Defined in" is the source of truth. The language columns name the package that gives access.
+
+| Entity | Defined in | TS | Python | Julia | R |
+| --- | --- | --- | --- | --- | --- |
+| Graph type | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| Graph object | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| View | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| Plotly figure | Plotly | somegraphsts | - | - | - |
+| Drawing | Plotly | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| Renderer | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| Fixed kind | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| Other kinds | analysis package | analysis package | analysis package | analysis package | analysis package |
+| Analysis graph | TS analysis package | analysis package | analysis package | analysis package | analysis package |
+| Slot | TS analysis package | analysis package | analysis package | analysis package | analysis package |
+| Recipe | TS analysis package | analysis package | analysis package | analysis package | analysis package |
+| Ingredients | somegraphsts | a page's URL | somegraphspy | SomeGraphs.jl | TBD |
+| Widget | somegraphsts | somegraphsts | - | - | - |
+| Editor | somegraphsts | a page | somegraphspy | SomeGraphs.jl | TBD |
+| Host | the editor parts | a page's worker | somegraphspy | SomeGraphs.jl | TBD |
+| Tweak | TBD | TBD | TBD | TBD | TBD |
+
+- The graph types are defined by the schema in `somegraphsts`. Each language's types are generated from it.
+- The renderer runs only in a browser. Python, Julia and R send it their graph objects, for an interactive drawing in
+  a notebook or an HTML file. How they get a static drawing is TBD.
+- The fixed kind is proposed, not decided.
+- A property lives with its kind. An analysis graph is declared as data in the TS analysis package, in a format
+  defined by `somegraphsts`.
+- The Editing rows name each package's editor part: `somegraphsts/editor`, `somegraphspy[editor]`, the editor
+  extension of `SomeGraphs.jl`.
+
+## Operations
+
+### Operations: What they are
+
+| Operation | Takes | Effect | Result | Description |
+| --- | --- | --- | --- | --- |
+| get | a data source | returns | data in hand | Reads a data source |
+| put | data in hand | writes | a graph object's view | Writes data into a view |
+| fill | a data source | writes | a graph object's view | get, then put |
+| copy | a graph object's view | writes | another graph object's view | Copies a view |
+| constructor | data in hand | returns | a new graph object | Makes a graph object |
+| analysis graph builder | data source, arguments | returns | a new graph object | gets, constructor, fills |
+| default properties | a data source | returns | a property per slot | Defaults for the slots |
+| availability | a data source | returns | what the source has | Lists what to offer |
+| lookup | a widget's request | returns | values (gene names, ...) | Answers a widget |
+| build | ingredients | returns | a graph object, or an error | Builds from ingredients |
+| print | ingredients | returns | code text | Prints them as code |
+| render | a graph object | writes | a drawing | compile, then Plotly |
+| compile | a graph object | returns | a plotly figure | Rarely used directly |
+
+- Render is the way to get a drawing. Compile is for whoever needs the plotly figure itself.
+- Ingredients are one call of their recipe's analysis graph builder, with a property per slot as a parameter. Build
+  makes that call.
+
+### Operations: Where they live
+
+"Per kind" stands for the per-kind operations: get, fill, analysis graph builder, default properties, availability
+and lookup.
+
+| Operation | Defined in | TS | Python | Julia | R |
+| --- | --- | --- | --- | --- | --- |
+| per kind | the kind's package | the kind's | the kind's | the kind's | the kind's |
+| put, copy | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| constructor | TS analysis package | analysis package | analysis package | analysis package | analysis package |
+| build | somegraphsts | a page's worker | somegraphspy | SomeGraphs.jl | TBD |
+| print | TBD | TBD | TBD | TBD | TBD |
+| render | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| compile | somegraphsts | somegraphsts | TBD | TBD | TBD |
+
+- The fixed kind's per-kind operations are in the somegraphs packages.
+- Put, copy and the constructors are TS templates with fixtures. Python, Julia and R port them.
+- Build's protocol is defined in `somegraphsts/editor`. Each host implements it.
+- Python, Julia and R render by sending the graph object to the renderer. Compile there would cost the same trip.
