@@ -1812,7 +1812,7 @@ test("a double click deselects the user's selection, not the one a points graph 
 });
 
 // The tests of the gestures inside a drawn selection pin Plotly's behavior there, as `show_graph` documents it. Plotly
-// gives the selection the mouse in every drag mode (https://github.com/plotly/plotly.js/issues/8241). The expectations
+// gives the selection the mouse in every drag mode (https://github.com/plotly/plotly.js/issues/8242). The expectations
 // of these tests change when that issue is fixed.
 
 // A point inside the first selection which the figure draws, at fractions of the width and the height of its box, as
