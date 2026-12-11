@@ -44,11 +44,11 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | Analysis | Analysis graph | A graph about the data, on one graph type | gene-gene (on points) |
 | Analysis | Slot | An analysis graph parameter that fills a view | gene-gene's colors |
 | Analysis | Recipe | Parameters, slots and defaults, as data | gene-gene: `x_gene`, colors |
-| Analysis | Ingredients | A recipe's name and argument values, as data | gene-gene of Foxa1, Gata4 |
+| Analysis | Tweak | Changes a graph object after it is built | figure size, a user's template |
+| Analysis | Ingredients | A recipe's argument values and tweaks, as data | gene-gene of Foxa1, Gata4 |
 | Editing | Widget | A control for one parameter type | number box, property picker |
 | Editing | Editor | Widgets for one recipe's ingredients, plus the drawing | gene-gene editor |
 | Editing | Host | Holds the data source, serves the editor | Jupyter kernel, a page's worker |
-| Editing | Tweak | A change after the graph object is built | figure size |
 
 - One recipe has many possible sets of ingredients. An ingredient is one argument value (`x_gene = Foxa1`).
 - A drawing is interactive (in a browser page, or saved in an HTML file) or static (a PNG or an SVG file). "Drawing"
@@ -71,11 +71,12 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | Analysis graph | TS analysis package | analysis package | analysis package | analysis package | analysis package |
 | Slot | TS analysis package | analysis package | analysis package | analysis package | analysis package |
 | Recipe | TS analysis package | analysis package | analysis package | analysis package | analysis package |
+| Tweak, built-in | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| Tweak, user's | a session | - | the session | the session | the session |
 | Ingredients | somegraphsts | a page's URL | somegraphspy | SomeGraphs.jl | TBD |
 | Widget | somegraphsts | somegraphsts | - | - | - |
 | Editor | somegraphsts | a page | somegraphspy | SomeGraphs.jl | TBD |
 | Host | the editor parts | a page's worker | somegraphspy | SomeGraphs.jl | TBD |
-| Tweak | TBD | TBD | TBD | TBD | TBD |
 
 - The graph types are defined by the schema in `somegraphsts`. Each language's types are generated from it.
 - The renderer runs only in a browser. Python, Julia and R send it their graph objects, for an interactive drawing in
@@ -85,6 +86,9 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
   defined by `somegraphsts`.
 - The Editing rows name each package's editor part: `somegraphsts/editor`, `somegraphspy[editor]`, the editor
   extension of `SomeGraphs.jl`.
+- A tweak's parameters are declared as data, so the editor shows generic widgets for them. A user's tweak is code in
+  the session's language (a notebook), registered there. A page has no session code, so it offers the built-in tweaks
+  only.
 
 ## Operations
 
