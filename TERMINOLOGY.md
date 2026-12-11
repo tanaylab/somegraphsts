@@ -24,7 +24,7 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 - The puts and copies are a TS template in `somegraphsts`. Python, Julia and R port it.
 - An analysis package is one package, in one language, built on these. It defines kinds and analysis graphs, with
   their data access. `metacellsgraphsts` and `MetacellsGraphs.jl` are analysis packages.
-- A coherent snapshot of the docs needs a release tag per package. None exists yet.
+- Until release day, each version is named by its commit. Release day tags every package.
 
 ## Entities
 
