@@ -31,8 +31,9 @@ Plotly keeps it by widening the range of an axis without an explicit range (only
 given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the
 bottom). If both axes have explicit ranges and the figure's <code>size</code> gives both a width and a height, the plot area is
 laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or at the
-bottom. An HTML page of the graph does the same whatever its width. Like <code>diagonal_bands</code>, this requires both axes to
-have the same <code>log_base</code> and <code>percent</code>.</p>
+bottom. An HTML page of the graph does the same whatever its width. With explicit ranges on both axes, the part of
+the plot area which the data is drawn in must be at least the <code>minimal_net_data_size</code> (see <a href="FigureConfiguration.html" class="tsd-kind-class">FigureConfiguration</a>). Like <code>diagonal_bands</code>, <code>same_scale</code> requires both axes to have the same <code>log_base</code> and
+<code>percent</code>.</p>
 <p>A point outside an explicit <code>minimum</code> or <code>maximum</code> of an axis is drawn at the edge, as an arrow pointing toward its
 real place.</p>
 <p>The points at the extreme values aren't clipped by the plot's border: they extend past it, and the margins grow to

@@ -70781,7 +70781,8 @@ var GraphSizes = class {
   }
   /**
    * The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-   * {@link FigureConfiguration}, and the `max_entries_per_pixel` of the sides of a heatmap).
+   * {@link FigureConfiguration}, the `max_entries_per_pixel` of the sides of a heatmap, and the `same_scale` of a
+   * scatter graph).
    */
   get minimal() {
     return this.#minimal;
@@ -85518,7 +85519,7 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_
   });
   const sizes_legends_traces = [];
   const final_plot_size = { value: null };
-  const sizing = default_data_sizing(configuration.figure);
+  const sizing = scatters_data_sizing(configuration);
   const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
     final_plot_size.value = plot_size;
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
@@ -86174,7 +86175,7 @@ function line_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
     points_size: configuration.points_size,
     is_stacked: false
   }) : null;
-  const sizing = default_data_sizing(configuration.figure);
+  const sizing = scatters_data_sizing(configuration);
   const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
@@ -86353,7 +86354,7 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
     radii: lines_markers.flatMap((line_marks) => line_marks.radii)
   } : null;
   const legend_labels = lines.flatMap((line) => line.is_shown && line.name !== null ? [line.name] : []);
-  const sizing = default_data_sizing(configuration.figure);
+  const sizing = scatters_data_sizing(configuration);
   const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
     const layout2 = scatters_layout(graph, {
@@ -86740,6 +86741,27 @@ function set_used_data(sizes, layout) {
     top: data.top + round_to_even((1 - y_end) * data.height),
     width: round_to_even((x_end - x_start) * data.width),
     height: round_to_even((y_end - y_start) * data.height)
+  };
+}
+function scatters_data_sizing(configuration) {
+  return { ...default_data_sizing(configuration.figure), least_net_size: least_net_data_size2(configuration) };
+}
+function least_net_data_size2(configuration) {
+  const { width, height } = configuration.figure.minimal_net_data_size;
+  const x_scale = configuration.x_axis.scale;
+  const y_scale = configuration.y_axis.scale;
+  if (!configuration.same_scale || x_scale.minimum === null || x_scale.maximum === null || y_scale.minimum === null || y_scale.maximum === null) {
+    return { width, height };
+  }
+  const x_span = Math.abs(
+    scale_axis_value(x_scale, x_scale.maximum, false) - scale_axis_value(x_scale, x_scale.minimum, false)
+  );
+  const y_span = Math.abs(
+    scale_axis_value(y_scale, y_scale.maximum, false) - scale_axis_value(y_scale, y_scale.minimum, false)
+  );
+  return {
+    width: Math.max(width, Math.ceil(height * x_span / y_span)),
+    height: Math.max(height, Math.ceil(width * y_span / x_span))
   };
 }
 function set_layout_selection(layout, graph) {

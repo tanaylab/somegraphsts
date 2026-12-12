@@ -838,8 +838,10 @@ legends follow the plot's height when an interactive graph is resized. When the 
 are computed for Plotly's default height (450 pixels).
 
 A size too small for the graph's content is an error. The net data area (see [`GraphSizes`](@ref)) must be at least the
-`minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size which isn't
-specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
+`minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A scatter graph
+with the `same_scale` and explicit ranges on both axes draws its data in a part of the net data area, whose sides have
+the ratio of the axes' spans. This part must also be at least the `minimal_net_data_size`. A size which isn't specified
+is Plotly's default size (700 by 450 pixels), grown if needed to fit.
 
   - `margins`: The margins around the graph.
   - `size`: The size of the figure in pixels (either dimension may be `nothing`).
@@ -2732,8 +2734,9 @@ keeps it by widening the range of an axis without an explicit range (only its co
 else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at the bottom). If
 both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot area is laid out at its
 final size instead, so the space is wasted to the right of the legends and color scales, or at the bottom. An HTML page
-of the graph does the same whatever its width. Like `diagonal_bands`, this requires both axes to have the same
-`log_base` and `percent`.
+of the graph does the same whatever its width. With explicit ranges on both axes, the part of the plot area which the
+data is drawn in must be at least the `minimal_net_data_size` (see [`FigureConfiguration`](@ref)). Like
+`diagonal_bands`, `same_scale` requires both axes to have the same `log_base` and `percent`.
 
 A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its real
 place.
@@ -5295,7 +5298,8 @@ holds the margins, the plot's area they leave, and within it the data area, besi
     starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
   - `net_data`: The size of the net data area, which is the data area less these gaps.
   - `minimal`: The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of
-    the [`FigureConfiguration`](@ref), and the `max_entries_per_pixel` of the sides of a heatmap).
+    the [`FigureConfiguration`](@ref), the `max_entries_per_pixel` of the sides of a heatmap, and the `same_scale` of a
+    scatter graph).
 """
 @kwdef mutable struct GraphSizes
     """
@@ -5328,7 +5332,8 @@ holds the margins, the plot's area they leave, and within it the data area, besi
     net_data::PixelSize
     """
     The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-    [`FigureConfiguration`](@ref), and the `max_entries_per_pixel` of the sides of a heatmap).
+    [`FigureConfiguration`](@ref), the `max_entries_per_pixel` of the sides of a heatmap, and the `same_scale` of a
+    scatter graph).
     """
     minimal::PixelSize
 end

@@ -991,6 +991,31 @@ describe("graph_to_figure of a points graph", () => {
         assert.deepEqual(json_sizes(sized.sizes), json_sizes(free.sizes));
     });
 
+    it("draws the data of a graph with the same scale and explicit ranges at least at the minimal size", () => {
+        const graph = points_graph();
+        graph.configuration.same_scale = true;
+        graph.configuration.x_axis.scale.minimum = 0;
+        graph.configuration.x_axis.scale.maximum = 100;
+        graph.configuration.y_axis.scale.minimum = 0;
+        graph.configuration.y_axis.scale.maximum = 10;
+        // With a span of X ten times that of Y, the data area must be at least 1000 by 100 pixels.
+        const sizes = graph_to_figure(graph, { size: new PixelSize({ width: 700, height: 450 }) }).sizes;
+        assert.ok(sizes.used_data.width >= 1000);
+        assert.ok(sizes.used_data.height >= 100);
+        assert.ok(sizes.minimal.width >= 1000);
+
+        graph.configuration.figure.size.width = 900;
+        assert.throws(
+            () => graph_to_figure(graph),
+            (error: unknown) => {
+                assert.ok(error instanceof InvalidGraphError);
+                assert.equal(error.path, "graph.configuration.figure.size.width");
+                assert.ok(error.message.startsWith("too low graph.configuration.figure.size.width: 900\n"));
+                return true;
+            },
+        );
+    });
+
     it("gives each label its point's hover text, on its point's color", () => {
         const graph = wire_case_value(read_graph_input("points.labels"));
         assert.ok(graph instanceof PointsGraph);

@@ -43,7 +43,7 @@
                     "$ref": "somegraphs.schema.json#/$defs/PixelSize"
                 },
                 "minimal": {
-                    "description": "The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the {FigureConfiguration}, and the `max_entries_per_pixel` of the sides of a heatmap).",
+                    "description": "The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the {FigureConfiguration}, the `max_entries_per_pixel` of the sides of a heatmap, and the `same_scale` of a scatter graph).",
                     "$ref": "somegraphs.schema.json#/$defs/PixelSize"
                 }
             }

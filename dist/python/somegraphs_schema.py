@@ -2102,8 +2102,10 @@ class FigureConfiguration(SchemaStruct):
     specified, the fractions are computed for Plotly's default height (450 pixels).
 
     A size too small for the graph's content is an error. The net data area (see :py:obj:`GraphSizes`) must be at least
-    the `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A size
-    which isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
+    the `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A scatter
+    graph with the `same_scale` and explicit ranges on both axes draws its data in a part of the net data area, whose
+    sides have the ratio of the axes' spans. This part must also be at least the `minimal_net_data_size`. A size which
+    isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     """
 
     __slots__ = (
@@ -4595,8 +4597,10 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
     given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at
     the bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot
     area is laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or
-    at the bottom. An HTML page of the graph does the same whatever its width. Like `diagonal_bands`, this requires both
-    axes to have the same `log_base` and `percent`.
+    at the bottom. An HTML page of the graph does the same whatever its width. With explicit ranges on both axes, the
+    part of the plot area which the data is drawn in must be at least the `minimal_net_data_size` (see
+    :py:obj:`FigureConfiguration`). Like `diagonal_bands`, `same_scale` requires both axes to have the same `log_base`
+    and `percent`.
 
     A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
     real place.
@@ -9578,7 +9582,8 @@ class GraphSizes(SchemaStruct):
     def minimal(self) -> PixelSize:
         """
         The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-        :py:obj:`FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
+        :py:obj:`FigureConfiguration`, the `max_entries_per_pixel` of the sides of a heatmap, and the `same_scale` of a
+        scatter graph).
         """
         return self._minimal
 
@@ -9586,7 +9591,8 @@ class GraphSizes(SchemaStruct):
     def minimal(self, value: PixelSize | tuple[Any, ...]) -> None:
         """
         The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-        :py:obj:`FigureConfiguration`, and the `max_entries_per_pixel` of the sides of a heatmap).
+        :py:obj:`FigureConfiguration`, the `max_entries_per_pixel` of the sides of a heatmap, and the `same_scale` of a
+        scatter graph).
         """
         self._minimal = _to_struct(value, "GraphSizes.minimal", PixelSize)
 

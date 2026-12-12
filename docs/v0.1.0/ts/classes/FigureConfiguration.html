@@ -36,8 +36,10 @@ other, and the legends of a column from each other. Widths are in pixels, but he
 height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't
 specified, the fractions are computed for Plotly's default height (450 pixels).</p>
 <p>A size too small for the graph's content is an error. The net data area (see <a href="GraphSizes.html" class="tsd-kind-class">GraphSizes</a>) must be at least the
-<code>minimal_net_data_size</code>, and a side of a heatmap must not have more than its <code>max_entries_per_pixel</code>. A size which
-isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.</p>
+<code>minimal_net_data_size</code>, and a side of a heatmap must not have more than its <code>max_entries_per_pixel</code>. A scatter graph
+with the <code>same_scale</code> and explicit ranges on both axes draws its data in a part of the net data area, whose sides
+have the ratio of the axes' spans. This part must also be at least the <code>minimal_net_data_size</code>. A size which isn't
+specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.</p>
 </div></section>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">

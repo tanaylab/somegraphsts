@@ -67,6 +67,7 @@ import {
     collect_range,
     configured_colors,
     type ConfiguredColors,
+    type DataSizing,
     default_data_sizing,
     drawn_color,
     entities_hover,
@@ -989,7 +990,7 @@ function points_graph_to_figure(
     const sizes_legends_traces: PlotlyObject[] = [];
     // The plot's size in the last pass of the layout, which is the final one.
     const final_plot_size: { value: Size | null } = { value: null };
-    const sizing = default_data_sizing(configuration.figure);
+    const sizing = scatters_data_sizing(configuration);
     const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         final_plot_size.value = plot_size;
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
@@ -1974,7 +1975,7 @@ function line_graph_to_figure(
               is_stacked: false,
           })
         : null;
-    const sizing = default_data_sizing(configuration.figure);
+    const sizing = scatters_data_sizing(configuration);
     const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
@@ -2187,7 +2188,7 @@ function lines_graph_to_figure(
         : null;
     // The legend shows the names of the shown lines, in the order of the data.
     const legend_labels = lines.flatMap((line) => (line.is_shown && line.name !== null ? [line.name] : []));
-    const sizing = default_data_sizing(configuration.figure);
+    const sizing = scatters_data_sizing(configuration);
     const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
         const layout = scatters_layout(graph, {
@@ -2747,6 +2748,42 @@ function set_used_data(sizes: GraphSizes, layout: PlotlyLayout): void {
         top: data.top + round_to_even((1 - y_end) * data.height),
         width: round_to_even((x_end - x_start) * data.width),
         height: round_to_even((y_end - y_start) * data.height),
+    };
+}
+
+// The sizing of the data area of a scatter graph: the default sizing, with the least net size of
+// `least_net_data_size`.
+function scatters_data_sizing(configuration: ScattersGraphConfiguration): DataSizing {
+    return { ...default_data_sizing(configuration.figure), least_net_size: least_net_data_size(configuration) };
+}
+
+// The least size of the net data area of a scatter graph. With the `same_scale` and explicit ranges on both axes, the
+// data is drawn in the part of the data area whose sides have the ratio of the axes' spans (see
+// `fit_same_scale_domains`). Then one side of the configured minimal net data size grows, so that both sides of this
+// part are at least as large.
+function least_net_data_size(configuration: ScattersGraphConfiguration): Size {
+    const { width, height } = configuration.figure.minimal_net_data_size;
+    const x_scale = configuration.x_axis.scale;
+    const y_scale = configuration.y_axis.scale;
+    if (
+        !configuration.same_scale ||
+        x_scale.minimum === null ||
+        x_scale.maximum === null ||
+        y_scale.minimum === null ||
+        y_scale.maximum === null
+    ) {
+        return { width, height };
+    }
+
+    const x_span = Math.abs(
+        scale_axis_value(x_scale, x_scale.maximum, false) - scale_axis_value(x_scale, x_scale.minimum, false),
+    );
+    const y_span = Math.abs(
+        scale_axis_value(y_scale, y_scale.maximum, false) - scale_axis_value(y_scale, y_scale.minimum, false),
+    );
+    return {
+        width: Math.max(width, Math.ceil((height * x_span) / y_span)),
+        height: Math.max(height, Math.ceil((width * y_span) / x_span)),
     };
 }
 
