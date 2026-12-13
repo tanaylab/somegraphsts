@@ -124,6 +124,7 @@
             "zeroline": false
         },
         "xaxis2": {
+            "anchor": "y2",
             "automargin": true,
             "domain": [0.02917341934517026, 1.0],
             "range": [0.5, 4.5],
@@ -133,7 +134,7 @@
         },
         "yaxis": {
             "automargin": true,
-            "domain": [0.0, 0.03818615898489952],
+            "domain": [0.04295942885801196, 0.08114558784291148],
             "fixedrange": true,
             "range": [0.0, 1.0],
             "showgrid": false,
@@ -142,7 +143,7 @@
         },
         "yaxis2": {
             "automargin": true,
-            "domain": [0.04295942885801196, 0.08114558784291148],
+            "domain": [0.0, 0.03818615898489952],
             "fixedrange": true,
             "range": [0.0, 1.0],
             "showgrid": false,

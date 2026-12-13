@@ -112,5 +112,5 @@
     "buffers": [{ "dtype": "float64", "values": [-1.0, 0.0, 1.0, 2.0] }],
     "test": "bars/invalid/~bar_axis",
     "thrown_by": "validate",
-    "message": "ArgumentError: specified numeric or grid fields of graph.configuration.bar_axis\n(only show_ticks, ticks_angle, title and position apply to the names of the bars)"
+    "message": "ArgumentError: no effect for specified graph.configuration.bar_axis.scale.percent\nfor the names of the bars"
 }

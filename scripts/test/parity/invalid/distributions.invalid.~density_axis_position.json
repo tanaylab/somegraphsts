@@ -159,5 +159,5 @@
     ],
     "test": "distributions/invalid/~density_axis_position",
     "thrown_by": "validate",
-    "message": "ArgumentError: specified graph.configuration.density_axis.position\nfor an axis which isn't positioned"
+    "message": "ArgumentError: no effect for specified graph.configuration.density_axis.position\nfor an axis which isn't positioned"
 }

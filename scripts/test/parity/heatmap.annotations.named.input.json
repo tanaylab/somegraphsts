@@ -1,0 +1,190 @@
+{
+    "type": "HeatmapGraph",
+    "value": {
+        "kind": "HeatmapGraph",
+        "data": {
+            "kind": "HeatmapGraphData",
+            "cells": { "hover_lines": [] },
+            "rows": {
+                "annotations": [
+                    {
+                        "is_shown": true,
+                        "values": { "vector": { "$buffer": 1 }, "title": "is" },
+                        "colors": {
+                            "fixed": null,
+                            "title": null,
+                            "scale": {
+                                "minimum": null,
+                                "include_hidden": true,
+                                "percent": false,
+                                "ticks_digits": null,
+                                "log_regularization": 0.0,
+                                "maximum": null,
+                                "log_base": null
+                            },
+                            "palette": {
+                                "kind": "CategoricalPalette",
+                                "keys": { "$buffer": 2 },
+                                "colors": { "$buffer": 3 }
+                            },
+                            "legend": {
+                                "height": null,
+                                "column": null,
+                                "show": false,
+                                "order": null,
+                                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                                "font": { "is_bold": false, "size": 12, "is_italic": false },
+                                "width": null
+                            }
+                        }
+                    }
+                ],
+                "entities": { "names": null, "mask": null, "order": null, "hover_lines": [] },
+                "arrangement": {
+                    "groups": { "vector": null, "title": null },
+                    "hclust": null,
+                    "order_by": { "vector": null, "title": null },
+                    "subgroups": { "vector": null, "title": null },
+                    "arrange_by": null
+                },
+                "annotations_order": null
+            },
+            "figure_title": null,
+            "entries": { "matrix": { "$buffer": 0 }, "title": null },
+            "columns": {
+                "annotations": [
+                    {
+                        "is_shown": true,
+                        "values": { "vector": { "$buffer": 4 }, "title": "score" },
+                        "colors": {
+                            "fixed": null,
+                            "title": null,
+                            "scale": {
+                                "minimum": null,
+                                "include_hidden": true,
+                                "percent": false,
+                                "ticks_digits": null,
+                                "log_regularization": 0.0,
+                                "maximum": null,
+                                "log_base": null
+                            },
+                            "palette": null,
+                            "legend": {
+                                "height": null,
+                                "column": null,
+                                "show": false,
+                                "order": null,
+                                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                                "font": { "is_bold": false, "size": 12, "is_italic": false },
+                                "width": null
+                            }
+                        }
+                    }
+                ],
+                "entities": { "names": null, "mask": null, "order": null, "hover_lines": [] },
+                "arrangement": {
+                    "groups": { "vector": null, "title": null },
+                    "hclust": null,
+                    "order_by": { "vector": null, "title": null },
+                    "subgroups": { "vector": null, "title": null },
+                    "arrange_by": null
+                },
+                "annotations_order": null
+            }
+        },
+        "configuration": {
+            "figure": {
+                "paper_color": "white",
+                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
+                "minimal_net_data_size": { "height": 100, "width": 100 },
+                "background_color": "white",
+                "fonts": [],
+                "data_size": { "height": null, "width": null },
+                "title_font": { "is_bold": true, "size": 17, "is_italic": false },
+                "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
+                "size": { "height": null, "width": null },
+                "legends_gap": 10
+            },
+            "kind": "HeatmapGraphConfiguration",
+            "rows": {
+                "dendogram_line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                "metric": null,
+                "include_hidden": true,
+                "annotations": { "gap": 2, "size": 16 },
+                "groups_gap": 5,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                "max_entries_per_pixel": 10,
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "annotations_font": { "is_bold": true, "size": 12, "is_italic": false },
+                "dendogram_size": 0,
+                "subgroups_gap": 0,
+                "order_source": null,
+                "show_ticks": true,
+                "linkage": null,
+                "title": null,
+                "alternate_names": false,
+                "ticks_angle": null,
+                "tree_source": null
+            },
+            "entries": {
+                "colors": {
+                    "fixed": null,
+                    "title": null,
+                    "scale": {
+                        "minimum": null,
+                        "include_hidden": true,
+                        "percent": false,
+                        "ticks_digits": null,
+                        "log_regularization": 0.0,
+                        "maximum": null,
+                        "log_base": null
+                    },
+                    "palette": null,
+                    "legend": {
+                        "height": null,
+                        "column": null,
+                        "show": false,
+                        "order": null,
+                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                        "font": { "is_bold": false, "size": 12, "is_italic": false },
+                        "width": null
+                    }
+                }
+            },
+            "columns": {
+                "dendogram_line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                "metric": null,
+                "include_hidden": true,
+                "annotations": { "gap": 2, "size": 16 },
+                "groups_gap": 5,
+                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                "max_entries_per_pixel": 10,
+                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "annotations_font": { "is_bold": true, "size": 12, "is_italic": false },
+                "dendogram_size": 0,
+                "subgroups_gap": 0,
+                "order_source": null,
+                "show_ticks": true,
+                "linkage": null,
+                "title": null,
+                "alternate_names": false,
+                "ticks_angle": null,
+                "tree_source": null
+            },
+            "origin": "HeatmapBottomLeft"
+        }
+    },
+    "buffers": [
+        {
+            "dtype": "float64",
+            "rows": 3,
+            "columns": 4,
+            "layout": "column_major",
+            "values": [0.0, 7.0, 8.0, 1.0, 6.0, 9.0, 2.0, 5.0, 10.0, 3.0, 4.0, 11.0]
+        },
+        { "dtype": "string", "values": ["yes", "maybe", "no"] },
+        { "dtype": "string", "values": ["yes", "maybe", "no"] },
+        { "dtype": "string", "values": ["black", "darkgray", "lightgray"] },
+        { "dtype": "float64", "values": [1.0, 0.5, 0.0, 1.0] }
+    ]
+}

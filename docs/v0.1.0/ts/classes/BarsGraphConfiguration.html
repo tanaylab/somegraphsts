@@ -17,13 +17,14 @@ can specify bands for this axis using <code>value_bands</code>. The <code>bars</
 Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the colors' <code>legend</code> can
 only be shown for continuous colors (in a color scale). The <code>annotations</code> are the sizes of the annotations shown next
 to the bars, and the <code>annotations_font</code> is the font of their titles.</p>
-<p>The <code>bar_axis</code> shows the names of the bars. Only its <code>show_ticks</code>, <code>ticks_angle</code>, <code>title</code> and <code>position</code> apply, as
-the rest have no meaning for an axis of names. The names are always at the plot's edge. Its <code>position</code> (see <a href="../types/AxisPosition.html" class="tsd-kind-type-alias">AxisPosition</a>) draws a line across the bars: by default (<code>ZeroPosition</code>) at the zero of the values, which is where a
+<p>The <code>bar_axis</code> shows the names of the bars. It isn't numeric, so its <code>scale</code>, <code>show_grid</code> and <code>grid_color</code> have no
+effect, and specifying them is an error. The names are always at the plot's edge. Its <code>position</code> (see <a href="../types/AxisPosition.html" class="tsd-kind-type-alias">AxisPosition</a>) draws a line across the bars: by default (<code>ZeroPosition</code>) at the zero of the values, which is where a
 bar is measured from. Then the <code>value_axis</code> always shows zero, however far from it the values are, so the bars show
 their sizes rather than their differences. Setting an explicit <code>value_axis.scale.minimum</code> (or <code>maximum</code>) overrides
 this. A log scale never reaches zero, so there a bar is measured from the smallest value shown, and the line is drawn
 there. A <code>MinimumPosition</code> draws the line at the plot's edge, under the bars, and an <code>EdgePosition</code> draws none. A
-<code>ValuePosition</code> isn't supported. The <code>value_axis</code> isn't positioned, so it must keep its default <code>EdgePosition</code>.</p>
+<code>ValuePosition</code> isn't supported. The <code>value_axis</code> isn't positioned, so its <code>position</code> and <code>position_value</code> have no
+effect.</p>
 </div></section>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">

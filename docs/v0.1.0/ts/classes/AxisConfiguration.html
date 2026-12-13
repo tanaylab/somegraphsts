@@ -19,9 +19,10 @@ them.</p>
 <p>The <code>position</code> is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
 <a href="../types/AxisPosition.html" class="tsd-kind-type-alias">AxisPosition</a>); the <code>position_value</code> is given only with <code>ValuePosition</code>, in the other axis' values. The title
 of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are positioned, at
-the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. The position of every
-other axis must be left at its default of <code>EdgePosition</code>. Each graph configuration says whether its axes are
-positioned.</p>
+the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. Each graph
+configuration says whether its axes are positioned. A field of an axis which the graph doesn't draw (e.g., the
+<code>position</code> of an axis which isn't positioned, or the <code>ticks_font</code> if the <code>show_ticks</code> isn't set) has no effect, and
+specifying it is an error.</p>
 <p>The <code>show_ticks</code> and the <code>show_grid</code> (the lines across the plot at the ticks) can be disabled, for a cleaner (though
 less informative) graph appearance. By default the grid lines are shown in <code>lightgrey</code>. The <code>ticks_angle</code> rotates the
 tick labels and is measured relative to the axis (between -90 and 90): 0 keeps the text parallel to the axis and 90

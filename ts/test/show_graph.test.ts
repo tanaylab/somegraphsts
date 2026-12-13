@@ -2492,7 +2492,7 @@ describe("show_graph", () => {
             const element = new StubElement(640, 480);
             await shown_fixture("heatmap.annotations", calls, element);
             element.emit("plotly_hover", { points: [] });
-            // An annotation's strip without hovers.
+            // An annotation without hovers.
             element.emit("plotly_hover", hover_event(1, 0));
             element.emit("plotly_unhover", {});
             assert.deepEqual(

@@ -702,7 +702,7 @@ export interface AxisLinePlace {
  * plot: right of it for a vertical axis, above it for a horizontal one (see {@link SidesContent}).
  *
  * If `is_fixed_range`, the user can't zoom or pan the axis. This is for an axis which only lays out a part of the graph
- * (e.g. the length of the strip of an annotation, or the height of a dendrogram).
+ * (e.g. the size of an annotation, or the height of a dendrogram).
  *
  * If `is_plotly_log`, a `Log10Base` axis is a Plotly log axis, which picks its own ticks for the real (not log) values.
  * The coordinates on such an axis must be given by {@link plotly_axis_values}. The `range` is still the scaled (log)
@@ -3885,7 +3885,8 @@ export function collect_hidden_range(
  * even.
  *
  * The `n_annotations` (of the other axis) are each `annotation_size` along this axis. A negative `index` is the negated
- * (1-based) index of an annotation, rather than of a sub-graph. The `extra_data_gap` widens the gap between the
+ * (1-based) index of an annotation, rather than of a sub-graph. The annotations are in reading order: left to right
+ * along a horizontal axis, and top to bottom if `is_vertical`. The `extra_data_gap` widens the gap between the
  * annotations and the data beyond the annotations' own gap (e.g. so a tick label of the data's axis doesn't reach the
  * annotations).
  *
@@ -3905,6 +3906,8 @@ export interface SubGraph {
     readonly n_annotations: number;
     /** The size of each annotation, and the gap after it, in pixels (if there are annotations). */
     readonly annotation_size: AnnotationSize | null;
+    /** Whether the axis is vertical, so the first annotation is at its top (by default, false). */
+    readonly is_vertical?: boolean;
     /** The extra pixels between the annotations and the data (by default, 0). */
     readonly extra_data_gap?: number;
     /** The size of the dendrogram, in pixels (by default, 0 for none). */
@@ -4050,8 +4053,46 @@ function sub_graph_offsets(sub_graph: SubGraph, whole: number, pixel: number): [
 
     // Half a gap on each side of the band of annotations of a spine, so that it sits evenly between the two sides.
     let start_offset = is_spine ? (whole - annotations_length) / 2 + annotation_gap / 2 : 0;
-    start_offset += (-index - 1) * (annotation_gap + annotation_length);
+    const stack_position = annotation_stack_position(-index, n_annotations, sub_graph.is_vertical ?? false);
+    start_offset += (stack_position - 1) * (annotation_gap + annotation_length);
     return [start_offset, start_offset + annotation_length];
+}
+
+/**
+ * The (1-based) position of the (1-based) `annotation_index` of the `n_annotations`, counted from the start of their
+ * axis. The annotations are in reading order. A Plotly domain grows upward, so on a vertical axis the first annotation
+ * is the last from the start.
+ *
+ * @param annotation_index The (1-based) index of the annotation.
+ * @param n_annotations The number of annotations.
+ * @param is_vertical Whether the axis is vertical.
+ * @returns The (1-based) position of the annotation from the start of the axis.
+ */
+export function annotation_stack_position(
+    annotation_index: number,
+    n_annotations: number,
+    is_vertical: boolean,
+): number {
+    return is_vertical ? n_annotations - annotation_index + 1 : annotation_index;
+}
+
+/**
+ * The anchor of a names axis drawn across a stack of `n_annotations` annotations, whose axes have the `axis_letter`.
+ * The names belong outside everything, so this is the axis of the annotation at the start of the axis (see
+ * `annotation_stack_position`). This is `null` when that annotation is the 1st one, since Plotly anchors an axis to the
+ * 1st axis of the other direction by default.
+ *
+ * @param axis_letter The letter of the axes of the annotations.
+ * @param n_annotations The number of annotations.
+ * @param is_vertical Whether the annotations are stacked along a vertical axis.
+ * @returns The short name of the axis of the annotation at the start of the axis, or `null` for Plotly's default.
+ */
+export function annotations_names_anchor(
+    axis_letter: string,
+    n_annotations: number,
+    is_vertical: boolean,
+): string | null {
+    return is_vertical && n_annotations > 1 ? plotly_axis(axis_letter, n_annotations, { is_short: true }) : null;
 }
 
 /** The coefficients of a domain which is affine in a scalar: each end is `base + rate * scalar`. */

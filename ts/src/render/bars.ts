@@ -21,11 +21,12 @@ import {
 } from "../schema/types.ts";
 import type { NumberArray } from "../schema_support.ts";
 import {
+    type AxisFacts,
     cosd,
     type GraphFigure,
     hovered_point_index,
-    is_categorical_axis,
     type MaybeRange,
+    NOT_POSITIONED_REASON,
     parts_hover,
     type PlotlyObject,
     type Range,
@@ -36,6 +37,7 @@ import {
     validate_annotation_size,
     validate_annotations,
     validate_axis_configuration,
+    validate_axis_fields,
     validate_bands_configuration,
     validate_colors_configuration,
     validate_entities_order,
@@ -45,11 +47,12 @@ import {
     validate_hover_lines_length,
     validate_some_are_shown,
     validate_sub_graphs_configuration,
-    validate_unpositioned_axis,
 } from "./common.ts";
 import { text_width } from "./text_widths.ts";
 import {
     add_labels,
+    annotation_stack_position,
+    annotations_names_anchor,
     axis_screen_ticks_angle,
     AXIS_TITLE_STANDOFF,
     categorical_legend_labels,
@@ -176,32 +179,44 @@ function validate_bars_configuration(where: Where, bars: BarsConfiguration): voi
     validate_is_at_least([...where, "gap"], bars.gap, 0, "integer");
 }
 
-// Validate the configuration of the bar axis (in the configuration `where`), which shows the names of the bars. So only
-// the fields which apply to an axis of names may be specified, and it can't be at a `ValuePosition`.
-function validate_bar_axis(where: Where, bar_axis: AxisConfiguration): void {
-    const bar_axis_where = [...where, "bar_axis"];
-    validate_axis_configuration(bar_axis_where, bar_axis);
-
-    if (!is_categorical_axis(bar_axis)) {
-        throw new InvalidGraphError(
-            bar_axis_where,
-            `specified numeric or grid fields of ${location(bar_axis_where)}\n` +
-                "(only show_ticks, ticks_angle, title and position apply to the names of the bars)",
-        );
-    }
-    if (bar_axis.position === "ValuePosition") {
-        const position_where = [...bar_axis_where, "position"];
-        throw new InvalidGraphError(position_where, `unsupported ${location(position_where)}: ValuePosition`);
+/**
+ * What a bars graph or a series bars graph draws of one of its axes: the value axis isn't positioned, and the bar axis
+ * shows the names of the bars, so it isn't numeric.
+ *
+ * @param axis_field The field of the axis in the configuration of the graph.
+ * @returns What the graph draws of the axis.
+ */
+export function bars_axis_facts(axis_field: string): AxisFacts {
+    switch (axis_field) {
+        case "value_axis":
+            return { not_positioned_reason: NOT_POSITIONED_REASON };
+        case "bar_axis":
+            return { not_numeric_reason: "for the names of the bars" };
+        default:
+            throw new Error(`internal error: no ${axis_field} in a bars graph`); // ONLY SEEMS TESTED
     }
 }
 
-// Validate the configuration of a bars graph. The value axis isn't positioned. A bars graph has no legend of its own,
-// so only continuous colors may be shown (in a color bar).
+// Validate the axes of the configuration of a bars graph or a series bars graph (see `bars_axis_facts`). The bar axis
+// can't be at a `ValuePosition`.
+function validate_bars_axes(where: Where, configuration: BarsGraphConfiguration | SeriesBarsGraphConfiguration): void {
+    validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+    validate_axis_fields(where, configuration, "value_axis", bars_axis_facts("value_axis"));
+
+    const bar_axis_where = [...where, "bar_axis"];
+    validate_axis_configuration(bar_axis_where, configuration.bar_axis);
+    if (configuration.bar_axis.position === "ValuePosition") {
+        const position_where = [...bar_axis_where, "position"];
+        throw new InvalidGraphError(position_where, `unsupported ${location(position_where)}: ValuePosition`);
+    }
+    validate_axis_fields(where, configuration, "bar_axis", bars_axis_facts("bar_axis"));
+}
+
+// Validate the configuration of a bars graph. A bars graph has no legend of its own, so only continuous colors may be
+// shown (in a color bar).
 function validate_bars_graph_configuration(where: Where, configuration: BarsGraphConfiguration): void {
     validate_figure_configuration([...where, "figure"], configuration.figure);
-    validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-    validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
-    validate_bar_axis(where, configuration.bar_axis);
+    validate_bars_axes(where, configuration);
     validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
     validate_colors_configuration([...where, "colors"], configuration.colors);
     validate_bars_configuration([...where, "bars"], configuration.bars);
@@ -428,9 +443,18 @@ function bars_figure(
 // side of a pair (see `series_arrangement`).
 function bars_sub_graphs(graph: AnyBarsGraph, n_annotations: number): SubGraphs {
     const annotation_size = graph.configuration.annotations;
+    const is_vertical = graph.configuration.values_orientation === "VerticalValues";
     const extra_data_gap = annotations_extra_gap(graph);
     if (graph instanceof BarsGraph) {
-        return { n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size, extra_data_gap };
+        return {
+            n_graphs: 1,
+            graphs_gap: null,
+            is_mirrored: false,
+            n_annotations,
+            annotation_size,
+            is_vertical,
+            extra_data_gap,
+        };
     }
     const configuration = graph.configuration;
     return {
@@ -439,6 +463,7 @@ function bars_sub_graphs(graph: AnyBarsGraph, n_annotations: number): SubGraphs 
         is_mirrored: configuration.mirrored,
         n_annotations,
         annotation_size,
+        is_vertical,
         extra_data_gap,
     };
 }
@@ -449,8 +474,8 @@ const TICK_LABEL_CLEARANCE = 2;
 // The pixels the annotations of a bar graph keep from its data, beyond their own gaps. They keep each annotation's
 // label at least `TICK_LABEL_CLEARANCE` from the tick labels of the value axis. A straight label (horizontal or
 // vertical) reaches toward the data. The tick labels reach back past the start of the data (see
-// `tick_labels_reach_before_start`). Both reaches and the clearance must fit between the label's strip and the data. A
-// slanted label is parallel to the tick labels, so it may also sit beside them (see
+// `tick_labels_reach_before_start`). Both reaches and the clearance must fit between the label's annotation and the
+// data. A slanted label is parallel to the tick labels, so it may also sit beside them (see
 // `slanted_tick_labels_overlap_shifts`). This is 0 without annotations, or when the graph is mirrored.
 function annotations_extra_gap(graph: AnyBarsGraph): number {
     const configuration = graph.configuration;
@@ -487,9 +512,10 @@ function annotations_extra_gap(graph: AnyBarsGraph): number {
             return;
         }
         const width = text_width(title, annotations_font, font_family);
-        // How far the data starts from the middle of the annotation's strip, before any extra gap.
+        const stack_position = annotation_stack_position(annotation_index + 1, n_annotations, is_vertical_axis);
+        // How far the data starts from the middle of the annotation, before any extra gap.
         const distance =
-            (n_annotations - annotation_index) * (annotation_size.size + annotation_size.gap) -
+            (n_annotations - stack_position + 1) * (annotation_size.size + annotation_size.gap) -
             annotation_size.size / 2;
         if (is_straight) {
             const extent = rotated_label_extent({ width, height: font_size, screen_angle, is_vertical_axis });
@@ -531,7 +557,7 @@ function annotations_extra_gap(graph: AnyBarsGraph): number {
 // The screen angle of the label of an annotation. The label lines up with the tick labels of the value axis, which is
 // vertical if `is_vertical_axis`. The label is rotated like these tick labels. If their `ticks_angle` isn't set, a
 // label beside a vertical axis is horizontal. A label below a horizontal axis then stands up, so the labels of narrow
-// strips side by side don't overlap.
+// annotations side by side don't overlap.
 function annotation_label_screen_angle(ticks_angle: number | null, is_vertical_axis: boolean): number {
     if (ticks_angle === null) {
         return is_vertical_axis ? 0 : -90;
@@ -568,13 +594,11 @@ function bars_sub_graph(index: number, sub_graphs: SubGraphs): SubGraph {
     return { index, ...sub_graphs };
 }
 
-// Validate the configuration of a series bars graph. The value axis isn't positioned. Stacking can't be combined with
-// separate sub-graphs, nor with a log scale value axis.
+// Validate the configuration of a series bars graph. Stacking can't be combined with separate sub-graphs, nor with a
+// log scale value axis.
 function validate_series_bars_graph_configuration(where: Where, configuration: SeriesBarsGraphConfiguration): void {
     validate_figure_configuration([...where, "figure"], configuration.figure);
-    validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-    validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
-    validate_bar_axis(where, configuration.bar_axis);
+    validate_bars_axes(where, configuration);
     validate_bars_configuration([...where, "bars"], configuration.bars);
     validate_annotation_size([...where, "annotations"], configuration.annotations);
     validate_font_configuration([...where, "annotations_font"], configuration.annotations_font);
@@ -1560,13 +1584,12 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     const is_edge_line =
         bar_axis.position === "MinimumPosition" || (bar_axis.position === "ZeroPosition" && !is_zero_shown);
 
-    // The bar axis is drawn against the 1st axis of the other direction, which is the 1st annotation when there is one.
-    // That is where the names belong for any other graph (outside everything), but a mirrored pair puts its annotations
-    // in the spine, so there the names are anchored to the 1st of the two sides instead.
+    // The names of the bars belong outside everything, beyond the annotations (see `annotations_names_anchor`). A
+    // mirrored pair puts its annotations in the spine, so there the names are anchored to the 1st of the two sides.
     const bar_axis_anchor =
         sub_graphs.is_mirrored && sub_graphs.n_graphs === 2 && n_annotations > 0
             ? plotly_axis(value_axis_letter, 1 + n_annotations, { is_short: true, is_forced: true })
-            : null;
+            : annotations_names_anchor(value_axis_letter, n_annotations, value_axis_letter === "y");
 
     const show_tick_names = options.has_tick_names && bar_axis.show_ticks;
     const is_vertical_bar_axis = bar_axis_letter === "y";
@@ -1682,8 +1705,8 @@ export function annotations_legends(
 }
 
 /**
- * Add to a layout the strips of annotations along the values axis: the axis of each, and its title (if any) as a
- * Plotly annotation (see `push_plotly_annotation`). The axis of an annotation has no ticks, spans its strip (see
+ * Add to a layout the annotations along the values axis: the axis of each, and its title (if any) as a Plotly
+ * annotation (see `push_plotly_annotation`). The axis of an annotation has no ticks, spans its sub-graph (see
  * {@link SubGraph}), and can't be zoomed or panned. The `layout.annotations` must already be an array.
  *
  * @param layout The layout.
@@ -1816,10 +1839,10 @@ export function set_layout_legend_only_axes(layout: PlotlyLayout): void {
     layout.yaxis99 = { domain: [0, 0.001], showgrid: false, showticklabels: false, fixedrange: true };
 }
 
-// Push the title of an annotation (if any) as a Plotly annotation, next to its strip, whose sub-graph is the
+// Push the title of an annotation (if any) as a Plotly annotation, next to the annotation, whose sub-graph is the
 // `values_sub_graph` along the values axis (which is vertical for `VerticalValues`), of `pixel_length` pixels. The
-// label lines up with the tick labels of the vertical axis (left of a horizontal strip) or of the horizontal axis
-// (below a vertical strip), so it is rotated and anchored like them, by the `ticks_angle` of the value axis (see
+// label lines up with the tick labels of the vertical axis (left of a horizontal annotation) or of the horizontal axis
+// (below a vertical annotation), so it is rotated and anchored like them, by the `ticks_angle` of the value axis (see
 // `annotation_label_screen_angle`). The label is in the `font`. It is added to the `sides_content`, measured in the
 // `font_family`.
 function push_plotly_annotation(

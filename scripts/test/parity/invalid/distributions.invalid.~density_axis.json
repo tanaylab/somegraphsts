@@ -110,10 +110,10 @@
             "density_axis": {
                 "grid_color": "lightgrey",
                 "position_value": null,
-                "show_ticks": false,
+                "show_ticks": true,
                 "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "EdgePosition",
-                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "ticks_font": { "is_bold": false, "size": 20, "is_italic": false },
                 "title": null,
                 "scale": {
                     "minimum": null,
@@ -159,5 +159,5 @@
     ],
     "test": "distributions/invalid/~density_axis",
     "thrown_by": "validate",
-    "message": "ArgumentError: specified graph.configuration.density_axis\nfor graph.configuration.distribution.style: CurveDistribution"
+    "message": "ArgumentError: no effect for specified graph.configuration.density_axis.ticks_font.size\nfor graph.configuration.distribution.style: CurveDistribution"
 }

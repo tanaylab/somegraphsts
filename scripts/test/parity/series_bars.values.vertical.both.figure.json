@@ -170,6 +170,7 @@
         "showlegend": true,
         "template": { "data": {}, "layout": {} },
         "xaxis": {
+            "anchor": "y2",
             "automargin": true,
             "showgrid": false,
             "showticklabels": true,
@@ -177,7 +178,7 @@
         },
         "yaxis": {
             "automargin": true,
-            "domain": [0.0, 0.03950617462396622],
+            "domain": [0.044444446451961994, 0.08395062107592821],
             "fixedrange": true,
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],
@@ -187,7 +188,7 @@
         },
         "yaxis2": {
             "automargin": true,
-            "domain": [0.044444446451961994, 0.08395062107592821],
+            "domain": [0.0, 0.03950617462396622],
             "fixedrange": true,
             "gridcolor": "lightgrey",
             "range": [0.0, 1.0],

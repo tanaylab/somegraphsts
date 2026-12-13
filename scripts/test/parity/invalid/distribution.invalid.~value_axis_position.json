@@ -135,5 +135,5 @@
     ],
     "test": "distribution/invalid/~value_axis_position",
     "thrown_by": "validate",
-    "message": "ArgumentError: specified graph.configuration.value_axis.position\nfor an axis which isn't positioned"
+    "message": "ArgumentError: no effect for specified graph.configuration.value_axis.position\nfor an axis which isn't positioned"
 }

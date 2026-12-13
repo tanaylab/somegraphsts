@@ -17,11 +17,11 @@ import {
     type PixelSize,
 } from "../schema/types.ts";
 import {
+    type AxisFacts,
     type GraphFigure,
     hovered_point_index,
-    is_categorical_axis,
-    is_default_axis,
     type MaybeRange,
+    NOT_POSITIONED_REASON,
     parts_hover,
     type PlotlyObject,
     type Range,
@@ -29,6 +29,7 @@ import {
     sub_graphs_gap,
     type TraceHover,
     validate_axis_configuration,
+    validate_axis_fields,
     validate_bands_configuration,
     validate_entities_order,
     validate_figure_configuration,
@@ -37,7 +38,6 @@ import {
     validate_line_configuration,
     validate_some_are_shown,
     validate_sub_graphs_configuration,
-    validate_unpositioned_axis,
 } from "./common.ts";
 import { text_width } from "./text_widths.ts";
 import {
@@ -228,16 +228,14 @@ function validate_distribution_configuration(where: Where, distribution: Distrib
 function validate_distribution_graph_configuration(where: Where, configuration: DistributionGraphConfiguration): void {
     validate_figure_configuration([...where, "figure"], configuration.figure);
     validate_distribution_configuration([...where, "distribution"], configuration.distribution);
-    validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+    validate_distribution_axes(where, configuration);
     validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
-    validate_axis_configuration([...where, "density_axis"], configuration.density_axis);
     const cumulative_bands_where = [...where, "cumulative_bands"];
     validate_bands_configuration(cumulative_bands_where, configuration.cumulative_bands);
     for (const side of ["low", "middle", "high"] as const) {
         validate_is_fraction([...cumulative_bands_where, side, "offset"], configuration.cumulative_bands[side].offset);
     }
-
-    validate_distribution_axes(where, configuration);
+    validate_density_percent(where, configuration);
 
     const style = configuration.distribution.style;
     const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
@@ -255,11 +253,64 @@ function validate_distribution_graph_configuration(where: Where, configuration: 
     }
 }
 
-// Validate the value axis and the density axis of the configuration of a distribution graph or a distributions graph.
-// Neither is positioned. The density axis can't be a log axis. It is left at its default, except for a histogram or a
-// cumulative curve, and its percent requires normalizing.
+/**
+ * What a distribution graph or a distributions graph draws of one of its axes. No axis is positioned. The density axis
+ * of a style other than a histogram or a cumulative curve has no ticks and isn't numeric. With separate sub-graphs, it
+ * has no title either. The series axis of a distributions graph shows the names of separate sub-graphs, so it isn't
+ * numeric, and an overlay doesn't draw it.
+ *
+ * @param configuration The configuration of the graph.
+ * @param axis_field The field of the axis in the configuration.
+ * @returns What the graph draws of the axis.
+ */
+export function distributions_axis_facts(
+    configuration: AnyDistributionGraphConfiguration,
+    axis_field: string,
+): AxisFacts {
+    const is_separate = configuration.kind === "DistributionsGraphConfiguration" && configuration.sub_graphs.separate;
+    switch (axis_field) {
+        case "value_axis":
+            return { not_positioned_reason: NOT_POSITIONED_REASON };
+        case "density_axis": {
+            const style = configuration.distribution.style;
+            const no_scale_reason = DENSITY_STYLES.has(style)
+                ? null
+                : `for graph.configuration.distribution.style: ${style}`;
+            return {
+                no_title_reason: is_separate ? "with graph.configuration.sub_graphs.separate" : null,
+                no_ticks_reason: no_scale_reason,
+                not_numeric_reason: no_scale_reason,
+                not_positioned_reason: NOT_POSITIONED_REASON,
+            };
+        }
+        case "series_axis": {
+            if (is_separate) {
+                return {
+                    not_numeric_reason: "for the cross-series names",
+                    not_positioned_reason: NOT_POSITIONED_REASON,
+                };
+            }
+            const overlay_reason = "for overlay (no graph.configuration.sub_graphs.separate)";
+            return {
+                no_title_reason: overlay_reason,
+                no_ticks_reason: overlay_reason,
+                not_numeric_reason: overlay_reason,
+                not_positioned_reason: NOT_POSITIONED_REASON,
+            };
+        }
+        default:
+            throw new Error(`internal error: no ${axis_field} in a distribution graph`); // ONLY SEEMS TESTED
+    }
+}
+
+// Validate the value axis and the density axis of the configuration of a distribution graph or a distributions graph
+// (see `distributions_axis_facts`). The density axis can't be a log axis.
 function validate_distribution_axes(where: Where, configuration: AnyDistributionGraphConfiguration): void {
+    validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+    validate_axis_fields(where, configuration, "value_axis", distributions_axis_facts(configuration, "value_axis"));
+
     const density_axis = configuration.density_axis;
+    validate_axis_configuration([...where, "density_axis"], density_axis);
     if (density_axis.scale.log_base !== null) {
         const log_base_where = [...where, "density_axis", "scale", "log_base"];
         throw new InvalidGraphError(
@@ -267,21 +318,13 @@ function validate_distribution_axes(where: Where, configuration: AnyDistribution
             `unsupported ${location(log_base_where)}: ${density_axis.scale.log_base}`,
         );
     }
+    validate_axis_fields(where, configuration, "density_axis", distributions_axis_facts(configuration, "density_axis"));
+}
 
-    validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
-    validate_unpositioned_axis([...where, "density_axis"], density_axis);
-
-    const style = configuration.distribution.style;
-    if (!DENSITY_STYLES.has(style) && !is_default_axis(density_axis)) {
-        const density_axis_where = [...where, "density_axis"];
-        throw new InvalidGraphError(
-            density_axis_where,
-            `specified ${location(density_axis_where)}\n` +
-                `for ${location([...where, "distribution", "style"])}: ${style}`,
-        );
-    }
-
-    if (density_axis.scale.percent && !configuration.distribution.normalize) {
+// Validate that the density axis of the configuration of a distribution graph or a distributions graph is in percents
+// only when normalizing.
+function validate_density_percent(where: Where, configuration: AnyDistributionGraphConfiguration): void {
+    if (configuration.density_axis.scale.percent && !configuration.distribution.normalize) {
         const percent_where = [...where, "density_axis", "scale", "percent"];
         throw new InvalidGraphError(
             percent_where,
@@ -290,19 +333,15 @@ function validate_distribution_axes(where: Where, configuration: AnyDistribution
     }
 }
 
-// Validate the configuration of a distributions graph. The box styles can't be overlaid. The axes are as
-// `validate_distribution_axes` requires, and the series axis isn't positioned either. The series axis shows the names
-// of separate sub-graphs, so only its fields which apply to names may be specified, and an overlay leaves it at its
-// default. The density axis' title is a fallback title of the series axis, so both can't be specified.
+// Validate the configuration of a distributions graph. The box styles can't be overlaid. The value axis and the density
+// axis are as `validate_distribution_axes` requires. The series axis has only the fields it draws (see
+// `distributions_axis_facts`).
 function validate_distributions_graph_configuration(
     where: Where,
     configuration: DistributionsGraphConfiguration,
 ): void {
     validate_figure_configuration([...where, "figure"], configuration.figure);
     validate_distribution_configuration([...where, "distribution"], configuration.distribution);
-    validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-    validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
-    validate_axis_configuration([...where, "density_axis"], configuration.density_axis);
 
     const sub_graphs_where = [...where, "sub_graphs"];
     validate_sub_graphs_configuration(sub_graphs_where, configuration.sub_graphs);
@@ -315,34 +354,11 @@ function validate_distributions_graph_configuration(
     }
 
     validate_distribution_axes(where, configuration);
-    const series_axis_where = [...where, "series_axis"];
-    const series_axis = configuration.series_axis;
-    validate_unpositioned_axis(series_axis_where, series_axis);
-    validate_axis_configuration(series_axis_where, series_axis);
+    validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
+    validate_density_percent(where, configuration);
 
-    if (!is_categorical_axis(series_axis)) {
-        throw new InvalidGraphError(
-            series_axis_where,
-            `specified numeric or grid fields of ${location(series_axis_where)}\n` +
-                "(only show_ticks, ticks_angle and title apply to the cross-series names)",
-        );
-    }
-
-    if (!configuration.sub_graphs.separate && !is_default_axis(series_axis)) {
-        throw new InvalidGraphError(
-            series_axis_where,
-            `specified ${location(series_axis_where)}\nfor overlay ${separate_text}`,
-        );
-    }
-
-    if (configuration.density_axis.title !== null && series_axis.title !== null) {
-        const density_title_where = [...where, "density_axis", "title"];
-        throw new InvalidGraphError(
-            density_title_where,
-            `can't specify both ${location(density_title_where)}\n` +
-                `and ${location([...series_axis_where, "title"])}`,
-        );
-    }
+    validate_axis_configuration([...where, "series_axis"], configuration.series_axis);
+    validate_axis_fields(where, configuration, "series_axis", distributions_axis_facts(configuration, "series_axis"));
 }
 
 // Validate that an offset (if it is specified) is a fraction, from 0 to 1.
@@ -1158,7 +1174,7 @@ function set_layout_distribution_density_axis(
         });
     } else {
         set_layout_tickless_density_axis(layout, density_axis_name, {
-            title: distribution.name,
+            title: density_axis_title,
             title_font: density_axis.title_font,
             sides_content,
             domain: null,
@@ -1168,9 +1184,10 @@ function set_layout_distribution_density_axis(
 
 // Set the Plotly density axes of a distributions graph. Separate sub-graphs have one each, with its domain and no
 // title, since the names of the distributions title them (see `push_series_annotations`). An overlay has one, titled by
-// the data's `density_axis_title` (if any). A histogram or a cumulative curve has density ticks, and the other styles
-// have none. The density range of a cumulative curve covers the values of its distribution, or overlaid, those of the
-// distribution with the most values. So does the widest range of a histogram's labels.
+// the data's `density_axis_title` (if any), or else by the configured title. A histogram or a cumulative curve has
+// density ticks, and the other styles have none. The density range of a cumulative curve covers the values of its
+// distribution, or overlaid, those of the distribution with the most values. So does the widest range of a histogram's
+// labels.
 function set_layout_distributions_density_axes(
     layout: PlotlyLayout,
     graph: DistributionsGraph,
@@ -1185,7 +1202,7 @@ function set_layout_distributions_density_axes(
     const style = configuration.distribution.style;
     const [, density_axis_letter] = axes_letters(configuration.distribution);
     const is_separate = configuration.sub_graphs.separate;
-    const title = is_separate ? null : graph.data.density_axis_title;
+    const title = is_separate ? null : (graph.data.density_axis_title ?? density_axis.title);
     const density_range = configured_density_range(density_axis);
 
     const distributions = graph.data.distributions;
@@ -1237,8 +1254,8 @@ function set_layout_distributions_density_axes(
 // of the `series_axis` (by default parallel to the axis, as an axis title would be). The names go past the density tick
 // labels (of a histogram or a cumulative curve), which are the farthest content on their side so far. The title is
 // placed once, past the names, centered along the whole series axis. It is the data's `series_axis_title`, or else its
-// `density_axis_title`, or else the configured title of the series axis, or else that of the density axis. The names
-// and the title are added to the `sides_content`.
+// `density_axis_title`, or else the configured title of the series axis. The names and the title are added to the
+// `sides_content`.
 function push_series_annotations(
     layout: PlotlyLayout,
     graph: DistributionsGraph,
@@ -1300,8 +1317,7 @@ function push_series_annotations(
     }
 
     const data = graph.data;
-    const series_title =
-        data.series_axis_title ?? data.density_axis_title ?? series_axis.title ?? configuration.density_axis.title;
+    const series_title = data.series_axis_title ?? data.density_axis_title ?? series_axis.title;
     const is_named = names_widths.length > 0;
     const names_height = is_named ? ticks_font.size : 0;
     const names_gap = is_named ? PLOTLY_ANNOTATION_PADDING : 0;

@@ -10,15 +10,21 @@ import {
     graph_to_figure,
     graph_to_labeled_figure,
     type GraphToFigureOptions,
+    is_relevant_field,
     validate_graph,
 } from "../src/render/graphs.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     BarsGraph,
+    BarsGraphConfiguration,
     DistributionGraph,
+    DistributionGraphConfiguration,
     DistributionsGraph,
+    DistributionsGraphConfiguration,
     HeatmapGraph,
+    HeatmapGraphConfiguration,
     LineGraph,
+    LineGraphConfiguration,
     LinesGraph,
     NamedPalette,
     type PixelRectangle,
@@ -26,6 +32,7 @@ import {
     PointsGraph,
     type ScaleConfiguration,
     SeriesBarsGraph,
+    SeriesBarsGraphConfiguration,
     type ValuesOrientation,
 } from "../src/schema/types.ts";
 import type { NumberArray } from "../src/schema_support.ts";
@@ -59,14 +66,14 @@ import { bundle_lato } from "./text_measurer.ts";
 
 // The kinds of graphs which are drawn: their name, their class, and how many fixtures and invalid fixtures they have.
 const DRAWN_KINDS = [
-    { kind: "points", graph_class: PointsGraph, n_fixtures: 150, n_invalid_fixtures: 31 },
+    { kind: "points", graph_class: PointsGraph, n_fixtures: 150, n_invalid_fixtures: 34 },
     { kind: "line", graph_class: LineGraph, n_fixtures: 16, n_invalid_fixtures: 8 },
-    { kind: "lines", graph_class: LinesGraph, n_fixtures: 24, n_invalid_fixtures: 10 },
-    { kind: "bars", graph_class: BarsGraph, n_fixtures: 81, n_invalid_fixtures: 6 },
+    { kind: "lines", graph_class: LinesGraph, n_fixtures: 25, n_invalid_fixtures: 10 },
+    { kind: "bars", graph_class: BarsGraph, n_fixtures: 83, n_invalid_fixtures: 6 },
     { kind: "series_bars", graph_class: SeriesBarsGraph, n_fixtures: 92, n_invalid_fixtures: 26 },
-    { kind: "distribution", graph_class: DistributionGraph, n_fixtures: 274, n_invalid_fixtures: 40 },
-    { kind: "distributions", graph_class: DistributionsGraph, n_fixtures: 299, n_invalid_fixtures: 47 },
-    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 83, n_invalid_fixtures: 57 },
+    { kind: "distribution", graph_class: DistributionGraph, n_fixtures: 275, n_invalid_fixtures: 40 },
+    { kind: "distributions", graph_class: DistributionsGraph, n_fixtures: 301, n_invalid_fixtures: 47 },
+    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 85, n_invalid_fixtures: 57 },
 ] as const;
 
 // Why the size of a figure is checked when it is drawn.
@@ -82,6 +89,7 @@ const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
     "heatmaps.sizes.overheads": DRAWN_SIZE_REASON,
     "points.position.value.~range":
         "The position of an axis' line is checked when it is drawn, against the range of the other axis.",
+    "points.same_scale.minimal.~sized": DRAWN_SIZE_REASON,
     "series_bars.horizontal.gap.minimal_size": DRAWN_SIZE_REASON,
     "series_bars.invalid.annotations.size": DRAWN_SIZE_REASON,
     "series_bars.vertical.gap.minimal_size": DRAWN_SIZE_REASON,
@@ -586,7 +594,7 @@ describe("the axes of a figure with a fixed range", () => {
         }
     });
 
-    it("are the strip of each annotation of bars, and the hidden axes of the legend's entries", () => {
+    it("are the axis of each annotation of bars, and the hidden axes of the legend's entries", () => {
         assert.deepEqual(fixed_range_axes("bars.vertical.categorical.legend", BarsGraph), [
             "xaxis99",
             "yaxis",
@@ -618,7 +626,7 @@ describe("the axes of a figure with a fixed range", () => {
         }
     });
 
-    it("are the strips of the annotations and the dendrograms of a heatmap, and the hidden axes of its legend", () => {
+    it("are the axes of the annotations and the dendrograms of a heatmap, and the hidden axes of its legend", () => {
         assert.deepEqual(fixed_range_axes("heatmap.annotations.dendogram", HeatmapGraph), [
             "xaxis",
             "xaxis3",
@@ -1051,5 +1059,38 @@ describe("the graphs which aren't drawn", () => {
         assert.throws(() => {
             validate_graph(not_a_graph);
         }, error);
+    });
+});
+
+describe("the relevant fields of a configuration", () => {
+    it("are the fields which the graph draws", () => {
+        const configuration = new DistributionsGraphConfiguration();
+        configuration.distribution.style = "CurveDistribution";
+        assert.equal(is_relevant_field(configuration, "series_axis.ticks_angle"), true);
+        assert.equal(is_relevant_field(configuration, "series_axis.scale.percent"), false);
+        assert.equal(is_relevant_field(configuration, "value_axis.show_grid"), true);
+        assert.equal(is_relevant_field(configuration, "value_axis.position"), false);
+        assert.equal(is_relevant_field(configuration, "density_axis.scale.ticks_digits"), false);
+        assert.equal(is_relevant_field(configuration, "density_axis.title"), false);
+        assert.equal(is_relevant_field(configuration, "figure.margins.left"), true);
+
+        configuration.sub_graphs.separate = false;
+        assert.equal(is_relevant_field(configuration, "series_axis.ticks_angle"), false);
+        assert.equal(is_relevant_field(configuration, "density_axis.title"), true);
+    });
+
+    it("depend on the kind of graph", () => {
+        assert.equal(is_relevant_field(new BarsGraphConfiguration(), "bar_axis.show_grid"), false);
+        assert.equal(is_relevant_field(new BarsGraphConfiguration(), "bar_axis.position"), true);
+        assert.equal(is_relevant_field(new SeriesBarsGraphConfiguration(), "value_axis.position"), false);
+        assert.equal(is_relevant_field(new DistributionGraphConfiguration(), "density_axis.title"), true);
+        assert.equal(is_relevant_field(new LineGraphConfiguration(), "y_axis.position"), true);
+        assert.equal(is_relevant_field(new HeatmapGraphConfiguration(), "figure.margins.left"), true);
+    });
+
+    it("are checked only for the leaf fields of an axis", () => {
+        assert.throws(() => is_relevant_field(new DistributionsGraphConfiguration(), "density_axis.ticks_font"), {
+            message: "not a leaf field of an axis: density_axis.ticks_font",
+        });
     });
 });

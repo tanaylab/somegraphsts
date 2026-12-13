@@ -14,8 +14,9 @@
 <div class="tsd-comment tsd-typography"><p>The data of one side (the rows or the columns) of a <a href="HeatmapGraphData.html" class="tsd-kind-class">HeatmapGraphData</a>. The <code>entities</code> hold the names, hovers,
 mask and order of the entries; their names are shown as the tick labels, titled by the <code>title</code> of the side
 configuration. The <code>arrangement</code> holds what else the entries are arranged by. The <code>annotations</code> are shown next to the
-entries. If <code>annotations_order</code> is specified, they are shown in that order; it describes all the annotations,
-including the ones that are not <code>is_shown</code>.</p>
+entries, in reading order: the rows' annotations left to right, and the columns' annotations top to bottom. If
+<code>annotations_order</code> is specified, they are shown in that order; it describes all the annotations, including the ones
+that are not <code>is_shown</code>.</p>
 <p>Hidden entries (see the mask of <a href="VectorEntitiesData.html" class="tsd-kind-class">VectorEntitiesData</a>) are not drawn, but they are still part of the data: the
 clustering sees them (unless the side is cut, see <a href="HeatmapSideConfiguration.html" class="tsd-kind-class">HeatmapSideConfiguration</a>), and the order (a permutation or
 a tree) always describes all the entries, hidden ones included. This way the order computed for one graph (see <a href="HeatmapGraphPlacement.html" class="tsd-kind-class">HeatmapGraphPlacement</a>) can be given to another graph of the same data, whether or not the two hide the same entries.

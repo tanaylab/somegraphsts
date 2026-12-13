@@ -77041,21 +77041,82 @@ function validate_ticks_angle(where, ticks_angle) {
   validate_is_at_least(where, ticks_angle, -90, "float32");
   validate_is_at_most(where, ticks_angle, 90, "float32");
 }
-function is_categorical_axis(axis) {
-  return is_default_scale(axis.scale) && axis.show_grid && axis.grid_color === "lightgrey";
+var NOT_POSITIONED_REASON = "for an axis which isn't positioned";
+var AXIS_FIELD_PATHS = [
+  "scale.minimum",
+  "scale.maximum",
+  "scale.include_hidden",
+  "scale.log_base",
+  "scale.log_regularization",
+  "scale.percent",
+  "scale.ticks_digits",
+  "position",
+  "position_value",
+  "show_ticks",
+  "ticks_angle",
+  "ticks_font.size",
+  "ticks_font.is_bold",
+  "ticks_font.is_italic",
+  "show_grid",
+  "grid_color",
+  "title",
+  "title_font.size",
+  "title_font.is_bold",
+  "title_font.is_italic"
+];
+function field_value(value, path) {
+  let field_value2 = value;
+  for (const field of path.split(".")) {
+    if (typeof field_value2 !== "object" || field_value2 === null || !(field in field_value2)) {
+      throw new Error(`not a field of the configuration: ${path}`);
+    }
+    field_value2 = field_value2[field];
+  }
+  return field_value2;
 }
-var DEFAULT_AXIS = new AxisConfiguration();
-function is_default_axis(axis) {
-  return is_categorical_axis(axis) && axis.show_ticks && axis.ticks_angle === null && is_default_font(axis.ticks_font, DEFAULT_AXIS.ticks_font) && axis.title === null && is_default_font(axis.title_font, DEFAULT_AXIS.title_font);
+function default_configuration(configuration) {
+  const configuration_class = configuration.constructor;
+  return new configuration_class();
 }
-function validate_unpositioned_axis(where, axis) {
-  if (axis.position !== "EdgePosition") {
-    const position_where = [...where, "position"];
-    throw new InvalidGraphError(
-      position_where,
-      `specified ${location(position_where)}
-for an axis which isn't positioned`
-    );
+function is_specified_field(configuration, path) {
+  return !Object.is(field_value(configuration, path), field_value(default_configuration(configuration), path));
+}
+function irrelevant_axis_field_reason(axis_field, axis, axis_path, facts) {
+  const hidden_ticks_reason = axis.show_ticks ? null : `for graph.configuration.${axis_field}.show_ticks: false`;
+  const hidden_grid_reason = axis.show_grid ? null : `for graph.configuration.${axis_field}.show_grid: false`;
+  if (axis_path === "scale.ticks_digits") {
+    return facts.no_ticks_reason ?? hidden_ticks_reason ?? facts.not_numeric_reason ?? null;
+  } else if (axis_path.startsWith("scale.")) {
+    return facts.not_numeric_reason ?? null;
+  } else if (axis_path === "position" || axis_path === "position_value") {
+    return facts.not_positioned_reason ?? null;
+  } else if (axis_path === "show_ticks") {
+    return facts.no_ticks_reason ?? null;
+  } else if (axis_path === "ticks_angle" || axis_path.startsWith("ticks_font.")) {
+    return facts.no_ticks_reason ?? hidden_ticks_reason;
+  } else if (axis_path === "show_grid") {
+    return facts.not_numeric_reason ?? null;
+  } else if (axis_path === "grid_color") {
+    return facts.not_numeric_reason ?? hidden_grid_reason;
+  } else if (axis_path === "title" || axis_path.startsWith("title_font.")) {
+    return facts.no_title_reason ?? null;
+  } else {
+    throw new Error(`not a leaf field of an axis: ${axis_field}.${axis_path}`);
+  }
+}
+function validate_axis_fields(where, configuration, axis_field, facts) {
+  const axis = field_value(configuration, axis_field);
+  const defaults = default_configuration(configuration);
+  for (const axis_path of AXIS_FIELD_PATHS) {
+    const path = `${axis_field}.${axis_path}`;
+    if (!Object.is(field_value(configuration, path), field_value(defaults, path))) {
+      const reason = irrelevant_axis_field_reason(axis_field, axis, axis_path, facts);
+      if (reason !== null) {
+        const field_where = [...where, ...path.split(".")];
+        throw new InvalidGraphError(field_where, `no effect for specified ${location(field_where)}
+${reason}`);
+      }
+    }
   }
 }
 function validate_line_configuration(where, line) {
@@ -81099,8 +81160,15 @@ function sub_graph_offsets(sub_graph, whole, pixel) {
     return [start_offset2, start_offset2 + graph_length];
   }
   let start_offset = is_spine ? (whole - annotations_length) / 2 + annotation_gap / 2 : 0;
-  start_offset += (-index - 1) * (annotation_gap + annotation_length);
+  const stack_position = annotation_stack_position(-index, n_annotations, sub_graph.is_vertical ?? false);
+  start_offset += (stack_position - 1) * (annotation_gap + annotation_length);
   return [start_offset, start_offset + annotation_length];
+}
+function annotation_stack_position(annotation_index, n_annotations, is_vertical) {
+  return is_vertical ? n_annotations - annotation_index + 1 : annotation_index;
+}
+function annotations_names_anchor(axis_letter, n_annotations, is_vertical) {
+  return is_vertical && n_annotations > 1 ? plotly_axis(axis_letter, n_annotations, { is_short: true }) : null;
 }
 function sub_graph_domain_coefficients(sub_graph) {
   const base = sub_graph_offsets(sub_graph, 1, 0);
@@ -81454,26 +81522,30 @@ function any_bars_graph_to_figure(graph, free_size, hover_per_trace) {
 function validate_bars_configuration(where, bars) {
   validate_is_at_least([...where, "gap"], bars.gap, 0, "integer");
 }
-function validate_bar_axis(where, bar_axis) {
-  const bar_axis_where = [...where, "bar_axis"];
-  validate_axis_configuration(bar_axis_where, bar_axis);
-  if (!is_categorical_axis(bar_axis)) {
-    throw new InvalidGraphError(
-      bar_axis_where,
-      `specified numeric or grid fields of ${location(bar_axis_where)}
-(only show_ticks, ticks_angle, title and position apply to the names of the bars)`
-    );
+function bars_axis_facts(axis_field) {
+  switch (axis_field) {
+    case "value_axis":
+      return { not_positioned_reason: NOT_POSITIONED_REASON };
+    case "bar_axis":
+      return { not_numeric_reason: "for the names of the bars" };
+    default:
+      throw new Error(`internal error: no ${axis_field} in a bars graph`);
   }
-  if (bar_axis.position === "ValuePosition") {
+}
+function validate_bars_axes(where, configuration) {
+  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+  validate_axis_fields(where, configuration, "value_axis", bars_axis_facts("value_axis"));
+  const bar_axis_where = [...where, "bar_axis"];
+  validate_axis_configuration(bar_axis_where, configuration.bar_axis);
+  if (configuration.bar_axis.position === "ValuePosition") {
     const position_where = [...bar_axis_where, "position"];
     throw new InvalidGraphError(position_where, `unsupported ${location(position_where)}: ValuePosition`);
   }
+  validate_axis_fields(where, configuration, "bar_axis", bars_axis_facts("bar_axis"));
 }
 function validate_bars_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
-  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-  validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
-  validate_bar_axis(where, configuration.bar_axis);
+  validate_bars_axes(where, configuration);
   validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
   validate_colors_configuration([...where, "colors"], configuration.colors);
   validate_bars_configuration([...where, "bars"], configuration.bars);
@@ -81651,9 +81723,18 @@ function bars_figure(graph, free_size, traces, options) {
 }
 function bars_sub_graphs(graph, n_annotations) {
   const annotation_size = graph.configuration.annotations;
+  const is_vertical = graph.configuration.values_orientation === "VerticalValues";
   const extra_data_gap = annotations_extra_gap(graph);
   if (graph instanceof BarsGraph) {
-    return { n_graphs: 1, graphs_gap: null, is_mirrored: false, n_annotations, annotation_size, extra_data_gap };
+    return {
+      n_graphs: 1,
+      graphs_gap: null,
+      is_mirrored: false,
+      n_annotations,
+      annotation_size,
+      is_vertical,
+      extra_data_gap
+    };
   }
   const configuration = graph.configuration;
   return {
@@ -81662,6 +81743,7 @@ function bars_sub_graphs(graph, n_annotations) {
     is_mirrored: configuration.mirrored,
     n_annotations,
     annotation_size,
+    is_vertical,
     extra_data_gap
   };
 }
@@ -81698,7 +81780,8 @@ function annotations_extra_gap(graph) {
       return;
     }
     const width = text_width(title, annotations_font, font_family);
-    const distance = (n_annotations - annotation_index) * (annotation_size.size + annotation_size.gap) - annotation_size.size / 2;
+    const stack_position = annotation_stack_position(annotation_index + 1, n_annotations, is_vertical_axis);
+    const distance = (n_annotations - stack_position + 1) * (annotation_size.size + annotation_size.gap) - annotation_size.size / 2;
     if (is_straight) {
       const extent = rotated_label_extent({ width, height: font_size, screen_angle, is_vertical_axis });
       const label_reach = is_vertical_axis ? extent.before : extent.after;
@@ -81757,9 +81840,7 @@ function bars_sub_graph(index, sub_graphs) {
 }
 function validate_series_bars_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
-  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-  validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
-  validate_bar_axis(where, configuration.bar_axis);
+  validate_bars_axes(where, configuration);
   validate_bars_configuration([...where, "bars"], configuration.bars);
   validate_annotation_size([...where, "annotations"], configuration.annotations);
   validate_font_configuration([...where, "annotations_font"], configuration.annotations_font);
@@ -82424,7 +82505,7 @@ function bars_layout(graph, options) {
     }
   }
   const is_edge_line = bar_axis.position === "MinimumPosition" || bar_axis.position === "ZeroPosition" && !is_zero_shown;
-  const bar_axis_anchor = sub_graphs.is_mirrored && sub_graphs.n_graphs === 2 && n_annotations > 0 ? plotly_axis(value_axis_letter, 1 + n_annotations, { is_short: true, is_forced: true }) : null;
+  const bar_axis_anchor = sub_graphs.is_mirrored && sub_graphs.n_graphs === 2 && n_annotations > 0 ? plotly_axis(value_axis_letter, 1 + n_annotations, { is_short: true, is_forced: true }) : annotations_names_anchor(value_axis_letter, n_annotations, value_axis_letter === "y");
   const show_tick_names = options.has_tick_names && bar_axis.show_ticks;
   const is_vertical_bar_axis = bar_axis_letter === "y";
   const bar_axis_screen_ticks_angle = axis_screen_ticks_angle(bar_axis.ticks_angle, is_vertical_bar_axis);
@@ -82696,15 +82777,14 @@ for non-cumulative ${style_text}`
 function validate_distribution_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
   validate_distribution_configuration([...where, "distribution"], configuration.distribution);
-  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+  validate_distribution_axes(where, configuration);
   validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
-  validate_axis_configuration([...where, "density_axis"], configuration.density_axis);
   const cumulative_bands_where = [...where, "cumulative_bands"];
   validate_bands_configuration(cumulative_bands_where, configuration.cumulative_bands);
   for (const side of ["low", "middle", "high"]) {
     validate_is_fraction([...cumulative_bands_where, side, "offset"], configuration.cumulative_bands[side].offset);
   }
-  validate_distribution_axes(where, configuration);
+  validate_density_percent(where, configuration);
   const style = configuration.distribution.style;
   const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
   const cumulative_bands = configuration.cumulative_bands;
@@ -82716,8 +82796,45 @@ for non-cumulative ${style_text}`
     );
   }
 }
+function distributions_axis_facts(configuration, axis_field) {
+  const is_separate = configuration.kind === "DistributionsGraphConfiguration" && configuration.sub_graphs.separate;
+  switch (axis_field) {
+    case "value_axis":
+      return { not_positioned_reason: NOT_POSITIONED_REASON };
+    case "density_axis": {
+      const style = configuration.distribution.style;
+      const no_scale_reason = DENSITY_STYLES.has(style) ? null : `for graph.configuration.distribution.style: ${style}`;
+      return {
+        no_title_reason: is_separate ? "with graph.configuration.sub_graphs.separate" : null,
+        no_ticks_reason: no_scale_reason,
+        not_numeric_reason: no_scale_reason,
+        not_positioned_reason: NOT_POSITIONED_REASON
+      };
+    }
+    case "series_axis": {
+      if (is_separate) {
+        return {
+          not_numeric_reason: "for the cross-series names",
+          not_positioned_reason: NOT_POSITIONED_REASON
+        };
+      }
+      const overlay_reason = "for overlay (no graph.configuration.sub_graphs.separate)";
+      return {
+        no_title_reason: overlay_reason,
+        no_ticks_reason: overlay_reason,
+        not_numeric_reason: overlay_reason,
+        not_positioned_reason: NOT_POSITIONED_REASON
+      };
+    }
+    default:
+      throw new Error(`internal error: no ${axis_field} in a distribution graph`);
+  }
+}
 function validate_distribution_axes(where, configuration) {
+  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+  validate_axis_fields(where, configuration, "value_axis", distributions_axis_facts(configuration, "value_axis"));
   const density_axis = configuration.density_axis;
+  validate_axis_configuration([...where, "density_axis"], density_axis);
   if (density_axis.scale.log_base !== null) {
     const log_base_where = [...where, "density_axis", "scale", "log_base"];
     throw new InvalidGraphError(
@@ -82725,18 +82842,10 @@ function validate_distribution_axes(where, configuration) {
       `unsupported ${location(log_base_where)}: ${density_axis.scale.log_base}`
     );
   }
-  validate_unpositioned_axis([...where, "value_axis"], configuration.value_axis);
-  validate_unpositioned_axis([...where, "density_axis"], density_axis);
-  const style = configuration.distribution.style;
-  if (!DENSITY_STYLES.has(style) && !is_default_axis(density_axis)) {
-    const density_axis_where = [...where, "density_axis"];
-    throw new InvalidGraphError(
-      density_axis_where,
-      `specified ${location(density_axis_where)}
-for ${location([...where, "distribution", "style"])}: ${style}`
-    );
-  }
-  if (density_axis.scale.percent && !configuration.distribution.normalize) {
+  validate_axis_fields(where, configuration, "density_axis", distributions_axis_facts(configuration, "density_axis"));
+}
+function validate_density_percent(where, configuration) {
+  if (configuration.density_axis.scale.percent && !configuration.distribution.normalize) {
     const percent_where = [...where, "density_axis", "scale", "percent"];
     throw new InvalidGraphError(
       percent_where,
@@ -82748,9 +82857,6 @@ without ${location([...where, "distribution", "normalize"])}`
 function validate_distributions_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
   validate_distribution_configuration([...where, "distribution"], configuration.distribution);
-  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
-  validate_axis_configuration([...where, "density_axis"], configuration.density_axis);
   const sub_graphs_where = [...where, "sub_graphs"];
   validate_sub_graphs_configuration(sub_graphs_where, configuration.sub_graphs);
   const separate_text = `(no ${location([...sub_graphs_where, "separate"])})`;
@@ -82761,32 +82867,10 @@ function validate_distributions_graph_configuration(where, configuration) {
     );
   }
   validate_distribution_axes(where, configuration);
-  const series_axis_where = [...where, "series_axis"];
-  const series_axis = configuration.series_axis;
-  validate_unpositioned_axis(series_axis_where, series_axis);
-  validate_axis_configuration(series_axis_where, series_axis);
-  if (!is_categorical_axis(series_axis)) {
-    throw new InvalidGraphError(
-      series_axis_where,
-      `specified numeric or grid fields of ${location(series_axis_where)}
-(only show_ticks, ticks_angle and title apply to the cross-series names)`
-    );
-  }
-  if (!configuration.sub_graphs.separate && !is_default_axis(series_axis)) {
-    throw new InvalidGraphError(
-      series_axis_where,
-      `specified ${location(series_axis_where)}
-for overlay ${separate_text}`
-    );
-  }
-  if (configuration.density_axis.title !== null && series_axis.title !== null) {
-    const density_title_where = [...where, "density_axis", "title"];
-    throw new InvalidGraphError(
-      density_title_where,
-      `can't specify both ${location(density_title_where)}
-and ${location([...series_axis_where, "title"])}`
-    );
-  }
+  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
+  validate_density_percent(where, configuration);
+  validate_axis_configuration([...where, "series_axis"], configuration.series_axis);
+  validate_axis_fields(where, configuration, "series_axis", distributions_axis_facts(configuration, "series_axis"));
 }
 function validate_is_fraction(where, offset) {
   validate_is_at_least(where, offset, 0, "float32");
@@ -83373,7 +83457,7 @@ function set_layout_distribution_density_axis(layout, graph, options) {
     });
   } else {
     set_layout_tickless_density_axis(layout, density_axis_name, {
-      title: distribution.name,
+      title: density_axis_title,
       title_font: density_axis.title_font,
       sides_content,
       domain: null
@@ -83387,7 +83471,7 @@ function set_layout_distributions_density_axes(layout, graph, options) {
   const style = configuration.distribution.style;
   const [, density_axis_letter] = axes_letters(configuration.distribution);
   const is_separate = configuration.sub_graphs.separate;
-  const title = is_separate ? null : graph.data.density_axis_title;
+  const title = is_separate ? null : graph.data.density_axis_title ?? density_axis.title;
   const density_range = configured_density_range(density_axis);
   const distributions = graph.data.distributions;
   const n_values_per_distribution = displayed_distributions(graph.data).map(
@@ -83478,7 +83562,7 @@ function push_series_annotations(layout, graph, options) {
     });
   }
   const data = graph.data;
-  const series_title = data.series_axis_title ?? data.density_axis_title ?? series_axis.title ?? configuration.density_axis.title;
+  const series_title = data.series_axis_title ?? data.density_axis_title ?? series_axis.title;
   const is_named = names_widths.length > 0;
   const names_height = is_named ? ticks_font.size : 0;
   const names_gap = is_named ? PLOTLY_ANNOTATION_PADDING : 0;
@@ -84216,6 +84300,7 @@ function side_sub_graphs(graph, side) {
     is_mirrored: false,
     n_annotations: side_annotations(graph.data[across_side]).length,
     annotation_size: graph.configuration[across_side].annotations,
+    is_vertical: SIDE_DIMENSIONS[side] === "height",
     dendogram_size: graph.configuration[across_side].dendogram_size
   };
 }
@@ -84403,7 +84488,7 @@ function heatmap_layout(graph, drawings, colors, options) {
   }
   layout.annotations = [];
   for (const side of COLUMNS_FIRST_SIDES) {
-    set_layout_side_strips(layout, graph, {
+    set_layout_across_side(layout, graph, {
       side,
       plot_size,
       sides_content,
@@ -84427,7 +84512,7 @@ function heatmap_layout(graph, drawings, colors, options) {
   set_layout_margins(layout, figure, sides_content);
   return layout;
 }
-function set_layout_side_strips(layout, graph, options) {
+function set_layout_across_side(layout, graph, options) {
   const { side, sides_content, dendrogram } = options;
   const across_side = other_side(side);
   const across_configuration = graph.configuration[across_side];
@@ -84504,6 +84589,15 @@ function set_layout_side_axes(layout, graph, drawing, options) {
       domain
     }
   );
+  const across_side = other_side(side);
+  const names_anchor = annotations_names_anchor(
+    SIDE_LETTERS[across_side],
+    side_annotations(graph.data[side]).length,
+    SIDE_DIMENSIONS[across_side] === "height"
+  );
+  if (names_anchor !== null) {
+    layout[axis].anchor = names_anchor;
+  }
   if (names === null || !has_far_names(graph, drawing)) {
     return;
   }
@@ -84966,10 +85060,13 @@ function validate_labels_configuration(where, labels) {
     }
   }
 }
+var SCATTERS_AXIS_FACTS = {};
 function validate_points_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
   validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
+  validate_axis_fields(where, configuration, "x_axis", SCATTERS_AXIS_FACTS);
   validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
+  validate_axis_fields(where, configuration, "y_axis", SCATTERS_AXIS_FACTS);
   validate_scatters_configuration([...where, "points"], configuration.points);
   validate_labels_configuration([...where, "labels"], configuration.labels);
   validate_scatters_configuration([...where, "borders"], configuration.borders);
@@ -84990,7 +85087,9 @@ function validate_points_graph_configuration(where, configuration) {
 function validate_line_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
   validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
+  validate_axis_fields(where, configuration, "x_axis", SCATTERS_AXIS_FACTS);
   validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
+  validate_axis_fields(where, configuration, "y_axis", SCATTERS_AXIS_FACTS);
   validate_line_configuration([...where, "line"], configuration.line);
   if (configuration.kind === "LinesGraphConfiguration") {
     validate_legend_configuration([...where, "legend"], configuration.legend);
@@ -86956,6 +87055,31 @@ function not_drawn_graph_error() {
     "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, DistributionsGraph or HeatmapGraph"
   );
 }
+function is_relevant_field(configuration, path) {
+  const [axis_field = "", ...axis_path_fields] = path.split(".");
+  const axis = configuration[axis_field];
+  if (axis_path_fields.length === 0 || !(axis instanceof AxisConfiguration)) {
+    return true;
+  }
+  const facts = axis_facts(configuration, axis_field);
+  return irrelevant_axis_field_reason(axis_field, axis, axis_path_fields.join("."), facts) === null;
+}
+function axis_facts(configuration, axis_field) {
+  switch (configuration.kind) {
+    case "PointsGraphConfiguration":
+    case "LineGraphConfiguration":
+    case "LinesGraphConfiguration":
+      return SCATTERS_AXIS_FACTS;
+    case "BarsGraphConfiguration":
+    case "SeriesBarsGraphConfiguration":
+      return bars_axis_facts(axis_field);
+    case "DistributionGraphConfiguration":
+    case "DistributionsGraphConfiguration":
+      return distributions_axis_facts(configuration, axis_field);
+    case "HeatmapGraphConfiguration":
+      throw new Error(`internal error: no ${axis_field} in a heatmap graph`);
+  }
+}
 function graph_to_figure(graph, options = {}) {
   return graph_to_labeled_figure(graph, options, null, /* @__PURE__ */ new Map());
 }
@@ -88321,6 +88445,8 @@ export {
   from_wire,
   graph_to_figure,
   graph_to_html,
+  is_relevant_field,
+  is_specified_field,
   place_heatmap,
   set_text_measurer,
   show_error,

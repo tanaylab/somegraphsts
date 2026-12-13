@@ -296,22 +296,32 @@ describe("validate_graph of a bars graph", () => {
                 graph.configuration.bar_axis.ticks_angle = 45;
                 graph.configuration.bar_axis.position = "MinimumPosition";
             });
-            for (const change of [
-                (graph: BarsGraph) => {
-                    graph.configuration.bar_axis.scale.percent = true;
-                },
-                (graph: BarsGraph) => {
-                    graph.configuration.bar_axis.show_grid = false;
-                },
-                (graph: BarsGraph) => {
-                    graph.configuration.bar_axis.grid_color = "red";
-                },
-            ]) {
+            const changes: [string, (graph: BarsGraph) => void][] = [
+                [
+                    "scale.percent",
+                    (graph) => {
+                        graph.configuration.bar_axis.scale.percent = true;
+                    },
+                ],
+                [
+                    "show_grid",
+                    (graph) => {
+                        graph.configuration.bar_axis.show_grid = false;
+                    },
+                ],
+                [
+                    "grid_color",
+                    (graph) => {
+                        graph.configuration.bar_axis.grid_color = "red";
+                    },
+                ],
+            ];
+            for (const [field, change] of changes) {
+                const field_location = `graph.configuration.bar_axis.${field}`;
                 assert_invalid(
                     change,
-                    "graph.configuration.bar_axis",
-                    "specified numeric or grid fields of graph.configuration.bar_axis\n" +
-                        "(only show_ticks, ticks_angle, title and position apply to the names of the bars)",
+                    field_location,
+                    `no effect for specified ${field_location}\nfor the names of the bars`,
                 );
             }
             assert_invalid(
@@ -330,7 +340,7 @@ describe("validate_graph of a bars graph", () => {
                     graph.configuration.value_axis.position = "MinimumPosition";
                 },
                 "graph.configuration.value_axis.position",
-                "specified graph.configuration.value_axis.position\nfor an axis which isn't positioned",
+                "no effect for specified graph.configuration.value_axis.position\nfor an axis which isn't positioned",
             );
         });
 
@@ -752,7 +762,9 @@ describe("graph_to_figure of a bars graph", () => {
         assert.equal(annotations[0]?.yref, "y2 domain");
         const margin = figure.layout.margin as Record<string, number>;
         const plot_height = 450 - (margin.t as number) - (margin.b as number);
-        assert.deepEqual((figure.layout.yaxis as Record<string, unknown>).domain, [0, 16 / plot_height]);
+        // The annotations are in reading order, so the first one is on top, next to the data.
+        assert.deepEqual((figure.layout.yaxis as Record<string, unknown>).domain, [18 / plot_height, 34 / plot_height]);
+        assert.deepEqual((figure.layout.yaxis2 as Record<string, unknown>).domain, [0, 16 / plot_height]);
     });
 
     it("sizes the legend of an annotation for an entry per category of its shown bars, except the empty one", () => {
@@ -917,7 +929,7 @@ describe("graph_to_figure of a bars graph", () => {
     });
 
     it("keeps the title of an annotation clear of the tick labels of the value axis", () => {
-        // The pixels between the start of the plot and the start of the data, below the annotation's strip of 16 + 2.
+        // The pixels between the start of the plot and the start of the data, below the annotation of 16 + 2.
         function data_start(change: (graph: BarsGraph) => void): number {
             const figure = changed_figure((graph) => {
                 graph.data.annotations = [annotation([1, 2, 3, 4], "A")];
@@ -929,9 +941,9 @@ describe("graph_to_figure of a bars graph", () => {
             return Math.round((domain_start as number) * plot_height);
         }
 
-        // The title reaches 6 pixels below the middle of its strip, and the tick label of -1 at the start of the data
-        // reaches 6 pixels below it. With the clearance of 2, they need 14 pixels, 4 more than the 10 between the
-        // middle of the strip and the data.
+        // The title reaches 6 pixels below the middle of its annotation, and the tick label of -1 at the start of the
+        // data reaches 6 pixels below it. With the clearance of 2, they need 14 pixels, 4 more than the 10 between the
+        // middle of the annotation and the data.
         assert.equal(
             data_start(() => undefined),
             18 + 4,

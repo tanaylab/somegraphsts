@@ -1,10 +1,15 @@
 import "./plotly_globals.ts";
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, it } from "node:test";
 
+import { load_schema, type SchemaFile } from "../../scripts/generator/load_schema.ts";
+import { struct_named } from "../../scripts/generator/order.ts";
 import {
     atand,
+    AXIS_FIELD_PATHS,
     categorical_palette,
     continuous_colors_scale,
     type ContinuousColors,
@@ -15,13 +20,15 @@ import {
     float32_text,
     hover_lines_text,
     hovered_point_index,
-    is_default_axis,
+    irrelevant_axis_field_reason,
     is_default_scale,
+    is_specified_field,
     NAMED_COLOR_SCALES,
     parts_hover,
     round_to_even,
     sind,
     validate_axis_configuration,
+    validate_axis_fields,
     validate_bands_configuration,
     validate_colors_configuration,
     validate_entities_order,
@@ -56,6 +63,7 @@ import {
     NamedPalette,
     NumberFormat,
     PercentFormat,
+    PointsGraphConfiguration,
     ScaleConfiguration,
     ScientificFormat,
     SizesConfiguration,
@@ -69,6 +77,25 @@ import {
 // Where the configurations of the tests are, and its path.
 const WHERE: Where = ["configuration", "part"];
 const PART = "graph.configuration.part";
+
+// The model of the schema files.
+const MODEL = load_schema(schema_file("somegraphs.schema.json"), schema_file("somegraphs.outputs.schema.json"));
+
+// A schema file, by its name.
+function schema_file(name: string): SchemaFile {
+    const path = join(import.meta.dirname, "..", "..", "schema", name);
+    return { name, schema: JSON.parse(readFileSync(path, "utf8")) };
+}
+
+// The paths of the leaf fields of a struct of the schema, by its name, in their order in the schema. The fields of a
+// field of a struct type are leaves under its path.
+function leaf_field_paths(name: string): string[] {
+    return struct_named(MODEL, name).fields.flatMap((field) =>
+        field.type.kind === "struct"
+            ? leaf_field_paths(field.type.name).map((path) => `${field.name}.${path}`)
+            : [field.name],
+    );
+}
 
 // Check that a validation throws an `InvalidGraphError` at a path (under the part), of a message.
 function assert_invalid(validation: () => void, path: string, message: string): void {
@@ -657,28 +684,117 @@ describe("validate_bands_configuration", () => {
     });
 });
 
-describe("is_default_axis", () => {
-    it("is an axis left at its defaults, but for its position", () => {
-        assert.equal(is_default_axis(new AxisConfiguration()), true);
-        assert.equal(is_default_axis(new AxisConfiguration({ position: "MinimumPosition" })), true);
+describe("AXIS_FIELD_PATHS", () => {
+    it("are the leaf fields of an axis, in their order in the schema", () => {
+        assert.deepEqual(AXIS_FIELD_PATHS, leaf_field_paths("AxisConfiguration"));
+    });
+});
+
+describe("is_specified_field", () => {
+    it("compares a field with the default configuration of the same kind of graph", () => {
+        const configuration = new PointsGraphConfiguration();
+        assert.equal(is_specified_field(configuration, "x_axis.position"), false);
+        assert.equal(is_specified_field(configuration, "x_axis.ticks_font.size"), false);
+
+        configuration.x_axis.position = "EdgePosition";
+        configuration.x_axis.ticks_font.size = 20;
+        assert.equal(is_specified_field(configuration, "x_axis.position"), true);
+        assert.equal(is_specified_field(configuration, "x_axis.ticks_font.size"), true);
+        assert.equal(is_specified_field(configuration, "y_axis.position"), false);
     });
 
-    it("isn't an axis with any other field changed", () => {
-        for (const axis of [
-            new AxisConfiguration({ show_grid: false }),
-            new AxisConfiguration({ scale: { percent: true } }),
-            new AxisConfiguration({ show_ticks: false }),
-            new AxisConfiguration({ ticks_angle: 0 }),
-            new AxisConfiguration({ ticks_font: { size: 10 } }),
-            new AxisConfiguration({ ticks_font: { is_bold: true } }),
-            new AxisConfiguration({ ticks_font: { is_italic: true } }),
-            new AxisConfiguration({ title: "Title" }),
-            new AxisConfiguration({ title_font: { size: 10, is_bold: true } }),
-            new AxisConfiguration({ title_font: { size: 14 } }),
-            new AxisConfiguration({ title_font: { size: 14, is_bold: true, is_italic: true } }),
-        ]) {
-            assert.equal(is_default_axis(axis), false);
+    it("rejects a path which isn't a field of the configuration", () => {
+        assert.throws(() => is_specified_field(new PointsGraphConfiguration(), "x_axis.color"), {
+            message: "not a field of the configuration: x_axis.color",
+        });
+    });
+});
+
+describe("irrelevant_axis_field_reason", () => {
+    const axis = new AxisConfiguration();
+
+    it("gives no reason for a field of an axis which the graph draws whole", () => {
+        for (const axis_path of AXIS_FIELD_PATHS) {
+            assert.equal(irrelevant_axis_field_reason("x_axis", axis, axis_path, {}), null, axis_path);
         }
+    });
+
+    it("gives the reason of the first fact which the field needs and doesn't hold", () => {
+        const facts = { no_ticks_reason: "for no ticks", not_numeric_reason: "for no scale" };
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "scale.ticks_digits", facts), "for no ticks");
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "scale.percent", facts), "for no scale");
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "show_ticks", facts), "for no ticks");
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "ticks_font.size", facts), "for no ticks");
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "grid_color", facts), "for no scale");
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "position", facts), null);
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "title", facts), null);
+
+        const position_facts = { not_positioned_reason: "for no position" };
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "position_value", position_facts), "for no position");
+        const title_facts = { no_title_reason: "for no title" };
+        assert.equal(irrelevant_axis_field_reason("x_axis", axis, "title_font.size", title_facts), "for no title");
+    });
+
+    it("gives no effect to the fields of the ticks if they are hidden, and to the grid color if the grid is", () => {
+        const hidden_axis = new AxisConfiguration({ show_ticks: false, show_grid: false });
+        const hidden_ticks_reason = "for graph.configuration.x_axis.show_ticks: false";
+        assert.equal(irrelevant_axis_field_reason("x_axis", hidden_axis, "ticks_angle", {}), hidden_ticks_reason);
+        assert.equal(
+            irrelevant_axis_field_reason("x_axis", hidden_axis, "ticks_font.is_bold", {}),
+            hidden_ticks_reason,
+        );
+        assert.equal(
+            irrelevant_axis_field_reason("x_axis", hidden_axis, "scale.ticks_digits", {}),
+            hidden_ticks_reason,
+        );
+        assert.equal(irrelevant_axis_field_reason("x_axis", hidden_axis, "show_ticks", {}), null);
+        assert.equal(
+            irrelevant_axis_field_reason("x_axis", hidden_axis, "grid_color", {}),
+            "for graph.configuration.x_axis.show_grid: false",
+        );
+        assert.equal(irrelevant_axis_field_reason("x_axis", hidden_axis, "show_grid", {}), null);
+    });
+
+    it("rejects a path which isn't a leaf field of an axis", () => {
+        assert.throws(() => irrelevant_axis_field_reason("x_axis", axis, "ticks_font", {}), {
+            message: "not a leaf field of an axis: x_axis.ticks_font",
+        });
+    });
+});
+
+describe("validate_axis_fields", () => {
+    it("accepts the specified fields which the graph draws", () => {
+        const configuration = new PointsGraphConfiguration();
+        configuration.x_axis.position = "EdgePosition";
+        configuration.x_axis.ticks_angle = 45;
+        validate_axis_fields(["configuration"], configuration, "x_axis", {});
+    });
+
+    it("accepts the fields left at the defaults of the kind of graph", () => {
+        const configuration = new PointsGraphConfiguration();
+        validate_axis_fields(["configuration"], configuration, "x_axis", { not_positioned_reason: "for no position" });
+    });
+
+    it("rejects the first specified field which the graph doesn't draw", () => {
+        const configuration = new PointsGraphConfiguration();
+        configuration.x_axis.show_ticks = false;
+        configuration.x_axis.ticks_angle = 45;
+        configuration.x_axis.ticks_font.size = 20;
+        assert.throws(
+            () => {
+                validate_axis_fields(["configuration"], configuration, "x_axis", {});
+            },
+            (error: unknown) => {
+                assert.ok(error instanceof InvalidGraphError);
+                assert.equal(error.path, "graph.configuration.x_axis.ticks_angle");
+                assert.equal(
+                    error.message,
+                    "no effect for specified graph.configuration.x_axis.ticks_angle\n" +
+                        "for graph.configuration.x_axis.show_ticks: false",
+                );
+                return true;
+            },
+        );
     });
 });
 

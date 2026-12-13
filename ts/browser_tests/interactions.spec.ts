@@ -2143,9 +2143,9 @@ async function fixed_range_handles(page: Page): Promise<{ axes: string[]; handle
     }, TEST_ELEMENT_ID);
 }
 
-// The graphs whose axes which only lay out a part of the graph have a fixed range: the strip of an annotation and the
+// The graphs whose axes which only lay out a part of the graph have a fixed range: the axis of an annotation and the
 // hidden axes of the legend's entries of bars, the density axis of a box, the density axes of separate violins, and
-// the strips of the annotations and the dendrograms of a heatmap.
+// the axes of the annotations and the dendrograms of a heatmap.
 const FIXED_RANGE_FIXTURES = [
     "bars.vertical.categorical.legend",
     "distribution.box.vertical",

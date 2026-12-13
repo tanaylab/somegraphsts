@@ -159,5 +159,5 @@
     ],
     "test": "distributions/invalid/~series_axis_overlay",
     "thrown_by": "validate",
-    "message": "ArgumentError: specified graph.configuration.series_axis\nfor overlay (no graph.configuration.sub_graphs.separate)"
+    "message": "ArgumentError: no effect for specified graph.configuration.series_axis.ticks_angle\nfor overlay (no graph.configuration.sub_graphs.separate)"
 }

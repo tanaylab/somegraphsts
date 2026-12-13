@@ -51,6 +51,7 @@ import {
     validate_ticks_angle,
 } from "./common.ts";
 import {
+    annotations_names_anchor,
     configured_colors,
     type ConfiguredColors,
     type DataSizing,
@@ -1009,8 +1010,7 @@ const REVERSED_ORIGINS: Readonly<Record<HeatmapSide, ReadonlySet<HeatmapOrigin>>
 const COLUMNS_FIRST_SIDES: readonly HeatmapSide[] = ["columns", "rows"];
 
 // The orientation of the values of the annotations and of the dendrogram of a side, which are across its axis. The
-// strips of the annotations of the rows are side by side along the horizontal axis, and those of the columns along the
-// vertical one.
+// annotations of the rows are side by side along the horizontal axis, and those of the columns along the vertical one.
 const SIDE_VALUES_ORIENTATIONS: Readonly<Record<HeatmapSide, ValuesOrientation>> = {
     rows: "HorizontalValues",
     columns: "VerticalValues",
@@ -1138,6 +1138,7 @@ function side_sub_graphs(graph: HeatmapGraph, side: HeatmapSide): SubGraphs {
         is_mirrored: false,
         n_annotations: side_annotations(graph.data[across_side]).length,
         annotation_size: graph.configuration[across_side].annotations,
+        is_vertical: SIDE_DIMENSIONS[side] === "height",
         dendogram_size: graph.configuration[across_side].dendogram_size,
     };
 }
@@ -1314,7 +1315,7 @@ interface SidesTraces {
 
 // The traces of the annotations and of the dendrograms of a valid heatmap graph, for a plot of a size (see
 // `SidesTraces`). The Plotly color axes of the annotations are from the `next_colors_scale_index` on. Each annotation
-// is a strip of bars across its side, one per shown entry, at the entry's center.
+// is a Plotly bar trace across its side, with a bar per shown entry, at the entry's center.
 function heatmap_sides_traces(
     graph: HeatmapGraph,
     drawings: SidesDrawings,
@@ -1412,7 +1413,7 @@ interface HeatmapLayoutOptions {
 }
 
 // The layout of a heatmap graph, for a pass of its layout: the figure, the shapes over the gaps of each side, the axes
-// of each side with the names of its entries, the strips of the annotations and the axis of the dendrogram of each
+// of each side with the names of its entries, the annotations and the axis of the dendrogram of each
 // side, and the side panel. The side panel holds one legend per categorical annotation (in the order of their traces),
 // then the color bars of the entries and of the annotations. The content of the sides is added to the `sides_content`.
 function heatmap_layout(
@@ -1445,7 +1446,7 @@ function heatmap_layout(
 
     layout.annotations = [];
     for (const side of COLUMNS_FIRST_SIDES) {
-        set_layout_side_strips(layout, graph, {
+        set_layout_across_side(layout, graph, {
             side,
             plot_size,
             sides_content,
@@ -1472,13 +1473,13 @@ function heatmap_layout(
     return layout;
 }
 
-// Add to the layout what is across the axis of a side of a heatmap, for a plot of a size: the strips of its
-// annotations, each with its title (see `set_layout_annotations`), and the axis of its dendrogram (if any), whose range
-// is from 0 to the dendrogram's highest point. Their titles are in the side's `annotations_font`, and line up with the
+// Add to the layout what is across the axis of a side of a heatmap, for a plot of a size: its annotations, each with
+// its title (see `set_layout_annotations`), and the axis of its dendrogram (if any), whose range is from 0 to the
+// dendrogram's highest point. Their titles are in the side's `annotations_font`, and line up with the
 // tick labels of the other side. A dendrogram whose points are all at 0 (or which has none) has a range from 0 to 1,
 // since Plotly would widen a range of no length around 0, which would lift the lines off the dendrogram's base. The
 // axis of the dendrogram can't be zoomed or panned.
-function set_layout_side_strips(
+function set_layout_across_side(
     layout: PlotlyLayout,
     graph: HeatmapGraph,
     options: {
@@ -1592,6 +1593,16 @@ function set_layout_side_axes(
             domain,
         },
     );
+    // The names are beyond the side's annotations, which are stacked along the other side's axis.
+    const across_side = other_side(side);
+    const names_anchor = annotations_names_anchor(
+        SIDE_LETTERS[across_side],
+        side_annotations(graph.data[side]).length,
+        SIDE_DIMENSIONS[across_side] === "height",
+    );
+    if (names_anchor !== null) {
+        (layout[axis] as PlotlyObject).anchor = names_anchor;
+    }
 
     if (names === null || !has_far_names(graph, drawing)) {
         return;
@@ -1649,7 +1660,7 @@ const WHOLE_DOMAIN: DomainCoefficients = { base: [0, 1], rate: [0, 0] };
 
 // The coefficients of the extent across the plot of the shapes over the gaps of a side of a heatmap (see
 // `gaps_shapes`), for a plot of a size. It is from the start of the first to the end of the last of the heatmap and
-// the side's annotation strips, along the other side's axis. Each end is affine in `1 / L`, where `L` is the plot's
+// the side's annotations, along the other side's axis. Each end is affine in `1 / L`, where `L` is the plot's
 // length across the side.
 function gaps_across_coefficients(graph: HeatmapGraph, side: HeatmapSide, plot_size: Size): DomainCoefficients {
     const across_side = other_side(side);
@@ -1667,9 +1678,9 @@ function gaps_across_coefficients(graph: HeatmapGraph, side: HeatmapSide, plot_s
 
 // The rectangles which cover the gaps of a side of a heatmap, in the color of the plot's background, for a plot of a
 // size. Each spans the boundaries of its blank entry along the side. Across the plot, it spans the heatmap and the
-// side's annotation strips, but not its dendrogram, whose lines cross the gaps. Plotly may draw the heatmap at a
-// coarser resolution than the strips, so a gap could otherwise be narrower in one than in the other, or vanish from
-// the heatmap.
+// side's annotations, but not its dendrogram, whose lines cross the gaps. Plotly may draw the heatmap at a coarser
+// resolution than the annotations, so a gap could otherwise be narrower in one than in the other, or vanish from the
+// heatmap.
 function gaps_shapes(graph: HeatmapGraph, drawing: SideDrawing, plot_size: Size): PlotlyObject[] {
     if (drawing.gap_pixels_per_entry === null) {
         return [];

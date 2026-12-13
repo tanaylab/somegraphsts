@@ -1073,8 +1073,9 @@ points at the ends of the range aren't clipped: they extend past the plot's bord
 The `position` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
 [`AxisPosition`](@ref)); the `position_value` is given only with `ValuePosition`, in the other axis' values. The title
 of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are positioned, at
-the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. The position of every
-other axis must be left at its default of `EdgePosition`. Each graph configuration says whether its axes are positioned.
+the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. Each graph configuration
+says whether its axes are positioned. A field of an axis which the graph doesn't draw (e.g., the `position` of an axis
+which isn't positioned, or the `ticks_font` if the `show_ticks` isn't set) has no effect, and specifying it is an error.
 
 The `show_ticks` and the `show_grid` (the lines across the plot at the ticks) can be disabled, for a cleaner (though
 less informative) graph appearance. By default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the
@@ -3817,14 +3818,15 @@ automatically by Plotly), in combination with the data bar colors (if any). A ba
 `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations
 shown next to the bars, and the `annotations_font` is the font of their titles.
 
-The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as the
-rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see
+The `bar_axis` shows the names of the bars. It isn't numeric, so its `scale`, `show_grid` and `grid_color` have no
+effect, and specifying them is an error. The names are always at the plot's edge. Its `position` (see
 [`AxisPosition`](@ref)) draws a line across the bars: by default (`ZeroPosition`) at the zero of the values, which is
 where a bar is measured from. Then the `value_axis` always shows zero, however far from it the values are, so the bars
 show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`) overrides
 this. A log scale never reaches zero, so there a bar is measured from the smallest value shown, and the line is drawn
 there. A `MinimumPosition` draws the line at the plot's edge, under the bars, and an `EdgePosition` draws none. A
-`ValuePosition` isn't supported. The `value_axis` isn't positioned, so it must keep its default `EdgePosition`.
+`ValuePosition` isn't supported. The `value_axis` isn't positioned, so its `position` and `position_value` have no
+effect.
 
   - `figure`: How to size the overall figure.
   - `value_axis`: The axis showing the values of the bars.
@@ -3891,7 +3893,8 @@ The data for a graph of a single series of bars.
 The `values` are required and numeric, one per bar; their title is the value axis title. The `bars` hold the names,
 hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the graph,
 and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all bars have
-the same color); their title is the title of the color scale. You can even add annotations to the bars.
+the same color); their title is the title of the color scale. You can even add annotations to the bars. They are shown
+in reading order: left to right, or top to bottom.
 
 If `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations,
 including the ones that are not `is_shown`.
@@ -4137,7 +4140,7 @@ series; their names are shown as the bar axis ticks, masked bars are left out of
 the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own, but not an
 order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and with
 `StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even add
-annotations to the bars.
+annotations to the bars. They are shown in reading order: left to right, or top to bottom.
 
 If `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base; with
 separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including the ones
@@ -4314,13 +4317,14 @@ end
     end
 
 Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin
-counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`); it must be left at its
-default for the other styles, which have no meaningful density scale. The `density_axis` can't have a `log_base`, and
-its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style` is
-`CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
-`distribution.normalize` and `density_axis.scale.percent` settings.
+counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`). The other styles have no
+meaningful density scale, so their density axis has no ticks and isn't numeric. Then only its `title` and `title_font`
+have an effect, and specifying any other field is an error. The density axis is titled by the distribution's `name`, or
+else by the `density_axis.title`. It can't have a `log_base`, and its `percent` requires the `distribution.normalize`.
+The `cumulative_bands` are only used if the `distribution.style` is `CumulativeDistribution`; their offsets are always
+in fractions (between 0 and 1) regardless of the `distribution.normalize` and `density_axis.scale.percent` settings.
 
-Neither axis is positioned (see [`AxisConfiguration`](@ref)), so both must keep their default `EdgePosition`.
+Neither axis is positioned (see [`AxisConfiguration`](@ref)), so their `position` and `position_value` have no effect.
 
   - `figure`: How to size the overall figure.
   - `distribution`: How to show the distribution.
@@ -4370,21 +4374,22 @@ end
 Configure a graph for showing multiple distributions.
 
 This is similar to [`DistributionGraphConfiguration`](@ref), with additions to deal with having multiple distributions.
-The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The
-inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the `density_axis.title`
-is a fallback title of the cross-series names axis instead, so it can't be combined with a `series_axis.title`.
+The `density_axis` configures the inner density axis as in the single-distribution graph, except for its title. If the
+distributions are overlaid, the inner density axis is titled by the `density_axis_title` of the data, or else by the
+`density_axis.title`. With separate sub-graphs, the inner density axes have no title, so the `density_axis.title` and
+`title_font` have no effect.
 
 By default, the distributions are plotted next to each other, each in its own sub-graph (see
 [`SubGraphsConfiguration`](@ref)). If `sub_graphs.separate` is `false`, overlay the distributions on top of each other;
 this can't be done for the box styles. Overlaid histograms are half-transparent, so the ones below show through.
 
 With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next to
-the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
-parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not applicable.
-Otherwise, the `series_axis` must be left at its default.
+the sub-graphs). It isn't numeric, so its `scale`, `show_grid` and `grid_color` have no effect. The `show_ticks` says
+whether to show the names. By default (no `ticks_angle`) the names are shown parallel to the axis, as if they were its
+title. With overlaid distributions, the `series_axis` isn't drawn, so none of its fields has an effect.
 
-No axis is positioned, as in the single-distribution graph (see [`AxisConfiguration`](@ref)), so all three must keep
-their default `EdgePosition`.
+No axis is positioned, as in the single-distribution graph (see [`AxisConfiguration`](@ref)), so their `position` and
+`position_value` have no effect. Specifying a field which has no effect is an error.
 
   - `figure`: How to size the overall figure.
   - `distribution`: How to show each distribution.
@@ -5075,8 +5080,9 @@ end
 The data of one side (the rows or the columns) of a [`HeatmapGraphData`](@ref). The `entities` hold the names, hovers,
 mask and order of the entries; their names are shown as the tick labels, titled by the `title` of the side
 configuration. The `arrangement` holds what else the entries are arranged by. The `annotations` are shown next to the
-entries. If `annotations_order` is specified, they are shown in that order; it describes all the annotations, including
-the ones that are not `is_shown`.
+entries, in reading order: the rows' annotations left to right, and the columns' annotations top to bottom. If
+`annotations_order` is specified, they are shown in that order; it describes all the annotations, including the ones
+that are not `is_shown`.
 
 Hidden entries (see the mask of [`VectorEntitiesData`](@ref)) are not drawn, but they are still part of the data: the
 clustering sees them (unless the side is cut, see [`HeatmapSideConfiguration`](@ref)), and the order (a permutation or a

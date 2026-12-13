@@ -13,18 +13,18 @@
 <section class="tsd-panel tsd-comment">
 <div class="tsd-comment tsd-typography"><p>Configure a graph for showing multiple distributions.</p>
 <p>This is similar to <a href="DistributionGraphConfiguration.html" class="tsd-kind-class">DistributionGraphConfiguration</a>, with additions to deal with having multiple distributions.
-The <code>density_axis</code> configures the inner density axis as in the single-distribution graph, except for its <code>title</code>. The
-inner density axis is titled by the <code>density_axis_title</code> of the data. With separate sub-graphs, the
-<code>density_axis.title</code> is a fallback title of the cross-series names axis instead, so it can't be combined with a
-<code>series_axis.title</code>.</p>
+The <code>density_axis</code> configures the inner density axis as in the single-distribution graph, except for its title. If
+the distributions are overlaid, the inner density axis is titled by the <code>density_axis_title</code> of the data, or else by
+the <code>density_axis.title</code>. With separate sub-graphs, the inner density axes have no title, so the <code>density_axis.title</code>
+and <code>title_font</code> have no effect.</p>
 <p>By default, the distributions are plotted next to each other, each in its own sub-graph (see <a href="SubGraphsConfiguration.html" class="tsd-kind-class">SubGraphsConfiguration</a>). If <code>sub_graphs.separate</code> is <code>false</code>, overlay the distributions on top of each other; this
 can't be done for the box styles. Overlaid histograms are half-transparent, so the ones below show through.</p>
 <p>With separate sub-graphs, the <code>series_axis</code> configures the cross-series names axis (the per-series names shown next
-to the sub-graphs). Only its <code>show_ticks</code> (whether to show the names), <code>ticks_angle</code> (by default the names are shown
-parallel to the axis, as if they were its title) and <code>title</code> are used; the numeric and grid fields are not
-applicable. Otherwise, the <code>series_axis</code> must be left at its default.</p>
-<p>No axis is positioned, as in the single-distribution graph (see <a href="AxisConfiguration.html" class="tsd-kind-class">AxisConfiguration</a>), so all three must keep
-their default <code>EdgePosition</code>.</p>
+to the sub-graphs). It isn't numeric, so its <code>scale</code>, <code>show_grid</code> and <code>grid_color</code> have no effect. The <code>show_ticks</code>
+says whether to show the names. By default (no <code>ticks_angle</code>) the names are shown parallel to the axis, as if they
+were its title. With overlaid distributions, the <code>series_axis</code> isn't drawn, so none of its fields has an effect.</p>
+<p>No axis is positioned, as in the single-distribution graph (see <a href="AxisConfiguration.html" class="tsd-kind-class">AxisConfiguration</a>), so their <code>position</code> and
+<code>position_value</code> have no effect. Specifying a field which has no effect is an error.</p>
 </div></section>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">

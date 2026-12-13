@@ -7,9 +7,14 @@
             "distributions": [
                 {
                     "kind": "DistributionData",
-                    "points": { "names": null, "mask": null, "order": null, "hover_lines": [] },
+                    "points": {
+                        "names": null,
+                        "mask": null,
+                        "order": null,
+                        "hover_lines": [{ "kind": "VectorHoverTexts", "texts": { "$buffer": 1 } }]
+                    },
                     "name": null,
-                    "hover": null,
+                    "hover": "Foo",
                     "values": { "vector": { "$buffer": 0 }, "title": null },
                     "is_shown": true,
                     "color": null
@@ -19,7 +24,7 @@
                     "points": { "names": null, "mask": null, "order": null, "hover_lines": [] },
                     "name": null,
                     "hover": null,
-                    "values": { "vector": { "$buffer": 1 }, "title": null },
+                    "values": { "vector": { "$buffer": 2 }, "title": null },
                     "is_shown": true,
                     "color": null
                 }
@@ -52,7 +57,7 @@
                 "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "EdgePosition",
                 "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
-                "title": "Series",
+                "title": null,
                 "scale": {
                     "minimum": null,
                     "include_hidden": true,
@@ -71,7 +76,7 @@
                 "points_title": null,
                 "normalize": false,
                 "cumulative_descending": false,
-                "style": "HistogramDistribution"
+                "style": "CumulativeDistribution"
             },
             "value_bands": {
                 "high": {
@@ -114,7 +119,7 @@
                 "title_font": { "is_bold": true, "size": 14, "is_italic": false },
                 "position": "EdgePosition",
                 "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
-                "title": "Density",
+                "title": null,
                 "scale": {
                     "minimum": null,
                     "include_hidden": true,
@@ -138,6 +143,37 @@
             ]
         },
         {
+            "dtype": "string",
+            "values": [
+                "Foo",
+                "V: 2",
+                "V: 3",
+                "V: 4",
+                "V: 5",
+                "V: 6",
+                "V: 7",
+                "V: 8",
+                "V: 9",
+                "V: 10",
+                "V: 11",
+                "V: 12",
+                "V: 13",
+                "V: 14",
+                "V: 15",
+                "V: 16",
+                "V: 17",
+                "V: 18",
+                "V: 19",
+                "V: 20",
+                "V: 21",
+                "V: 22",
+                "V: 23",
+                "V: 24",
+                "V: 25",
+                "V: 26"
+            ]
+        },
+        {
             "dtype": "float64",
             "values": [
                 7.9, 5.4, 7.4, 6.2, 8.5, 5.5, 8.8, 8.5, 5.1, 8.5, 5.4, 8.4, 7.8, 4.7, 8.3, 5.2, 6.2, 8.4, 5.2, 7.9, 5.1,
@@ -156,8 +192,5 @@
                 14.0, 15.0
             ]
         }
-    ],
-    "test": "distributions/invalid/~both_axis_titles",
-    "thrown_by": "validate",
-    "message": "ArgumentError: can't specify both graph.configuration.density_axis.title\nand graph.configuration.series_axis.title"
+    ]
 }

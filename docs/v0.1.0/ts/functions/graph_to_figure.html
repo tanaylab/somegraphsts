@@ -77,9 +77,9 @@ line under it.</p>
 the bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows;
 on a <code>Log2Base</code> axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The
 colors of the bars are as for the points of a points graph, except that a bars graph has no categorical legend. The
-value bands are lines across the plot, and the fills between them. The annotations are strips of colors along the
-bars, at the start of the value axis, each with its title. A categorical annotation may have a legend of its own,
-and a numeric one a color bar.</p>
+value bands are lines across the plot, and the fills between them. Each annotation shows a color per bar, along the
+bars, at the start of the value axis, with its title. A categorical annotation may have a legend of its own, and a
+numeric one a color bar.</p>
 <p>A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's <code>order</code> (if
 any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
 hover of a bar is the series' hover, then the shared hover of the bar, then the series' hover of the bar. By
@@ -111,14 +111,14 @@ the named distributions are in it. The box styles can't be overlaid.</p>
 columns along the horizontal one. Each side shows its shown entries in the order of the placement. The <code>origin</code> says
 at which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put
 every other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a
-side is a strip of colors beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
+side shows a color per entry, beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
 the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
-dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
-strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
+dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is blank,
+across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
 at its range, and which a color bar may show. The <code>z</code> of the heatmap trace is an array of its rows, each a
 <code>Float32Array</code> of the colors of its cells, with <code>NaN</code> in the gaps. So the figure isn't plain JSON. The hover of a
-cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's part of an
-annotation strip shows the entry's hover.</p>
+cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's color in an
+annotation shows the entry's hover.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>

@@ -159,5 +159,5 @@
     ],
     "test": "distributions/invalid/~series_axis_numeric",
     "thrown_by": "validate",
-    "message": "ArgumentError: specified numeric or grid fields of graph.configuration.series_axis\n(only show_ticks, ticks_angle and title apply to the cross-series names)"
+    "message": "ArgumentError: no effect for specified graph.configuration.series_axis.scale.percent\nfor the cross-series names"
 }

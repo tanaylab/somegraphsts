@@ -618,9 +618,10 @@ export type AxisPosition = "EdgePosition" | "MinimumPosition" | "ZeroPosition" |
  * The `position` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
  * {@link AxisPosition}); the `position_value` is given only with `ValuePosition`, in the other axis' values. The title
  * of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are positioned, at
- * the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. The position of every
- * other axis must be left at its default of `EdgePosition`. Each graph configuration says whether its axes are
- * positioned.
+ * the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. Each graph
+ * configuration says whether its axes are positioned. A field of an axis which the graph doesn't draw (e.g., the
+ * `position` of an axis which isn't positioned, or the `ticks_font` if the `show_ticks` isn't set) has no effect, and
+ * specifying it is an error.
  *
  * The `show_ticks` and the `show_grid` (the lines across the plot at the ticks) can be disabled, for a cleaner (though
  * less informative) graph appearance. By default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates the
@@ -3104,14 +3105,15 @@ export interface BarsConfigurationOptions {
  * only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the annotations shown next
  * to the bars, and the `annotations_font` is the font of their titles.
  *
- * The `bar_axis` shows the names of the bars. Only its `show_ticks`, `ticks_angle`, `title` and `position` apply, as
- * the rest have no meaning for an axis of names. The names are always at the plot's edge. Its `position` (see {@link
+ * The `bar_axis` shows the names of the bars. It isn't numeric, so its `scale`, `show_grid` and `grid_color` have no
+ * effect, and specifying them is an error. The names are always at the plot's edge. Its `position` (see {@link
  * AxisPosition}) draws a line across the bars: by default (`ZeroPosition`) at the zero of the values, which is where a
  * bar is measured from. Then the `value_axis` always shows zero, however far from it the values are, so the bars show
  * their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`) overrides
  * this. A log scale never reaches zero, so there a bar is measured from the smallest value shown, and the line is drawn
  * there. A `MinimumPosition` draws the line at the plot's edge, under the bars, and an `EdgePosition` draws none. A
- * `ValuePosition` isn't supported. The `value_axis` isn't positioned, so it must keep its default `EdgePosition`.
+ * `ValuePosition` isn't supported. The `value_axis` isn't positioned, so its `position` and `position_value` have no
+ * effect.
  */
 export declare class BarsGraphConfiguration {
 	#private;
@@ -3186,6 +3188,7 @@ export interface BarsGraphConfigurationOptions {
  * hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the
  * graph, and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all
  * bars have the same color); their title is the title of the color scale. You can even add annotations to the bars.
+ * They are shown in reading order: left to right, or top to bottom.
  *
  * If `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations,
  * including the ones that are not `is_shown`.
@@ -3434,7 +3437,7 @@ export interface SeriesDataOptions {
  * any) is the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own, but
  * not an order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and with
  * `StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even add
- * annotations to the bars.
+ * annotations to the bars. They are shown in reading order: left to right, or top to bottom.
  *
  * If `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base;
  * with separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including
@@ -3605,13 +3608,15 @@ export interface DistributionConfigurationOptions {
 }
 /**
  * Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin
- * counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`); it must be left at its
- * default for the other styles, which have no meaningful density scale. The `density_axis` can't have a `log_base`, and
- * its `percent` requires the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style`
- * is `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
+ * counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`). The other styles have no
+ * meaningful density scale, so their density axis has no ticks and isn't numeric. Then only its `title` and
+ * `title_font` have an effect, and specifying any other field is an error. The density axis is titled by the
+ * distribution's `name`, or else by the `density_axis.title`. It can't have a `log_base`, and its `percent` requires
+ * the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style` is
+ * `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
  * `distribution.normalize` and `density_axis.scale.percent` settings.
  *
- * Neither axis is positioned (see {@link AxisConfiguration}), so both must keep their default `EdgePosition`.
+ * Neither axis is positioned (see {@link AxisConfiguration}), so their `position` and `position_value` have no effect.
  */
 export declare class DistributionGraphConfiguration {
 	#private;
@@ -3669,22 +3674,22 @@ export interface DistributionGraphConfigurationOptions {
  * Configure a graph for showing multiple distributions.
  *
  * This is similar to {@link DistributionGraphConfiguration}, with additions to deal with having multiple distributions.
- * The `density_axis` configures the inner density axis as in the single-distribution graph, except for its `title`. The
- * inner density axis is titled by the `density_axis_title` of the data. With separate sub-graphs, the
- * `density_axis.title` is a fallback title of the cross-series names axis instead, so it can't be combined with a
- * `series_axis.title`.
+ * The `density_axis` configures the inner density axis as in the single-distribution graph, except for its title. If
+ * the distributions are overlaid, the inner density axis is titled by the `density_axis_title` of the data, or else by
+ * the `density_axis.title`. With separate sub-graphs, the inner density axes have no title, so the `density_axis.title`
+ * and `title_font` have no effect.
  *
  * By default, the distributions are plotted next to each other, each in its own sub-graph (see {@link
  * SubGraphsConfiguration}). If `sub_graphs.separate` is `false`, overlay the distributions on top of each other; this
  * can't be done for the box styles. Overlaid histograms are half-transparent, so the ones below show through.
  *
  * With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
- * to the sub-graphs). Only its `show_ticks` (whether to show the names), `ticks_angle` (by default the names are shown
- * parallel to the axis, as if they were its title) and `title` are used; the numeric and grid fields are not
- * applicable. Otherwise, the `series_axis` must be left at its default.
+ * to the sub-graphs). It isn't numeric, so its `scale`, `show_grid` and `grid_color` have no effect. The `show_ticks`
+ * says whether to show the names. By default (no `ticks_angle`) the names are shown parallel to the axis, as if they
+ * were its title. With overlaid distributions, the `series_axis` isn't drawn, so none of its fields has an effect.
  *
- * No axis is positioned, as in the single-distribution graph (see {@link AxisConfiguration}), so all three must keep
- * their default `EdgePosition`.
+ * No axis is positioned, as in the single-distribution graph (see {@link AxisConfiguration}), so their `position` and
+ * `position_value` have no effect. Specifying a field which has no effect is an error.
  */
 export declare class DistributionsGraphConfiguration {
 	#private;
@@ -4419,8 +4424,9 @@ export interface HeatmapGraphConfigurationOptions {
  * The data of one side (the rows or the columns) of a {@link HeatmapGraphData}. The `entities` hold the names, hovers,
  * mask and order of the entries; their names are shown as the tick labels, titled by the `title` of the side
  * configuration. The `arrangement` holds what else the entries are arranged by. The `annotations` are shown next to the
- * entries. If `annotations_order` is specified, they are shown in that order; it describes all the annotations,
- * including the ones that are not `is_shown`.
+ * entries, in reading order: the rows' annotations left to right, and the columns' annotations top to bottom. If
+ * `annotations_order` is specified, they are shown in that order; it describes all the annotations, including the ones
+ * that are not `is_shown`.
  *
  * Hidden entries (see the mask of {@link VectorEntitiesData}) are not drawn, but they are still part of the data: the
  * clustering sees them (unless the side is cut, see {@link HeatmapSideConfiguration}), and the order (a permutation or
@@ -5529,6 +5535,16 @@ export declare class InvalidGraphError extends Error {
 	 */
 	constructor(where: Where, message: string);
 }
+/**
+ * Whether the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of the configuration of a graph is
+ * specified. That is, whether it differs from the same field of the default configuration of the same kind of graph.
+ *
+ * @param configuration The configuration.
+ * @param path The names of the fields leading to the field, joined by dots.
+ * @returns Whether it is specified.
+ * @throws {Error} If the configuration has no field at the `path`.
+ */
+export declare function is_specified_field(configuration: AbstractGraphConfiguration, path: string): boolean;
 /** A Plotly object: a trace, the layout, or a part of them, as JSON. */
 export type PlotlyObject = Record<string, unknown>;
 /** A Plotly figure, as JSON: its traces, its layout, its configuration and its (empty) frames. */
@@ -5566,6 +5582,24 @@ export interface GraphToFigureOptions {
 	 */
 	size?: PixelSize;
 }
+/**
+ * Whether a graph draws the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of its configuration.
+ * Specifying a field which isn't relevant is an error. Only the leaf fields of the axes are checked; any other field is
+ * relevant.
+ *
+ * Each kind of graph says, for each of its axes, whether it has a title, whether it has ticks, whether it is numeric,
+ * and whether it is positioned. The `scale` fields are relevant for a numeric axis. So are its `show_grid`, and its
+ * `grid_color` if the `show_grid` is set. The `show_ticks` is relevant for an axis with ticks. If it is set, so are the
+ * `ticks_angle` and the `ticks_font`, and the `scale.ticks_digits` of a numeric axis. The `position` and
+ * `position_value` are relevant for a positioned axis. The `title` and `title_font` are relevant for an axis with a
+ * title.
+ *
+ * @param configuration The configuration of the graph.
+ * @param path The names of the fields leading to the field, joined by dots.
+ * @returns Whether the graph draws the field.
+ * @throws {Error} If the `path` is in an axis, but isn't a leaf field of the axis.
+ */
+export declare function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean;
 /**
  * The Plotly figure of a graph, after validating it, with its sizes.
  *
@@ -5643,9 +5677,9 @@ export interface GraphToFigureOptions {
  * the bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows;
  * on a `Log2Base` axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The
  * colors of the bars are as for the points of a points graph, except that a bars graph has no categorical legend. The
- * value bands are lines across the plot, and the fills between them. The annotations are strips of colors along the
- * bars, at the start of the value axis, each with its title. A categorical annotation may have a legend of its own,
- * and a numeric one a color bar.
+ * value bands are lines across the plot, and the fills between them. Each annotation shows a color per bar, along the
+ * bars, at the start of the value axis, with its title. A categorical annotation may have a legend of its own, and a
+ * numeric one a color bar.
  *
  * A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's `order` (if
  * any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
@@ -5681,14 +5715,14 @@ export interface GraphToFigureOptions {
  * columns along the horizontal one. Each side shows its shown entries in the order of the placement. The `origin` says
  * at which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put
  * every other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a
- * side is a strip of colors beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
+ * side shows a color per entry, beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
  * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
- * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
- * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
+ * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is blank,
+ * across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
  * at its range, and which a color bar may show. The `z` of the heatmap trace is an array of its rows, each a
  * `Float32Array` of the colors of its cells, with `NaN` in the gaps. So the figure isn't plain JSON. The hover of a
- * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's part of an
- * annotation strip shows the entry's hover.
+ * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's color in an
+ * annotation shows the entry's hover.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.

@@ -1027,7 +1027,7 @@ describe("fill_color", () => {
 
 describe("the sub-graphs", () => {
     // A sub-graph of an index, out of some, with gaps of 10 pixels (if they are side by side), maybe mirrored, with 2
-    // annotations (of 16 pixels and a gap of 2) or none.
+    // annotations (of 16 pixels and a gap of 2) or none, along a horizontal axis or a vertical one.
     function sub_graph(
         index: number,
         n_graphs: number,
@@ -1035,6 +1035,7 @@ describe("the sub-graphs", () => {
             readonly is_side_by_side?: boolean;
             readonly is_mirrored?: boolean;
             readonly n_annotations?: number;
+            readonly is_vertical?: boolean;
         },
     ): SubGraph {
         return {
@@ -1044,6 +1045,7 @@ describe("the sub-graphs", () => {
             is_mirrored: options.is_mirrored ?? false,
             n_annotations: options.n_annotations ?? 0,
             annotation_size: new AnnotationSize(),
+            is_vertical: options.is_vertical ?? false,
         };
     }
 
@@ -1121,6 +1123,30 @@ describe("the sub-graphs", () => {
                 [0, 364 / 800],
                 [364 / 800 + 1 / 400, 364 / 800 + 17 / 400],
                 [436 / 800, 1],
+            ],
+        );
+    });
+
+    it("have the first annotation of a vertical axis at the top", () => {
+        assert_close(
+            [
+                plotly_sub_graph_domain(sub_graph(-1, 2, { n_annotations: 2, is_vertical: true }), 400) as [
+                    number,
+                    number,
+                ],
+                plotly_sub_graph_domain(sub_graph(-2, 2, { n_annotations: 2, is_vertical: true }), 400) as [
+                    number,
+                    number,
+                ],
+                plotly_sub_graph_domain(
+                    sub_graph(-1, 2, { is_mirrored: true, n_annotations: 2, is_vertical: true }),
+                    400,
+                ) as [number, number],
+            ],
+            [
+                [18 / 400, 34 / 400],
+                [0, 16 / 400],
+                [364 / 800 + 19 / 400, 364 / 800 + 35 / 400],
             ],
         );
     });

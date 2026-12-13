@@ -2,7 +2,8 @@
 
 import { write_key } from "../schema/keys.ts";
 import {
-    type AxisConfiguration,
+    type AbstractGraphConfiguration,
+    AxisConfiguration,
     BarsGraph,
     DistributionGraph,
     DistributionsGraph,
@@ -16,12 +17,29 @@ import {
     type ValuesOrientation,
 } from "../schema/types.ts";
 import type { NumberArray } from "../schema_support.ts";
-import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
-import type { GraphFigure, PlotlyFigure, PlotlyObject, TraceHover } from "./common.ts";
-import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
+import { any_bars_graph_to_figure, bars_axis_facts, validate_any_bars_graph } from "./bars.ts";
+import {
+    type AxisFacts,
+    type GraphFigure,
+    irrelevant_axis_field_reason,
+    type PlotlyFigure,
+    type PlotlyObject,
+    type TraceHover,
+} from "./common.ts";
+import {
+    any_distribution_graph_to_figure,
+    distributions_axis_facts,
+    validate_any_distribution_graph,
+} from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { KeyBuilder, type KeyScalar } from "./keys.ts";
-import { type AxisLine, type PointLabels, scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
+import {
+    type AxisLine,
+    type PointLabels,
+    SCATTERS_AXIS_FACTS,
+    scatters_graph_to_figure,
+    validate_scatters_graph,
+} from "./scatters.ts";
 
 /** A graph of a kind which is drawn. */
 export type DrawnGraph =
@@ -76,6 +94,51 @@ function not_drawn_graph_error(): Error {
         "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, DistributionsGraph " +
             "or HeatmapGraph",
     );
+}
+
+/**
+ * Whether a graph draws the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of its configuration.
+ * Specifying a field which isn't relevant is an error. Only the leaf fields of the axes are checked; any other field is
+ * relevant.
+ *
+ * Each kind of graph says, for each of its axes, whether it has a title, whether it has ticks, whether it is numeric,
+ * and whether it is positioned. The `scale` fields are relevant for a numeric axis. So are its `show_grid`, and its
+ * `grid_color` if the `show_grid` is set. The `show_ticks` is relevant for an axis with ticks. If it is set, so are the
+ * `ticks_angle` and the `ticks_font`, and the `scale.ticks_digits` of a numeric axis. The `position` and
+ * `position_value` are relevant for a positioned axis. The `title` and `title_font` are relevant for an axis with a
+ * title.
+ *
+ * @param configuration The configuration of the graph.
+ * @param path The names of the fields leading to the field, joined by dots.
+ * @returns Whether the graph draws the field.
+ * @throws {Error} If the `path` is in an axis, but isn't a leaf field of the axis.
+ */
+export function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean {
+    const [axis_field = "", ...axis_path_fields] = path.split(".");
+    const axis = (configuration as unknown as Record<string, unknown>)[axis_field];
+    if (axis_path_fields.length === 0 || !(axis instanceof AxisConfiguration)) {
+        return true;
+    }
+    const facts = axis_facts(configuration, axis_field);
+    return irrelevant_axis_field_reason(axis_field, axis, axis_path_fields.join("."), facts) === null;
+}
+
+// What the graph of a `configuration` draws of the axis at its `axis_field`.
+function axis_facts(configuration: AbstractGraphConfiguration, axis_field: string): AxisFacts {
+    switch (configuration.kind) {
+        case "PointsGraphConfiguration":
+        case "LineGraphConfiguration":
+        case "LinesGraphConfiguration":
+            return SCATTERS_AXIS_FACTS;
+        case "BarsGraphConfiguration":
+        case "SeriesBarsGraphConfiguration":
+            return bars_axis_facts(axis_field);
+        case "DistributionGraphConfiguration":
+        case "DistributionsGraphConfiguration":
+            return distributions_axis_facts(configuration, axis_field);
+        case "HeatmapGraphConfiguration":
+            throw new Error(`internal error: no ${axis_field} in a heatmap graph`); // ONLY SEEMS TESTED
+    }
 }
 
 /**
@@ -155,9 +218,9 @@ function not_drawn_graph_error(): Error {
  * the bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows;
  * on a `Log2Base` axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The
  * colors of the bars are as for the points of a points graph, except that a bars graph has no categorical legend. The
- * value bands are lines across the plot, and the fills between them. The annotations are strips of colors along the
- * bars, at the start of the value axis, each with its title. A categorical annotation may have a legend of its own,
- * and a numeric one a color bar.
+ * value bands are lines across the plot, and the fills between them. Each annotation shows a color per bar, along the
+ * bars, at the start of the value axis, with its title. A categorical annotation may have a legend of its own, and a
+ * numeric one a color bar.
  *
  * A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's `order` (if
  * any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
@@ -193,14 +256,14 @@ function not_drawn_graph_error(): Error {
  * columns along the horizontal one. Each side shows its shown entries in the order of the placement. The `origin` says
  * at which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put
  * every other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a
- * side is a strip of colors beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
+ * side shows a color per entry, beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
  * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
- * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is a blank
- * strip across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
+ * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is blank,
+ * across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
  * at its range, and which a color bar may show. The `z` of the heatmap trace is an array of its rows, each a
  * `Float32Array` of the colors of its cells, with `NaN` in the gaps. So the figure isn't plain JSON. The hover of a
- * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's part of an
- * annotation strip shows the entry's hover.
+ * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's color in an
+ * annotation shows the entry's hover.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.

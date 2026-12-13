@@ -5,9 +5,10 @@
 import plotly_color from "plotly.js/src/components/color/index.js";
 
 import {
+    type AbstractGraphConfiguration,
     type AnnotationData,
     type AnnotationSize,
-    AxisConfiguration,
+    type AxisConfiguration,
     type BandConfiguration,
     type BandsConfiguration,
     type BundledFont,
@@ -997,51 +998,144 @@ export function validate_ticks_angle(where: Where, ticks_angle: number | null): 
 }
 
 /**
- * Whether the configuration of an axis only uses the fields which apply to an axis of names: `show_ticks`,
- * `ticks_angle`, `ticks_font`, `title`, `title_font` and `position`. Its `scale`, `show_grid` and `grid_color` are left
- * at their defaults.
- *
- * @param axis The configuration.
- * @returns Whether it does.
+ * What a graph draws of one of its axes. Each fact holds unless the reason it doesn't is given: whether the axis has a
+ * title, whether it has ticks, whether it is numeric (has a scale and a grid), and whether it is positioned.
  */
-export function is_categorical_axis(axis: AxisConfiguration): boolean {
-    return is_default_scale(axis.scale) && axis.show_grid && axis.grid_color === "lightgrey";
+export interface AxisFacts {
+    /** Why the axis has no title (by default, none: it has one). */
+    readonly no_title_reason?: string | null;
+    /** Why the axis has no ticks (by default, none: it has them). */
+    readonly no_ticks_reason?: string | null;
+    /** Why the axis isn't numeric (by default, none: it is). */
+    readonly not_numeric_reason?: string | null;
+    /** Why the axis isn't positioned (by default, none: it is). */
+    readonly not_positioned_reason?: string | null;
 }
 
-// The configuration of an axis left at its defaults.
-const DEFAULT_AXIS = new AxisConfiguration();
+/** Why an axis which isn't positioned has no position. */
+export const NOT_POSITIONED_REASON = "for an axis which isn't positioned";
 
-/**
- * Whether the configuration of an axis is left at its defaults, other than its `position` (which is validated on its
- * own).
- *
- * @param axis The configuration.
- * @returns Whether it is.
- */
-export function is_default_axis(axis: AxisConfiguration): boolean {
-    return (
-        is_categorical_axis(axis) &&
-        axis.show_ticks &&
-        axis.ticks_angle === null &&
-        is_default_font(axis.ticks_font, DEFAULT_AXIS.ticks_font) &&
-        axis.title === null &&
-        is_default_font(axis.title_font, DEFAULT_AXIS.title_font)
-    );
+/** The paths of the leaf fields of the configuration of an axis, in their order in the schema. */
+export const AXIS_FIELD_PATHS: readonly string[] = [
+    "scale.minimum",
+    "scale.maximum",
+    "scale.include_hidden",
+    "scale.log_base",
+    "scale.log_regularization",
+    "scale.percent",
+    "scale.ticks_digits",
+    "position",
+    "position_value",
+    "show_ticks",
+    "ticks_angle",
+    "ticks_font.size",
+    "ticks_font.is_bold",
+    "ticks_font.is_italic",
+    "show_grid",
+    "grid_color",
+    "title",
+    "title_font.size",
+    "title_font.is_bold",
+    "title_font.is_italic",
+];
+
+// The value of the field at the dotted `path` in a `value`.
+function field_value(value: object, path: string): unknown {
+    let field_value: unknown = value;
+    for (const field of path.split(".")) {
+        if (typeof field_value !== "object" || field_value === null || !(field in field_value)) {
+            throw new Error(`not a field of the configuration: ${path}`);
+        }
+        field_value = (field_value as Record<string, unknown>)[field];
+    }
+    return field_value;
+}
+
+// The default configuration of the same kind of graph as a `configuration`.
+function default_configuration(configuration: AbstractGraphConfiguration): AbstractGraphConfiguration {
+    const configuration_class = configuration.constructor as new () => AbstractGraphConfiguration;
+    return new configuration_class();
 }
 
 /**
- * Validate that the configuration of an axis which isn't positioned leaves its `position` at `EdgePosition`.
+ * Whether the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of the configuration of a graph is
+ * specified. That is, whether it differs from the same field of the default configuration of the same kind of graph.
  *
- * @param where Where the configuration is.
- * @param axis The configuration.
+ * @param configuration The configuration.
+ * @param path The names of the fields leading to the field, joined by dots.
+ * @returns Whether it is specified.
+ * @throws {Error} If the configuration has no field at the `path`.
  */
-export function validate_unpositioned_axis(where: Where, axis: AxisConfiguration): void {
-    if (axis.position !== "EdgePosition") {
-        const position_where = [...where, "position"];
-        throw new InvalidGraphError(
-            position_where,
-            `specified ${location(position_where)}\nfor an axis which isn't positioned`,
-        );
+export function is_specified_field(configuration: AbstractGraphConfiguration, path: string): boolean {
+    return !Object.is(field_value(configuration, path), field_value(default_configuration(configuration), path));
+}
+
+/**
+ * Why a graph doesn't draw a leaf field of one of its axes (see `is_relevant_field`), or `null` if it does.
+ *
+ * @param axis_field The field of the axis in the configuration of the graph (e.g., `"density_axis"`).
+ * @param axis The configuration of the axis.
+ * @param axis_path The names of the fields leading to the field in the axis, joined by dots.
+ * @param facts What the graph draws of the axis.
+ * @returns Why the graph doesn't draw the field, or `null` if it does.
+ * @throws {Error} If the `axis_path` isn't a leaf field of an axis.
+ */
+export function irrelevant_axis_field_reason(
+    axis_field: string,
+    axis: AxisConfiguration,
+    axis_path: string,
+    facts: AxisFacts,
+): string | null {
+    const hidden_ticks_reason = axis.show_ticks ? null : `for graph.configuration.${axis_field}.show_ticks: false`;
+    const hidden_grid_reason = axis.show_grid ? null : `for graph.configuration.${axis_field}.show_grid: false`;
+
+    if (axis_path === "scale.ticks_digits") {
+        return facts.no_ticks_reason ?? hidden_ticks_reason ?? facts.not_numeric_reason ?? null;
+    } else if (axis_path.startsWith("scale.")) {
+        return facts.not_numeric_reason ?? null;
+    } else if (axis_path === "position" || axis_path === "position_value") {
+        return facts.not_positioned_reason ?? null;
+    } else if (axis_path === "show_ticks") {
+        return facts.no_ticks_reason ?? null;
+    } else if (axis_path === "ticks_angle" || axis_path.startsWith("ticks_font.")) {
+        return facts.no_ticks_reason ?? hidden_ticks_reason;
+    } else if (axis_path === "show_grid") {
+        return facts.not_numeric_reason ?? null;
+    } else if (axis_path === "grid_color") {
+        return facts.not_numeric_reason ?? hidden_grid_reason;
+    } else if (axis_path === "title" || axis_path.startsWith("title_font.")) {
+        return facts.no_title_reason ?? null;
+    } else {
+        throw new Error(`not a leaf field of an axis: ${axis_field}.${axis_path}`);
+    }
+}
+
+/**
+ * Validate that a graph draws each specified field (see {@link is_specified_field}) of one of its axes (see
+ * {@link irrelevant_axis_field_reason}), in the order of the fields. This is done after the rules of the axis' values.
+ *
+ * @param where Where the configuration of the graph is.
+ * @param configuration The configuration of the graph.
+ * @param axis_field The field of the axis in the configuration.
+ * @param facts What the graph draws of the axis.
+ */
+export function validate_axis_fields(
+    where: Where,
+    configuration: AbstractGraphConfiguration,
+    axis_field: string,
+    facts: AxisFacts,
+): void {
+    const axis = field_value(configuration, axis_field) as AxisConfiguration;
+    const defaults = default_configuration(configuration);
+    for (const axis_path of AXIS_FIELD_PATHS) {
+        const path = `${axis_field}.${axis_path}`;
+        if (!Object.is(field_value(configuration, path), field_value(defaults, path))) {
+            const reason = irrelevant_axis_field_reason(axis_field, axis, axis_path, facts);
+            if (reason !== null) {
+                const field_where = [...where, ...path.split(".")];
+                throw new InvalidGraphError(field_where, `no effect for specified ${location(field_where)}\n${reason}`);
+            }
+        }
     }
 }
 
