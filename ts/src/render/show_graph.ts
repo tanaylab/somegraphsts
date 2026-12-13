@@ -2,7 +2,7 @@
 // an element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the
 // labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
 // pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Drags which start inside
-// the plot area stay there, also over an axis inside it. A handle of a subplot never takes the drags of another's. A
+// the plot area stay there, also over an axis inside it. A drag box of a subplot never takes the drags of another's. A
 // twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn figure. Also showing why a graph
 // can't be drawn, in a box in the element.
 
@@ -415,11 +415,11 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * nearest edge of the plot. The lines move in the same draw as the labels of the points.
  *
  * A drag which starts inside the plot area zooms, pans or selects there. This holds also over the line of an axis
- * inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
+ * inside the plot area (e.g. at the other axis' zero), where Plotly's drag box of that axis would take the drag.
  * So such an axis can't be dragged by its middle or its ends.
  *
- * No handle which drags the axes of a subplot (the middle or an end of an axis, or a corner) lies over a handle of
- * another subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked
+ * No drag box of the axes of a subplot (the middle or an end of an axis, or a corner) lies over a drag box of another
+ * subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked
  * subplots of series bars) can't be dragged by its corners. Its axes can still be dragged by their middles and their
  * ends.
  *
@@ -660,11 +660,11 @@ export async function show_graph_placing_labels(
         ["plotly_hover", show_hover],
         ["plotly_unhover", hide_hover],
     ];
-    // Free the gestures inside the plot area from the strips of the axes there, and the handles of each subplot from
-    // those of the others (see `disable_overlapping_handles`), unless the graph is closed.
+    // Free the gestures inside the plot area from the drag boxes of the axes there, and the drag boxes of each subplot
+    // from those of the others (see `disable_overlapping_drag_boxes`), unless the graph is closed.
     const free_gestures = (): void => {
         if (!is_closed) {
-            disable_overlapping_handles(element);
+            disable_overlapping_drag_boxes(element);
         }
     };
     handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
@@ -1123,10 +1123,11 @@ function are_same_offsets(
     return true;
 }
 
-// The CSS selector of the strips which Plotly draws to drag the middle or an end of an axis.
-const AXIS_STRIPS_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
+// The CSS selector of the drag boxes which Plotly draws to drag the middle or an end of an axis.
+const AXIS_DRAG_BOXES_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
 
-// The CSS selector of the handles which Plotly draws at the corners of a subplot. Each drags an end of both its axes.
+// The CSS selector of the drag boxes which Plotly draws at the corners of a subplot. Each drags an end of both its
+// axes.
 const SUBPLOT_CORNERS_SELECTOR = ".nwdrag, .nedrag, .swdrag, .sedrag";
 
 // A subplot which Plotly computed (internal to Plotly): its axes, as Plotly computed them, and the name of the subplot
@@ -1137,62 +1138,62 @@ interface PlotlySubplot {
     readonly mainplot: string | undefined;
 }
 
-// Let the drags which start inside the plot area of a subplot zoom, pan or select there, also over the strip which
-// drags an axis inside it, and let no handle of a subplot take the drags of another's. This is a workaround of Plotly,
+// Let the drags which start inside the plot area of a subplot zoom, pan or select there, also over the drag box
+// of an axis inside it, and let no drag box of a subplot take the drags of another's. This is a workaround of Plotly,
 // which has no option for it, so it relies on the classes of the parts which Plotly draws, and on the subplots which
-// Plotly computed. The handles of each subplot are in a `.draglayer > g`, whose class is the subplot's name (e.g.
+// Plotly computed. The drag boxes of each subplot are in a `.draglayer > g`, whose class is the subplot's name (e.g.
 // `xy2`).
 //
-// Plotly puts the strip of an axis beside the axis' line, also when the line is inside the plot area (e.g. at the other
-// axis' zero), so a drag which starts on the strip drags only that axis. Each strip of a subplot which overlaps the
-// subplot's plot area (its `.nsewdrag`) by more than a pixel in both directions takes no events of the mouse. Every
-// other strip takes them as Plotly sets.
+// Plotly puts the drag box of an axis beside the axis' line, also when the line is inside the plot area (e.g. at the
+// other axis' zero), so a drag which starts on the drag box drags only that axis. Each drag box of an axis of a subplot
+// which overlaps the subplot's plot area (its `.nsewdrag`) by more than a pixel in both directions takes no events of
+// the mouse. Every other drag box of an axis takes them as Plotly sets.
 //
 // The corners of a subplot which shares an axis with another subplot (e.g. a dendrogram and its heatmap) take no events
-// of the mouse. Such a corner only drags an end of each of its axes, which their own strips do too. Plotly puts it
-// beside the plot area, where it may lie over a handle of the other subplot, and take its drags. The corners of every
+// of the mouse. Such a corner only drags an end of each of its axes, which their own drag boxes do too. Plotly puts it
+// beside the plot area, where it may lie over a drag box of the other subplot, and take its drags. The corners of every
 // other subplot take the events as Plotly sets. The subplot of an axis which overlays another has no corners, and
 // shares no axis here.
 //
-// Every handle of the subplot of a twin axis (see `is_twin_axis`) takes no events of the mouse. Its strips lie over
-// those of the axis it overlays, and would drag the twin alone. A drag there drags the axis it overlays, which the twin
-// follows (see `moved_twin_axes`).
+// Every drag box of the subplot of a twin axis (see `is_twin_axis`) takes no events of the mouse. Its drag boxes lie
+// over those of the axis it overlays, and would drag the twin alone. A drag there drags the axis it overlays, which the
+// twin follows (see `moved_twin_axes`).
 //
-// A handle which Plotly disabled (it has no handler of a press of the mouse, and takes no events of the mouse), since
+// A drag box which Plotly disabled (it has no handler of a press of the mouse, and takes no events of the mouse), since
 // its axes have a fixed range, stays as it is.
-function disable_overlapping_handles(element: HTMLElement): void {
+function disable_overlapping_drag_boxes(element: HTMLElement): void {
     const subplots = plotly_subplots(element as PlotlyElement);
     const main_subplots = [...subplots.values()].filter((subplot) => subplot.mainplot === undefined);
-    for (const handles of element.querySelectorAll(".draglayer > g")) {
-        const name = handles.getAttribute("class") ?? "";
+    for (const subplot_drag_boxes of element.querySelectorAll(".draglayer > g")) {
+        const name = subplot_drag_boxes.getAttribute("class") ?? "";
         const subplot = subplots.get(name);
         if (subplot === undefined) {
-            throw new Error(`no Plotly subplot of the drag handles of: ${name}`);
+            throw new Error(`no Plotly subplot of the drag boxes of: ${name}`);
         }
         if (subplot.mainplot !== undefined && (is_twin_axis(subplot.xaxis) || is_twin_axis(subplot.yaxis))) {
-            for (const handle of handles.querySelectorAll<SVGElement>(".drag")) {
-                if (handle.onmousedown !== null) {
-                    handle.style.pointerEvents = "none";
+            for (const drag_box of subplot_drag_boxes.querySelectorAll<SVGElement>(".drag")) {
+                if (drag_box.onmousedown !== null) {
+                    drag_box.style.pointerEvents = "none";
                 }
             }
             continue;
         }
-        const plot_area = handles.querySelector(".nsewdrag")?.getBoundingClientRect();
-        for (const strip of handles.querySelectorAll<SVGElement>(AXIS_STRIPS_SELECTOR)) {
-            if (strip.onmousedown === null) {
+        const plot_area = subplot_drag_boxes.querySelector(".nsewdrag")?.getBoundingClientRect();
+        for (const axis_drag_box of subplot_drag_boxes.querySelectorAll<SVGElement>(AXIS_DRAG_BOXES_SELECTOR)) {
+            if (axis_drag_box.onmousedown === null) {
                 continue;
             }
-            const box = strip.getBoundingClientRect();
+            const box = axis_drag_box.getBoundingClientRect();
             const is_inside =
                 plot_area !== undefined &&
                 Math.min(box.right, plot_area.right) - Math.max(box.left, plot_area.left) > 1 &&
                 Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
-            strip.style.pointerEvents = is_inside ? "none" : "";
+            axis_drag_box.style.pointerEvents = is_inside ? "none" : "";
         }
         const is_sharing_axis = main_subplots.some(
             (other) => other !== subplot && (other.xaxis === subplot.xaxis || other.yaxis === subplot.yaxis),
         );
-        for (const corner of handles.querySelectorAll<SVGElement>(SUBPLOT_CORNERS_SELECTOR)) {
+        for (const corner of subplot_drag_boxes.querySelectorAll<SVGElement>(SUBPLOT_CORNERS_SELECTOR)) {
             if (corner.onmousedown !== null) {
                 corner.style.pointerEvents = is_sharing_axis ? "none" : "";
             }

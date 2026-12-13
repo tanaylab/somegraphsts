@@ -87870,7 +87870,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   ];
   const free_gestures = () => {
     if (!is_closed) {
-      disable_overlapping_handles(element);
+      disable_overlapping_drag_boxes(element);
     }
   };
   handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
@@ -88204,38 +88204,38 @@ function are_same_offsets(annotations, other_annotations, label_annotations) {
   }
   return true;
 }
-var AXIS_STRIPS_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
+var AXIS_DRAG_BOXES_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
 var SUBPLOT_CORNERS_SELECTOR = ".nwdrag, .nedrag, .swdrag, .sedrag";
-function disable_overlapping_handles(element) {
+function disable_overlapping_drag_boxes(element) {
   const subplots = plotly_subplots(element);
   const main_subplots = [...subplots.values()].filter((subplot) => subplot.mainplot === void 0);
-  for (const handles of element.querySelectorAll(".draglayer > g")) {
-    const name = handles.getAttribute("class") ?? "";
+  for (const subplot_drag_boxes of element.querySelectorAll(".draglayer > g")) {
+    const name = subplot_drag_boxes.getAttribute("class") ?? "";
     const subplot = subplots.get(name);
     if (subplot === void 0) {
-      throw new Error(`no Plotly subplot of the drag handles of: ${name}`);
+      throw new Error(`no Plotly subplot of the drag boxes of: ${name}`);
     }
     if (subplot.mainplot !== void 0 && (is_twin_axis(subplot.xaxis) || is_twin_axis(subplot.yaxis))) {
-      for (const handle of handles.querySelectorAll(".drag")) {
-        if (handle.onmousedown !== null) {
-          handle.style.pointerEvents = "none";
+      for (const drag_box of subplot_drag_boxes.querySelectorAll(".drag")) {
+        if (drag_box.onmousedown !== null) {
+          drag_box.style.pointerEvents = "none";
         }
       }
       continue;
     }
-    const plot_area = handles.querySelector(".nsewdrag")?.getBoundingClientRect();
-    for (const strip of handles.querySelectorAll(AXIS_STRIPS_SELECTOR)) {
-      if (strip.onmousedown === null) {
+    const plot_area = subplot_drag_boxes.querySelector(".nsewdrag")?.getBoundingClientRect();
+    for (const axis_drag_box of subplot_drag_boxes.querySelectorAll(AXIS_DRAG_BOXES_SELECTOR)) {
+      if (axis_drag_box.onmousedown === null) {
         continue;
       }
-      const box = strip.getBoundingClientRect();
+      const box = axis_drag_box.getBoundingClientRect();
       const is_inside = plot_area !== void 0 && Math.min(box.right, plot_area.right) - Math.max(box.left, plot_area.left) > 1 && Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
-      strip.style.pointerEvents = is_inside ? "none" : "";
+      axis_drag_box.style.pointerEvents = is_inside ? "none" : "";
     }
     const is_sharing_axis = main_subplots.some(
       (other) => other !== subplot && (other.xaxis === subplot.xaxis || other.yaxis === subplot.yaxis)
     );
-    for (const corner of handles.querySelectorAll(SUBPLOT_CORNERS_SELECTOR)) {
+    for (const corner of subplot_drag_boxes.querySelectorAll(SUBPLOT_CORNERS_SELECTOR)) {
       if (corner.onmousedown !== null) {
         corner.style.pointerEvents = is_sharing_axis ? "none" : "";
       }

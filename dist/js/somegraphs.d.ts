@@ -6001,11 +6001,11 @@ export interface ShownGraph {
  * nearest edge of the plot. The lines move in the same draw as the labels of the points.
  *
  * A drag which starts inside the plot area zooms, pans or selects there. This holds also over the line of an axis
- * inside the plot area (e.g. at the other axis' zero), where Plotly's strip which drags that axis would take the drag.
+ * inside the plot area (e.g. at the other axis' zero), where Plotly's drag box of that axis would take the drag.
  * So such an axis can't be dragged by its middle or its ends.
  *
- * No handle which drags the axes of a subplot (the middle or an end of an axis, or a corner) lies over a handle of
- * another subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked
+ * No drag box of the axes of a subplot (the middle or an end of an axis, or a corner) lies over a drag box of another
+ * subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked
  * subplots of series bars) can't be dragged by its corners. Its axes can still be dragged by their middles and their
  * ends.
  *

@@ -156,27 +156,27 @@ interface StubPlot {
 // The axes of a subplot which Plotly computed for a lone subplot.
 const LONE_PLOT: StubPlot = { xaxis: {}, yaxis: {}, mainplot: undefined };
 
-// A stub subplot of a figure which Plotly drew: its name, the subplot which Plotly computed, and its handles (in a
-// `.draglayer > g` whose class is the name): its plot area (its `.nsewdrag`, if any), the strips which drag its axes,
-// and its corners.
+// A stub subplot of a figure which Plotly drew: its name, the subplot which Plotly computed, and its drag boxes (in
+// a `.draglayer > g` whose class is the name): those of its plot area (its `.nsewdrag`, if any), of its axes, and of
+// its corners.
 class StubSubplot {
     readonly name: string;
     readonly plot: StubPlot;
     readonly plot_area: StubPart | null;
-    readonly strips: readonly StubPart[];
+    readonly axis_drag_boxes: readonly StubPart[];
     readonly corners: readonly StubPart[];
 
     constructor(
         name: string,
         plot: StubPlot,
         plot_area: StubPart | null,
-        strips: readonly StubPart[],
+        axis_drag_boxes: readonly StubPart[],
         corners: readonly StubPart[] = [],
     ) {
         this.name = name;
         this.plot = plot;
         this.plot_area = plot_area;
-        this.strips = strips;
+        this.axis_drag_boxes = axis_drag_boxes;
         this.corners = corners;
     }
 
@@ -194,18 +194,18 @@ class StubSubplot {
     querySelectorAll(selector: string): readonly StubPart[] {
         switch (selector) {
             case ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag":
-                return this.strips;
+                return this.axis_drag_boxes;
             case ".nwdrag, .nedrag, .swdrag, .sedrag":
                 return this.corners;
             case ".drag":
-                return [...(this.plot_area === null ? [] : [this.plot_area]), ...this.strips, ...this.corners];
+                return [...(this.plot_area === null ? [] : [this.plot_area]), ...this.axis_drag_boxes, ...this.corners];
             default:
-                throw new Error(`no handles of the stub subplot by: ${selector}`);
+                throw new Error(`no drag boxes of the stub subplot by: ${selector}`);
         }
     }
 }
 
-// Show the handles of some subplots in a stub element, with the subplots which Plotly computed for them.
+// Show the drag boxes of some subplots in a stub element, with the subplots which Plotly computed for them.
 function show_subplots(element: StubElement, subplots: readonly StubSubplot[]): void {
     element.subplots = subplots;
     Object.assign(element, {
@@ -408,7 +408,7 @@ describe("show_graph", () => {
         assert.equal(the_observer().observed, element);
     });
 
-    it("frees the drags in the plot area from the axes' strips there, except those which Plotly disabled", async () => {
+    it("frees the drags in the plot area from the drag boxes there, except those which Plotly disabled", async () => {
         const element = new StubElement(640, 480);
         const inside = new StubPart({ left: 10, top: 40, right: 90, bottom: 60 });
         const beside = new StubPart({ left: -20, top: 10, right: 1, bottom: 90 });
@@ -428,7 +428,7 @@ describe("show_graph", () => {
         assert.deepEqual([inside.style.pointerEvents, disabled.style.pointerEvents], ["", "none"]);
     });
 
-    it("frees the handles of other subplots from the corners of each subplot which shares an axis", async () => {
+    it("frees the drag boxes of other subplots from the corners of each subplot which shares an axis", async () => {
         const element = new StubElement(640, 480);
         const shared_axis = {};
         const lone_axes = { xaxis: {}, yaxis: {} };
@@ -441,7 +441,7 @@ describe("show_graph", () => {
         const disabled_corner = new StubPart({ left: 300, top: -20, right: 320, bottom: 0 });
         disabled_corner.style.pointerEvents = "none";
         disabled_corner.onmousedown = null;
-        const far_strip = new StubPart({ left: 300, top: 0, right: 320, bottom: 100 });
+        const far_drag_box = new StubPart({ left: 300, top: 0, right: 320, bottom: 100 });
         const plot_area = (left: number): StubPart => new StubPart({ left, top: 0, right: left + 100, bottom: 100 });
         show_subplots(element, [
             new StubSubplot(
@@ -469,42 +469,42 @@ describe("show_graph", () => {
                 "x3y4",
                 { xaxis: lone_axes.xaxis, yaxis: { overlaying: "y3", matches: "y3" }, mainplot: "x3y3" },
                 null,
-                [far_strip],
+                [far_drag_box],
             ),
         ]);
         await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
         assert.deepEqual(
-            [heatmap_corner, dendrogram_corner, lone_corner, disabled_corner, far_strip].map(
-                (handle) => handle.style.pointerEvents,
+            [heatmap_corner, dendrogram_corner, lone_corner, disabled_corner, far_drag_box].map(
+                (drag_box) => drag_box.style.pointerEvents,
             ),
             ["none", "none", "", "none", ""],
         );
     });
 
-    it("frees the handles of an axis from those of its twin, except those which Plotly disabled", async () => {
+    it("frees the drag boxes of an axis from those of its twin, except those which Plotly disabled", async () => {
         const element = new StubElement(640, 480);
         const x_axis = {};
-        const twin_strip = new StubPart({ left: -20, top: 10, right: 0, bottom: 90 });
-        const disabled_strip = new StubPart({ left: -20, top: 0, right: 0, bottom: 10 });
-        disabled_strip.style.pointerEvents = "all";
-        disabled_strip.onmousedown = null;
+        const twin_drag_box = new StubPart({ left: -20, top: 10, right: 0, bottom: 90 });
+        const disabled_drag_box = new StubPart({ left: -20, top: 0, right: 0, bottom: 10 });
+        disabled_drag_box.style.pointerEvents = "all";
+        disabled_drag_box.onmousedown = null;
         show_subplots(element, [
             new StubSubplot("xy", { xaxis: x_axis, yaxis: {}, mainplot: undefined }, null, []),
             new StubSubplot("xy2", { xaxis: x_axis, yaxis: { overlaying: "y" }, mainplot: "xy" }, null, [
-                twin_strip,
-                disabled_strip,
+                twin_drag_box,
+                disabled_drag_box,
             ]),
         ]);
         await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
-        assert.deepEqual([twin_strip.style.pointerEvents, disabled_strip.style.pointerEvents], ["none", "all"]);
+        assert.deepEqual([twin_drag_box.style.pointerEvents, disabled_drag_box.style.pointerEvents], ["none", "all"]);
     });
 
-    it("fails on handles of a subplot which Plotly didn't compute", async () => {
+    it("fails on drag boxes of a subplot which Plotly didn't compute", async () => {
         const element = new StubElement(640, 480);
         element.subplots = [new StubSubplot("xy", LONE_PLOT, null, [])];
         await assert.rejects(
             show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) }),
-            new Error("no Plotly subplot of the drag handles of: xy"),
+            new Error("no Plotly subplot of the drag boxes of: xy"),
         );
     });
 

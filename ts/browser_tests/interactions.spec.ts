@@ -668,22 +668,22 @@ async function drag_mode(page: Page): Promise<string> {
     });
 }
 
-// The box of a dragger of the main subplot (`xy`), by its class: `nsewdrag` covers the plot area, `ewdrag` and `nsdrag`
-// the middles of the x and y axes, and `wdrag`, `edrag`, `sdrag` and `ndrag` their ends.
-async function dragger_box(
+// The bounds of a drag box of the main subplot (`xy`), by its class: `nsewdrag` covers the plot area, `ewdrag` and
+// `nsdrag` the middles of the x and y axes, and `wdrag`, `edrag`, `sdrag` and `ndrag` their ends.
+async function drag_box_bounds(
     page: Page,
-    dragger: string,
+    drag_box: string,
 ): Promise<{ x: number; y: number; width: number; height: number }> {
-    const box = await page.locator(`#${TEST_ELEMENT_ID} .draglayer .xy .${dragger}`).boundingBox();
+    const box = await page.locator(`#${TEST_ELEMENT_ID} .draglayer .xy .${drag_box}`).boundingBox();
     if (box === null) {
-        throw new Error(`no ${dragger}`);
+        throw new Error(`no ${drag_box}`);
     }
     return box;
 }
 
-// Drag a dragger of the main subplot (see `dragger_box`) from its center by some pixels.
-async function drag_dragger(page: Page, dragger: string, dx: number, dy: number): Promise<void> {
-    const box = await dragger_box(page, dragger);
+// Drag a drag box of the main subplot (see `drag_box_bounds`) from its center by some pixels.
+async function drag_at_drag_box(page: Page, drag_box: string, dx: number, dy: number): Promise<void> {
+    const box = await drag_box_bounds(page, drag_box);
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
     await page.mouse.move(x, y);
@@ -692,12 +692,12 @@ async function drag_dragger(page: Page, dragger: string, dx: number, dy: number)
     await page.mouse.up();
 }
 
-// Drag a dragger of the main subplot (see `drag_dragger`) of an axis with a fixed range, and expect the figure to show
-// the same ranges, without a draw.
-async function expect_inert_dragger(page: Page, dragger: string, dx: number, dy: number): Promise<void> {
+// Drag a drag box of the main subplot (see `drag_at_drag_box`) of an axis with a fixed range, and expect the figure to
+// show the same ranges, without a draw.
+async function expect_inert_drag_box(page: Page, drag_box: string, dx: number, dy: number): Promise<void> {
     const ranges = await shown_ranges(page);
     const before = await draw_counts(page);
-    await drag_dragger(page, dragger, dx, dy);
+    await drag_at_drag_box(page, drag_box, dx, dy);
     await expect_settled(page, before, 0);
     expect(await draw_counts(page)).toEqual(before);
     expect(await shown_ranges(page)).toEqual(ranges);
@@ -716,7 +716,7 @@ async function wheel_plot(page: Page): Promise<void> {
 // The waits keep Plotly from counting the click as part of a double click.
 async function type_x_range_end(page: Page, value: number): Promise<void> {
     await page.waitForTimeout(DOUBLE_CLICK_WAIT);
-    const box = await dragger_box(page, "edrag");
+    const box = await drag_box_bounds(page, "edrag");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     const editable = page.locator(".plugin-editable");
     await editable.waitFor();
@@ -1009,7 +1009,7 @@ async function zoom_by_wheel(page: Page, graph_case: GraphCase): Promise<void> {
 async function drag_axes_middles(page: Page, graph_case: GraphCase): Promise<void> {
     const initial = await shown_ranges(page);
     let before = await draw_counts(page);
-    await drag_dragger(page, "ewdrag", -60, 0);
+    await drag_at_drag_box(page, "ewdrag", -60, 0);
     await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
     await expect_settled(page, before, most_calls(graph_case));
     const x_panned = await shown_ranges(page);
@@ -1017,13 +1017,13 @@ async function drag_axes_middles(page: Page, graph_case: GraphCase): Promise<voi
     expect(x_panned["yaxis"]).toEqual(initial["yaxis"]);
     await expect_labels_follow(page, graph_case);
     if (graph_case.is_y_axis_fixed) {
-        await expect_inert_dragger(page, "nsdrag", 0, 40);
+        await expect_inert_drag_box(page, "nsdrag", 0, 40);
         await reset_view(page, graph_case, initial);
         return;
     }
 
     before = await draw_counts(page);
-    await drag_dragger(page, "nsdrag", 0, 40);
+    await drag_at_drag_box(page, "nsdrag", 0, 40);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial["yaxis"]);
     await expect_settled(page, before, most_calls(graph_case));
     const y_panned = await shown_ranges(page);
@@ -1039,7 +1039,7 @@ async function drag_axes_ends(page: Page, graph_case: GraphCase): Promise<void> 
     const initial_x = initial["xaxis"] ?? [0, 0];
     const initial_y = initial["yaxis"] ?? [0, 0];
     let before = await draw_counts(page);
-    await drag_dragger(page, "edrag", -40, 0);
+    await drag_at_drag_box(page, "edrag", -40, 0);
     await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial_x);
     await expect_settled(page, before, most_calls(graph_case));
     // With the same scale, Plotly lengthens the range of the other axis to keep the scale.
@@ -1052,14 +1052,14 @@ async function drag_axes_ends(page: Page, graph_case: GraphCase): Promise<void> 
     }
     await expect_labels_follow(page, graph_case);
     if (graph_case.is_y_axis_fixed) {
-        await expect_inert_dragger(page, "ndrag", 0, 30);
+        await expect_inert_drag_box(page, "ndrag", 0, 30);
         await reset_view(page, graph_case, initial);
         return;
     }
 
     const stretched_y = x_stretched["yaxis"] ?? [Number.NaN, Number.NaN];
     before = await draw_counts(page);
-    await drag_dragger(page, "ndrag", 0, 30);
+    await drag_at_drag_box(page, "ndrag", 0, 30);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(stretched_y);
     await expect_settled(page, before, most_calls(graph_case));
     const y_stretched = await shown_ranges(page);
@@ -1985,7 +1985,7 @@ test("@gate a heatmap with gaps keeps a panned axis on a resize, and resizes the
     const initial = await shown_ranges(page);
     const new_ranges = await figure_ranges(page, RESIZED_SIZE);
     expect(new_ranges["yaxis"]).not.toEqual(initial["yaxis"]);
-    await drag_dragger(page, "ewdrag", -60, 0);
+    await drag_at_drag_box(page, "ewdrag", -60, 0);
     await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
     await expect_settled(page, await draw_counts(page), 0);
     const panned = await shown_ranges(page);
@@ -2023,16 +2023,19 @@ test("@gate a double click on a heatmap with gaps after a resize returns to the 
     expect(span(zoomed["yaxis"] ?? [0, 0])).toBeLessThan(span(reset["yaxis"] ?? [0, 0]));
 });
 
-// The fractions of the width and the height of the plot area at a point of the strip which drags the middle of the x
-// axis (see `dragger_box`), a quarter of the way into it.
-async function x_strip_fractions(page: Page): Promise<readonly [number, number]> {
+// The fractions of the width and the height of the plot area at a point of the drag box of the middle of the x axis
+// (see `drag_box_bounds`), a quarter of the way into it.
+async function x_drag_box_fractions(page: Page): Promise<readonly [number, number]> {
     const plot = await plot_area_box(page);
-    const strip = await dragger_box(page, "ewdrag");
-    return [(strip.x + strip.width / 4 - plot.x) / plot.width, (strip.y + strip.height / 2 - plot.y) / plot.height];
+    const drag_box = await drag_box_bounds(page, "ewdrag");
+    return [
+        (drag_box.x + drag_box.width / 4 - plot.x) / plot.width,
+        (drag_box.y + drag_box.height / 2 - plot.y) / plot.height,
+    ];
 }
 
-// A points graph whose x axis is at the zero of its y axis, inside the plot. Plotly draws the strips which drag the x
-// axis inside the plot too.
+// A points graph whose x axis is at the zero of its y axis, inside the plot. Plotly draws the drag boxes of the x axis
+// inside the plot too.
 const INTERIOR_AXIS_CASE: GraphCase = {
     description: "a points graph with an axis inside the plot",
     fixture: "points.position.zero",
@@ -2044,73 +2047,73 @@ const INTERIOR_AXIS_CASE: GraphCase = {
     is_y_axis_fixed: false,
 };
 
-// A box selection which starts on the strip of the x axis selects the points of the box, as one of the same box which
-// starts elsewhere does.
+// A box selection which starts on the drag box of the x axis selects the points of the box, as one of the same box
+// which starts elsewhere does.
 test("a box selection which starts on an axis inside the plot selects its points", async ({ page }) => {
     await show_case(page, INTERIOR_AXIS_CASE);
     await click_modebar(page, BUTTONS.box_select);
-    const strip = await x_strip_fractions(page);
-    expect(strip[1]).toBeGreaterThan(0.1);
-    expect(strip[1]).toBeLessThan(0.9);
-    const on_strip = await expect_selection(page, false, strip, [0.98, 0.98]);
+    const drag_box = await x_drag_box_fractions(page);
+    expect(drag_box[1]).toBeGreaterThan(0.1);
+    expect(drag_box[1]).toBeLessThan(0.9);
+    const on_drag_box = await expect_selection(page, false, drag_box, [0.98, 0.98]);
     // The selection is cleared first, so the next one doesn't start on its outline.
     await double_click_plot(page);
     await expect.poll(async () => (await plotly_events(page)).n_deselections).toBe(1);
-    expect(await expect_selection(page, false, [0.98, 0.98], strip)).toHaveLength(on_strip.length);
+    expect(await expect_selection(page, false, [0.98, 0.98], drag_box)).toHaveLength(on_drag_box.length);
 });
 
-// The inline `pointer-events` of each strip which drags the middle or an end of an axis of the main subplot, by its
-// class.
-async function strips_pointer_events(page: Page): Promise<Record<string, string>> {
+// The inline `pointer-events` of each drag box of the middle or an end of an axis of the main subplot, by its class.
+async function drag_boxes_pointer_events(page: Page): Promise<Record<string, string>> {
     return page.evaluate((element_id) => {
-        const strips = ["ewdrag", "wdrag", "edrag", "nsdrag", "sdrag", "ndrag"];
+        const drag_boxes = ["ewdrag", "wdrag", "edrag", "nsdrag", "sdrag", "ndrag"];
         return Object.fromEntries(
-            strips.map((strip) => {
-                const node = document.querySelector<SVGElement>(`#${element_id} .draglayer .xy .${strip}`);
-                return [strip, node?.style.pointerEvents ?? "missing"];
+            drag_boxes.map((drag_box) => {
+                const node = document.querySelector<SVGElement>(`#${element_id} .draglayer .xy .${drag_box}`);
+                return [drag_box, node?.style.pointerEvents ?? "missing"];
             }),
         );
     }, TEST_ELEMENT_ID);
 }
 
-test("@gate the strips of an axis inside the plot take no drags, also after a zoom and when shown again", async ({
+test("@gate the drag boxes of an axis inside the plot take no drags, also after a zoom and when shown again", async ({
     page,
 }) => {
-    // The strips of the x axis are inside the plot. Those of the y axis are beside it.
+    // The drag boxes of the x axis are inside the plot. Those of the y axis are beside it.
     const expected = { ewdrag: "none", wdrag: "none", edrag: "none", nsdrag: "", sdrag: "", ndrag: "" };
     await show_case(page, INTERIOR_AXIS_CASE);
-    expect(await strips_pointer_events(page)).toEqual(expected);
+    expect(await drag_boxes_pointer_events(page)).toEqual(expected);
     // Zooming in keeps the 0 of the y axis in view, and the 0 of the x axis (where the y axis is) out of view, so the
     // y axis stays at the edge of the plot.
     const before = await draw_counts(page);
     await click_modebar(page, BUTTONS.zoom_in);
     await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBeGreaterThan(before.n_relayouts);
     await expect_settled(page, before, 0);
-    expect(await strips_pointer_events(page)).toEqual(expected);
+    expect(await drag_boxes_pointer_events(page)).toEqual(expected);
     await show_case_again(page, INTERIOR_AXIS_CASE, edit_background);
     await expect_settled(page, await draw_counts(page), 0);
-    expect(await strips_pointer_events(page)).toEqual(expected);
+    expect(await drag_boxes_pointer_events(page)).toEqual(expected);
     await show_case_again(page, INTERIOR_AXIS_CASE, data_edit());
     await expect_settled(page, await draw_counts(page), 0);
-    expect(await strips_pointer_events(page)).toEqual(expected);
+    expect(await drag_boxes_pointer_events(page)).toEqual(expected);
     // The y axis is at the edge of the plot, so it can still be stretched from its end.
     const initial_y = await axis_range(page, "yaxis");
-    await drag_dragger(page, "ndrag", 0, 30);
+    await drag_at_drag_box(page, "ndrag", 0, 30);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial_y);
 });
 
-// A handle which drags only axes with a fixed range (the middle or an end of one, or a corner of a subplot whose axes
+// A drag box which drags only axes with a fixed range (the middle or an end of one, or a corner of a subplot whose axes
 // both have one): its class, its box, and its computed `pointer-events`.
-interface FixedRangeHandle {
-    readonly handle: string;
+interface FixedRangeDragBox {
+    readonly drag_box: string;
     readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
     readonly pointer_events: string;
 }
 
-// The names of the axes with a fixed range of the shown figure, and their handles (see `FixedRangeHandle`). This uses
-// Plotly's internals, which have the axes, and the classes of the parts which Plotly draws: each subplot's group of
-// handles is classed by its axes (e.g. `x2y3`), and each handle by the directions it drags (e.g. `nsdrag`, `swdrag`).
-async function fixed_range_handles(page: Page): Promise<{ axes: string[]; handles: FixedRangeHandle[] }> {
+// The names of the axes with a fixed range of the shown figure, and their drag boxes (see `FixedRangeDragBox`). This
+// uses Plotly's internals, which have the axes, and the classes of the parts which Plotly draws: each subplot's group
+// of drag boxes is classed by its axes (e.g. `x2y3`), and each drag box by the directions it drags (e.g. `nsdrag`,
+// `swdrag`).
+async function fixed_range_drag_boxes(page: Page): Promise<{ axes: string[]; drag_boxes: FixedRangeDragBox[] }> {
     return page.evaluate((element_id) => {
         const element = (window as unknown as TestWindow).test_state.element as unknown as {
             // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
@@ -2119,27 +2122,27 @@ async function fixed_range_handles(page: Page): Promise<{ axes: string[]; handle
         const axes = Object.keys(element._fullLayout).filter(
             (key) => /^[xy]axis\d*$/.test(key) && element._fullLayout[key]?.fixedrange === true,
         );
-        const handles: FixedRangeHandle[] = [];
+        const drag_boxes: FixedRangeDragBox[] = [];
         for (const subplot of document.querySelectorAll(`#${element_id} .draglayer > g`)) {
             const [, x_index, y_index] = /^x(\d*)y(\d*)$/.exec(subplot.getAttribute("class") ?? "") ?? [];
             for (const node of subplot.querySelectorAll<SVGElement>(".drag")) {
-                const handle = [...node.classList].find((name) => /^[nsew]+drag$/.test(name)) ?? "";
-                const directions = handle.replace(/drag$/, "");
+                const drag_box = [...node.classList].find((name) => /^[nsew]+drag$/.test(name)) ?? "";
+                const directions = drag_box.replace(/drag$/, "");
                 const dragged = [
                     ...(/[ew]/.test(directions) ? [`xaxis${x_index ?? ""}`] : []),
                     ...(/[ns]/.test(directions) ? [`yaxis${y_index ?? ""}`] : []),
                 ];
                 if (directions !== "nsew" && dragged.every((axis) => axes.includes(axis))) {
                     const { x, y, width, height } = node.getBoundingClientRect();
-                    handles.push({
-                        handle,
+                    drag_boxes.push({
+                        drag_box,
                         box: { x, y, width, height },
                         pointer_events: getComputedStyle(node).pointerEvents,
                     });
                 }
             }
         }
-        return { axes, handles };
+        return { axes, drag_boxes };
     }, TEST_ELEMENT_ID);
 }
 
@@ -2154,21 +2157,21 @@ const FIXED_RANGE_FIXTURES = [
 ];
 
 for (const fixture of FIXED_RANGE_FIXTURES) {
-    test(`the handles of the axes of ${fixture} with a fixed range take no drags, also after a zoom`, async ({
+    test(`the drag boxes of the axes of ${fixture} with a fixed range take no drags, also after a zoom`, async ({
         page,
     }) => {
         await show_fixture(page, fixture, ELEMENT_SIZE);
         await listen_to_plotly(page);
-        const { axes, handles } = await fixed_range_handles(page);
-        expect(handles.length).toBeGreaterThan(0);
-        expect(handles.filter(({ pointer_events }) => pointer_events !== "none")).toEqual([]);
-        // A drag where a handle is moves none of the axes with a fixed range, whatever takes it.
+        const { axes, drag_boxes } = await fixed_range_drag_boxes(page);
+        expect(drag_boxes.length).toBeGreaterThan(0);
+        expect(drag_boxes.filter(({ pointer_events }) => pointer_events !== "none")).toEqual([]);
+        // A drag where a drag box is moves none of the axes with a fixed range, whatever takes it.
         const ranges_of = async (): Promise<unknown[]> => {
             const ranges = await shown_ranges(page);
             return axes.map((axis) => ranges[axis]);
         };
         const fixed = await ranges_of();
-        for (const { box } of handles) {
+        for (const { box } of drag_boxes) {
             await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
             await page.mouse.down();
             await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 30, { steps: 10 });
@@ -2187,8 +2190,8 @@ for (const fixture of FIXED_RANGE_FIXTURES) {
         await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBeGreaterThan(before.n_relayouts);
         await expect_settled(page, before, 0);
         expect(await ranges_of()).toEqual(fixed);
-        const zoomed = await fixed_range_handles(page);
-        expect(zoomed.handles.filter(({ pointer_events }) => pointer_events !== "none")).toEqual([]);
+        const zoomed = await fixed_range_drag_boxes(page);
+        expect(zoomed.drag_boxes.filter(({ pointer_events }) => pointer_events !== "none")).toEqual([]);
     });
 }
 
@@ -2200,33 +2203,33 @@ interface PageBox {
     readonly bottom: number;
 }
 
-// A handle which drags the axes of a subplot: the name of its subplot (e.g. `xy2`), its class (e.g. `swdrag`), its box,
-// whether it takes events of the mouse, whether Plotly disabled it (it has no handler of a press of the mouse, since
-// its axes have a fixed range), and the names of the axes it drags.
-interface DragHandle {
+// A drag box which drags the axes of a subplot: the name of its subplot (e.g. `xy2`), its class (e.g. `swdrag`), its
+// box, whether it takes events of the mouse, whether Plotly disabled it (it has no handler of a press of the mouse,
+// since its axes have a fixed range), and the names of the axes it drags.
+interface SubplotDragBox {
     readonly subplot: string;
-    readonly handle: string;
+    readonly drag_box: string;
     readonly box: PageBox;
     readonly is_active: boolean;
     readonly is_disabled_by_plotly: boolean;
     readonly axes: readonly string[];
 }
 
-// The handles of the subplots of the shown figure (see `DragHandle`). This uses the classes of the parts which Plotly
-// draws (see `fixed_range_handles`).
-async function drag_handles(page: Page): Promise<DragHandle[]> {
+// The drag boxes of the subplots of the shown figure (see `SubplotDragBox`). This uses the classes of the parts which
+// Plotly draws (see `fixed_range_drag_boxes`).
+async function subplot_drag_boxes(page: Page): Promise<SubplotDragBox[]> {
     return page.evaluate((element_id) => {
-        const handles: DragHandle[] = [];
+        const drag_boxes: SubplotDragBox[] = [];
         for (const subplot of document.querySelectorAll(`#${element_id} .draglayer > g`)) {
             const subplot_name = subplot.getAttribute("class") ?? "";
             const [, x_index, y_index] = /^x(\d*)y(\d*)$/.exec(subplot_name) ?? [];
             for (const node of subplot.querySelectorAll<SVGElement>(".drag")) {
-                const handle = [...node.classList].find((name) => /^[nsew]+drag$/.test(name)) ?? "";
-                const directions = handle.replace(/drag$/, "");
+                const drag_box = [...node.classList].find((name) => /^[nsew]+drag$/.test(name)) ?? "";
+                const directions = drag_box.replace(/drag$/, "");
                 const { left, top, right, bottom } = node.getBoundingClientRect();
-                handles.push({
+                drag_boxes.push({
                     subplot: subplot_name,
-                    handle,
+                    drag_box,
                     box: { left, top, right, bottom },
                     is_active: getComputedStyle(node).pointerEvents !== "none",
                     is_disabled_by_plotly: node.onmousedown === null,
@@ -2237,37 +2240,37 @@ async function drag_handles(page: Page): Promise<DragHandle[]> {
                 });
             }
         }
-        return handles;
+        return drag_boxes;
     }, TEST_ELEMENT_ID);
 }
 
-// The name of a handle: its subplot's, then its class (e.g. `xy2 swdrag`).
-function handle_name(handle: DragHandle): string {
-    return `${handle.subplot} ${handle.handle}`;
+// The name of a drag box: its subplot's, then its class (e.g. `xy2 swdrag`).
+function drag_box_name(drag_box: SubplotDragBox): string {
+    return `${drag_box.subplot} ${drag_box.drag_box}`;
 }
 
-// The box where the boxes of two handles overlap, if they do by more than a pixel in both directions, else `null`.
-function handles_overlap(handle: DragHandle, other_handle: DragHandle): PageBox | null {
-    const left = Math.max(handle.box.left, other_handle.box.left);
-    const top = Math.max(handle.box.top, other_handle.box.top);
-    const right = Math.min(handle.box.right, other_handle.box.right);
-    const bottom = Math.min(handle.box.bottom, other_handle.box.bottom);
+// The box where the boxes of two drag boxes overlap, if they do by more than a pixel in both directions, else `null`.
+function drag_boxes_overlap(drag_box: SubplotDragBox, other_drag_box: SubplotDragBox): PageBox | null {
+    const left = Math.max(drag_box.box.left, other_drag_box.box.left);
+    const top = Math.max(drag_box.box.top, other_drag_box.box.top);
+    const right = Math.min(drag_box.box.right, other_drag_box.box.right);
+    const bottom = Math.min(drag_box.box.bottom, other_drag_box.box.bottom);
     return right - left > 1 && bottom - top > 1 ? { left, top, right, bottom } : null;
 }
 
-// The name of the handle which the mouse at a point of the page would press (see `handle_name`), or the tag and the
-// classes of the part which it would press, if it isn't a handle.
-async function pressed_handle(page: Page, x: number, y: number): Promise<string> {
+// The name of the drag box which the mouse at a point of the page would press (see `drag_box_name`), or the tag and
+// the classes of the part which it would press, if it isn't a drag box.
+async function pressed_drag_box(page: Page, x: number, y: number): Promise<string> {
     return page.evaluate(
         ({ x, y }) => {
             const node = document.elementFromPoint(x, y);
             if (node === null) {
                 return "nothing";
             }
-            const handle = [...node.classList].find((name) => /^[nsew]+drag$/.test(name));
-            return handle === undefined
-                ? `not a handle: ${node.tagName} ${node.getAttribute("class") ?? ""}`
-                : `${node.parentElement?.getAttribute("class") ?? ""} ${handle}`;
+            const drag_box = [...node.classList].find((name) => /^[nsew]+drag$/.test(name));
+            return drag_box === undefined
+                ? `not a drag box: ${node.tagName} ${node.getAttribute("class") ?? ""}`
+                : `${node.parentElement?.getAttribute("class") ?? ""} ${drag_box}`;
         },
         { x, y },
     );
@@ -2306,17 +2309,17 @@ test("the log axis of a distribution follows a zoom, a pan, and drags of the lin
         await drag_plot(page, [0.5, 0.5], [0.4, 0.3]);
     });
     await click_modebar(page, BUTTONS.zoom);
-    // The strips of the twin axis lie over those of the linear axis, and take no drags.
+    // The drag boxes of the twin axis lie over those of the linear axis, and take no drags.
     await expect_twin_follows_gesture(page, async () => {
-        await drag_dragger(page, "ndrag", 0, 30);
+        await drag_at_drag_box(page, "ndrag", 0, 30);
     });
     await expect_twin_follows_gesture(page, async () => {
-        await drag_dragger(page, "nsdrag", 0, 40);
+        await drag_at_drag_box(page, "nsdrag", 0, 40);
     });
 });
 
-// The graphs whose subplots have handles which may overlap: the graphs of the tests of each interaction, a heatmap with
-// annotations and dendrograms, series bars in stacked subplots, and a distribution with a twin axis.
+// The graphs whose subplots have drag boxes which may overlap: the graphs of the tests of each interaction, a heatmap
+// with annotations and dendrograms, series bars in stacked subplots, and a distribution with a twin axis.
 const OVERLAP_FIXTURES = [
     ...new Set([
         ...GRAPH_CASES.map((graph_case) => graph_case.fixture),
@@ -2327,20 +2330,20 @@ const OVERLAP_FIXTURES = [
 ];
 
 for (const fixture of OVERLAP_FIXTURES) {
-    test(`no active handles of different subplots of ${fixture} overlap`, async ({ page }) => {
+    test(`no active drag boxes of different subplots of ${fixture} overlap`, async ({ page }) => {
         await show_fixture(page, fixture, ELEMENT_SIZE);
-        const active_handles = (await drag_handles(page)).filter((handle) => handle.is_active);
-        const overlaps = active_handles.flatMap((handle, index) =>
-            active_handles
+        const active_drag_boxes = (await subplot_drag_boxes(page)).filter((drag_box) => drag_box.is_active);
+        const overlaps = active_drag_boxes.flatMap((drag_box, index) =>
+            active_drag_boxes
                 .slice(index + 1)
-                .filter((other) => other.subplot !== handle.subplot && handles_overlap(handle, other) !== null)
-                .map((other) => `${handle_name(handle)} / ${handle_name(other)}`),
+                .filter((other) => other.subplot !== drag_box.subplot && drag_boxes_overlap(drag_box, other) !== null)
+                .map((other) => `${drag_box_name(drag_box)} / ${drag_box_name(other)}`),
         );
         expect(overlaps).toEqual([]);
     });
 }
 
-// The graphs whose subplots share axes, where a corner of a subplot lies over a handle of another subplot.
+// The graphs whose subplots share axes, where a corner of a subplot lies over a drag box of another subplot.
 const SHARED_AXES_FIXTURES = [
     "heatmap.names.alternate.dendogram",
     "heatmap.annotations.dendogram",
@@ -2348,35 +2351,37 @@ const SHARED_AXES_FIXTURES = [
     "distributions.hovers",
 ];
 
-// The pixels of each drag of a handle, in each direction.
-const HANDLE_DRAG = 20;
+// The pixels of each drag of a drag box, in each direction.
+const DRAG_BOX_DRAG = 20;
 
 for (const fixture of SHARED_AXES_FIXTURES) {
-    test(`a drag where a handle of ${fixture} lies over an active one drags the axes of the active one`, async ({
+    test(`a drag where a drag box of ${fixture} lies over an active one drags the axes of the active one`, async ({
         page,
     }) => {
         await show_fixture(page, fixture, ELEMENT_SIZE);
         await listen_to_plotly(page);
-        const handles = await drag_handles(page);
-        // The handles which take no events of the mouse, unless Plotly disabled them, over active handles.
-        const covered = handles.flatMap((freed) =>
+        const drag_boxes = await subplot_drag_boxes(page);
+        // The drag boxes which take no events of the mouse, unless Plotly disabled them, over active drag boxes.
+        const covered = drag_boxes.flatMap((freed) =>
             freed.is_active || freed.is_disabled_by_plotly
                 ? []
-                : handles.flatMap((active) => {
+                : drag_boxes.flatMap((active) => {
                       const box =
-                          active.is_active && active.subplot !== freed.subplot ? handles_overlap(freed, active) : null;
+                          active.is_active && active.subplot !== freed.subplot
+                              ? drag_boxes_overlap(freed, active)
+                              : null;
                       return box === null ? [] : [{ freed, active, box }];
                   }),
         );
         expect(covered.length).toBeGreaterThan(0);
         for (const { freed, active, box } of covered) {
-            const description = `${handle_name(freed)} over ${handle_name(active)}`;
+            const description = `${drag_box_name(freed)} over ${drag_box_name(active)}`;
             const x = (box.left + box.right) / 2;
             const y = (box.top + box.bottom) / 2;
-            expect(await pressed_handle(page, x, y), description).toBe(handle_name(active));
-            // The drag moves toward the middle of the active handle, so it stays on its axes.
-            const dx = (active.box.left + active.box.right) / 2 < x ? -HANDLE_DRAG : HANDLE_DRAG;
-            const dy = (active.box.top + active.box.bottom) / 2 < y ? -HANDLE_DRAG : HANDLE_DRAG;
+            expect(await pressed_drag_box(page, x, y), description).toBe(drag_box_name(active));
+            // The drag moves toward the middle of the active drag box, so it stays on its axes.
+            const dx = (active.box.left + active.box.right) / 2 < x ? -DRAG_BOX_DRAG : DRAG_BOX_DRAG;
+            const dy = (active.box.top + active.box.bottom) / 2 < y ? -DRAG_BOX_DRAG : DRAG_BOX_DRAG;
             const ranges = await shown_ranges(page);
             const before = await draw_counts(page);
             await page.mouse.move(x, y);
@@ -2457,7 +2462,7 @@ test("@gate the line of an axis inside the plot follows its value through a zoom
     const initial_y = await axis_range(page, "yaxis");
     let before = await draw_counts(page);
     // Stretching the top of the y axis keeps its 0 in view, and moves it.
-    await drag_dragger(page, "ndrag", 0, 60);
+    await drag_at_drag_box(page, "ndrag", 0, 60);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial_y);
     await expect_settled(page, before, 1);
     expect((await x_axis_line_pixels(page)).zero).not.toBeNull();
@@ -2465,7 +2470,7 @@ test("@gate the line of an axis inside the plot follows its value through a zoom
     // Panning the y axis up puts its 0 below the plot.
     const stretched_y = await axis_range(page, "yaxis");
     before = await draw_counts(page);
-    await drag_dragger(page, "nsdrag", 0, 300);
+    await drag_at_drag_box(page, "nsdrag", 0, 300);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(stretched_y);
     await expect_settled(page, before, 1);
     expect((await x_axis_line_pixels(page)).zero).toBeNull();
@@ -2473,7 +2478,7 @@ test("@gate the line of an axis inside the plot follows its value through a zoom
     // Panning back shows the 0 again.
     const panned_y = await axis_range(page, "yaxis");
     before = await draw_counts(page);
-    await drag_dragger(page, "nsdrag", 0, -300);
+    await drag_at_drag_box(page, "nsdrag", 0, -300);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(panned_y);
     await expect_settled(page, before, 1);
     expect((await x_axis_line_pixels(page)).zero).not.toBeNull();
@@ -2481,7 +2486,7 @@ test("@gate the line of an axis inside the plot follows its value through a zoom
 });
 
 // With the same scale, the x range of this graph is widened below its data, but its y axis is at the left of the plot,
-// so the strip which drags it is outside the plot.
+// so its drag box is outside the plot.
 test("a box selection inside a same_scale graph widened below its data selects its points", async ({ page }) => {
     await show_fixture(page, "points.labels.same_scale.maximum", ELEMENT_SIZE);
     await listen_to_plotly(page);
@@ -2489,13 +2494,13 @@ test("a box selection inside a same_scale graph widened below its data selects i
     await expect_selection(page, false, [0.2, 0.2], [0.9, 0.9]);
 });
 
-// Without tick labels, the margin below the plot is too small for the strip which drags the x axis. Most of the strip
-// is outside the figure, where Plotly gets no events of the mouse.
+// Without tick labels, the margin below the plot is too small for the drag box of the x axis. Most of the drag box is
+// outside the figure, where Plotly gets no events of the mouse.
 test("a drag of the middle of the x axis of a graph without tick labels pans it", async ({ page }) => {
-    test.fail(true, "the drag strip of the x axis is mostly outside a figure without tick labels");
+    test.fail(true, "the drag box of the x axis is mostly outside a figure without tick labels");
     await show_fixture(page, "distribution.box.horizontal.!ticks", ELEMENT_SIZE);
     await listen_to_plotly(page);
     const initial = await axis_range(page, "xaxis");
-    await drag_dragger(page, "ewdrag", -60, 0);
+    await drag_at_drag_box(page, "ewdrag", -60, 0);
     await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial);
 });
