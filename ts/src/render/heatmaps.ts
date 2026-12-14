@@ -311,7 +311,6 @@ function validate_heatmap_side_data(
         const vector_where = [...values_where, "vector"];
         validate_vector_length(vector_where, arrangement[field].vector, base_where, n_entries);
         validate_vector_is_finite(vector_where, arrangement[field].vector);
-        validate_numbered_groups(vector_where, arrangement[field].vector);
         validate_untitled_values(values_where, arrangement[field]);
     }
 
@@ -340,23 +339,6 @@ function validate_heatmap_side_data(
     validate_matrix_is_finite(arrange_by_where, arrangement.arrange_by);
 
     validate_annotations(side_where, side_data, base_where, n_entries, side_data.entities.mask);
-}
-
-// Validate that numbered groups (or subgroups) are integers, so the same group is exactly the same number.
-function validate_numbered_groups(where: Where, vector: NumberArray | readonly string[] | null): void {
-    if (vector === null || is_string_vector(vector)) {
-        return;
-    }
-    for (let index = 0; index < vector.length; index += 1) {
-        const value = vector[index] as number;
-        if (!Number.isInteger(value)) {
-            const value_where = [...where, index];
-            throw new InvalidGraphError(
-                value_where,
-                `non-integral ${location(value_where)}: ${number_text(value, vector_number_type(vector))}`,
-            );
-        }
-    }
 }
 
 // Validate that values by which the entries of a side are arranged have no title, which nothing would show.
@@ -1243,12 +1225,22 @@ function side_ticks(side_data: HeatmapSideData, ticks_source: TicksSource, order
         ) {
             last_positions[last_positions.length - 1] = position;
         } else {
-            labels.push(String(labelled[entry_index]));
+            labels.push(group_label(labelled, entry_index));
             first_positions.push(position);
             last_positions.push(position);
         }
     });
     return { labels, first_positions, last_positions };
+}
+
+// The label of the group (or the subgroup) of an entry: its name, or its number. A whole number is written as an
+// integer, and any other number as Julia writes a number of the vector's type (e.g. `7.5`).
+function group_label(groups: NumberArray | readonly string[], entry_index: number): string {
+    if (is_string_vector(groups)) {
+        return groups[entry_index] as string;
+    }
+    const number = groups[entry_index] as number;
+    return Number.isInteger(number) ? String(number) : number_text(number, vector_number_type(groups));
 }
 
 // The sub-graphs along the axis of a side of a heatmap (see `SubGraphs`): the heatmap itself, and the annotations and

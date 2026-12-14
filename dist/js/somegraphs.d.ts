@@ -1718,13 +1718,16 @@ export declare class ArrangementData {
 	 * @param options The fields. A field which isn't given has its default.
 	 */
 	constructor(options?: ArrangementDataOptions);
-	/** The group of each entry, either numbers (which must be integers) or names. The groups have no title. */
+	/**
+	 * The group of each entry, either numbers (such as an age, which may have a fraction) or names. The groups have no
+	 * title.
+	 */
 	get groups(): VectorValuesData;
 	set groups(value: VectorValuesDataInput);
 	/**
-	 * The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
-	 * one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
-	 * have no title.
+	 * The subgroup of each entry, nested in its group, either numbers (which may have a fraction) or names. A subgroup
+	 * of one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The
+	 * subgroups have no title.
 	 */
 	get subgroups(): VectorValuesData;
 	set subgroups(value: VectorValuesDataInput);
@@ -1749,12 +1752,15 @@ export declare class ArrangementData {
 export interface ArrangementDataOptions {
 	/** A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph). */
 	hclust?: Tree | null;
-	/** The group of each entry, either numbers (which must be integers) or names. The groups have no title. */
+	/**
+	 * The group of each entry, either numbers (such as an age, which may have a fraction) or names. The groups have no
+	 * title.
+	 */
 	groups?: VectorValuesDataInput;
 	/**
-	 * The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
-	 * one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
-	 * have no title.
+	 * The subgroup of each entry, nested in its group, either numbers (which may have a fraction) or names. A subgroup
+	 * of one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The
+	 * subgroups have no title.
 	 */
 	subgroups?: VectorValuesDataInput;
 	/**

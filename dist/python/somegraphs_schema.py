@@ -4106,32 +4106,34 @@ class ArrangementData(SchemaStruct):
     @property
     def groups(self) -> VectorValuesData:
         """
-        The group of each entry, either numbers (which must be integers) or names. The groups have no title.
+        The group of each entry, either numbers (such as an age, which may have a fraction) or names. The groups have no
+        title.
         """
         return self._groups
 
     @groups.setter
     def groups(self, value: VectorValuesData | tuple[Any, ...]) -> None:
         """
-        The group of each entry, either numbers (which must be integers) or names. The groups have no title.
+        The group of each entry, either numbers (such as an age, which may have a fraction) or names. The groups have no
+        title.
         """
         self._groups = _to_struct(value, "ArrangementData.groups", VectorValuesData)
 
     @property
     def subgroups(self) -> VectorValuesData:
         """
-        The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
-        one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
-        have no title.
+        The subgroup of each entry, nested in its group, either numbers (which may have a fraction) or names. A subgroup
+        of one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The
+        subgroups have no title.
         """
         return self._subgroups
 
     @subgroups.setter
     def subgroups(self, value: VectorValuesData | tuple[Any, ...]) -> None:
         """
-        The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
-        one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
-        have no title.
+        The subgroup of each entry, nested in its group, either numbers (which may have a fraction) or names. A subgroup
+        of one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The
+        subgroups have no title.
         """
         self._subgroups = _to_struct(value, "ArrangementData.subgroups", VectorValuesData)
 

@@ -284,6 +284,12 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         reason: FAR_NAMES_DOMAINS_REASON,
     })),
     {
+        fixture: "heatmap.names.groups.alternate",
+        path: "layout.xaxis3.ticks",
+        value: "outside",
+        reason: ALTERNATE_TICKS_REASON,
+    },
+    {
         fixture: "heatmap.reorder.order_by.groups",
         path: "data[1].customdata",
         value: ["1.00", "3.00", "2.00", "4.00"],

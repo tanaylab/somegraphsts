@@ -380,8 +380,8 @@ function given_order(side_data: HeatmapSideData): IntegerArray {
 }
 
 // The level of the groups (or subgroups) of the entries of a side, if any. Named groups get codes by their first
-// appearance. Numbered groups, which are integers, get their ranks among the distinct numbers, so the codes are in the
-// same order and fit in 32 bits.
+// appearance. Numbered groups get their ranks among the distinct numbers, so the codes are in the same order and fit in
+// 32 bits.
 function clustering_level(vector: NumberArray | readonly string[] | null): ClusteringLevel | null {
     if (vector === null) {
         return null;

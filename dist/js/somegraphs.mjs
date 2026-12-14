@@ -66468,7 +66468,10 @@ var ArrangementData = class {
       (value_1, path_1) => to_number_matrix(value_1, path_1)
     );
   }
-  /** The group of each entry, either numbers (which must be integers) or names. The groups have no title. */
+  /**
+   * The group of each entry, either numbers (such as an age, which may have a fraction) or names. The groups have no
+   * title.
+   */
   get groups() {
     return this.#groups;
   }
@@ -66476,9 +66479,9 @@ var ArrangementData = class {
     this.#groups = to_struct(value, "ArrangementData.groups", VECTOR_VALUES_DATA_STRUCT);
   }
   /**
-   * The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of
-   * one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
-   * have no title.
+   * The subgroup of each entry, nested in its group, either numbers (which may have a fraction) or names. A subgroup
+   * of one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The
+   * subgroups have no title.
    */
   get subgroups() {
     return this.#subgroups;
@@ -84034,7 +84037,6 @@ function validate_heatmap_side_data(where, side, side_data, n_entries) {
     const vector_where = [...values_where, "vector"];
     validate_vector_length(vector_where, arrangement[field].vector, base_where, n_entries);
     validate_vector_is_finite(vector_where, arrangement[field].vector);
-    validate_numbered_groups(vector_where, arrangement[field].vector);
     validate_untitled_values(values_where, arrangement[field]);
   }
   const order_by_where = [...arrangement_where, "order_by"];
@@ -84059,21 +84061,6 @@ function validate_heatmap_side_data(where, side, side_data, n_entries) {
   validate_matrix_dimension(arrange_by_where, arrangement.arrange_by, side, base_where, n_entries);
   validate_matrix_is_finite(arrange_by_where, arrangement.arrange_by);
   validate_annotations(side_where, side_data, base_where, n_entries, side_data.entities.mask);
-}
-function validate_numbered_groups(where, vector) {
-  if (vector === null || is_string_vector(vector)) {
-    return;
-  }
-  for (let index = 0; index < vector.length; index += 1) {
-    const value = vector[index];
-    if (!Number.isInteger(value)) {
-      const value_where = [...where, index];
-      throw new InvalidGraphError(
-        value_where,
-        `non-integral ${location(value_where)}: ${number_text2(value, vector_number_type(vector))}`
-      );
-    }
-  }
 }
 function validate_untitled_values(where, values_data) {
   if (values_data.title !== null) {
@@ -84631,12 +84618,19 @@ function side_ticks(side_data, ticks_source, order) {
     if (previous_index !== void 0 && groups[entry_index] === groups[previous_index] && (subgroups === null || subgroups[entry_index] === subgroups[previous_index])) {
       last_positions[last_positions.length - 1] = position;
     } else {
-      labels.push(String(labelled[entry_index]));
+      labels.push(group_label(labelled, entry_index));
       first_positions.push(position);
       last_positions.push(position);
     }
   });
   return { labels, first_positions, last_positions };
+}
+function group_label(groups, entry_index) {
+  if (is_string_vector(groups)) {
+    return groups[entry_index];
+  }
+  const number = groups[entry_index];
+  return Number.isInteger(number) ? String(number) : number_text2(number, vector_number_type(groups));
 }
 function side_sub_graphs(graph, side) {
   const across_side = other_side(side);

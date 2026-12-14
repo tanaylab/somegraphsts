@@ -553,18 +553,24 @@ describe("validate_graph of a heatmap graph", () => {
             });
         });
 
-        it("requires numbered groups and subgroups to be integers", () => {
+        it("accepts numbered groups and subgroups with fractions, but requires them to be finite", () => {
             for (const field of ["groups", "subgroups"] as const) {
+                const set_levels = (graph: HeatmapGraph, values: readonly number[]): void => {
+                    graph.configuration.rows.groups_gap = 1;
+                    graph.configuration.rows.subgroups_gap = 1;
+                    graph.data.rows.arrangement.groups.vector = new Float32Array([1, 1, 2]);
+                    graph.data.rows.arrangement.subgroups.vector = new Float32Array([1, 2, 2]);
+                    graph.data.rows.arrangement[field].vector = new Float32Array(values);
+                };
+                assert_valid((graph) => {
+                    set_levels(graph, [7.5, 8.25, 8.25]);
+                });
                 assert_invalid(
                     (graph) => {
-                        graph.configuration.rows.groups_gap = 1;
-                        graph.configuration.rows.subgroups_gap = 1;
-                        graph.data.rows.arrangement.groups.vector = new Float32Array([1, 1, 2]);
-                        graph.data.rows.arrangement.subgroups.vector = new Float32Array([1, 2, 2]);
-                        graph.data.rows.arrangement[field].vector = new Float32Array([1, 1.5, 2]);
+                        set_levels(graph, [1, Number.NaN, 2]);
                     },
                     `graph.data.rows.arrangement.${field}.vector[1]`,
-                    `non-integral graph.data.rows.arrangement.${field}.vector[1]: 1.5`,
+                    `non-finite graph.data.rows.arrangement.${field}.vector[1]: NaN`,
                 );
             }
         });
@@ -937,6 +943,15 @@ describe("graph_to_figure of a heatmap graph", () => {
         const figure = heatmap_figure(graph);
         assert.deepEqual(layout_object(figure, "xaxis").ticktext, ["1"]);
         assert.deepEqual(layout_object(figure, "xaxis").tickvals, [1.5]);
+    });
+
+    it("labels numbered groups with fractions by the shortest text of their type, and whole ones as integers", () => {
+        const graph = named_heatmap_graph();
+        graph.configuration.columns.groups_gap = 0;
+        graph.configuration.columns.ticks_source = "GroupsTicks";
+        graph.data.columns.arrangement.groups.vector = new Float32Array([7.1, 7.1, 8.25, 2]);
+        const figure = heatmap_figure(graph);
+        assert.deepEqual(layout_object(figure, "xaxis").ticktext, ["7.1", "8.25", "2"]);
     });
 
     it("alternates the labels of the subgroups between the two sides of the axis", () => {

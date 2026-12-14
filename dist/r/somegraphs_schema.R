@@ -2884,10 +2884,11 @@ VectorEntitiesData <- function(names = NULL, hover_lines = list(), mask = NULL, 
 #'
 #' @param hclust A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated
 #' graph).
-#' @param groups The group of each entry, either numbers (which must be integers) or names. The groups have no title.
-#' @param subgroups The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A
-#' subgroup of one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The
-#' subgroups have no title.
+#' @param groups The group of each entry, either numbers (such as an age, which may have a fraction) or names. The
+#' groups have no title.
+#' @param subgroups The subgroup of each entry, nested in its group, either numbers (which may have a fraction) or
+#' names. A subgroup of one group is unrelated to the same subgroup of another group, so the subgroups need not be
+#' unique. The subgroups have no title.
 #' @param order_by The numbers to order the entries by, in ascending order, instead of the `order` of the entities.
 #' Entries with the same number keep their order. The values have no title.
 #' @param arrange_by The features to cluster the entries by, instead of the entries values.

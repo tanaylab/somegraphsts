@@ -2362,8 +2362,9 @@ to the `order_by` order. Otherwise the `order_by` order is the final order. The 
 around that order (an `OrderTree`), if there is one.
 
   - `hclust`: A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph).
-  - `groups`: The group of each entry, either numbers (which must be integers) or names. The groups have no title.
-  - `subgroups`: The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A
+  - `groups`: The group of each entry, either numbers (such as an age, which may have a fraction) or names. The groups
+    have no title.
+  - `subgroups`: The subgroup of each entry, nested in its group, either numbers (which may have a fraction) or names. A
     subgroup of one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The
     subgroups have no title.
   - `order_by`: The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries
@@ -2376,13 +2377,14 @@ around that order (an `OrderTree`), if there is one.
     """
     hclust::Maybe{Hclust} = nothing
     """
-    The group of each entry, either numbers (which must be integers) or names. The groups have no title.
+    The group of each entry, either numbers (such as an age, which may have a fraction) or names. The groups have no
+    title.
     """
     groups::VectorValuesData = VectorValuesData()
     """
-    The subgroup of each entry, nested in its group, either numbers (which must be integers) or names. A subgroup of one
-    group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups have no
-    title.
+    The subgroup of each entry, nested in its group, either numbers (which may have a fraction) or names. A subgroup of
+    one group is unrelated to the same subgroup of another group, so the subgroups need not be unique. The subgroups
+    have no title.
     """
     subgroups::VectorValuesData = VectorValuesData()
     """
