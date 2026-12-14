@@ -66,6 +66,7 @@ export Edge
 export EdgePosition
 export EdgesData
 export EntriesConfiguration
+export EntriesTicks
 export EntryOrder
 export EuclideanMetric
 export FigureConfiguration
@@ -75,6 +76,7 @@ export GivenTree
 export GivenTreeOrder
 export Graph
 export GraphSizes
+export GroupsTicks
 export GruvaeusWainerTreeReorder
 export HeatmapBottomLeft
 export HeatmapBottomRight
@@ -154,6 +156,8 @@ export StackFractions
 export StackValues
 export Stacking
 export SubGraphsConfiguration
+export SubgroupsTicks
+export TicksSource
 export TowardsBottomLeftDirection
 export TowardsBottomRightDirection
 export TowardsCenterDirection
@@ -545,6 +549,23 @@ the other side is cut, its hidden entries are left out (see [`HeatmapSideConfigu
 Specify where the origin (row 1 column 1) should be displayed. The Plotly default is `HeatmapBottomLeft`.
 """
 @enum HeatmapOrigin HeatmapTopLeft HeatmapTopRight HeatmapBottomLeft HeatmapBottomRight
+
+"""
+    @enum TicksSource EntriesTicks GroupsTicks SubgroupsTicks
+
+Specify what the tick labels of a heatmap side show.
+
+  - `EntriesTicks` shows the name of each shown entry, if the entries have names (the default).
+  - `GroupsTicks` shows the group of the entries, by its name or number.
+  - `SubgroupsTicks` shows the subgroup of the entries, by its name or number.
+
+A group (or a subgroup) gets a label for each run of its entries in the shown order. The label is at the middle between
+the centers of the first and the last entries of the run. A clustered side keeps each group in one run, and each
+subgroup in one run within its group. A side with a given order may split a group into several runs. Hidden entries
+aren't shown, so they don't split a run, and a group whose entries are all hidden gets no label. The names of the
+entries are still the first line of each hover.
+"""
+@enum TicksSource EntriesTicks GroupsTicks SubgroupsTicks
 
 """
     mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}
@@ -4676,6 +4697,7 @@ end
         ticks_angle::Maybe{Float32} = nothing
         ticks_font::FontConfiguration = FontConfiguration(; size = 12)
         alternate_names::Bool = false
+        ticks_source::TicksSource = EntriesTicks
         annotations::AnnotationSize = AnnotationSize()
         annotations_font::FontConfiguration = FontConfiguration(; size = 12, is_bold = true)
         tree_source::Maybe{TreeSource} = nothing
@@ -4697,17 +4719,19 @@ is the font of their titles.
 A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see [`GraphSizes`](@ref)).
 A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
 
-The entries are labelled by their names from the [`HeatmapSideData`](@ref), if they have any. Set `show_ticks` to
-`false` to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still the first
-line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the axis,
-as in [`AxisConfiguration`](@ref)). The titles of the other side's annotations line up with these labels, so they follow
-a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring annotations
-don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
+By default, the entries are labelled by their names from the [`HeatmapSideData`](@ref), if they have any. A
+`ticks_source` of `GroupsTicks` or `SubgroupsTicks` labels their groups or their subgroups instead (see
+[`TicksSource`](@ref)). This requires the groups or the subgroups, and `show_ticks`. Set `show_ticks` to `false` to
+leave the side unlabelled, which is what a side holding thousands of entries wants; the names are still the first line
+of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the axis, as in
+[`AxisConfiguration`](@ref)). The titles of the other side's annotations line up with these labels, so they follow a set
+`ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring annotations don't
+overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
 
 If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st, 3rd,
 ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side (right of
 the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have twice the room
-of an entry. This requires `show_ticks`.
+of an entry. The labels of the groups or the subgroups alternate the same way. This requires `show_ticks`.
 
 The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree comes
 from (see [`TreeSource`](@ref)) and the `order_source` says where the order comes from (see [`OrderSource`](@ref)). A
@@ -4839,8 +4863,9 @@ contiguous, and within it each subgroup is contiguous. Their `subgroups_gap` wor
 because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive
 `subgroups_gap` requires subgroups.
 
-Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap.
-Likewise, an `arrange_by` matrix (in the [`HeatmapSideData`](@ref)) must have an effect.
+Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap, or
+by the tick labels. The labels of the subgroups also show the groups, as a subgroup's run ends where its group's run
+ends. Likewise, an `arrange_by` matrix (in the [`HeatmapSideData`](@ref)) must have an effect.
 
 The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
 grow and shrink with the plot when it is resized, as the entries do.
@@ -4859,10 +4884,11 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
 
   - `title`: The title of the axis.
   - `title_font`: The font of the title.
-  - `show_ticks`: Show the tick labels (the names of the entries).
+  - `show_ticks`: Show the tick labels (by default, the names of the entries).
   - `ticks_angle`: Rotate the tick labels by this angle, in degrees.
   - `ticks_font`: The font of the tick labels.
   - `alternate_names`: Show every other tick label on the opposite side of the heatmap.
+  - `ticks_source`: What the tick labels show: the names of the entries, their groups, or their subgroups.
   - `annotations`: The size of the annotations shown next to the entries.
   - `annotations_font`: The font of the titles of the annotations.
   - `tree_source`: Where the tree of the entries comes from, if one is needed; by default, inferred from what is given.
@@ -4889,7 +4915,7 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     """
     title_font::FontConfiguration = FontConfiguration(; size = 14, is_bold = true)
     """
-    Show the tick labels (the names of the entries).
+    Show the tick labels (by default, the names of the entries).
     """
     show_ticks::Bool = true
     """
@@ -4904,6 +4930,10 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
     Show every other tick label on the opposite side of the heatmap.
     """
     alternate_names::Bool = false
+    """
+    What the tick labels show: the names of the entries, their groups, or their subgroups.
+    """
+    ticks_source::TicksSource = EntriesTicks
     """
     The size of the annotations shown next to the entries.
     """
@@ -4962,6 +4992,7 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
         ticks_angle,
         ticks_font,
         alternate_names,
+        ticks_source,
         annotations,
         annotations_font,
         tree_source,
@@ -4982,6 +5013,7 @@ If a dendogram tree is shown, the `dendogram_line` can be used to control it. Th
             (ticks_angle === nothing ? nothing : checked_number(ticks_angle, "HeatmapSideConfiguration.ticks_angle")),
             ticks_font,
             alternate_names,
+            ticks_source,
             annotations,
             annotations_font,
             tree_source,
@@ -6003,7 +6035,7 @@ end
 
 function Base.convert(
     ::Type{HeatmapSideConfiguration},
-    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
+    value::Tuple{Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any, Any},
 )::HeatmapSideConfiguration
     return HeatmapSideConfiguration(;
         title = value[1],
@@ -6012,18 +6044,19 @@ function Base.convert(
         ticks_angle = value[4],
         ticks_font = value[5],
         alternate_names = value[6],
-        annotations = value[7],
-        annotations_font = value[8],
-        tree_source = value[9],
-        order_source = value[10],
-        linkage = value[11],
-        metric = value[12],
-        include_hidden = value[13],
-        groups_gap = value[14],
-        subgroups_gap = value[15],
-        dendogram_size = value[16],
-        dendogram_line = value[17],
-        max_entries_per_pixel = value[18],
+        ticks_source = value[7],
+        annotations = value[8],
+        annotations_font = value[9],
+        tree_source = value[10],
+        order_source = value[11],
+        linkage = value[12],
+        metric = value[13],
+        include_hidden = value[14],
+        groups_gap = value[15],
+        subgroups_gap = value[16],
+        dendogram_size = value[17],
+        dendogram_line = value[18],
+        max_entries_per_pixel = value[19],
     )
 end
 
@@ -10224,6 +10257,7 @@ function write_struct(value::HeatmapSideConfiguration, writer::WireWriter, path:
         ),
         "ticks_font" => write_struct(value.ticks_font, writer, "$(path).ticks_font"),
         "alternate_names" => write_boolean(value.alternate_names, "$(path).alternate_names"),
+        "ticks_source" => string(value.ticks_source),
         "annotations" => write_struct(value.annotations, writer, "$(path).annotations"),
         "annotations_font" => write_struct(value.annotations_font, writer, "$(path).annotations_font"),
         "tree_source" => (
@@ -10271,6 +10305,7 @@ function read_struct(
             "ticks_angle",
             "ticks_font",
             "alternate_names",
+            "ticks_source",
             "annotations",
             "annotations_font",
             "tree_source",
@@ -10293,6 +10328,7 @@ function read_struct(
         (object["ticks_angle"] === nothing ? nothing : read_float32(object["ticks_angle"], "$(path).ticks_angle")),
         read_struct(FontConfiguration, object["ticks_font"], reader, "$(path).ticks_font"),
         read_boolean(object["alternate_names"], "$(path).alternate_names"),
+        read_enum(TicksSource, object["ticks_source"], "$(path).ticks_source"),
         read_struct(AnnotationSize, object["annotations"], reader, "$(path).annotations"),
         read_struct(FontConfiguration, object["annotations_font"], reader, "$(path).annotations_font"),
         (

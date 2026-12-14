@@ -838,6 +838,7 @@ function write_heatmap_side_configuration_key(value: HeatmapSideConfiguration, b
     builder.number(value.ticks_angle);
     write_font_configuration_key(value.ticks_font, builder);
     builder.boolean(value.alternate_names);
+    builder.string(value.ticks_source);
     write_annotation_size_key(value.annotations, builder);
     write_font_configuration_key(value.annotations_font, builder);
     builder.string(value.tree_source);

@@ -61,6 +61,19 @@
     },
     {
         "language": "julia",
+        "name": "HeatmapSideConfiguration",
+        "field": "ticks_source",
+        "aspect": "extra field",
+        "reason": "SomeGraphs.jl lacks it until SG16 (Labels for the groups of a heatmap side)."
+    },
+    {
+        "language": "julia",
+        "name": "TicksSource",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl lacks it until SG16 (Labels for the groups of a heatmap side)."
+    },
+    {
+        "language": "julia",
         "name": "AutomaticColors",
         "field": "empty_color",
         "aspect": "default",
@@ -707,6 +720,19 @@
         "field": "fonts",
         "aspect": "extra field",
         "reason": "somegraphspy bundles no fonts. The schema lets a figure bundle its fonts."
+    },
+    {
+        "language": "python",
+        "name": "HeatmapSideConfiguration",
+        "field": "ticks_source",
+        "aspect": "extra field",
+        "reason": "somegraphspy lacks it until B8 (somegraphspy wraps the ticks source of a heatmap side)."
+    },
+    {
+        "language": "python",
+        "name": "TicksSource",
+        "aspect": "only ours",
+        "reason": "somegraphspy lacks it until B8 (somegraphspy wraps the ticks source of a heatmap side)."
     },
     {
         "language": "python",

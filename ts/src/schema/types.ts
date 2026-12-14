@@ -8516,6 +8516,21 @@ export type HeatmapMetric = "EuclideanMetric" | "CorrelationMetric" | "CosineMet
 export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBottomLeft" | "HeatmapBottomRight";
 
 /**
+ * Specify what the tick labels of a heatmap side show.
+ *
+ *   - `EntriesTicks` shows the name of each shown entry, if the entries have names (the default).
+ *   - `GroupsTicks` shows the group of the entries, by its name or number.
+ *   - `SubgroupsTicks` shows the subgroup of the entries, by its name or number.
+ *
+ * A group (or a subgroup) gets a label for each run of its entries in the shown order. The label is at the middle
+ * between the centers of the first and the last entries of the run. A clustered side keeps each group in one run, and
+ * each subgroup in one run within its group. A side with a given order may split a group into several runs. Hidden
+ * entries aren't shown, so they don't split a run, and a group whose entries are all hidden gets no label. The names of
+ * the entries are still the first line of each hover.
+ */
+export type TicksSource = "EntriesTicks" | "GroupsTicks" | "SubgroupsTicks";
+
+/**
  * Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in the
  * `title_font`. The `annotations` are the sizes of the annotations shown next to the entries, and the
  * `annotations_font` is the font of their titles.
@@ -8523,17 +8538,20 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see {@link
  * GraphSizes}). A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
  *
- * The entries are labelled by their names from the {@link HeatmapSideData}, if they have any. Set `show_ticks` to
- * `false` to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still the
- * first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
- * the axis, as in {@link AxisConfiguration}). The titles of the other side's annotations line up with these labels, so
- * they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring
- * annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
+ * By default, the entries are labelled by their names from the {@link HeatmapSideData}, if they have any. A
+ * `ticks_source` of `GroupsTicks` or `SubgroupsTicks` labels their groups or their subgroups instead (see {@link
+ * TicksSource}). This requires the groups or the subgroups, and `show_ticks`. Set `show_ticks` to `false` to leave the
+ * side unlabelled, which is what a side holding thousands of entries wants; the names are still the first line of each
+ * hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the axis, as in
+ * {@link AxisConfiguration}). The titles of the other side's annotations line up with these labels, so they follow a
+ * set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring annotations
+ * don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
  *
  * If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
  * 3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
  * (right of the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have
- * twice the room of an entry. This requires `show_ticks`.
+ * twice the room of an entry. The labels of the groups or the subgroups alternate the same way. This requires
+ * `show_ticks`.
  *
  * The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
  * comes from (see {@link TreeSource}) and the `order_source` says where the order comes from (see {@link OrderSource}).
@@ -8667,8 +8685,9 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive
  * `subgroups_gap` requires subgroups.
  *
- * Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap.
- * Likewise, an `arrange_by` matrix (in the {@link HeatmapSideData}) must have an effect.
+ * Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap,
+ * or by the tick labels. The labels of the subgroups also show the groups, as a subgroup's run ends where its group's
+ * run ends. Likewise, an `arrange_by` matrix (in the {@link HeatmapSideData}) must have an effect.
  *
  * The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
  * grow and shrink with the plot when it is resized, as the entries do.
@@ -8691,7 +8710,7 @@ export class HeatmapSideConfiguration {
 
     #title_font: FontConfiguration;
 
-    /** Show the tick labels (the names of the entries). */
+    /** Show the tick labels (by default, the names of the entries). */
     show_ticks: boolean;
 
     #ticks_angle: number | null;
@@ -8700,6 +8719,9 @@ export class HeatmapSideConfiguration {
 
     /** Show every other tick label on the opposite side of the heatmap. */
     alternate_names: boolean;
+
+    /** What the tick labels show: the names of the entries, their groups, or their subgroups. */
+    ticks_source: TicksSource;
 
     #annotations: AnnotationSize;
 
@@ -8751,6 +8773,7 @@ export class HeatmapSideConfiguration {
             "ticks_angle",
             "ticks_font",
             "alternate_names",
+            "ticks_source",
             "annotations",
             "annotations_font",
             "tree_source",
@@ -8791,6 +8814,12 @@ export class HeatmapSideConfiguration {
         this.alternate_names = check_boolean(
             options.alternate_names === undefined ? false : options.alternate_names,
             "HeatmapSideConfiguration.alternate_names",
+        );
+        this.ticks_source = check_enum(
+            options.ticks_source === undefined ? "EntriesTicks" : options.ticks_source,
+            "HeatmapSideConfiguration.ticks_source",
+            TICKS_SOURCE_VALUES,
+            "TicksSource",
         );
         this.#annotations = to_struct(
             options.annotations === undefined ? new AnnotationSize({}) : options.annotations,
@@ -8960,6 +8989,7 @@ export class HeatmapSideConfiguration {
         check_maybe(this.#ticks_angle, `${path}.ticks_angle`, (value_1, path_1) => check_number(value_1, path_1));
         walk_struct(this.#ticks_font, `${path}.ticks_font`, FONT_CONFIGURATION_STRUCT);
         check_boolean(this.alternate_names, `${path}.alternate_names`);
+        check_enum(this.ticks_source, `${path}.ticks_source`, TICKS_SOURCE_VALUES, "TicksSource");
         walk_struct(this.#annotations, `${path}.annotations`, ANNOTATION_SIZE_STRUCT);
         walk_struct(this.#annotations_font, `${path}.annotations_font`, FONT_CONFIGURATION_STRUCT);
         check_maybe(this.tree_source, `${path}.tree_source`, (value_1, path_1) =>
@@ -8989,7 +9019,7 @@ export interface HeatmapSideConfigurationOptions {
     title?: string | null;
     /** The font of the title. */
     title_font?: FontConfigurationInput;
-    /** Show the tick labels (the names of the entries). */
+    /** Show the tick labels (by default, the names of the entries). */
     show_ticks?: boolean;
     /** Rotate the tick labels by this angle, in degrees. */
     ticks_angle?: number | null;
@@ -8997,6 +9027,8 @@ export interface HeatmapSideConfigurationOptions {
     ticks_font?: FontConfigurationInput;
     /** Show every other tick label on the opposite side of the heatmap. */
     alternate_names?: boolean;
+    /** What the tick labels show: the names of the entries, their groups, or their subgroups. */
+    ticks_source?: TicksSource;
     /** The size of the annotations shown next to the entries. */
     annotations?: AnnotationSizeInput;
     /** The font of the titles of the annotations. */
@@ -10435,6 +10467,7 @@ export type HeatmapSideConfigurationInput =
           ticks_angle: number | null,
           ticks_font: FontConfigurationInput,
           alternate_names: boolean,
+          ticks_source: TicksSource,
           annotations: AnnotationSizeInput,
           annotations_font: FontConfigurationInput,
           tree_source: TreeSource | null,
@@ -13098,6 +13131,7 @@ function write_heatmap_side_configuration(value: HeatmapSideConfiguration, write
             `${path}.ticks_font`,
         ),
         alternate_names: check_boolean(value.alternate_names, `${path}.alternate_names`),
+        ticks_source: check_enum(value.ticks_source, `${path}.ticks_source`, TICKS_SOURCE_VALUES, "TicksSource"),
         annotations: write_annotation_size(
             check_instance(value.annotations, `${path}.annotations`, AnnotationSize, "AnnotationSize"),
             writer,
@@ -13145,6 +13179,7 @@ function read_heatmap_side_configuration(json: unknown, reader: WireReader, path
         ),
         ticks_font: read_font_configuration(fields.ticks_font, reader, `${path}.ticks_font`),
         alternate_names: check_boolean(fields.alternate_names, `${path}.alternate_names`),
+        ticks_source: check_enum(fields.ticks_source, `${path}.ticks_source`, TICKS_SOURCE_VALUES, "TicksSource"),
         annotations: read_annotation_size(fields.annotations, reader, `${path}.annotations`),
         annotations_font: read_font_configuration(fields.annotations_font, reader, `${path}.annotations_font`),
         tree_source: check_maybe(fields.tree_source, `${path}.tree_source`, (value_1, path_1) =>
@@ -14908,6 +14943,7 @@ function clone_heatmap_side_configuration(value: HeatmapSideConfiguration): Heat
         ticks_angle: value.ticks_angle,
         ticks_font: clone_font_configuration(value.ticks_font),
         alternate_names: value.alternate_names,
+        ticks_source: value.ticks_source,
         annotations: clone_annotation_size(value.annotations),
         annotations_font: clone_font_configuration(value.annotations_font),
         tree_source: value.tree_source,
@@ -15977,6 +16013,9 @@ const HEATMAP_ORIGIN_VALUES: readonly HeatmapOrigin[] = [
     "HeatmapBottomRight",
 ];
 
+// The values of TicksSource.
+const TICKS_SOURCE_VALUES: readonly TicksSource[] = ["EntriesTicks", "GroupsTicks", "SubgroupsTicks"];
+
 // The shape of HeatmapSideConfiguration.
 const HEATMAP_SIDE_CONFIGURATION_STRUCT: StructShape<HeatmapSideConfiguration> = {
     name: "HeatmapSideConfiguration",
@@ -15988,6 +16027,7 @@ const HEATMAP_SIDE_CONFIGURATION_STRUCT: StructShape<HeatmapSideConfiguration> =
         "ticks_angle",
         "ticks_font",
         "alternate_names",
+        "ticks_source",
         "annotations",
         "annotations_font",
         "tree_source",

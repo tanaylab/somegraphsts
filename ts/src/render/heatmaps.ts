@@ -17,6 +17,7 @@ import {
     type MaybePixelSize,
     type OrderSource,
     type PixelSize,
+    type TicksSource,
     type TreeSource,
     type ValuesOrientation,
     type VectorValuesData,
@@ -390,9 +391,9 @@ function validate_entries_configuration(where: Where, entries: EntriesConfigurat
     }
 }
 
-// Validate the configuration of a side of a heatmap. Alternating names are tick labels, so they require them. The font
-// sizes and the most entries per pixel are positive, and the gaps and the dendrogram's size are at least 0. The
-// dendrogram's line isn't filled, and is configured only for a dendrogram.
+// Validate the configuration of a side of a heatmap. Alternating names, and the labels of groups or subgroups, are
+// tick labels, so they require them. The font sizes and the most entries per pixel are positive, and the gaps and the
+// dendrogram's size are at least 0. The dendrogram's line isn't filled, and is configured only for a dendrogram.
 function validate_heatmap_side_configuration(where: Where, side_configuration: HeatmapSideConfiguration): void {
     validate_annotation_size([...where, "annotations"], side_configuration.annotations);
     validate_font_configuration([...where, "annotations_font"], side_configuration.annotations_font);
@@ -406,6 +407,14 @@ function validate_heatmap_side_configuration(where: Where, side_configuration: H
         throw new InvalidGraphError(
             alternate_where,
             `can't specify ${location(alternate_where)} w/o ${location([...where, "show_ticks"])}`,
+        );
+    }
+    if (side_configuration.ticks_source !== "EntriesTicks" && !side_configuration.show_ticks) {
+        const ticks_source_where = [...where, "ticks_source"];
+        throw new InvalidGraphError(
+            ticks_source_where,
+            `can't specify ${location(ticks_source_where)}: ${side_configuration.ticks_source} ` +
+                `w/o ${location([...where, "show_ticks"])}`,
         );
     }
 
@@ -775,6 +784,19 @@ function order_source_reason({ side, sources }: SideSourcesInputs): string {
     return `for ${source_text(side, "order_source", sources.order_source)}`;
 }
 
+// The ticks source which labels the groups, and the one which labels the subgroups, of a side.
+const LABELLING_TICKS_SOURCES: Readonly<Record<"groups" | "subgroups", TicksSource>> = {
+    groups: "GroupsTicks",
+    subgroups: "SubgroupsTicks",
+};
+
+// The ticks sources whose labels show the groups, and those which show the subgroups, of a side. The labels of the
+// subgroups also show the groups, since a run of a subgroup ends where the run of its group ends.
+const SHOWING_TICKS_SOURCES: Readonly<Record<"groups" | "subgroups", ReadonlySet<TicksSource>>> = {
+    groups: new Set(["GroupsTicks", "SubgroupsTicks"]),
+    subgroups: new Set(["SubgroupsTicks"]),
+};
+
 // The rules of the sources of a side, in the order they are checked. The first rule a side breaks is its error.
 const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
     {
@@ -915,14 +937,16 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
             `with ${source_text(other_side(side), "order_source", other_sources.order_source)}\n` +
             `for the same ${location(["data", "entries", "matrix"])}`,
     },
-    // Unlike the groups, the subgroups have their own gap, so they are of use if either the side is clustered (they
-    // constrain the clustering) or they are gapped.
+    // Unlike the groups, the subgroups have their own gap. Each is of use if the side is clustered (they constrain the
+    // clustering), if it is gapped, or if the tick labels show it.
     ...(["groups", "subgroups"] as const).map((field): SideSourcesRule => ({
         kind: "pointless",
         field: ["data", "arrangement", field, "vector"],
         is_specified: ({ side_data }) => side_data.arrangement[field].vector !== null,
         applies: ({ side_configuration, sources }) =>
-            sources.tree_source !== "ClusteredTree" && side_configuration[`${field}_gap` as const] === 0,
+            sources.tree_source !== "ClusteredTree" &&
+            side_configuration[`${field}_gap` as const] === 0 &&
+            !SHOWING_TICKS_SOURCES[field].has(side_configuration.ticks_source),
     })),
     {
         kind: "forbidden",
@@ -931,6 +955,14 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
         applies: ({ side_data }) => side_data.arrangement.subgroups.vector === null,
         reason: ({ side }) => `without ${location(["data", side, "arrangement", "subgroups", "vector"])}`,
     },
+    ...(["groups", "subgroups"] as const).map((field): SideSourcesRule => ({
+        kind: "forbidden",
+        field: ["configuration", "ticks_source"],
+        value: ({ side_configuration }) => side_configuration.ticks_source,
+        is_specified: ({ side_configuration }) => side_configuration.ticks_source === LABELLING_TICKS_SOURCES[field],
+        applies: ({ side_data }) => side_data.arrangement[field].vector === null,
+        reason: ({ side }) => `without ${location(["data", side, "arrangement", field, "vector"])}`,
+    })),
 ];
 
 // Validate the layout data and configuration of a side against its resolved sources, by the rules of the sources.
@@ -1126,7 +1158,7 @@ export function affine_values_at<Value extends number | null>(values: AffineValu
 }
 
 // A side of a heatmap as it is drawn, whatever the plot's size. Its shown entries are in the `order` they are shown in
-// (see `displayed_order`), with their `names` (if any) in that order, and the pixels of the gap before each (if it has
+// (see `displayed_order`). It has its tick labels (if any), and the pixels of the gap before each entry (if it has
 // gaps). Its axis is the `letter` axis of the `axis_index`, which comes after the axes of the other side's annotations,
 // since these are along it.
 interface SideDrawing extends SidePlaces {
@@ -1134,8 +1166,17 @@ interface SideDrawing extends SidePlaces {
     readonly letter: "x" | "y";
     readonly axis_index: number;
     readonly order: readonly number[];
-    readonly names: readonly string[] | null;
+    readonly ticks: SideTicks | null;
     readonly gap_pixels_per_entry: readonly number[] | null;
+}
+
+// The tick labels of a side of a heatmap, in the order they are shown. Each label is of a run of the shown entries,
+// from its first to its last (0-based) position in the shown order, and is at the middle of their centers. The label
+// of the name of an entry is of a run of that entry alone.
+interface SideTicks {
+    readonly labels: readonly string[];
+    readonly first_positions: readonly number[];
+    readonly last_positions: readonly number[];
 }
 
 // The drawings of the rows and of the columns of a heatmap.
@@ -1155,16 +1196,59 @@ function side_drawing(graph: HeatmapGraph, placement: HeatmapGraphPlacement, sid
         side_data.arrangement.subgroups.vector,
         graph.configuration[side],
     );
-    const names = side_data.entities.names;
     return {
         side,
         letter: SIDE_LETTERS[side],
         axis_index: side_annotations(graph.data[other_side(side)]).length + 1,
         order,
-        names: names === null ? null : order.map((entry_index) => names[entry_index] as string),
+        ticks: side_ticks(side_data, graph.configuration[side].ticks_source, order),
         gap_pixels_per_entry,
         ...side_places(order, gap_pixels_per_entry),
     };
+}
+
+// The tick labels of a side of a valid heatmap graph by its `ticks_source`, whose shown entries are in an `order`, or
+// `null` if it shows the names of its entries and they have none. A run of a group (or a subgroup) is of its adjacent
+// shown entries. A run of a subgroup also ends where the run of its group ends, since a subgroup of one group is
+// unrelated to the same subgroup of another.
+function side_ticks(side_data: HeatmapSideData, ticks_source: TicksSource, order: readonly number[]): SideTicks | null {
+    if (ticks_source === "EntriesTicks") {
+        const names = side_data.entities.names;
+        if (names === null) {
+            return null;
+        }
+        const positions = order.map((_entry_index, position) => position);
+        return {
+            labels: order.map((entry_index) => names[entry_index] as string),
+            first_positions: positions,
+            last_positions: positions,
+        };
+    }
+    // The validation requires the groups for their labels, and the subgroups (which require the groups) for theirs.
+    const groups = side_data.arrangement.groups.vector as NumberArray | readonly string[];
+    const subgroups =
+        ticks_source === "SubgroupsTicks"
+            ? (side_data.arrangement.subgroups.vector as NumberArray | readonly string[])
+            : null;
+    const labelled = subgroups ?? groups;
+    const labels: string[] = [];
+    const first_positions: number[] = [];
+    const last_positions: number[] = [];
+    order.forEach((entry_index, position) => {
+        const previous_index = order[position - 1];
+        if (
+            previous_index !== undefined &&
+            groups[entry_index] === groups[previous_index] &&
+            (subgroups === null || subgroups[entry_index] === subgroups[previous_index])
+        ) {
+            last_positions[last_positions.length - 1] = position;
+        } else {
+            labels.push(String(labelled[entry_index]));
+            first_positions.push(position);
+            last_positions.push(position);
+        }
+    });
+    return { labels, first_positions, last_positions };
 }
 
 // The sub-graphs along the axis of a side of a heatmap (see `SubGraphs`): the heatmap itself, and the annotations and
@@ -1565,17 +1649,28 @@ function set_layout_across_side(
     });
 }
 
-// The entries of a side (e.g. its names, or their positions, in the shown order) which are labelled on its main axis,
-// or else on its far axis. Unless the names alternate, all of them are on the main axis. If they do, the 1st, 3rd, ...
-// are on the main axis, and the 2nd, 4th, ... on the far one.
+// The tick labels of a side (or their positions), in the shown order, which are on its main axis, or else on its far
+// axis. Unless the labels alternate, all of them are on the main axis. If they do, the 1st, 3rd, ... are on the main
+// axis, and the 2nd, 4th, ... on the far one.
 function axis_entries<Entry>(entries: readonly Entry[], is_alternate: boolean, is_far: boolean): Entry[] {
     return entries.filter((_entry, position) => !is_alternate || position % 2 === (is_far ? 1 : 0));
 }
 
-// Whether a side of a heatmap has a far axis of names: its names alternate, and some are on the far side. A single
-// shown entry has no far name, so it has no far axis, which Plotly would give ticks of its own.
+// Whether a side of a heatmap has a far axis of names: its tick labels alternate, and some are on the far side. A
+// single label has none on the far side, so the side has no far axis, which Plotly would give ticks of its own.
 function has_far_names(graph: HeatmapGraph, drawing: SideDrawing): boolean {
-    return graph.configuration[drawing.side].alternate_names && drawing.names !== null && drawing.names.length > 1;
+    return (
+        graph.configuration[drawing.side].alternate_names && drawing.ticks !== null && drawing.ticks.labels.length > 1
+    );
+}
+
+// The position of each tick label of a side of a heatmap along its axis: the middle of the centers of the first and
+// the last entries of its run.
+function ticks_centers(ticks: SideTicks, centers: readonly number[]): number[] {
+    return ticks.first_positions.map((first_position, label_index) => {
+        const last_position = ticks.last_positions[label_index] as number;
+        return ((centers[first_position] as number) + (centers[last_position] as number)) / 2;
+    });
 }
 
 // The (1-based) indices of the far axis of the names of a side of a heatmap, and of the axis of the other direction it
@@ -1593,9 +1688,10 @@ function far_names_axes(
     };
 }
 
-// Add to the layout the axis of a side of a heatmap, for a plot of a size. It shows the names of the entries (if any)
-// at their centers. Its range spans the entries, and its domain is the heatmap's part of the plot. If the names
-// alternate, the 2nd, 4th, ... are on a far axis, which overlays the main one on the far side of the plot.
+// Add to the layout the axis of a side of a heatmap, for a plot of a size. It shows the tick labels of the side (if
+// any) at their positions (see `SideTicks`). Its range spans the entries, and its domain is the heatmap's part of the
+// plot. If the labels alternate, the 2nd, 4th, ... are on a far axis, which overlays the main one on the far side of
+// the plot.
 function set_layout_side_axes(
     layout: PlotlyLayout,
     graph: HeatmapGraph,
@@ -1603,10 +1699,12 @@ function set_layout_side_axes(
     options: { readonly plot_size: Size; readonly sides_content: SidesContent },
 ): void {
     const { plot_size, sides_content } = options;
-    const { side, letter, names } = drawing;
+    const { side, letter } = drawing;
     const side_configuration = graph.configuration[side];
     const { alternate_names, ticks_angle, ticks_font } = side_configuration;
     const centers = affine_values_at(drawing.centers, side_units_per_pixel(graph, drawing, plot_size));
+    const ticks =
+        drawing.ticks === null ? null : { values: ticks_centers(drawing.ticks, centers), labels: drawing.ticks.labels };
     const range = { minimum: 0.5, maximum: (centers[centers.length - 1] as number) + 0.5 };
     const domain = plotly_sub_graph_domain(heatmap_sub_graph(graph, side, 1), plot_size[SIDE_DIMENSIONS[side]]);
 
@@ -1616,7 +1714,7 @@ function set_layout_side_axes(
         axis,
         new AxisConfiguration({
             show_grid: false,
-            show_ticks: names !== null && side_configuration.show_ticks,
+            show_ticks: ticks !== null && side_configuration.show_ticks,
             ticks_angle,
             ticks_font,
             title_font: side_configuration.title_font,
@@ -1626,8 +1724,8 @@ function set_layout_side_axes(
             font_family: graph.configuration.figure.font_family,
             title: side_configuration.title,
             range,
-            ticks_values: names === null ? null : axis_entries(centers, alternate_names, false),
-            ticks_labels: names === null ? null : axis_entries(names, alternate_names, false),
+            ticks_values: ticks === null ? null : axis_entries(ticks.values, alternate_names, false),
+            ticks_labels: ticks === null ? null : axis_entries(ticks.labels, alternate_names, false),
             line_place: null,
             domain,
         },
@@ -1643,7 +1741,7 @@ function set_layout_side_axes(
         (layout[axis] as PlotlyObject).anchor = names_anchor;
     }
 
-    if (names === null || !has_far_names(graph, drawing)) {
+    if (ticks === null || !has_far_names(graph, drawing)) {
         return;
     }
     const far_axes = far_names_axes(graph, side);
@@ -1653,8 +1751,8 @@ function set_layout_side_axes(
         font_family: graph.configuration.figure.font_family,
         title: null,
         range,
-        ticks_values: axis_entries(centers, true, true),
-        ticks_labels: axis_entries(names, true, true),
+        ticks_values: axis_entries(ticks.values, true, true),
+        ticks_labels: axis_entries(ticks.labels, true, true),
         line_place: null,
         domain,
         is_far_side: true,

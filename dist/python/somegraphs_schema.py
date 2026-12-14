@@ -125,6 +125,7 @@ __all__ = [
     "SizesConfiguration",
     "Stacking",
     "SubGraphsConfiguration",
+    "TicksSource",
     "Tree",
     "TreeSource",
     "ValuesOrientation",
@@ -1626,6 +1627,27 @@ class HeatmapOrigin(SchemaEnum):
     HeatmapTopRight = "HeatmapTopRight"
     HeatmapBottomLeft = "HeatmapBottomLeft"
     HeatmapBottomRight = "HeatmapBottomRight"
+
+
+class TicksSource(SchemaEnum):
+    """
+    Specify what the tick labels of a heatmap side show.
+
+      - `EntriesTicks` shows the name of each shown entry, if the entries have names (the default).
+      - `GroupsTicks` shows the group of the entries, by its name or number.
+      - `SubgroupsTicks` shows the subgroup of the entries, by its name or number.
+
+    A group (or a subgroup) gets a label for each run of its entries in the shown order. The label is at the middle
+    between the centers of the first and the last entries of the run. A clustered side keeps each group in one run, and
+    each subgroup in one run within its group. A side with a given order may split a group into several runs. Hidden
+    entries aren't shown, so they don't split a run, and a group whose entries are all hidden gets no label. The names
+    of the entries are still the first line of each hover.
+    """
+
+    # pylint: disable=invalid-name
+    EntriesTicks = "EntriesTicks"
+    GroupsTicks = "GroupsTicks"
+    SubgroupsTicks = "SubgroupsTicks"
 
 
 class AbstractGraphConfiguration(SchemaStruct):
@@ -8569,17 +8591,20 @@ class HeatmapSideConfiguration(SchemaStruct):
     :py:obj:`GraphSizes`). A figure too small for this is an error, and a figure whose size isn't specified grows to fit
     it.
 
-    The entries are labelled by their names from the :py:obj:`HeatmapSideData`, if they have any. Set `show_ticks` to
-    ``False`` to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still the
-    first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to
-    the axis, as in :py:obj:`AxisConfiguration`). The titles of the other side's annotations line up with these labels,
-    so they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of
+    By default, the entries are labelled by their names from the :py:obj:`HeatmapSideData`, if they have any. A
+    `ticks_source` of `GroupsTicks` or `SubgroupsTicks` labels their groups or their subgroups instead (see
+    :py:obj:`TicksSource`). This requires the groups or the subgroups, and `show_ticks`. Set `show_ticks` to ``False``
+    to leave the side unlabelled, which is what a side holding thousands of entries wants; the names are still the first
+    line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the
+    axis, as in :py:obj:`AxisConfiguration`). The titles of the other side's annotations line up with these labels, so
+    they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of
     neighbouring annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
 
     If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
     3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
     (right of the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have
-    twice the room of an entry. This requires `show_ticks`.
+    twice the room of an entry. The labels of the groups or the subgroups alternate the same way. This requires
+    `show_ticks`.
 
     The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
     comes from (see :py:obj:`TreeSource`) and the `order_source` says where the order comes from (see
@@ -8716,7 +8741,8 @@ class HeatmapSideConfiguration(SchemaStruct):
     `subgroups_gap` requires subgroups.
 
     Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a
-    gap. Likewise, an `arrange_by` matrix (in the :py:obj:`HeatmapSideData`) must have an effect.
+    gap, or by the tick labels. The labels of the subgroups also show the groups, as a subgroup's run ends where its
+    group's run ends. Likewise, an `arrange_by` matrix (in the :py:obj:`HeatmapSideData`) must have an effect.
 
     The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
     grow and shrink with the plot when it is resized, as the entries do.
@@ -8739,6 +8765,7 @@ class HeatmapSideConfiguration(SchemaStruct):
         "show_ticks",
         "ticks_angle",
         "alternate_names",
+        "ticks_source",
         "tree_source",
         "order_source",
         "linkage",
@@ -8762,6 +8789,7 @@ class HeatmapSideConfiguration(SchemaStruct):
         "ticks_angle",
         "ticks_font",
         "alternate_names",
+        "ticks_source",
         "annotations",
         "annotations_font",
         "tree_source",
@@ -8781,6 +8809,7 @@ class HeatmapSideConfiguration(SchemaStruct):
         "show_ticks": _check_bool,
         "ticks_angle": _check_maybe(_check_scalar_float),
         "alternate_names": _check_bool,
+        "ticks_source": _check_instance(TicksSource),
         "tree_source": _check_maybe(_check_instance(TreeSource)),
         "order_source": _check_maybe(_check_instance(OrderSource)),
         "linkage": _check_maybe(_check_instance(HeatmapLinkage)),
@@ -8801,6 +8830,7 @@ class HeatmapSideConfiguration(SchemaStruct):
         ("ticks_angle", _write_maybe(_write_float), _read_maybe(_read_scalar_float)),
         ("ticks_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("alternate_names", _write_bool, _read_bool),
+        ("ticks_source", _write_enum(TicksSource), _read_enum(TicksSource)),
         ("annotations", _write_struct(AnnotationSize), _read_struct(AnnotationSize)),
         ("annotations_font", _write_struct(FontConfiguration), _read_struct(FontConfiguration)),
         ("tree_source", _write_maybe(_write_enum(TreeSource)), _read_maybe(_read_enum(TreeSource))),
@@ -8822,7 +8852,7 @@ class HeatmapSideConfiguration(SchemaStruct):
 
     show_ticks: bool
     """
-    Show the tick labels (the names of the entries).
+    Show the tick labels (by default, the names of the entries).
     """
 
     ticks_angle: float | None
@@ -8833,6 +8863,11 @@ class HeatmapSideConfiguration(SchemaStruct):
     alternate_names: bool
     """
     Show every other tick label on the opposite side of the heatmap.
+    """
+
+    ticks_source: TicksSource
+    """
+    What the tick labels show: the names of the entries, their groups, or their subgroups.
     """
 
     tree_source: TreeSource | None
@@ -8891,6 +8926,7 @@ class HeatmapSideConfiguration(SchemaStruct):
         ticks_angle: float | None = None,
         ticks_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         alternate_names: bool = False,
+        ticks_source: TicksSource = TicksSource.EntriesTicks,
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
         annotations_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         tree_source: TreeSource | None = None,
@@ -8914,6 +8950,7 @@ class HeatmapSideConfiguration(SchemaStruct):
         setattr(self, "ticks_angle", ticks_angle)
         setattr(self, "ticks_font", FontConfiguration(size=12) if isinstance(ticks_font, EllipsisType) else ticks_font)
         setattr(self, "alternate_names", alternate_names)
+        setattr(self, "ticks_source", ticks_source)
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
         setattr(
             self,

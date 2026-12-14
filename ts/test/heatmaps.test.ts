@@ -568,6 +568,66 @@ describe("validate_graph of a heatmap graph", () => {
                 );
             }
         });
+
+        it("accepts groups and subgroups which only the tick labels show", () => {
+            assert_valid((graph) => {
+                graph.configuration.columns.groups_gap = 0;
+                graph.configuration.columns.ticks_source = "GroupsTicks";
+                graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+            });
+            assert_valid((graph) => {
+                graph.configuration.columns.groups_gap = 0;
+                graph.configuration.columns.ticks_source = "SubgroupsTicks";
+                graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+                graph.data.columns.arrangement.subgroups.vector = ["c", "d", "c", "d"];
+            });
+        });
+
+        it("rejects subgroups which the labels of the groups don't show", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.columns.groups_gap = 0;
+                    graph.configuration.columns.ticks_source = "GroupsTicks";
+                    graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+                    graph.data.columns.arrangement.subgroups.vector = ["c", "d", "c", "d"];
+                },
+                "graph.data.columns.arrangement.subgroups.vector",
+                "no effect for specified graph.data.columns.arrangement.subgroups.vector",
+            );
+        });
+
+        it("rejects the labels of groups or subgroups without them", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.columns.ticks_source = "GroupsTicks";
+                },
+                "graph.configuration.columns.ticks_source",
+                "can't specify heatmap graph.configuration.columns.ticks_source: GroupsTicks\n" +
+                    "without graph.data.columns.arrangement.groups.vector",
+            );
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.columns.ticks_source = "SubgroupsTicks";
+                    graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+                },
+                "graph.configuration.columns.ticks_source",
+                "can't specify heatmap graph.configuration.columns.ticks_source: SubgroupsTicks\n" +
+                    "without graph.data.columns.arrangement.subgroups.vector",
+            );
+        });
+
+        it("rejects the labels of groups without the tick labels", () => {
+            assert_invalid(
+                (graph) => {
+                    graph.configuration.rows.show_ticks = false;
+                    graph.configuration.rows.ticks_source = "GroupsTicks";
+                    graph.data.rows.arrangement.groups.vector = ["a", "a", "b"];
+                },
+                "graph.configuration.rows.ticks_source",
+                "can't specify graph.configuration.rows.ticks_source: GroupsTicks " +
+                    "w/o graph.configuration.rows.show_ticks",
+            );
+        });
     });
 });
 
@@ -830,6 +890,67 @@ describe("graph_to_figure of a heatmap graph", () => {
         assert.ok(gap > 0);
         assert.deepEqual(layout_object(figure, "xaxis").tickvals, [1, 3 + gap]);
         assert.deepEqual(layout_object(figure, "xaxis3").tickvals, [2, 4 + gap]);
+    });
+
+    it("labels each group at the middle of its entries, and keeps the names in the hover", () => {
+        const graph = named_heatmap_graph();
+        graph.configuration.columns.groups_gap = 0;
+        graph.configuration.columns.ticks_source = "GroupsTicks";
+        graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+        const figure = heatmap_figure(graph);
+        assert.deepEqual(layout_object(figure, "xaxis").ticktext, ["a", "b"]);
+        assert.deepEqual(layout_object(figure, "xaxis").tickvals, [1.5, 3.5]);
+        assert.deepEqual(layout_object(figure, "yaxis").ticktext, ["X", "Y", "Z"]);
+        assert.equal(heatmap_cell_hover(graph, entries_order_placement(graph), 0, 0), "X<br>A");
+    });
+
+    it("labels each run of a group which a given order splits", () => {
+        const graph = named_heatmap_graph();
+        graph.configuration.columns.groups_gap = 0;
+        graph.configuration.columns.ticks_source = "GroupsTicks";
+        graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+        graph.data.columns.entities.order = [0, 2, 1, 3];
+        const placement = entries_order_placement(graph);
+        placement.columns.order = Int32Array.from([0, 2, 1, 3]);
+        const figure = heatmap_figure(graph, placement);
+        assert.deepEqual(layout_object(figure, "xaxis").ticktext, ["a", "b", "a", "b"]);
+        assert.deepEqual(layout_object(figure, "xaxis").tickvals, [1, 2, 3, 4]);
+    });
+
+    it("labels each run of a subgroup, which ends where the run of its group ends", () => {
+        const graph = named_heatmap_graph();
+        graph.configuration.columns.groups_gap = 0;
+        graph.configuration.columns.ticks_source = "SubgroupsTicks";
+        graph.data.columns.arrangement.groups.vector = ["a", "a", "b", "b"];
+        graph.data.columns.arrangement.subgroups.vector = ["c", "c", "c", "d"];
+        const figure = heatmap_figure(graph);
+        assert.deepEqual(layout_object(figure, "xaxis").ticktext, ["c", "c", "d"]);
+        assert.deepEqual(layout_object(figure, "xaxis").tickvals, [1.5, 3, 4]);
+    });
+
+    it("labels numbered groups by their numbers, without the groups whose entries are all hidden", () => {
+        const graph = named_heatmap_graph();
+        graph.configuration.columns.groups_gap = 0;
+        graph.configuration.columns.ticks_source = "GroupsTicks";
+        graph.data.columns.arrangement.groups.vector = new Float32Array([1, 1, 2, 2]);
+        graph.data.columns.entities.mask = [true, true, false, false];
+        const figure = heatmap_figure(graph);
+        assert.deepEqual(layout_object(figure, "xaxis").ticktext, ["1"]);
+        assert.deepEqual(layout_object(figure, "xaxis").tickvals, [1.5]);
+    });
+
+    it("alternates the labels of the subgroups between the two sides of the axis", () => {
+        const graph = named_heatmap_graph();
+        graph.configuration.columns.groups_gap = 0;
+        graph.configuration.columns.alternate_names = true;
+        graph.configuration.columns.ticks_source = "SubgroupsTicks";
+        graph.data.columns.arrangement.groups.vector = ["a", "a", "a", "a"];
+        graph.data.columns.arrangement.subgroups.vector = ["c", "d", "e", "f"];
+        const figure = heatmap_figure(graph);
+        assert.deepEqual(layout_object(figure, "xaxis").ticktext, ["c", "e"]);
+        assert.deepEqual(layout_object(figure, "xaxis").tickvals, [1, 3]);
+        assert.deepEqual(layout_object(figure, "xaxis3").ticktext, ["d", "f"]);
+        assert.deepEqual(layout_object(figure, "xaxis3").tickvals, [2, 4]);
     });
 
     it("draws the dendrogram of a side in the order its entries are shown, whatever the origin", () => {

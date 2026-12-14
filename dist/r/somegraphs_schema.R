@@ -5182,6 +5182,23 @@ NULL
 #' @name HeatmapOrigin
 NULL
 
+#' Specify what the tick labels of a heatmap side show.
+#'
+#'   - `EntriesTicks` shows the name of each shown entry, if the entries have names (the default).
+#'   - `GroupsTicks` shows the group of the entries, by its name or number.
+#'   - `SubgroupsTicks` shows the subgroup of the entries, by its name or number.
+#'
+#' A group (or a subgroup) gets a label for each run of its entries in the shown order. The label is at the middle
+#' between the centers of the first and the last entries of the run. A clustered side keeps each group in one run, and
+#' each subgroup in one run within its group. A side with a given order may split a group into several runs. Hidden
+#' entries aren't shown, so they don't split a run, and a group whose entries are all hidden gets no label. The names of
+#' the entries are still the first line of each hover.
+#'
+#' Its value is one of \code{"EntriesTicks"}, \code{"GroupsTicks"}, \code{"SubgroupsTicks"}.
+#'
+#' @name TicksSource
+NULL
+
 #' Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in the
 #' `title_font`. The `annotations` are the sizes of the annotations shown next to the entries, and the
 #' `annotations_font` is the font of their titles.
@@ -5189,17 +5206,20 @@ NULL
 #' A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see \link{GraphSizes}).
 #' A figure too small for this is an error, and a figure whose size isn't specified grows to fit it.
 #'
-#' The entries are labelled by their names from the \link{HeatmapSideData}, if they have any. Set `show_ticks` to
-#' \code{FALSE} to leave them unlabelled, which is what a side holding thousands of entries wants; the names are still
-#' the first line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative
-#' to the axis, as in \link{AxisConfiguration}). The titles of the other side's annotations line up with these labels,
-#' so they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of
-#' neighbouring annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
+#' By default, the entries are labelled by their names from the \link{HeatmapSideData}, if they have any. A
+#' `ticks_source` of `GroupsTicks` or `SubgroupsTicks` labels their groups or their subgroups instead (see
+#' \link{TicksSource}). This requires the groups or the subgroups, and `show_ticks`. Set `show_ticks` to \code{FALSE} to
+#' leave the side unlabelled, which is what a side holding thousands of entries wants; the names are still the first
+#' line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the
+#' axis, as in \link{AxisConfiguration}). The titles of the other side's annotations line up with these labels, so they
+#' follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of neighbouring
+#' annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
 #'
 #' If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
 #' 3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
 #' (right of the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have
-#' twice the room of an entry. This requires `show_ticks`.
+#' twice the room of an entry. The labels of the groups or the subgroups alternate the same way. This requires
+#' `show_ticks`.
 #'
 #' The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
 #' comes from (see \link{TreeSource}) and the `order_source` says where the order comes from (see \link{OrderSource}). A
@@ -5333,8 +5353,9 @@ NULL
 #' because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive
 #' `subgroups_gap` requires subgroups.
 #'
-#' Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap.
-#' Likewise, an `arrange_by` matrix (in the \link{HeatmapSideData}) must have an effect.
+#' Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a gap,
+#' or by the tick labels. The labels of the subgroups also show the groups, as a subgroup's run ends where its group's
+#' run ends. Likewise, an `arrange_by` matrix (in the \link{HeatmapSideData}) must have an effect.
 #'
 #' The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
 #' grow and shrink with the plot when it is resized, as the entries do.
@@ -5353,10 +5374,11 @@ NULL
 #'
 #' @param title The title of the axis.
 #' @param title_font The font of the title.
-#' @param show_ticks Show the tick labels (the names of the entries).
+#' @param show_ticks Show the tick labels (by default, the names of the entries).
 #' @param ticks_angle Rotate the tick labels by this angle, in degrees.
 #' @param ticks_font The font of the tick labels.
 #' @param alternate_names Show every other tick label on the opposite side of the heatmap.
+#' @param ticks_source What the tick labels show: the names of the entries, their groups, or their subgroups.
 #' @param annotations The size of the annotations shown next to the entries.
 #' @param annotations_font The font of the titles of the annotations.
 #' @param tree_source Where the tree of the entries comes from, if one is needed; by default, inferred from what is
@@ -5382,6 +5404,7 @@ HeatmapSideConfiguration <- function(
     ticks_angle = NULL,
     ticks_font = FontConfiguration(size = 12L),
     alternate_names = FALSE,
+    ticks_source = "EntriesTicks",
     annotations = AnnotationSize(),
     annotations_font = FontConfiguration(size = 12L, is_bold = TRUE),
     tree_source = NULL,
@@ -5404,6 +5427,7 @@ HeatmapSideConfiguration <- function(
             ticks_angle = ticks_angle,
             ticks_font = ticks_font,
             alternate_names = alternate_names,
+            ticks_source = ticks_source,
             annotations = annotations,
             annotations_font = annotations_font,
             tree_source = tree_source,
@@ -5427,6 +5451,7 @@ HeatmapSideConfiguration <- function(
     ticks_angle = .check_maybe(.check_float),
     ticks_font = .to_struct("FontConfiguration"),
     alternate_names = .check_bool,
+    ticks_source = .check_enum(c("EntriesTicks", "GroupsTicks", "SubgroupsTicks")),
     annotations = .to_struct("AnnotationSize"),
     annotations_font = .to_struct("FontConfiguration"),
     tree_source = .check_maybe(.check_enum(c("GivenTree", "ClusteredTree", "OrderTree", "SameTree"))),
@@ -5466,6 +5491,10 @@ HeatmapSideConfiguration <- function(
         ticks_angle = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
         ticks_font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         alternate_names = list(write = .write_value, read = .read_bool),
+        ticks_source = list(
+            write = .write_value,
+            read = .read_enum("TicksSource", c("EntriesTicks", "GroupsTicks", "SubgroupsTicks"))
+        ),
         annotations = list(write = .write_struct, read = .read_struct("AnnotationSize")),
         annotations_font = list(write = .write_struct, read = .read_struct("FontConfiguration")),
         tree_source = list(
