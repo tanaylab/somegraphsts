@@ -24,6 +24,7 @@ import {
 } from "../schema/types.ts";
 import type { IntegerArray, NumberArray } from "../schema_support.ts";
 import {
+    arranging_matrix,
     type DependentSides,
     heatmap_dependent_sides,
     heatmap_sides_sources,
@@ -58,6 +59,10 @@ const LINKAGE_NAMES: Readonly<Record<HeatmapLinkage, string>> = {
  * each side, and the tree they were placed by, if one is needed (see `HeatmapSideConfiguration`). The placement is
  * computed in the SomeGraphs WebAssembly module, which is instantiated on the first use. It gives the same placement
  * in every browser and on every server.
+ *
+ * A side without an `arrange_by` is clustered and slanted by the entries as their colors show them (see
+ * `ArrangementData`). With a `log_base` in the colors scale, these are the logs of the entries plus the
+ * `log_regularization`.
  *
  * A side whose `include_hidden` is `false` leaves its hidden entries out of the placement: out of its own clustering or
  * slant, and out of the other side's data. Its hidden entries then come last in its order, each joining the root of
@@ -141,13 +146,9 @@ export async function place_heatmap_using(
     place: HeatmapPlacers,
 ): Promise<HeatmapGraphPlacement> {
     validate_heatmap_graph(graph);
-    const entries = graph.data.entries.matrix;
-    if (entries === null) {
-        throw new Error("internal error: a valid heatmap graph has no entries matrix"); // UNTESTED
-    }
     const sources_per_side = heatmap_sides_sources(graph);
     const inputs: KeyedHeatmapInputs = {
-        entries,
+        entries: arranging_matrix(graph),
         rows: side_inputs(graph.data.rows, graph, "rows", sources_per_side.rows),
         columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns),
     };

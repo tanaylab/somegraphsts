@@ -15,6 +15,7 @@ import {
     HeatmapGraph,
     type HeatmapGraphPlacement,
     type HeatmapLinkage,
+    type LogBase,
     type SidePlacement,
     Tree,
 } from "../src/schema/types.ts";
@@ -601,6 +602,25 @@ describe("place_heatmap", () => {
         const order = (await place_heatmap(graph)).rows.order;
         assert.equal(new Set(order).size, n_rows);
     });
+
+    // By the values, column 2 is nearer to column 1 than to column 3. By their logs, it is nearer to column 3.
+    it("clusters the entries as their colors show them, unless given an arrange_by", async () => {
+        const first_merge = async (log_base: LogBase | null, is_arranged_by_entries: boolean): Promise<number[]> => {
+            const entries = new Matrix({ values: Float32Array.from([1, 4, 9, 1, 4, 9, 1, 4, 9]), rows: 3, columns: 3 });
+            const graph = new HeatmapGraph({ data: { entries: { matrix: entries } } });
+            graph.configuration.columns.tree_source = "ClusteredTree";
+            graph.configuration.entries.colors.scale.log_base = log_base;
+            if (is_arranged_by_entries) {
+                graph.data.columns.arrangement.arrange_by = entries;
+            }
+            const tree = (await place_heatmap(graph)).columns.hclust;
+            assert.ok(tree !== null);
+            return [tree.lefts[0] ?? -1, tree.rights[0] ?? -1].sort();
+        };
+        assert.deepEqual(await first_merge(null, false), [0, 1]);
+        assert.deepEqual(await first_merge("Log2Base", false), [1, 2]);
+        assert.deepEqual(await first_merge("Log2Base", true), [0, 1]);
+    });
 });
 
 // The functions which place a heatmap as `place_heatmap` does, and record each call: `both`, a side placed `alone`, or
@@ -653,6 +673,15 @@ function copied_rows_graph(): HeatmapGraph {
     const graph = square_heatmap_graph();
     graph.configuration.rows.tree_source = "ClusteredTree";
     graph.configuration.columns.order_source = "SameOrder";
+    return graph;
+}
+
+// A heatmap graph of the tests whose rows are clustered, and whose colors have a log scale with a log_regularization
+// of 1.
+function log_clustered_rows_graph(log_base: LogBase): HeatmapGraph {
+    const graph = clustered_rows_graph();
+    graph.configuration.entries.colors.scale.log_base = log_base;
+    graph.configuration.entries.colors.scale.log_regularization = 1;
     return graph;
 }
 
@@ -836,6 +865,30 @@ const CHANGE_CASES: readonly ChangeCase[] = [
             graph.data.entries.matrix = [...ENTRIES_ROWS].reverse();
         },
         calls: ["rows alone"],
+    },
+    {
+        name: "places a side again when the log_base of the colors of the entries it clusters changes",
+        graph: () => log_clustered_rows_graph("Log10Base"),
+        change: (graph) => {
+            graph.configuration.entries.colors.scale.log_base = "Log2Base";
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "places a side again when the log_regularization of the colors of the entries it clusters changes",
+        graph: () => log_clustered_rows_graph("Log2Base"),
+        change: (graph) => {
+            graph.configuration.entries.colors.scale.log_regularization = 2;
+        },
+        calls: ["rows alone"],
+    },
+    {
+        name: "reuses sides which don't read the entries when the log scale of their colors changes",
+        graph: heatmap_graph,
+        change: (graph) => {
+            graph.configuration.entries.colors.scale.log_base = "Log2Base";
+        },
+        calls: [],
     },
     {
         name: "reuses sides which don't read the entries when they change",

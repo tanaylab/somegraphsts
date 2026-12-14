@@ -73,7 +73,7 @@ const DRAWN_KINDS = [
     { kind: "series_bars", graph_class: SeriesBarsGraph, n_fixtures: 93, n_invalid_fixtures: 26 },
     { kind: "distribution", graph_class: DistributionGraph, n_fixtures: 276, n_invalid_fixtures: 40 },
     { kind: "distributions", graph_class: DistributionsGraph, n_fixtures: 303, n_invalid_fixtures: 47 },
-    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 87, n_invalid_fixtures: 57 },
+    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 87, n_invalid_fixtures: 58 },
 ] as const;
 
 // Why the size of a figure is checked when it is drawn.

@@ -28,10 +28,11 @@ Julia's <code>Clustering.hclust</code> with <code>branchorder = :r</code>.</li>
 <li><code>SlantedOrder</code> and <code>SlantedPreSquaredOrder</code> slant the data. The data is the <code>arrange_by</code> of the arrangement, or
 the entries. A slant orders the data so its mass lies near the diagonal. Under <code>SlantedOrder</code> the data is
 squared, so negative values count as mass. <code>SlantedPreSquaredOrder</code> uses the data itself as the mass, so it must
-be at least 0. Entries far from the diagonal are discounted in a second pass. A one-sided slant of the entries
-follows the other side's displayed order. A slant with a <code>SameOrder</code> on the other side gives both sides one
-order, so it must slant the entries. When both sides slant the entries, they slant them together, so they can't
-mix <code>SlantedOrder</code> and <code>SlantedPreSquaredOrder</code>.</li>
+be at least 0. With a log color scale, the entries are taken as their logs (see <a href="../classes/ArrangementData.html" class="tsd-kind-class">ArrangementData</a>). Entries
+far from the diagonal are discounted in a second pass. A one-sided slant of the entries follows the other side's
+displayed order. A slant with a <code>SameOrder</code> on the other side gives both sides one order, so it must slant the
+entries. When both sides slant the entries, they slant them together, so they can't mix <code>SlantedOrder</code> and
+<code>SlantedPreSquaredOrder</code>.</li>
 <li><code>SameOrder</code> uses the order of the other side. This can only be applied to square matrices and can't be specified
 for both sides.</li>
 </ul>

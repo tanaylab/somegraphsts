@@ -19,6 +19,9 @@
 each side, and the tree they were placed by, if one is needed (see <code>HeatmapSideConfiguration</code>). The placement is
 computed in the SomeGraphs WebAssembly module, which is instantiated on the first use. It gives the same placement
 in every browser and on every server.</p>
+<p>A side without an <code>arrange_by</code> is clustered and slanted by the entries as their colors show them (see
+<code>ArrangementData</code>). With a <code>log_base</code> in the colors scale, these are the logs of the entries plus the
+<code>log_regularization</code>.</p>
 <p>A side whose <code>include_hidden</code> is <code>false</code> leaves its hidden entries out of the placement: out of its own clustering or
 slant, and out of the other side's data. Its hidden entries then come last in its order, each joining the root of
 its tree at the height of the root. A given order (with no tree) isn't changed by hiding. A side which doesn't copy

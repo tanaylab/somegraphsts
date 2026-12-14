@@ -13,10 +13,14 @@
 <section class="tsd-panel tsd-comment">
 <div class="tsd-comment tsd-typography"><p>The inputs to arranging the entries of one axis of a heatmap, other than the <code>order</code> of its entities: a clustering
 tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.</p>
-<p>By default, if reordering the entries, this is based on the <code>entries.matrix</code> of the graph. You can override this by
-specifying an <code>arrange_by</code> matrix. Only the reordered dimension needs to match the <code>entries.matrix</code> (the rows
-<code>arrange_by</code> must have the same number of rows, and the columns <code>arrange_by</code> the same number of columns); the other
-dimension holds whatever features you want to cluster by, and need not match.</p>
+<p>By default, if reordering the entries, this is based on the <code>entries.matrix</code> of the graph, as its colors show it. If
+the colors <code>scale</code> has a <code>log_base</code>, the entries are reordered by the log (in that base) of each value plus the
+<code>log_regularization</code>. This way, entries which look alike are placed near each other.</p>
+<p>You can override this by specifying an <code>arrange_by</code> matrix, which is used as is. Only the reordered dimension needs
+to match the <code>entries.matrix</code> (the rows <code>arrange_by</code> must have the same number of rows, and the columns <code>arrange_by</code>
+the same number of columns); the other dimension holds whatever features you want to cluster by, and need not match.
+For example, to reorder the entries of a log-scaled matrix by its linear values, specify the <code>entries.matrix</code> itself
+as the <code>arrange_by</code>.</p>
 <p>Alternatively you can give the tree of the entries as an <code>hclust</code>, and/or the <code>order</code> of the entities; see <a href="HeatmapSideConfiguration.html" class="tsd-kind-class">HeatmapSideConfiguration</a> for how they take part in the layout.</p>
 <p>If <code>groups</code> values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
 different groups. Groups can also be used to constrain the computed clustering. The <code>subgroups</code> are a second, finer

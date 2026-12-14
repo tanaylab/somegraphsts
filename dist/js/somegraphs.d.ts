@@ -1681,10 +1681,15 @@ export interface VectorEntitiesDataOptions {
  * The inputs to arranging the entries of one axis of a heatmap, other than the `order` of its entities: a clustering
  * tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.
  *
- * By default, if reordering the entries, this is based on the `entries.matrix` of the graph. You can override this by
- * specifying an `arrange_by` matrix. Only the reordered dimension needs to match the `entries.matrix` (the rows
- * `arrange_by` must have the same number of rows, and the columns `arrange_by` the same number of columns); the other
- * dimension holds whatever features you want to cluster by, and need not match.
+ * By default, if reordering the entries, this is based on the `entries.matrix` of the graph, as its colors show it. If
+ * the colors `scale` has a `log_base`, the entries are reordered by the log (in that base) of each value plus the
+ * `log_regularization`. This way, entries which look alike are placed near each other.
+ *
+ * You can override this by specifying an `arrange_by` matrix, which is used as is. Only the reordered dimension needs
+ * to match the `entries.matrix` (the rows `arrange_by` must have the same number of rows, and the columns `arrange_by`
+ * the same number of columns); the other dimension holds whatever features you want to cluster by, and need not match.
+ * For example, to reorder the entries of a log-scaled matrix by its linear values, specify the `entries.matrix` itself
+ * as the `arrange_by`.
  *
  * Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see {@link
  * HeatmapSideConfiguration} for how they take part in the layout.
@@ -4028,10 +4033,11 @@ export type TreeSource = "GivenTree" | "ClusteredTree" | "OrderTree" | "SameTree
  *   - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data. The data is the `arrange_by` of the arrangement, or
  *     the entries. A slant orders the data so its mass lies near the diagonal. Under `SlantedOrder` the data is
  *     squared, so negative values count as mass. `SlantedPreSquaredOrder` uses the data itself as the mass, so it must
- *     be at least 0. Entries far from the diagonal are discounted in a second pass. A one-sided slant of the entries
- *     follows the other side's displayed order. A slant with a `SameOrder` on the other side gives both sides one
- *     order, so it must slant the entries. When both sides slant the entries, they slant them together, so they can't
- *     mix `SlantedOrder` and `SlantedPreSquaredOrder`.
+ *     be at least 0. With a log color scale, the entries are taken as their logs (see {@link ArrangementData}). Entries
+ *     far from the diagonal are discounted in a second pass. A one-sided slant of the entries follows the other side's
+ *     displayed order. A slant with a `SameOrder` on the other side gives both sides one order, so it must slant the
+ *     entries. When both sides slant the entries, they slant them together, so they can't mix `SlantedOrder` and
+ *     `SlantedPreSquaredOrder`.
  *   - `SameOrder` uses the order of the other side. This can only be applied to square matrices and can't be specified
  *     for both sides.
  *
@@ -4175,7 +4181,9 @@ export type HeatmapOrigin = "HeatmapTopLeft" | "HeatmapTopRight" | "HeatmapBotto
  * In this table, the sources of a side are those resolved from its `tree_source`, its `order_source` and what is given
  * (see above). Its `dendogram_size` only decides them, so it isn't read otherwise. The `order` and the `mask` belong to
  * the entities of a side. Its `hclust`, groups, subgroups, `order_by` values and `arrange_by` belong to its arrangement
- * (see {@link ArrangementData}). The `entries` are the values of the heatmap (see {@link HeatmapGraphData}).
+ * (see {@link ArrangementData}). The `entries` are the values of the heatmap (see {@link HeatmapGraphData}). A side
+ * reads them as their colors show them (see {@link ArrangementData}). So with a `log_base` in the colors `scale`,
+ * reading the `entries` also reads the `log_base` and the `log_regularization` of the `scale`.
  *
  * Both sides slant the entries together when both are slanted, and neither has an `arrange_by`. They must then be
  * slanted the same way (`SlantedOrder` or `SlantedPreSquaredOrder`). Otherwise a slanted side with no `arrange_by`
@@ -5755,6 +5763,10 @@ export declare class FontLoadError extends Error {
  * each side, and the tree they were placed by, if one is needed (see `HeatmapSideConfiguration`). The placement is
  * computed in the SomeGraphs WebAssembly module, which is instantiated on the first use. It gives the same placement
  * in every browser and on every server.
+ *
+ * A side without an `arrange_by` is clustered and slanted by the entries as their colors show them (see
+ * `ArrangementData`). With a `log_base` in the colors scale, these are the logs of the entries plus the
+ * `log_regularization`.
  *
  * A side whose `include_hidden` is `false` leaves its hidden entries out of the placement: out of its own clustering or
  * slant, and out of the other side's data. Its hidden entries then come last in its order, each joining the root of

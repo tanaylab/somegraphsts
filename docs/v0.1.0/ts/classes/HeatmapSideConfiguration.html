@@ -297,7 +297,9 @@ the entries.</p>
 <p>In this table, the sources of a side are those resolved from its <code>tree_source</code>, its <code>order_source</code> and what is given
 (see above). Its <code>dendogram_size</code> only decides them, so it isn't read otherwise. The <code>order</code> and the <code>mask</code> belong to
 the entities of a side. Its <code>hclust</code>, groups, subgroups, <code>order_by</code> values and <code>arrange_by</code> belong to its arrangement
-(see <a href="ArrangementData.html" class="tsd-kind-class">ArrangementData</a>). The <code>entries</code> are the values of the heatmap (see <a href="HeatmapGraphData.html" class="tsd-kind-class">HeatmapGraphData</a>).</p>
+(see <a href="ArrangementData.html" class="tsd-kind-class">ArrangementData</a>). The <code>entries</code> are the values of the heatmap (see <a href="HeatmapGraphData.html" class="tsd-kind-class">HeatmapGraphData</a>). A side
+reads them as their colors show them (see <a href="ArrangementData.html" class="tsd-kind-class">ArrangementData</a>). So with a <code>log_base</code> in the colors <code>scale</code>,
+reading the <code>entries</code> also reads the <code>log_base</code> and the <code>log_regularization</code> of the <code>scale</code>.</p>
 <p>Both sides slant the entries together when both are slanted, and neither has an <code>arrange_by</code>. They must then be
 slanted the same way (<code>SlantedOrder</code> or <code>SlantedPreSquaredOrder</code>). Otherwise a slanted side with no <code>arrange_by</code>
 follows the other side, unless the other side copies its order. A side which follows the other side slants against

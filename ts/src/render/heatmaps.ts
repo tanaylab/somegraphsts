@@ -234,6 +234,29 @@ function entries_matrix(graph: HeatmapGraph): Matrix<NumberArray> {
     return matrix;
 }
 
+/**
+ * The values which a side of a valid heatmap graph without an `arrange_by` is clustered and slanted by: the entries as
+ * their colors show them. With a `log_base` in the colors scale, these are the logs of the entries plus the
+ * `log_regularization`, as float64 numbers for float64 entries, and as float32 numbers otherwise.
+ *
+ * @param graph The graph.
+ * @returns The matrix of the values, in the layout of the entries.
+ */
+export function arranging_matrix(graph: HeatmapGraph): Matrix<NumberArray> {
+    const matrix = entries_matrix(graph);
+    const scale = graph.configuration.entries.colors.scale;
+    if (scale.log_base === null) {
+        return matrix;
+    }
+    const log = scale.log_base === "Log2Base" ? Math.log2 : Math.log10;
+    const regularization = scale.log_regularization;
+    const values =
+        vector_number_type(matrix.values) === "float64"
+            ? Float64Array.from(matrix.values, (value) => log(value + regularization))
+            : Float32Array.from(matrix.values, (value) => log(Math.fround(value + regularization)));
+    return new Matrix({ values, rows: matrix.rows, columns: matrix.columns, layout: matrix.layout });
+}
+
 // Validate the data of a heatmap graph. The entries are required, not empty and finite. Each hover line of the cells
 // has an entry per entry. Each side is valid.
 function validate_heatmap_graph_data(where: Where, data: HeatmapGraphData): void {
@@ -473,19 +496,26 @@ export function heatmap_sides_sources(graph: HeatmapGraph): Readonly<Record<Heat
     };
 }
 
-// Validate that the values which a side slants as pre-squared (its `arrange_by`, or the entries) are at least 0, since
-// they are the weights of the slant. The first negative one is found row by row.
+// Validate that the values which a side slants as pre-squared (its `arrange_by`, or the entries as their colors show
+// them) are at least 0, since they are the weights of the slant. The first negative one is found row by row. With a
+// log scale, the message names the log of an entry plus the `log_regularization`.
 function validate_pre_squared_values(graph: HeatmapGraph, side: HeatmapSide): void {
     const arrange_by = graph.data[side].arrangement.arrange_by;
     const where: Where =
         arrange_by === null ? ["data", "entries", "matrix"] : ["data", side, "arrangement", "arrange_by"];
-    const matrix = arrange_by ?? entries_matrix(graph);
+    const matrix = arrange_by ?? arranging_matrix(graph);
+    const log_base = arrange_by === null ? graph.configuration.entries.colors.scale.log_base : null;
     const type = vector_number_type(matrix.values);
     validate_matrix_entries(where, matrix, (value, value_where) => {
         if (value < 0) {
+            const value_text =
+                log_base === null
+                    ? location(value_where)
+                    : `${log_base === "Log2Base" ? "log2" : "log10"}(${location(value_where)} +\n` +
+                      `${location(["configuration", "entries", "colors", "scale"])}.log_regularization)`;
             throw new InvalidGraphError(
                 value_where,
-                `too low ${location(value_where)}: ${number_text(value, type)}\nis not at least: 0\n` +
+                `too low ${value_text}: ${number_text(value, type)}\nis not at least: 0\n` +
                     `when using ${source_text(side, "order_source", "SlantedPreSquaredOrder")}`,
             );
         }

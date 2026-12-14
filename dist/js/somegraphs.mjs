@@ -83866,6 +83866,17 @@ function entries_matrix(graph) {
   }
   return matrix;
 }
+function arranging_matrix(graph) {
+  const matrix = entries_matrix(graph);
+  const scale = graph.configuration.entries.colors.scale;
+  if (scale.log_base === null) {
+    return matrix;
+  }
+  const log = scale.log_base === "Log2Base" ? Math.log2 : Math.log10;
+  const regularization = scale.log_regularization;
+  const values = vector_number_type(matrix.values) === "float64" ? Float64Array.from(matrix.values, (value) => log(value + regularization)) : Float32Array.from(matrix.values, (value) => log(Math.fround(value + regularization)));
+  return new Matrix({ values, rows: matrix.rows, columns: matrix.columns, layout: matrix.layout });
+}
 function validate_heatmap_graph_data(where, data) {
   const matrix_where = [...where, "entries", "matrix"];
   const matrix = data.entries.matrix;
@@ -84056,13 +84067,16 @@ function heatmap_sides_sources(graph) {
 function validate_pre_squared_values(graph, side) {
   const arrange_by = graph.data[side].arrangement.arrange_by;
   const where = arrange_by === null ? ["data", "entries", "matrix"] : ["data", side, "arrangement", "arrange_by"];
-  const matrix = arrange_by ?? entries_matrix(graph);
+  const matrix = arrange_by ?? arranging_matrix(graph);
+  const log_base = arrange_by === null ? graph.configuration.entries.colors.scale.log_base : null;
   const type = vector_number_type(matrix.values);
   validate_matrix_entries(where, matrix, (value, value_where) => {
     if (value < 0) {
+      const value_text2 = log_base === null ? location(value_where) : `${log_base === "Log2Base" ? "log2" : "log10"}(${location(value_where)} +
+${location(["configuration", "entries", "colors", "scale"])}.log_regularization)`;
       throw new InvalidGraphError(
         value_where,
-        `too low ${location(value_where)}: ${number_text2(value, type)}
+        `too low ${value_text2}: ${number_text2(value, type)}
 is not at least: 0
 when using ${source_text(side, "order_source", "SlantedPreSquaredOrder")}`
       );
@@ -87388,13 +87402,9 @@ var WASM_PLACERS = {
 var placement_per_side_key = /* @__PURE__ */ new Map();
 async function place_heatmap_using(graph, cache, place) {
   validate_heatmap_graph(graph);
-  const entries = graph.data.entries.matrix;
-  if (entries === null) {
-    throw new Error("internal error: a valid heatmap graph has no entries matrix");
-  }
   const sources_per_side = heatmap_sides_sources(graph);
   const inputs = {
-    entries,
+    entries: arranging_matrix(graph),
     rows: side_inputs(graph.data.rows, graph, "rows", sources_per_side.rows),
     columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns)
   };
