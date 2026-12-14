@@ -387,8 +387,9 @@ static void reference_numbered_levels(unsigned n_entries, const struct somegraph
     }
 }
 
-// Order the branches of a tree as a side's order source does, toward its target if it has one. A Gruvaeus-Wainer order
-// starts from the R-compatible order. A clustered side's numbered levels come last.
+// Order the branches of a tree as a side's order source does, toward its target if it has one. A clustered side's
+// numbered levels come in the order of their codes. A Gruvaeus-Wainer order starts from the R-compatible order with
+// the numbered levels in order, and keeps them.
 static void reference_branches(const float *values, unsigned n_entries, unsigned n_features,
                                const struct somegraphs_heatmap_side *side, const unsigned *target,
                                struct placement *placement) {
@@ -401,14 +402,16 @@ static void reference_branches(const float *values, unsigned n_entries, unsigned
     case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
         somegraphs_r_compatible_order_f32(n_entries, placement->lefts, placement->rights, placement->heights,
                                           placement->sizes, reference_workspace, placement->order);
+        reference_numbered_levels(n_entries, side, placement);
         somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, side->metric, placement->lefts,
-                                             placement->rights, placement->sizes, reference_workspace,
-                                             placement->order);
-        break;
+                                             placement->rights, placement->sizes, groups_level, side->groups,
+                                             subgroups_level, side->subgroups, reference_workspace, placement->order);
+        return;
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
         somegraphs_r_compatible_order_f32(n_entries, placement->lefts, placement->rights, placement->heights,
                                           placement->sizes, reference_workspace, placement->order);
-        break;
+        reference_numbered_levels(n_entries, side, placement);
+        return;
     default:
         if (side->tree_source != SOMEGRAPHS_ORDER_TREE) {
             write_positions(target, n_entries, positions);
@@ -418,7 +421,6 @@ static void reference_branches(const float *values, unsigned n_entries, unsigned
         }
         return;
     }
-    reference_numbered_levels(n_entries, side, placement);
 }
 
 // Slant one side of the square entries, following the positions of the other side's final order.
@@ -1120,14 +1122,14 @@ static void test_groups(void) {
     }
 }
 
-// The numbered groups of a clustered side come in the order of their codes after its Gruvaeus-Wainer order. These rows
-// are those of SomeGraphs.jl's subgroups gaps heatmap: pairs of rows on a line, in 6 named subgroups, 3 in each of 2
+// The numbered groups of a clustered side keep the order of their codes in its Gruvaeus-Wainer order. These rows are
+// those of SomeGraphs.jl's subgroups gaps heatmap: pairs of rows on a line, in 6 named subgroups, 3 in each of 2
 // numbered groups (numbered 2, then 1). Every merge of the subgroups ties (an exact tie of their Ward distances), so
 // the trees of the subgroups are joined by the tie rule. The order is that of the steps of Slanter's `:optimal` (with
-// Slanter 777c056) applied to our tree: R's order, Gruvaeus and Wainer, then the numbered groups. Slanter's clustering
+// Slanter 00578c5) applied to our tree: R's order, the numbered groups, then Gruvaeus and Wainer. Slanter's clustering
 // breaks the ties of the second group by another rule, so the order of SomeGraphs.jl differs.
 static void test_numbered_reorder(void) {
-    static const unsigned EXPECTED_ORDER[N_GROUPED_ROWS] = {10, 11, 9, 8, 6, 7, 1, 0, 2, 3, 5, 4};
+    static const unsigned EXPECTED_ORDER[N_GROUPED_ROWS] = {7, 6, 8, 9, 11, 10, 4, 5, 3, 2, 0, 1};
     for (unsigned row = 0; row < N_GROUPED_ROWS; row += 1) {
         unsigned pair = row / 2;
         double value = 1.0 + (double)(row % 2) + (0.01 * (double)pair);

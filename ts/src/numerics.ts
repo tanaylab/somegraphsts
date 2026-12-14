@@ -69,6 +69,10 @@ interface SomeGraphsExports {
         lefts: number,
         rights: number,
         sizes: number,
+        groups_level: number,
+        groups: number,
+        subgroups_level: number,
+        subgroups: number,
         workspace: number,
         order: number,
     ): void;
@@ -179,7 +183,7 @@ const TREE_ORDER_WORKSPACE_PER_ENTRY = 2;
 
 // The number of Float64 values of the workspace of `somegraphs_gruvaeus_wainer_order_f32` per entry, beyond one per
 // feature.
-const GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY = 4;
+const GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY = 5;
 
 // The number of 64-bit values of the workspace of `somegraphs_positions_order` per entry.
 const POSITIONS_WORKSPACE_PER_ENTRY = 4;
@@ -724,15 +728,21 @@ export async function r_compatible_order(merges: TreeMerges, n_entries: number):
  * node, the second node, and both, wins (see `somegraphs_gruvaeus_wainer_order_f32` in the C API). Each distance is the
  * same as the entry of {@link pairwise_distances}'s matrix, but only the distances between such leaves are computed.
  *
+ * Numbered groups and subgroups keep the order of their codes, which the given order must already have. A merge whose
+ * nodes they order keeps that order, also when a node around it is reversed. Any other merge may also swap its nodes.
+ * The tree must nest the levels, as {@link cluster} does.
+ *
  * @param merges The merges of the tree, which must be valid (see `check_tree`).
  * @param n_entries The number of entries (leaves).
  * @param order The current order of the leaves, which must keep the leaves of each merge contiguous.
  * @param values The entries by features matrix of the values, which must be finite.
  * @param n_features The number of features of each entry.
  * @param metric The metric of the distances.
+ * @param groups The groups of the entries, if any.
+ * @param subgroups The subgroups of the entries, if any, nested in the groups.
  * @returns The tree with the node of each merge which comes first on its left, and its order.
- * @throws If there aren't `n_entries - 1` merges (none for no entries), `n_entries` leaves in the order, or `n_entries`
- *     times `n_features` values.
+ * @throws If there aren't `n_entries - 1` merges (none for no entries), `n_entries` leaves in the order, `n_entries`
+ *     times `n_features` values, or `n_entries` codes of each level. Also if there are subgroups without groups.
  */
 export async function gruvaeus_wainer_order(
     merges: TreeMerges,
@@ -741,6 +751,8 @@ export async function gruvaeus_wainer_order(
     values: Float32Array,
     n_features: number,
     metric: HeatmapMetric,
+    groups: ClusteringLevel | null = null,
+    subgroups: ClusteringLevel | null = null,
 ): Promise<OrderedTree> {
     check_tree_sizes(merges, n_entries, order);
     if (!Number.isInteger(n_features) || n_features < 0 || values.length !== n_entries * n_features) {
@@ -749,13 +761,21 @@ export async function gruvaeus_wainer_order(
                 `given ${String(values.length)} values`,
         );
     }
+    check_levels(n_entries, groups, subgroups);
     const module = await loaded_module();
     const workspace_bytes =
         n_entries * (n_features + GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY) * Float64Array.BYTES_PER_ELEMENT;
-    const workspace_offset = scratch(module, workspace_bytes + tree_bytes(n_entries) + values.byteLength);
+    const codes_bytes = n_entries * Int32Array.BYTES_PER_ELEMENT;
+    const workspace_offset = scratch(
+        module,
+        workspace_bytes + tree_bytes(n_entries) + values.byteLength + 2 * codes_bytes,
+    );
     const offsets = copy_tree(module, workspace_offset + workspace_bytes, merges, n_entries, order);
     const values_offset = workspace_offset + workspace_bytes + tree_bytes(n_entries);
+    const groups_offset = values_offset + values.byteLength;
+    const subgroups_offset = groups_offset + codes_bytes;
     new Float32Array(module.exports.memory.buffer, values_offset, values.length).set(values);
+    write_levels(module, groups_offset, groups, subgroups_offset, subgroups);
     module.exports.somegraphs_gruvaeus_wainer_order_f32(
         values_offset,
         n_entries,
@@ -764,10 +784,48 @@ export async function gruvaeus_wainer_order(
         offsets.lefts,
         offsets.rights,
         offsets.sizes,
+        level_code(groups),
+        groups_offset,
+        level_code(subgroups),
+        subgroups_offset,
         workspace_offset,
         offsets.order,
     );
     return written_tree(module, offsets, merges, n_entries);
+}
+
+// Check the levels of the entries of a tree: the codes of each level are one per entry, and subgroups have groups.
+function check_levels(n_entries: number, groups: ClusteringLevel | null, subgroups: ClusteringLevel | null): void {
+    for (const [name, level] of [
+        ["groups", groups],
+        ["subgroups", subgroups],
+    ] as const) {
+        if (level !== null && level.codes.length !== n_entries) {
+            throw new Error(
+                `can't order a tree of ${String(n_entries)} entries given ${String(level.codes.length)} ${name}`,
+            );
+        }
+    }
+    if (groups === null && subgroups !== null) {
+        throw new Error("can't order a tree by subgroups without groups");
+    }
+}
+
+// Write the codes of the levels of the entries, if any, to the module's memory.
+function write_levels(
+    module: SomeGraphsModule,
+    groups_offset: number,
+    groups: ClusteringLevel | null,
+    subgroups_offset: number,
+    subgroups: ClusteringLevel | null,
+): void {
+    const buffer = module.exports.memory.buffer;
+    if (groups !== null) {
+        new Int32Array(buffer, groups_offset, groups.codes.length).set(groups.codes);
+    }
+    if (subgroups !== null) {
+        new Int32Array(buffer, subgroups_offset, subgroups.codes.length).set(subgroups.codes);
+    }
 }
 
 /**
@@ -801,20 +859,12 @@ export async function positions_order(
     subgroups: ClusteringLevel | null = null,
 ): Promise<OrderedTree> {
     check_tree_sizes(merges, n_entries, order);
-    for (const [name, codes] of [
-        ["targets", targets],
-        ["groups", groups?.codes ?? null],
-        ["subgroups", subgroups?.codes ?? null],
-    ] as const) {
-        if (codes !== null && codes.length !== n_entries) {
-            throw new Error(`can't order a tree of ${String(n_entries)} entries given ${String(codes.length)} ${name}`);
-        }
+    if (targets !== null && targets.length !== n_entries) {
+        throw new Error(`can't order a tree of ${String(n_entries)} entries given ${String(targets.length)} targets`);
     }
+    check_levels(n_entries, groups, subgroups);
     if (targets !== null && !is_permutation(targets, n_entries)) {
         throw new Error(`can't order a tree of ${String(n_entries)} entries given targets which aren't a permutation`);
-    }
-    if (groups === null && subgroups !== null) {
-        throw new Error("can't order a tree by subgroups without groups");
     }
     const module = await loaded_module();
     const workspace_bytes = POSITIONS_WORKSPACE_PER_ENTRY * n_entries * BigUint64Array.BYTES_PER_ELEMENT;
@@ -824,16 +874,10 @@ export async function positions_order(
     const targets_offset = workspace_offset + workspace_bytes + tree_bytes(n_entries);
     const groups_offset = targets_offset + codes_bytes;
     const subgroups_offset = groups_offset + codes_bytes;
-    const buffer = module.exports.memory.buffer;
     if (targets !== null) {
-        new Uint32Array(buffer, targets_offset, n_entries).set(targets);
+        new Uint32Array(module.exports.memory.buffer, targets_offset, n_entries).set(targets);
     }
-    if (groups !== null) {
-        new Int32Array(buffer, groups_offset, n_entries).set(groups.codes);
-    }
-    if (subgroups !== null) {
-        new Int32Array(buffer, subgroups_offset, n_entries).set(subgroups.codes);
-    }
+    write_levels(module, groups_offset, groups, subgroups_offset, subgroups);
     module.exports.somegraphs_positions_order(
         n_entries,
         offsets.lefts,

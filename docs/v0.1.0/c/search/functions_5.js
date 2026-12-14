@@ -1,7 +1,7 @@
 var searchData=
 [
   ['somegraphs_5fcluster_5ff32_0',['somegraphs_cluster_f32',['../somegraphs_8h.html#aab3f4b49ea8d83fcaa574ce1a571d02e',1,'somegraphs.h']]],
-  ['somegraphs_5fgruvaeus_5fwainer_5forder_5ff32_1',['somegraphs_gruvaeus_wainer_order_f32',['../somegraphs_8h.html#aa93ba9c6650ccda71ddb800ec7169181',1,'somegraphs.h']]],
+  ['somegraphs_5fgruvaeus_5fwainer_5forder_5ff32_1',['somegraphs_gruvaeus_wainer_order_f32',['../somegraphs_8h.html#a1ac49cb497cde9565ee0e7a16fd18659',1,'somegraphs.h']]],
   ['somegraphs_5fhash64_2',['somegraphs_hash64',['../somegraphs_8h.html#aaa46c49abd23a24dc4d711f495bb4f0e',1,'somegraphs.h']]],
   ['somegraphs_5fheatmap_5fworkspace_5fsize_3',['somegraphs_heatmap_workspace_size',['../somegraphs_8h.html#acbc54c81576c5173ebbe4d555947559e',1,'somegraphs.h']]],
   ['somegraphs_5fleft_5ffirst_5forder_4',['somegraphs_left_first_order',['../somegraphs_8h.html#a0e79e5a18df5fe2633226d5845d3f980',1,'somegraphs.h']]],

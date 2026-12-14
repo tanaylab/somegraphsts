@@ -17,7 +17,7 @@ var searchData=
   ['somegraphs_5fgiven_5forder_14',['SOMEGRAPHS_GIVEN_ORDER',['../somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5aa7894948573d96ee1e2c19426673195a',1,'somegraphs.h']]],
   ['somegraphs_5fgiven_5ftree_15',['SOMEGRAPHS_GIVEN_TREE',['../somegraphs_8h.html#a82533b7ec93b9605516d1610262d779eac7689f7aeb4bd1e7d235f4733cfdd7e2',1,'somegraphs.h']]],
   ['somegraphs_5fgiven_5ftree_5forder_16',['SOMEGRAPHS_GIVEN_TREE_ORDER',['../somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3',1,'somegraphs.h']]],
-  ['somegraphs_5fgruvaeus_5fwainer_5forder_5ff32_17',['somegraphs_gruvaeus_wainer_order_f32',['../somegraphs_8h.html#aa93ba9c6650ccda71ddb800ec7169181',1,'somegraphs.h']]],
+  ['somegraphs_5fgruvaeus_5fwainer_5forder_5ff32_17',['somegraphs_gruvaeus_wainer_order_f32',['../somegraphs_8h.html#a1ac49cb497cde9565ee0e7a16fd18659',1,'somegraphs.h']]],
   ['somegraphs_5fgruvaeus_5fwainer_5ftree_5freorder_18',['SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER',['../somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc',1,'somegraphs.h']]],
   ['somegraphs_5fhash64_19',['somegraphs_hash64',['../somegraphs_8h.html#aaa46c49abd23a24dc4d711f495bb4f0e',1,'somegraphs.h']]],
   ['somegraphs_5fheatmap_5fside_20',['somegraphs_heatmap_side',['../structsomegraphs__heatmap__side.html',1,'']]],

@@ -513,8 +513,42 @@ describe("gruvaeus_wainer_order", () => {
         );
     });
 
-    it("rejects inputs of other sizes", async () => {
+    // Slanter's case: the points 2, 1, 0 in the named group A, and 12, 11, 10 in the named group B, each in the
+    // numbered subgroups 1 to 3. Reversing a group keeps its order, so the groups are swapped to bring 10 next to 2.
+    // Without the levels, both groups are reversed instead.
+    it("keeps the order of numbered levels, and swaps the nodes of other merges", async () => {
+        const values = new Float32Array([2, 1, 0, 12, 11, 10]);
+        const merges = tree_merges([0, 6, 3, 8, 7], [1, 2, 4, 5, 9], [1, 2, 1, 2, 10], [2, 3, 2, 3, 6]);
+        const order = new Uint32Array([0, 1, 2, 3, 4, 5]);
+        const groups = { codes: new Int32Array([0, 0, 0, 1, 1, 1]), is_numbered: false };
+        const subgroups = { codes: new Int32Array([1, 2, 3, 1, 2, 3]), is_numbered: true };
+        assert.deepEqual(
+            await checked_order(
+                gruvaeus_wainer_order(merges, 6, order, values, 1, "EuclideanMetric", groups, subgroups),
+                merges,
+            ),
+            [3, 4, 5, 0, 1, 2],
+        );
+        assert.deepEqual(
+            await checked_order(gruvaeus_wainer_order(merges, 6, order, values, 1, "EuclideanMetric"), merges),
+            [2, 1, 0, 5, 4, 3],
+        );
+    });
+
+    it("rejects inputs of other sizes, and subgroups without groups", async () => {
         const order = new Uint32Array([0, 1, 2]);
+        const values = new Float32Array(3);
+        const codes = { codes: new Int32Array(4), is_numbered: true };
+        await assert.rejects(gruvaeus_wainer_order(LEAF_RIGHT_MERGES, 3, order, values, 1, "CosineMetric", codes), {
+            message: "can't order a tree of 3 entries given 4 groups",
+        });
+        await assert.rejects(
+            gruvaeus_wainer_order(LEAF_RIGHT_MERGES, 3, order, values, 1, "CosineMetric", null, {
+                ...codes,
+                codes: new Int32Array(3),
+            }),
+            { message: "can't order a tree by subgroups without groups" },
+        );
         await assert.rejects(
             gruvaeus_wainer_order(LEAF_RIGHT_MERGES, 3, order, new Float32Array(5), 2, "CosineMetric"),
             {

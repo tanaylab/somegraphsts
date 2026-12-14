@@ -528,6 +528,29 @@ describe("place_heatmap", () => {
         );
     });
 
+    // Slanter's cases of numbered levels in its Gruvaeus-Wainer order, with each point a row. Two named groups with the
+    // numbered subgroups 1 to 3 may be swapped, but each keeps its order when flipped, so the nearest ends 10 and 2
+    // meet. Numbered groups keep their order, but each may be flipped, so 0 and -1 meet. So may named groups.
+    it("keeps the numbered levels in a Gruvaeus-Wainer order, as Slanter does", async () => {
+        const rows_order = async (
+            points: number[],
+            groups: Float32Array | string[],
+            subgroups: Float32Array | null,
+        ): Promise<number[]> => {
+            const graph = new HeatmapGraph({ data: { entries: { matrix: points.map((point) => [point]) } } });
+            graph.configuration.rows.tree_source = "ClusteredTree";
+            graph.data.rows.arrangement.groups.vector = groups;
+            graph.data.rows.arrangement.subgroups.vector = subgroups;
+            return Array.from((await place_heatmap(graph)).rows.order);
+        };
+        const named_groups = ["A", "A", "A", "B", "B", "B"];
+        const subgroups = new Float32Array([1, 2, 3, 1, 2, 3]);
+        assert.deepEqual(await rows_order([2, 1, 0, 12, 11, 10], named_groups, subgroups), [3, 4, 5, 0, 1, 2]);
+        assert.deepEqual(await rows_order([0, 1, 2, 10, 11, 12], named_groups, subgroups), [0, 1, 2, 3, 4, 5]);
+        assert.deepEqual(await rows_order([0, 10, -1, 20], new Float32Array([1, 1, 2, 2]), null), [1, 0, 2, 3]);
+        assert.deepEqual(await rows_order([0, 10, -1, 20], ["A", "A", "B", "B"], null), [1, 0, 2, 3]);
+    });
+
     it("clusters the constant rows of a correlation together, at the height 0", async () => {
         const graph = new HeatmapGraph({
             data: {

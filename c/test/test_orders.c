@@ -65,7 +65,7 @@ static unsigned targets[MAX_ENTRIES];
 static unsigned current[MAX_ENTRIES];
 static unsigned expected[MAX_ENTRIES];
 // One more than the most of each, to check nothing is written past them.
-static uint64_t workspace[(MAX_ENTRIES * (MAX_FEATURES + 4)) + 1];
+static uint64_t workspace[(MAX_ENTRIES * (MAX_FEATURES + 5)) + 1];
 static unsigned order[MAX_ENTRIES + 1];
 
 static int n_failures = 0;
@@ -367,15 +367,43 @@ static void test_r_compatible(void) {
     }
 }
 
-// The leaves of each node in the reference Gruvaeus-Wainer order.
-static unsigned node_leaves[MAX_NODES][MAX_ENTRIES];
+// The levels of the groups of the entries for the Gruvaeus-Wainer and positions orders.
+struct levels {
+    const char *name;
+    bool has_targets;
+    enum somegraphs_level groups_level;
+    enum somegraphs_level subgroups_level;
+};
+#define N_LEVELS 7
+static const struct levels LEVELS[N_LEVELS] = {
+    {"NoTargets", false, SOMEGRAPHS_NO_LEVEL, SOMEGRAPHS_NO_LEVEL},
+    {"Targets", true, SOMEGRAPHS_NO_LEVEL, SOMEGRAPHS_NO_LEVEL},
+    {"TargetsNamedGroups", true, SOMEGRAPHS_NAMED_LEVEL, SOMEGRAPHS_NO_LEVEL},
+    {"TargetsNumberedGroups", true, SOMEGRAPHS_NUMBERED_LEVEL, SOMEGRAPHS_NO_LEVEL},
+    {"NumberedGroupsNumberedSubgroups", false, SOMEGRAPHS_NUMBERED_LEVEL, SOMEGRAPHS_NUMBERED_LEVEL},
+    {"TargetsNamedGroupsNumberedSubgroups", true, SOMEGRAPHS_NAMED_LEVEL, SOMEGRAPHS_NUMBERED_LEVEL},
+    {"TargetsNumberedGroupsNamedSubgroups", true, SOMEGRAPHS_NUMBERED_LEVEL, SOMEGRAPHS_NAMED_LEVEL},
+};
 
-// Append the leaves of a node to a list, reversed or not. Return the new length of the list.
+// Fill the codes of the groups and subgroups of the entries, as test_clustering.c does: one of 3 groups (numbered in
+// descending order), and one of 2 subgroups (numbered in descending order), the same codes in every group.
+static void fill_codes(const struct levels *levels, unsigned n_entries) {
+    for (unsigned entry = 0; entry < n_entries; entry += 1) {
+        int group = (int)(entry % 3U);
+        int subgroup = (int)((entry / 3U) % 2U);
+        groups[entry] = levels->groups_level == SOMEGRAPHS_NUMBERED_LEVEL ? 4 - (3 * group) : group;
+        subgroups[entry] = levels->subgroups_level == SOMEGRAPHS_NUMBERED_LEVEL ? 5 - (5 * subgroup) : subgroup;
+    }
+}
+
+// The leaves of each node in the reference Gruvaeus-Wainer order, as placed, and as placed if reversed.
+static unsigned node_leaves[MAX_NODES][MAX_ENTRIES];
+static unsigned reversed_node_leaves[MAX_NODES][MAX_ENTRIES];
+
+// Append the leaves of a node to a list, as placed or if reversed. Return the new length of the list.
 static unsigned append_leaves(unsigned *list, unsigned length, unsigned n_entries, unsigned node, bool is_reversed) {
     unsigned n_leaves = node_size(n_entries, node);
-    for (unsigned index = 0; index < n_leaves; index += 1) {
-        list[length + index] = node_leaves[node][is_reversed ? n_leaves - 1 - index : index];
-    }
+    memcpy(list + length, is_reversed ? reversed_node_leaves[node] : node_leaves[node], sizeof(unsigned) * n_leaves);
     return length + n_leaves;
 }
 
@@ -384,35 +412,100 @@ static float matrix_distance(unsigned n_entries, unsigned entry, unsigned other_
     return distances[((size_t)entry * n_entries) + other_entry];
 }
 
-// The plain Gruvaeus-Wainer order, by lists of leaves and the matrix of the distances: at each merge, its first node
-// (in the current order) and its second node are concatenated in each of the 4 orientations, and the one whose leaves
-// meeting in the middle are the nearest (the earliest of equals) is the merge's list.
-static void reference_gruvaeus_wainer(unsigned n_entries) {
+// Whether the numbered levels order 2 leaves: they are in different numbered groups, or in different numbered
+// subgroups of one group.
+static bool is_ordered_pair(const struct levels *levels, unsigned leaf, unsigned other_leaf) {
+    if (levels->groups_level == SOMEGRAPHS_NO_LEVEL) {
+        return false;
+    }
+    if (groups[leaf] != groups[other_leaf]) {
+        return levels->groups_level == SOMEGRAPHS_NUMBERED_LEVEL;
+    }
+    if (levels->subgroups_level != SOMEGRAPHS_NUMBERED_LEVEL) {
+        return false;
+    }
+    return subgroups[leaf] != subgroups[other_leaf];
+}
+
+// Whether the numbered levels order some leaf of a node and some leaf of another, as Slanter's `has_fixed_order` does.
+static bool is_forced_merge(const struct levels *levels, unsigned n_entries, unsigned node, unsigned other_node) {
+    for (unsigned index = 0; index < node_size(n_entries, node); index += 1) {
+        for (unsigned other_index = 0; other_index < node_size(n_entries, other_node); other_index += 1) {
+            if (is_ordered_pair(levels, node_leaves[node][index], node_leaves[other_node][other_index])) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// The arrangement of the first and second nodes of a merge whose leaves meeting in the middle are the nearest (the
+// earliest of equals). Its bit 1 reverses the first node, its bit 2 the second one, and its bit 4 swaps them, unless
+// the merge is forced.
+static unsigned reference_arrangement(unsigned n_entries, unsigned first, unsigned second, bool is_forced) {
+    unsigned n_arrangements = is_forced ? 4 : 8;
+    unsigned best = 0;
+    float best_distance = 0.0F;
+    for (unsigned arrangement = 0; arrangement < n_arrangements; arrangement += 1) {
+        const unsigned *first_leaves = (arrangement & 1U) != 0 ? reversed_node_leaves[first] : node_leaves[first];
+        const unsigned *second_leaves = (arrangement & 2U) != 0 ? reversed_node_leaves[second] : node_leaves[second];
+        unsigned first_last = first_leaves[node_size(n_entries, first) - 1];
+        unsigned second_last = second_leaves[node_size(n_entries, second) - 1];
+        float distance = matrix_distance(n_entries, first_last, second_leaves[0]);
+        if (arrangement >= 4) {
+            distance = matrix_distance(n_entries, second_last, first_leaves[0]);
+        }
+        if (arrangement == 0 || distance < best_distance) {
+            best = arrangement;
+            best_distance = distance;
+        }
+    }
+    return best;
+}
+
+// Write the list of the leaves of a merge, and its reversed list, given the arrangement of its first and second nodes
+// (see `reference_arrangement`). The reversed list reverses each node, and swaps them unless the merge is forced.
+static void reference_lists(unsigned n_entries, unsigned merge, unsigned first, unsigned second, unsigned arrangement,
+                            bool is_forced) {
+    unsigned head = first;
+    unsigned tail = second;
+    unsigned head_bit = 1U;
+    unsigned tail_bit = 2U;
+    if (arrangement >= 4) {
+        head = second;
+        tail = first;
+        head_bit = 2U;
+        tail_bit = 1U;
+    }
+    unsigned *list = node_leaves[n_entries + merge];
+    unsigned length = append_leaves(list, 0, n_entries, head, (arrangement & head_bit) != 0);
+    append_leaves(list, length, n_entries, tail, (arrangement & tail_bit) != 0);
+    unsigned *reversed_list = reversed_node_leaves[n_entries + merge];
+    if (is_forced) {
+        length = append_leaves(reversed_list, 0, n_entries, head, (arrangement & head_bit) == 0);
+        append_leaves(reversed_list, length, n_entries, tail, (arrangement & tail_bit) == 0);
+    } else {
+        length = append_leaves(reversed_list, 0, n_entries, tail, (arrangement & tail_bit) == 0);
+        append_leaves(reversed_list, length, n_entries, head, (arrangement & head_bit) == 0);
+    }
+}
+
+// The plain Gruvaeus-Wainer order, by lists of leaves and the matrix of the distances, as Slanter's
+// `orderbranches_gruvaeus_wainer!` does. At each merge, its first node (in the current order) and its second node are
+// each placed or reversed, and swapped or not, unless the merge is forced. Of these 8 arrangements (the swaps last),
+// the one whose leaves meeting in the middle are the nearest is the merge's list.
+static void reference_gruvaeus_wainer(const struct levels *levels, unsigned n_entries) {
     reference_orientation(n_entries, current);
     for (unsigned leaf = 0; leaf < n_entries; leaf += 1) {
         node_leaves[leaf][0] = leaf;
+        reversed_node_leaves[leaf][0] = leaf;
     }
     for (unsigned merge = 0; merge + 1 < n_entries; merge += 1) {
         unsigned first = is_swapped[merge] ? rights[merge] : lefts[merge];
         unsigned second = is_swapped[merge] ? lefts[merge] : rights[merge];
-        const unsigned *first_leaves = node_leaves[first];
-        const unsigned *second_leaves = node_leaves[second];
-        unsigned first_last = first_leaves[node_size(n_entries, first) - 1];
-        unsigned second_last = second_leaves[node_size(n_entries, second) - 1];
-        float choices[4] = {
-            matrix_distance(n_entries, first_last, second_leaves[0]),
-            matrix_distance(n_entries, first_leaves[0], second_leaves[0]),
-            matrix_distance(n_entries, first_last, second_last),
-            matrix_distance(n_entries, first_leaves[0], second_last),
-        };
-        unsigned best = 0;
-        for (unsigned choice = 1; choice < 4; choice += 1) {
-            if (choices[choice] < choices[best]) {
-                best = choice;
-            }
-        }
-        unsigned length = append_leaves(node_leaves[n_entries + merge], 0, n_entries, first, best % 2 == 1);
-        append_leaves(node_leaves[n_entries + merge], length, n_entries, second, best >= 2);
+        bool is_forced = is_forced_merge(levels, n_entries, first, second);
+        unsigned arrangement = reference_arrangement(n_entries, first, second, is_forced);
+        reference_lists(n_entries, merge, first, second, arrangement, is_forced);
     }
     if (n_entries > 0) {
         memcpy(expected, node_leaves[(2 * n_entries) - 2], sizeof(unsigned) * n_entries);
@@ -421,19 +514,20 @@ static void reference_gruvaeus_wainer(unsigned n_entries) {
 
 // The number of 64-bit values of the workspace of the Gruvaeus-Wainer order.
 static size_t gruvaeus_wainer_workspace_size(unsigned n_entries, unsigned n_features) {
-    return (size_t)n_entries * (n_features + 4);
+    return (size_t)n_entries * (n_features + 5);
 }
 
-// Order the current order by Gruvaeus-Wainer, checking it against the reference. The distances must be those of the
-// metric.
-static void check_gruvaeus_wainer(unsigned metric_index, unsigned n_entries, unsigned n_features,
-                                  const char *case_name) {
+// Order the current order by Gruvaeus-Wainer with levels, checking it against the reference. The distances must be
+// those of the metric.
+static void check_gruvaeus_wainer(const struct levels *levels, unsigned metric_index, unsigned n_entries,
+                                  unsigned n_features, const char *case_name) {
     size_t workspace_size = gruvaeus_wainer_workspace_size(n_entries, n_features);
     memcpy(order, current, sizeof(unsigned) * n_entries);
     mark_ends(n_entries, workspace_size);
     somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts, rights, sizes,
-                                         workspace, order);
-    reference_gruvaeus_wainer(n_entries);
+                                         levels->groups_level, groups, levels->subgroups_level, subgroups, workspace,
+                                         order);
+    reference_gruvaeus_wainer(levels, n_entries);
     check_order("GruvaeusWainer", case_name, n_entries, workspace_size, true);
 }
 
@@ -453,9 +547,9 @@ static void test_gruvaeus_wainer(void) {
                     make_tree((enum tree_kind)kind, n_entries, n_features, &state);
                     fill_distances(n_entries, n_features, METRICS[metric_index]);
                     left_first_current(n_entries);
-                    check_gruvaeus_wainer(metric_index, n_entries, n_features, TREE_NAMES[kind]);
+                    check_gruvaeus_wainer(&LEVELS[0], metric_index, n_entries, n_features, TREE_NAMES[kind]);
                     random_current(n_entries, &state);
-                    check_gruvaeus_wainer(metric_index, n_entries, n_features, TREE_NAMES[kind]);
+                    check_gruvaeus_wainer(&LEVELS[0], metric_index, n_entries, n_features, TREE_NAMES[kind]);
                 }
             }
         }
@@ -477,7 +571,7 @@ static void test_gruvaeus_wainer_flat_entries(void) {
     random_current(n_entries, &state);
     for (unsigned metric_index = 0; metric_index < N_METRICS; metric_index += 1) {
         fill_distances(n_entries, n_features, METRICS[metric_index]);
-        check_gruvaeus_wainer(metric_index, n_entries, n_features, "FlatEntries");
+        check_gruvaeus_wainer(&LEVELS[0], metric_index, n_entries, n_features, "FlatEntries");
     }
 }
 
@@ -519,7 +613,8 @@ static void test_gruvaeus_wainer_invariance(void) {
             memcpy(given_order, current, sizeof(unsigned) * n_entries);
             memcpy(order, current, sizeof(unsigned) * n_entries);
             somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts, rights,
-                                                 sizes, workspace, order);
+                                                 sizes, SOMEGRAPHS_NO_LEVEL, NULL, SOMEGRAPHS_NO_LEVEL, NULL, workspace,
+                                                 order);
             unsigned given_result[MAX_ENTRIES];
             memcpy(given_result, order, sizeof(unsigned) * n_entries);
 
@@ -539,7 +634,8 @@ static void test_gruvaeus_wainer_invariance(void) {
             memcpy(order, current, sizeof(unsigned) * n_entries);
             mark_ends(n_entries, workspace_size);
             somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts, rights,
-                                                 sizes, workspace, order);
+                                                 sizes, SOMEGRAPHS_NO_LEVEL, NULL, SOMEGRAPHS_NO_LEVEL, NULL, workspace,
+                                                 order);
             check_order("GruvaeusWainer", "RelabelledEntries", n_entries, workspace_size, true);
 
             if (is_integral == 0) {
@@ -552,39 +648,11 @@ static void test_gruvaeus_wainer_invariance(void) {
                 }
                 mark_ends(n_entries, workspace_size);
                 somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts,
-                                                     rights, sizes, workspace, order);
+                                                     rights, sizes, SOMEGRAPHS_NO_LEVEL, NULL, SOMEGRAPHS_NO_LEVEL,
+                                                     NULL, workspace, order);
                 check_order("GruvaeusWainer", "ReversedOrder", n_entries, workspace_size, true);
             }
         }
-    }
-}
-
-// The levels of the groups of the entries for the positions order.
-struct levels {
-    const char *name;
-    bool has_targets;
-    enum somegraphs_level groups_level;
-    enum somegraphs_level subgroups_level;
-};
-#define N_LEVELS 7
-static const struct levels LEVELS[N_LEVELS] = {
-    {"NoTargets", false, SOMEGRAPHS_NO_LEVEL, SOMEGRAPHS_NO_LEVEL},
-    {"Targets", true, SOMEGRAPHS_NO_LEVEL, SOMEGRAPHS_NO_LEVEL},
-    {"TargetsNamedGroups", true, SOMEGRAPHS_NAMED_LEVEL, SOMEGRAPHS_NO_LEVEL},
-    {"TargetsNumberedGroups", true, SOMEGRAPHS_NUMBERED_LEVEL, SOMEGRAPHS_NO_LEVEL},
-    {"NumberedGroupsNumberedSubgroups", false, SOMEGRAPHS_NUMBERED_LEVEL, SOMEGRAPHS_NUMBERED_LEVEL},
-    {"TargetsNamedGroupsNumberedSubgroups", true, SOMEGRAPHS_NAMED_LEVEL, SOMEGRAPHS_NUMBERED_LEVEL},
-    {"TargetsNumberedGroupsNamedSubgroups", true, SOMEGRAPHS_NUMBERED_LEVEL, SOMEGRAPHS_NAMED_LEVEL},
-};
-
-// Fill the codes of the groups and subgroups of the entries, as test_clustering.c does: one of 3 groups (numbered in
-// descending order), and one of 2 subgroups (numbered in descending order), the same codes in every group.
-static void fill_codes(const struct levels *levels, unsigned n_entries) {
-    for (unsigned entry = 0; entry < n_entries; entry += 1) {
-        int group = (int)(entry % 3U);
-        int subgroup = (int)((entry / 3U) % 2U);
-        groups[entry] = levels->groups_level == SOMEGRAPHS_NUMBERED_LEVEL ? 4 - (3 * group) : group;
-        subgroups[entry] = levels->subgroups_level == SOMEGRAPHS_NUMBERED_LEVEL ? 5 - (5 * subgroup) : subgroup;
     }
 }
 
@@ -747,6 +815,40 @@ static void test_positions_levels(void) {
     }
 }
 
+// The Gruvaeus-Wainer order of trees clustered with levels of groups, from their positions order, against the
+// reference. Numbered groups come in the order of their codes, and so do numbered subgroups within each group.
+static void test_gruvaeus_wainer_levels(void) {
+    uint32_t state = 9U;
+    for (unsigned size_index = 0; size_index < N_SIZES; size_index += 1) {
+        unsigned n_entries = SIZES[size_index];
+        for (unsigned levels_index = 2; levels_index < N_LEVELS; levels_index += 1) {
+            const struct levels *levels = &LEVELS[levels_index];
+            for (unsigned is_integral = 0; is_integral < 2; is_integral += 1) {
+                fill_codes(levels, n_entries);
+                fill_values(n_entries, CLUSTERED_N_FEATURES, is_integral == 1, &state);
+                cluster_entries(n_entries, CLUSTERED_N_FEATURES, SOMEGRAPHS_WARD_LINKAGE, levels->groups_level,
+                                levels->subgroups_level);
+                fill_distances(n_entries, CLUSTERED_N_FEATURES, SOMEGRAPHS_EUCLIDEAN_METRIC);
+                random_current(n_entries, &state);
+                memcpy(order, current, sizeof(unsigned) * n_entries);
+                somegraphs_positions_order(n_entries, lefts, rights, sizes, NULL, levels->groups_level, groups,
+                                           levels->subgroups_level, subgroups, workspace, order);
+                memcpy(current, order, sizeof(unsigned) * n_entries);
+                check_gruvaeus_wainer(levels, 0, n_entries, CLUSTERED_N_FEATURES, levels->name);
+                if (levels->groups_level == SOMEGRAPHS_NUMBERED_LEVEL && !is_ascending(n_entries, groups, NULL)) {
+                    fail("GruvaeusWainer", levels->name, n_entries,
+                         "the numbered groups aren't in the order of their codes");
+                }
+                if (levels->subgroups_level == SOMEGRAPHS_NUMBERED_LEVEL &&
+                    !is_ascending(n_entries, subgroups, groups)) {
+                    fail("GruvaeusWainer", levels->name, n_entries,
+                         "the numbered subgroups aren't in the order of their codes");
+                }
+            }
+        }
+    }
+}
+
 // A tree clustered in the order of the targets has the targets as its positions order, from any current order.
 static void test_positions_reach_targets(void) {
     uint32_t state = 8U;
@@ -793,7 +895,8 @@ static void print_gruvaeus_wainer(unsigned n_entries) {
             cluster_determinism(n_entries, n_features, &LEVELS[0]);
             somegraphs_left_first_order(n_entries, lefts, rights, sizes, workspace, order);
             somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, METRICS[metric_index], lefts, rights,
-                                                 sizes, workspace, order);
+                                                 sizes, SOMEGRAPHS_NO_LEVEL, NULL, SOMEGRAPHS_NO_LEVEL, NULL, workspace,
+                                                 order);
             printf("GruvaeusWainer %s %u %u", METRIC_NAMES[metric_index], n_entries, n_features);
             print_order(n_entries);
         }
@@ -840,6 +943,7 @@ int main(int argc, char **argv) {
     test_positions_ties();
     test_positions_levels();
     test_positions_reach_targets();
+    test_gruvaeus_wainer_levels();
 
     if (argc > 1 && strcmp(argv[1], "--print") == 0) {
         print_determinism();

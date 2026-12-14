@@ -195,8 +195,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a0e79e5a18df5fe2633226d5845d3f980"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the leaves of a tree with the left node of each merge first.  <br /></td></tr>
 <tr class="memitem:a752b82806a81a209ece5d8b090b8ac16" id="r_a752b82806a81a209ece5d8b090b8ac16"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16">somegraphs_r_compatible_order_f32</a> (unsigned n_entries, unsigned *lefts, unsigned *rights, const float *heights, const unsigned *sizes, void *workspace, unsigned *order)</td></tr>
 <tr class="memdesc:a752b82806a81a209ece5d8b090b8ac16"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree as R's <span class="tt">hclust</span> does.  <br /></td></tr>
-<tr class="memitem:aa93ba9c6650ccda71ddb800ec7169181" id="r_aa93ba9c6650ccda71ddb800ec7169181"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa93ba9c6650ccda71ddb800ec7169181">somegraphs_gruvaeus_wainer_order_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, unsigned *lefts, unsigned *rights, const unsigned *sizes, void *workspace, unsigned *order)</td></tr>
-<tr class="memdesc:aa93ba9c6650ccda71ddb800ec7169181"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).  <br /></td></tr>
+<tr class="memitem:a1ac49cb497cde9565ee0e7a16fd18659" id="r_a1ac49cb497cde9565ee0e7a16fd18659"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1ac49cb497cde9565ee0e7a16fd18659">somegraphs_gruvaeus_wainer_order_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, unsigned *lefts, unsigned *rights, const unsigned *sizes, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *order)</td></tr>
+<tr class="memdesc:a1ac49cb497cde9565ee0e7a16fd18659"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).  <br /></td></tr>
 <tr class="memitem:a5f5bfb77ef9ff9b31fd651edd87f6e78" id="r_a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5f5bfb77ef9ff9b31fd651edd87f6e78">somegraphs_positions_order</a> (unsigned n_entries, unsigned *lefts, unsigned *rights, const unsigned *sizes, const unsigned *targets, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *order)</td></tr>
 <tr class="memdesc:a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree toward target positions of its leaves.  <br /></td></tr>
 <tr class="memitem:acbc54c81576c5173ebbe4d555947559e" id="r_acbc54c81576c5173ebbe4d555947559e"><td class="memItemLeft">uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#acbc54c81576c5173ebbe4d555947559e">somegraphs_heatmap_workspace_size</a> (unsigned n_rows, unsigned n_columns, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *rows, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *columns, unsigned *n_placed_entries)</td></tr>
@@ -315,7 +315,7 @@ Functions</h2></td></tr>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3"></a>SOMEGRAPHS_GIVEN_TREE_ORDER&#160;</td><td class="fielddoc"><p>The order of the tree, as it is. </p>
 </td></tr>
-<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc"></a>SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>, then by <span class="tt"><a class="el" href="#aa93ba9c6650ccda71ddb800ec7169181" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>. </p>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc"></a>SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>, then by <span class="tt"><a class="el" href="#a1ac49cb497cde9565ee0e7a16fd18659" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969"></a>SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>. </p>
 </td></tr>
@@ -506,8 +506,8 @@ Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="aa93ba9c6650ccda71ddb800ec7169181" name="aa93ba9c6650ccda71ddb800ec7169181"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa93ba9c6650ccda71ddb800ec7169181">&#9670;&#160;</a></span>somegraphs_gruvaeus_wainer_order_f32()</h2>
+<a id="a1ac49cb497cde9565ee0e7a16fd18659" name="a1ac49cb497cde9565ee0e7a16fd18659"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1ac49cb497cde9565ee0e7a16fd18659">&#9670;&#160;</a></span>somegraphs_gruvaeus_wainer_order_f32()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -550,6 +550,26 @@ Functions</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
+          <td class="paramtype">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>          <td class="paramname"><span class="paramname"><em>groups_level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>groups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>          <td class="paramname"><span class="paramname"><em>subgroups_level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>subgroups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
           <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
         </tr>
         <tr>
@@ -563,7 +583,8 @@ Functions</h2></td></tr>
 <p>Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972). </p>
 <p>The merges are visited in the order they were made, so a merge's nodes are visited before it. Each node keeps its first and last leaves. At each merge, its first node stays first, and each of its nodes may be reversed. Of the 4 choices, the one whose 2 leaves meeting in the middle are the nearest wins. The choices are, in this order: (the first node's last leaf, the second node's first leaf) keeps both; (first, first) reverses the first node; (last, last) reverses the second node; and (first, last) reverses both. Of equally near choices, the earliest wins. Reversing a leaf changes nothing, so its choices aren't tried. This is R's <span class="tt">gclus::reorder.hclust</span>, and Julia's <span class="tt">Clustering.hclust</span> with <span class="tt">branchorder = :optimal</span>, without its bug of losing track of the leaves of a node after reversing it next to a single leaf. It isn't the exact optimal leaf order.</p>
 <p>Apart from ties, the current orientation of the root is the only one which matters. It chooses between an order and its reverse. Slanter's <span class="tt">ehclust</span> with <span class="tt">branchorder = :optimal</span> starts from the order of <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>, and so does <span class="tt"><a class="el" href="#a51ab0b31de703a26ee663d005c0ff0b2" title="Place the rows and the columns of a heatmap: compute the final order of each side,...">somegraphs_place_heatmap_f32</a></span>.</p>
-<p>Only the distances between the leaves which meet are computed, at most 4 per merge. Each is bit-identical to the entry of the matrix of <span class="tt"><a class="el" href="#a771d73555f9605a91cbc341929ffe135" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>. Ward's linkage uses the same unsquared distances, since squaring them keeps their order. The merges are reoriented to the new order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>).</p>
+<p>Numbered groups and subgroups keep the order of their codes, which the current order must already have (see <span class="tt"><a class="el" href="#a5f5bfb77ef9ff9b31fd651edd87f6e78" title="Order the branches of a tree toward target positions of its leaves.">somegraphs_positions_order</a></span>). The tree must nest the levels, as <span class="tt"><a class="el" href="#aab3f4b49ea8d83fcaa574ce1a571d02e" title="Cluster entries hierarchically, given the distances between them.">somegraphs_cluster_f32</a></span> does. A merge is forced if its nodes are in different numbered groups, or in different numbered subgroups of one group. A forced merge keeps the order of its nodes. Reversing a node reverses the order of the nodes of each merge in it, except that each forced merge keeps it. So a merge which isn't forced may also swap its nodes. These choices are tried after the 4 above, in the same order, with the nodes swapped. Without numbered levels, swapping the nodes is the same as reversing both, so it isn't tried. This is Slanter's <span class="tt">ehclust</span> with numbered <span class="tt">groups</span> or <span class="tt">subgroups</span>.</p>
+<p>Only the distances between the leaves which meet are computed, at most 4 per merge (8 with numbered levels). Each is bit-identical to the entry of the matrix of <span class="tt"><a class="el" href="#a771d73555f9605a91cbc341929ffe135" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>. Ward's linkage uses the same unsquared distances, since squaring them keeps their order. The merges are reoriented to the new order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>).</p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">values</td><td>The entries by features matrix of the values, which must be finite. </td></tr>
@@ -573,7 +594,11 @@ Functions</h2></td></tr>
     <tr><td class="paramname">lefts</td><td>The left node of each of the <span class="tt">n_entries - 1</span> merges, which becomes the node which comes first. </td></tr>
     <tr><td class="paramname">rights</td><td>The right node of each merge, which becomes the node which comes second. </td></tr>
     <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
-    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">n_entries * (n_features + 4)</span> Float64 values: the entries centred in Float64 and their norms (only for the correlation and cosine metrics), then the state of the nodes. </td></tr>
+    <tr><td class="paramname">groups_level</td><td>The level of the groups. Any other value traps. </td></tr>
+    <tr><td class="paramname">groups</td><td>The code of the group of each entry. Unless the groups or the subgroups are numbered, it isn't used. </td></tr>
+    <tr><td class="paramname">subgroups_level</td><td>The level of the subgroups. Any other value, or subgroups without groups, traps. </td></tr>
+    <tr><td class="paramname">subgroups</td><td>The code of the subgroup of each entry. Unless the subgroups are numbered, it isn't used. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">n_entries * (n_features + 5)</span> Float64 values: the entries centred in Float64 and their norms (only for the correlation and cosine metrics), then the state of the nodes. </td></tr>
     <tr><td class="paramname">order</td><td>The current order of the leaves, which says which node of each merge is first. It is replaced by the new order. </td></tr>
   </table>
   </dd>

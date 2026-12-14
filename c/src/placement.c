@@ -21,7 +21,7 @@ _Static_assert(sizeof(struct somegraphs_heatmap_side) == 23 * sizeof(uint32_t), 
 // The sizes of the workspaces of the functions which the placement calls, per entry (see somegraphs.h).
 #define CLUSTER_WORDS_PER_ENTRY 10U
 #define TREE_ORDER_WORDS_PER_ENTRY 2U
-#define GRUVAEUS_WAINER_DOUBLES_PER_ENTRY 4U
+#define GRUVAEUS_WAINER_DOUBLES_PER_ENTRY 5U
 #define POSITIONS_DOUBLES_PER_ENTRY 4U
 #define SLANT_DOUBLES_PER_AXIS_ENTRY 4U
 
@@ -709,8 +709,8 @@ static void order_numbered_levels(struct heatmap *heatmap, unsigned index) {
 }
 
 // Order the branches of the built tree of a side by its order source. On a clustered side, numbered levels come in the
-// order of their codes. A Gruvaeus-Wainer order starts from the R-compatible order, as Slanter's does, so it depends
-// only on the tree.
+// order of their codes. A Gruvaeus-Wainer order starts from the R-compatible order with the numbered levels in order,
+// as Slanter's does, so it depends only on the tree.
 static void order_branches(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct somegraphs_heatmap_side *side = state->side;
@@ -725,11 +725,13 @@ static void order_branches(struct heatmap *heatmap, unsigned index) {
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
         somegraphs_r_compatible_order_f32(n_leaves, side->lefts, side->rights, side->heights, side->sizes,
                                           heatmap->scratch, side->order);
+        order_numbered_levels(heatmap, index);
         if (side->order_source == SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER) {
             somegraphs_gruvaeus_wainer_order_f32(state->features, n_leaves, state->n_features, side->metric,
-                                                 side->lefts, side->rights, side->sizes, heatmap->scratch, side->order);
+                                                 side->lefts, side->rights, side->sizes, groups_level, state->groups,
+                                                 subgroups_level, state->subgroups, heatmap->scratch, side->order);
         }
-        break;
+        return;
     case SOMEGRAPHS_GIVEN_ORDER:
     case SOMEGRAPHS_ENTRY_ORDER:
     case SOMEGRAPHS_SLANTED_ORDER:
@@ -743,7 +745,7 @@ static void order_branches(struct heatmap *heatmap, unsigned index) {
         }
         return;
     }
-    order_numbered_levels(heatmap, index);
+    __builtin_trap(); // UNTESTED
 }
 
 // The node of all the entries of a node of the kept entries.
