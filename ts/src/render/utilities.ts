@@ -478,13 +478,18 @@ export class SidesContent {
     }
 }
 
-// The pixels between the figure's title and the plot's area. The title's box is as tall as its font size.
+// The pixels between the figure's title and the plot's area.
 const FIGURE_TITLE_GAP = 10;
+
+// How far Plotly moves the baseline of a top-anchored title down from its top, as a fraction of its font size (its
+// `CAP_SHIFT`). Plotly does this only for a title of one line. Each line of a longer title gets its own position, which
+// drops the shift, so the first line would reach above the title's top.
+const PLOTLY_CAP_SHIFT = 0.7;
 
 /**
  * Create the layout of a Plotly figure, without its axes. The `title` (if any) is drawn below the top of the figure,
- * separated from it by the top margin. It is added to the `sides_content`. The margins themselves are set by
- * {@link set_layout_margins}.
+ * separated from it by the top margin. It may have several lines, joined by `<br>`. It is added to the
+ * `sides_content`. The margins themselves are set by {@link set_layout_margins}.
  *
  * @param figure The configuration of the figure.
  * @param options The size of the figure in pixels (either dimension may be `null`), the content of the sides of the
@@ -505,15 +510,22 @@ export function plotly_layout(
     const { size, sides_content, title, has_legend, has_hovers, shapes } = options;
     let plotly_figure_title: PlotlyObject | null = null;
     if (title !== null) {
+        const title_font = figure.title_font;
         plotly_figure_title = {
             text: title,
             yref: "container",
             y: 1,
             yanchor: "top",
-            pad: { t: figure.margins.top },
-            font: plotly_font(figure.title_font),
+            // Shift a title of several lines down the way Plotly shifts a title of one line (see `PLOTLY_CAP_SHIFT`).
+            pad: {
+                t:
+                    n_text_lines(title) === 1
+                        ? figure.margins.top
+                        : figure.margins.top + PLOTLY_CAP_SHIFT * title_font.size,
+            },
+            font: plotly_font(title_font),
         };
-        sides_content.title_band = figure.title_font.size + FIGURE_TITLE_GAP;
+        sides_content.title_band = text_size(title, title_font, figure.font_family).height + FIGURE_TITLE_GAP;
     }
 
     // The margins are exactly as computed (see `set_layout_margins`), so the plot's area is known.
@@ -560,6 +572,37 @@ export function plotly_title(title: string | null): PlotlyObject | null {
  */
 export function plotly_font(font: FontConfiguration): PlotlyObject {
     return { size: font.size, weight: font.is_bold ? "bold" : "normal", style: font.is_italic ? "italic" : "normal" };
+}
+
+// Plotly breaks a text into lines at each match of this (its `BR_TAG_ALL`). So `<br>` breaks a line but `<br/>`
+// doesn't.
+const TEXT_LINE_BREAK = /<br(?:\s+.*)?>/gi;
+
+// The height of a line of a Plotly text, as a multiple of its font size.
+const TEXT_LINE_HEIGHT = 1.3;
+
+// The number of lines Plotly draws of a `text`.
+function n_text_lines(text: string): number {
+    return text.includes("<") ? (text.match(TEXT_LINE_BREAK)?.length ?? 0) + 1 : 1;
+}
+
+/**
+ * The size in pixels of a text in a font, in a font family (see {@link text_width}). The text may have several lines,
+ * joined by `<br>`. The width is that of the widest line. The height of a line is the font's size. Each other line adds
+ * 1.3 times that, which is Plotly's line spacing.
+ *
+ * @param text The text.
+ * @param font The font.
+ * @param font_family The font family.
+ * @returns The size of the text in pixels.
+ */
+export function text_size(text: string, font: FontConfiguration, font_family: string): Size {
+    const n_lines = n_text_lines(text);
+    const width =
+        n_lines === 1
+            ? text_width(text, font, font_family)
+            : Math.max(...text.split(TEXT_LINE_BREAK).map((line) => text_width(line, font, font_family)));
+    return { width, height: font.size * (1 + (n_lines - 1) * TEXT_LINE_HEIGHT) };
 }
 
 /**
@@ -786,7 +829,7 @@ export function set_layout_axis(
             }
             const { minimum, maximum } = labels_range;
             labels = {
-                widths: ticks_labels.map((label) => text_width(label, ticks_font, font_family)),
+                widths: ticks_labels.map((label) => text_size(label, ticks_font, font_family).width),
                 positions: ticks_values.map((value) => (value - minimum) / (maximum - minimum)),
             };
         }
@@ -801,7 +844,7 @@ export function set_layout_axis(
         screen_angle: screen_ticks_angle,
         is_vertical_axis,
         gap: show_ticks ? tick_labels_gap(ticks_font.size, is_vertical_axis) : 0,
-        title_height: title === null ? 0 : axis_configuration.title_font.size,
+        title_height: title === null ? 0 : text_size(title, axis_configuration.title_font, font_family).height,
         standoff: AXIS_TITLE_STANDOFF,
         line_offset: line_place === null ? 0 : line_place.least_offset,
         is_far_side,
@@ -985,11 +1028,16 @@ export interface SidePanelPart {
     readonly column: number | null;
     /** The order in its column, from the top. Ties keep the order of the parts. */
     readonly order: number;
+    /**
+     * Whether the part holds the entries of a legend which continue from the previous column. Such a part is at the
+     * top of its column, and its column comes right after the previous one.
+     */
+    readonly is_continuation: boolean;
 }
 
 /**
  * Something to place in the side panel: the Plotly legend of a name, or the color bar of the Plotly color axis of a
- * name, with its title (if any), and its part for packing it.
+ * name, with its title (if any), and its part for packing it. A legend split into columns has an item per column.
  */
 export interface SidePanelItem {
     /** The part for packing the item. */
@@ -1004,6 +1052,10 @@ export interface SidePanelItem {
     readonly font: FontConfiguration;
     /** The font of a legend's title. */
     readonly title_font: FontConfiguration;
+    /** The labels of all the entries of a legend (none for a color bar). */
+    readonly labels: readonly string[];
+    /** The number of the entries of a legend in the item's column (zero for a color bar). */
+    readonly n_entries: number;
 }
 
 /**
@@ -1216,9 +1268,9 @@ function tick_label_pixel_width(label: string, font: FontConfiguration, font_fam
             is_bold: font.is_bold,
             is_italic: font.is_italic,
         });
-        return text_width(digit, minor_font, font_family);
+        return text_size(digit, minor_font, font_family).width;
     }
-    return text_width(label, font, font_family);
+    return text_size(label, font, font_family).width;
 }
 
 /** Where a part of the side panel is placed (see {@link pack_side_panel_parts}). */
@@ -1242,7 +1294,8 @@ const SIDE_PANEL_EPSILON = 1e-9;
  * width of its widest part. An empty column (left by the pins) takes no space. The parts of a column, with the
  * `vertical_gap` (a fraction of the plot's height) between them, fit in its height (unless pinned there). They are
  * placed from the top, by their `order`. The columns without pinned parts are placed from the left by the smallest
- * `order` of their parts.
+ * `order` of their parts. A part which continues a legend is at the top of its column, and its column comes right
+ * after the previous column of the legend. A column holds at most one such part.
  *
  * The split into columns has the least total wasted area (the narrowest panel), then the least sum of squared waste
  * per column (the most even), then the fewest columns. It is found by searching every split, unless there are too many
@@ -1269,16 +1322,19 @@ export function pack_side_panel_parts(
 }
 
 // The column of each part, with the columns which hold no pinned part ordered from left to right by the smallest
-// `order` of their parts (ties by their first part). They take the places of these columns between the pinned ones.
+// `order` of their parts (ties by their first part). A column holding a part which continues a legend is ordered by
+// that part instead, so it comes right after the previous column of the legend. They take the places of these columns
+// between the pinned ones.
 function ordered_side_panel_columns(column_per_part: readonly number[], parts: readonly SidePanelPart[]): number[] {
     const pinned_columns = new Set(parts.map((part) => part.column).filter((column) => column !== null));
     const free_columns = [...new Set(column_per_part)]
         .filter((column) => !pinned_columns.has(column))
         .sort((left, right) => left - right);
-    const key_of_column = (column: number): readonly [number, number] => [
-        Math.min(...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.order)),
-        column_per_part.indexOf(column),
-    ];
+    const key_of_column = (column: number): readonly [number, number] =>
+        side_panel_column_key(
+            parts,
+            column_per_part.flatMap((part_column, index) => (part_column === column ? [index] : [])),
+        );
     const ordered_free_columns = [...free_columns].sort((left, right) => {
         const [left_order, left_first] = key_of_column(left);
         const [right_order, right_first] = key_of_column(right);
@@ -1288,6 +1344,22 @@ function ordered_side_panel_columns(column_per_part: readonly number[], parts: r
         ordered_free_columns.map((column, index) => [column, free_columns[index] as number]),
     );
     return column_per_part.map((column) => new_column_per_old_column.get(column) ?? column);
+}
+
+// The key ordering a column holding the parts of these `part_indices` (in increasing order): the `order` and index of
+// its part which continues a legend (if any), or else the smallest `order` of its parts and the index of its first one.
+function side_panel_column_key(
+    parts: readonly SidePanelPart[],
+    part_indices: readonly number[],
+): readonly [number, number] {
+    const continuation_index = part_indices.find((index) => (parts[index] as SidePanelPart).is_continuation);
+    if (continuation_index === undefined) {
+        return [
+            Math.min(...part_indices.map((index) => (parts[index] as SidePanelPart).order)),
+            part_indices[0] as number,
+        ];
+    }
+    return [(parts[continuation_index] as SidePanelPart).order, continuation_index];
 }
 
 // The columns of the pinned parts (and zero for the others), and how many columns they take.
@@ -1410,12 +1482,8 @@ function search_side_panel_columns(search: SidePanelSearch, next_unpinned: numbe
         return;
     }
 
-    const part_height = (parts[part_index] as SidePanelPart).height;
     for (let column = 1; column <= n_columns + 1; column += 1) {
-        if (
-            column_height_with(parts, column_per_part, column, part_height, search.vertical_gap) <=
-            1 + SIDE_PANEL_EPSILON
-        ) {
+        if (has_side_panel_room(parts, column_per_part, column, part_index, search.vertical_gap)) {
             column_per_part[part_index] = column;
             search_side_panel_columns(search, next_unpinned + 1, Math.max(n_columns, column));
             column_per_part[part_index] = 0;
@@ -1423,18 +1491,24 @@ function search_side_panel_columns(search: SidePanelSearch, next_unpinned: numbe
     }
 }
 
-// The height of a `column` of the `parts` (by their `column_per_part`) with another part of the `part_height` added
-// below them.
-function column_height_with(
+// Whether the `column` has room for the part of the `part_index`, given the `column_per_part` so far. The parts of the
+// column and this one, with the `vertical_gap` between them, must fit in its height, and at most one of them may
+// continue a legend from the previous column.
+function has_side_panel_room(
     parts: readonly SidePanelPart[],
     column_per_part: readonly number[],
     column: number,
-    part_height: number,
+    part_index: number,
     vertical_gap: number,
-): number {
-    const heights = parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.height);
-    heights.push(part_height);
-    return side_panel_column_height(heights, vertical_gap);
+): boolean {
+    const part = parts[part_index] as SidePanelPart;
+    const column_parts = parts.filter((_part, index) => column_per_part[index] === column);
+    if (part.is_continuation && column_parts.some((column_part) => column_part.is_continuation)) {
+        return false;
+    }
+    const heights = column_parts.map((column_part) => column_part.height);
+    heights.push(part.height);
+    return side_panel_column_height(heights, vertical_gap) <= 1 + SIDE_PANEL_EPSILON;
 }
 
 // The column of each part, placing the tallest unpinned parts first, each in the first column with room for it.
@@ -1446,12 +1520,8 @@ function first_fit_side_panel_columns(parts: readonly SidePanelPart[], vertical_
         (left, right) => (parts[right] as SidePanelPart).height - (parts[left] as SidePanelPart).height,
     );
     for (const part_index of unpinned_indices) {
-        const part_height = (parts[part_index] as SidePanelPart).height;
         for (let column = 1; column <= n_columns + 1; column += 1) {
-            if (
-                column_height_with(parts, column_per_part, column, part_height, vertical_gap) <=
-                1 + SIDE_PANEL_EPSILON
-            ) {
+            if (has_side_panel_room(parts, column_per_part, column, part_index, vertical_gap)) {
                 column_per_part[part_index] = column;
                 n_columns = Math.max(n_columns, column);
                 break;
@@ -1477,12 +1547,17 @@ function side_panel_places(
             Math.max(...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.width));
     }
 
-    // The parts of each column are stacked from the top by their `order`. The sort is stable, so ties keep their order.
+    // The parts of each column are stacked from the top by their `order`, after the part which continues a legend (if
+    // any). The sort is stable, so ties keep their order.
     const y_top_per_column = new Map<number, number>();
     const places: SidePanelPlace[] = new Array<SidePanelPlace>(parts.length);
     const ordered_indices = parts
         .map((_part, index) => index)
-        .sort((left, right) => (parts[left] as SidePanelPart).order - (parts[right] as SidePanelPart).order);
+        .sort((left_index, right_index) => {
+            const left = parts[left_index] as SidePanelPart;
+            const right = parts[right_index] as SidePanelPart;
+            return Number(right.is_continuation) - Number(left.is_continuation) || left.order - right.order;
+        });
     for (const part_index of ordered_indices) {
         const part = parts[part_index] as SidePanelPart;
         const column = column_per_part[part_index] as number;
@@ -1496,14 +1571,13 @@ function side_panel_places(
 
 // The sizes of a Plotly legend, in pixels, as measured in Kaleido's renders (with fonts of 8 to 24 pixels): the width
 // before a label (the symbol) and after it (the padding, rounded up), the width beyond a wider title, the least height
-// of a row's text, the height of a row beyond its text, and the height of the padding. A row's text (and the title's)
-// is 1.3 times as tall as its font size.
+// of a row's text, the height of a row beyond its text, and the height of the padding. A row's text (and each line of
+// the title) is `TEXT_LINE_HEIGHT` times as tall as its font size.
 const PLOTLY_LEGEND_LABEL_EXTRA_WIDTH = 46;
 const PLOTLY_LEGEND_TITLE_EXTRA_WIDTH = 6;
 const PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT = 16;
 const PLOTLY_LEGEND_ROW_EXTRA_HEIGHT = 3;
 const PLOTLY_LEGEND_EXTRA_HEIGHT = 10;
-const PLOTLY_LINE_HEIGHT = 1.3;
 
 // The sizes of a Plotly color bar, in pixels: its thickness, the width beyond its widest tick label, and the width
 // beyond a wider title of 14 pixels (which grows with the title's font size).
@@ -1520,25 +1594,30 @@ function legend_pixel_width(
     font_family: string,
 ): number {
     let width =
-        Math.max(0, ...labels.map((label) => text_width(label, legend_configuration.font, font_family))) +
+        Math.max(0, ...labels.map((label) => text_size(label, legend_configuration.font, font_family).width)) +
         PLOTLY_LEGEND_LABEL_EXTRA_WIDTH;
     if (title !== null) {
         width = Math.max(
             width,
-            text_width(title, legend_configuration.title_font, font_family) + PLOTLY_LEGEND_TITLE_EXTRA_WIDTH,
+            text_size(title, legend_configuration.title_font, font_family).width + PLOTLY_LEGEND_TITLE_EXTRA_WIDTH,
         );
     }
     // Plotly rounds the legend's box up to whole pixels.
     return Math.ceil(width);
 }
 
-// The natural height in pixels of a Plotly legend of `n_entries` (with a title row if it `has_title`), with the font
-// sizes of the `legend_configuration`.
-function legend_pixel_height(n_entries: number, has_title: boolean, legend_configuration: LegendConfiguration): number {
+// The natural height in pixels of a Plotly legend of `n_entries` and the `title` (if any), with the font sizes of the
+// `legend_configuration`. Each line of the title is a row of its own.
+function legend_pixel_height(
+    n_entries: number,
+    title: string | null,
+    legend_configuration: LegendConfiguration,
+): number {
     const row_height =
-        Math.max(PLOTLY_LINE_HEIGHT * legend_configuration.font.size, PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT) +
+        Math.max(TEXT_LINE_HEIGHT * legend_configuration.font.size, PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT) +
         PLOTLY_LEGEND_ROW_EXTRA_HEIGHT;
-    const title_height = has_title ? PLOTLY_LINE_HEIGHT * legend_configuration.title_font.size : 0;
+    const title_height =
+        title === null ? 0 : n_text_lines(title) * TEXT_LINE_HEIGHT * legend_configuration.title_font.size;
     return Math.ceil(row_height * n_entries + title_height + PLOTLY_LEGEND_EXTRA_HEIGHT);
 }
 
@@ -1559,7 +1638,8 @@ function colors_scale_pixel_width(
         const title_font = legend_configuration.title_font;
         width = Math.max(
             width,
-            text_width(title, title_font, font_family) + (PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH * title_font.size) / 14,
+            text_size(title, title_font, font_family).width +
+                (PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH * title_font.size) / 14,
         );
     }
     return width;
@@ -1650,7 +1730,7 @@ export function plotly_ticks(
                 const mantissa_places = fewest_places(mantissa, Math.max(0, places + 3 * si_thousands));
                 si = decimal_text(mantissa, mantissa_places) + (LINEAR_SI_SUFFIXES[si_thousands - 1] as string);
             }
-            label = text_width(si, font, font_family) > text_width(plain, font, font_family) ? si : plain;
+            label = text_size(si, font, font_family).width > text_size(plain, font, font_family).width ? si : plain;
         } else {
             label = decimal_text(value, ticks_digits);
         }
@@ -2091,15 +2171,18 @@ function colors_scale_n_ticks(colors_configuration: ColorsConfiguration, sides_c
 }
 
 /**
- * The side panel item of a Plotly legend of entries with some labels and a title (if any), as its configuration says.
- * Unless its height is configured, or capped at the plot's height, the legend is as tall as its entries.
+ * The side panel items of a Plotly legend of entries with some labels and a title (if any), as its configuration says.
+ * A legend taller than the plot is split into columns (unless its height is configured), with an item per column. Each
+ * column but the last is as tall as the plot. Only the first column has the title. Unless its height is configured, or
+ * capped at the plot's height, the last column is as tall as its entries. Every column is as wide as the widest label,
+ * since the entries of each column are known only when the figure is made (see {@link plotly_figure}).
  *
  * @param options The name of the legend, the labels of its entries, its title (if any), its configuration (if any, else
  * the default one), its order in its column unless configured otherwise, the content of the sides of the plot, and the
  * figure's font family.
- * @returns The item.
+ * @returns The items, one per column.
  */
-export function legend_side_panel_item(options: {
+export function legend_side_panel_items(options: {
     readonly legend: string;
     readonly labels: readonly string[];
     readonly title: string | null;
@@ -2107,25 +2190,73 @@ export function legend_side_panel_item(options: {
     readonly default_order: number;
     readonly sides_content: SidesContent;
     readonly font_family: string;
-}): SidePanelItem {
+}): SidePanelItem[] {
     const { legend, labels, title, default_order, sides_content, font_family } = options;
     const legend_configuration = options.legend_configuration ?? new LegendConfiguration();
-    const natural_pixel_height =
-        legend_pixel_height(labels.length, title !== null, legend_configuration) + LEGEND_HEIGHT_SLACK;
-    const natural_height = natural_pixel_height / sides_content.plot_size.height;
-    return {
-        part: {
-            width: legend_configuration.width ?? legend_pixel_width(labels, title, legend_configuration, font_family),
-            height: legend_configuration.height ?? Math.min(natural_height, 1),
-            column: legend_configuration.column,
-            order: legend_configuration.order ?? default_order,
-        },
-        legend,
-        color_axis: null,
-        title,
-        font: legend_configuration.font,
-        title_font: legend_configuration.title_font,
-    };
+    const plot_height = sides_content.plot_size.height;
+    const n_entries_per_column =
+        legend_configuration.height === null
+            ? legend_n_entries_per_column(labels.length, title, legend_configuration, plot_height)
+            : [labels.length];
+    const n_columns = n_entries_per_column.length;
+    const first_column = legend_configuration.column;
+
+    return n_entries_per_column.map((n_entries, column_index) => {
+        const column_title = column_index === 0 ? title : null;
+        let height = 1;
+        if (column_index === n_columns - 1) {
+            const natural_pixel_height =
+                legend_pixel_height(n_entries, column_title, legend_configuration) + LEGEND_HEIGHT_SLACK;
+            height = legend_configuration.height ?? Math.min(natural_pixel_height / plot_height, 1);
+        }
+        return {
+            part: {
+                width:
+                    legend_configuration.width ??
+                    legend_pixel_width(labels, column_title, legend_configuration, font_family),
+                height,
+                column: first_column === null ? null : first_column + column_index,
+                order: legend_configuration.order ?? default_order,
+                is_continuation: column_index > 0,
+            },
+            legend,
+            color_axis: null,
+            title: column_title,
+            font: legend_configuration.font,
+            title_font: legend_configuration.title_font,
+            labels,
+            n_entries,
+        };
+    });
+}
+
+// The number of entries in each column of a Plotly legend of `n_entries` and the `title` (if any), with the font sizes
+// of the `legend_configuration`, in a plot of `plot_height` pixels. A legend which fits in this height has one column.
+// Otherwise each column but the last holds as many entries as fit (at least one), and only the first column has the
+// title.
+function legend_n_entries_per_column(
+    n_entries: number,
+    title: string | null,
+    legend_configuration: LegendConfiguration,
+    plot_height: number,
+): number[] {
+    const does_fit = (n_column_entries: number, column_title: string | null): boolean =>
+        legend_pixel_height(n_column_entries, column_title, legend_configuration) + LEGEND_HEIGHT_SLACK <= plot_height;
+
+    const n_entries_per_column: number[] = [];
+    let n_left_entries = n_entries;
+    let column_title = title;
+    while (n_left_entries > 1 && !does_fit(n_left_entries, column_title)) {
+        let n_column_entries = 1;
+        while (does_fit(n_column_entries + 1, column_title)) {
+            n_column_entries += 1;
+        }
+        n_entries_per_column.push(n_column_entries);
+        n_left_entries -= n_column_entries;
+        column_title = null;
+    }
+    n_entries_per_column.push(n_left_entries);
+    return n_entries_per_column;
 }
 
 // The side panel item of the color bar of the Plotly `color_axis` of a `colors_configuration`, whose (scaled) values
@@ -2155,12 +2286,15 @@ function colors_scale_side_panel_item(options: {
             height: legend_configuration.height ?? COLORS_SCALE_DEFAULT_HEIGHT,
             column: legend_configuration.column,
             order: legend_configuration.order ?? COLORS_SCALE_ORDER,
+            is_continuation: false,
         },
         legend: null,
         color_axis,
         title,
         font: legend_configuration.font,
         title_font: legend_configuration.title_font,
+        labels: [],
+        n_entries: 0,
     };
 }
 
@@ -2172,6 +2306,9 @@ function colors_scale_side_panel_item(options: {
  * Plotly can't place a legend at a pixel offset, so a legend is anchored at the plot's right edge, with its entries
  * indented to its column, and a transparent background. Plotly doesn't indent the legend's title, so this is drawn as a
  * text label above the legend's (transparent) title. A color bar is placed at its column by its padding.
+ *
+ * A legend taller than the plot has an item per column. Each column after the first is a Plotly legend of its own, and
+ * {@link plotly_figure} moves the entries of each column to its legend.
  *
  * @param layout The layout.
  * @param figure The configuration of the figure.
@@ -2200,10 +2337,12 @@ export function place_side_panel(
 
     const annotations = (layout.annotations ??= []);
 
+    const legend_per_item = add_legends_columns(layout, items);
     items.forEach((item, index) => {
         const place = places[index] as SidePanelPlace;
-        if (item.legend !== null) {
-            const legend = layout[item.legend] as PlotlyObject;
+        const legend_name = legend_per_item[index] as string | null;
+        if (legend_name !== null) {
+            const legend = layout[legend_name] as PlotlyObject;
             legend.x = 1;
             legend.xanchor = "left";
             legend.y = place.y_top;
@@ -2227,6 +2366,7 @@ export function place_side_panel(
                     yanchor: "top",
                     yshift: LEGEND_TITLE_Y_SHIFT,
                     font: plotly_font(item.title_font),
+                    align: "left",
                 });
             }
         } else {
@@ -2243,6 +2383,109 @@ export function place_side_panel(
             colorbar.thickness = PLOTLY_COLORS_SCALE_THICKNESS;
         }
     });
+}
+
+// The key of a layout's `meta` holding the `SplitLegend` of each Plotly legend split into columns, from
+// `add_legends_columns` to `plotly_figure`, which removes it.
+const SPLIT_LEGENDS_KEY = "some_graphs_split_legends";
+
+// A legend split into columns: the `labels` of its entries, and the Plotly legend and number of entries of each of its
+// `columns`.
+interface SplitLegend {
+    readonly labels: ReadonlySet<string>;
+    readonly columns: [string, number][];
+}
+
+// Add a Plotly legend to the `layout` for each column of a legend after its first, numbered after the legends of the
+// layout. It has the settings of the legend's first column, without the title. Record the `SplitLegend` of each split
+// legend in the layout's `meta`, for `plotly_figure`. Return the Plotly legend of each of the `items` (`null` for a
+// color bar).
+function add_legends_columns(layout: PlotlyLayout, items: readonly SidePanelItem[]): (string | null)[] {
+    let n_legends = n_layout_legends(layout);
+    const legend_per_item: (string | null)[] = [];
+    const split_legends = new Map<string, SplitLegend>();
+    for (const item of items) {
+        const legend = item.legend;
+        if (legend === null) {
+            legend_per_item.push(null);
+        } else {
+            let column_legend = legend;
+            if (item.part.is_continuation) {
+                n_legends += 1;
+                column_legend = plotly_legend(n_legends);
+                const column_settings = { ...(layout[legend] as PlotlyObject) };
+                delete column_settings.title;
+                layout[column_legend] = column_settings;
+            } else {
+                split_legends.set(legend, { labels: new Set(item.labels), columns: [] });
+            }
+            (split_legends.get(legend) as SplitLegend).columns.push([column_legend, item.n_entries]);
+            legend_per_item.push(column_legend);
+        }
+    }
+
+    for (const [legend, split_legend] of split_legends) {
+        if (split_legend.columns.length === 1) {
+            split_legends.delete(legend);
+        }
+    }
+    if (split_legends.size > 0) {
+        layout.meta = { ...(layout.meta as PlotlyObject | undefined), [SPLIT_LEGENDS_KEY]: split_legends };
+    }
+    return legend_per_item;
+}
+
+// The number of the Plotly legends in a `layout`, which are numbered from 1 (see `plotly_legend`).
+function n_layout_legends(layout: PlotlyLayout): number {
+    let n_legends = 0;
+    for (const key of Object.keys(layout)) {
+        const legend_digits = /^legend([0-9]*)$/.exec(key)?.[1];
+        if (legend_digits !== undefined) {
+            n_legends = Math.max(n_legends, legend_digits === "" ? 1 : Number(legend_digits));
+        }
+    }
+    return n_legends;
+}
+
+// Move the entries of each legend which is split into columns (see `add_legends_columns`) in the `traces` of the
+// `layout` to the Plotly legends of their columns, in the order Plotly shows them. An entry is a trace of the legend
+// which is shown in it, and whose name is one of the legend's labels.
+function move_legend_entries(
+    traces: readonly PlotlyObject[],
+    layout: PlotlyLayout,
+    split_legends: ReadonlyMap<string, SplitLegend>,
+): void {
+    for (const [legend, split_legend] of split_legends) {
+        const legend_traces = traces.filter((trace) => (trace.legend ?? "legend") === legend);
+        const entry_traces = legend_traces.filter(
+            (trace) =>
+                trace.showlegend !== false && typeof trace.name === "string" && split_legend.labels.has(trace.name),
+        );
+        if (is_plotly_reversed_legend(legend_traces, layout)) {
+            entry_traces.reverse();
+        }
+        const n_columns_entries = split_legend.columns.reduce((total, [, n_entries]) => total + n_entries, 0);
+        if (entry_traces.length !== n_columns_entries) {
+            throw new Error(`internal error: the entries of ${legend} don't fill its columns`); // UNTESTED
+        }
+        let n_moved_entries = 0;
+        for (const [column_legend, n_entries] of split_legend.columns) {
+            for (const trace of entry_traces.slice(n_moved_entries, n_moved_entries + n_entries)) {
+                trace.legend = column_legend;
+            }
+            n_moved_entries += n_entries;
+        }
+    }
+}
+
+// Whether Plotly shows the entries of a legend of these `traces` (all the traces whose legend it is) in reverse order.
+// This is the default `traceorder` of Plotly, which reverses a legend holding a stacked bar, or a line filled to the
+// previous one, so its entries are in the order of the stack.
+function is_plotly_reversed_legend(traces: readonly PlotlyObject[], layout: PlotlyLayout): boolean {
+    const is_stacked_bars = layout.barmode === "stack";
+    return traces.some(
+        (trace) => (is_stacked_bars && trace.type === "bar") || trace.fill === "tonextx" || trace.fill === "tonexty",
+    );
 }
 
 /**
@@ -2612,16 +2855,27 @@ const PLOTLY_TEMPLATE = { data: {}, layout: {} };
  * shares their arrays, and their typed arrays, except for an array which holds an object or a missing value (see
  * {@link MISSING_VALUE}), whose copy is purged too. The figure has the configuration PlotlyBase gives it (without the
  * button which uploads the figure to Plotly Cloud, and with a double click which resets the axes), no frames, and an
- * empty template, since the graph is styled by the layout itself. Every figure has the same template object.
+ * empty template, since the graph is styled by the layout itself. Every figure has the same template object. The
+ * entries of a legend split into columns (by {@link place_side_panel}) are moved to the Plotly legends of their
+ * columns.
  *
  * @param traces The traces.
  * @param layout The layout.
  * @returns The figure.
  */
 export function plotly_figure(traces: readonly PlotlyObject[], layout: PlotlyLayout): PlotlyFigure {
+    const data = traces.map(purged_nulls);
+    let figure_layout = layout;
+    const meta = layout.meta as PlotlyObject | undefined;
+    const split_legends = meta?.[SPLIT_LEGENDS_KEY] as ReadonlyMap<string, SplitLegend> | undefined;
+    if (meta !== undefined && split_legends !== undefined) {
+        move_legend_entries(data, layout, split_legends);
+        const other_meta = Object.fromEntries(Object.entries(meta).filter(([key]) => key !== SPLIT_LEGENDS_KEY));
+        figure_layout = { ...layout, meta: Object.keys(other_meta).length === 0 ? null : other_meta };
+    }
     return {
-        data: traces.map(purged_nulls),
-        layout: { ...purged_nulls(layout), template: PLOTLY_TEMPLATE },
+        data,
+        layout: { ...purged_nulls(figure_layout), template: PLOTLY_TEMPLATE },
         config: { ...PLOTLY_CONFIG },
         frames: [],
     };

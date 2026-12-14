@@ -91,6 +91,7 @@
                 "yref": "y domain"
             },
             {
+                "align": "left",
                 "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "is",

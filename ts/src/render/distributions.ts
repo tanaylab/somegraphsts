@@ -39,7 +39,6 @@ import {
     validate_some_are_shown,
     validate_sub_graphs_configuration,
 } from "./common.ts";
-import { text_width } from "./text_widths.ts";
 import {
     add_labels,
     axis_screen_ticks_angle,
@@ -55,7 +54,7 @@ import {
     final_scaled_range,
     finalize_layout,
     least_plot_pixel_size,
-    legend_side_panel_item,
+    legend_side_panel_items,
     masked_hover,
     masked_values,
     NO_COLOR,
@@ -89,6 +88,7 @@ import {
     SidesContent,
     sub_graphs_gaps,
     type SubGraph,
+    text_size,
     trace_uid,
     validate_graph_bands,
     validate_numeric_values,
@@ -1070,7 +1070,7 @@ function distribution_layout(graph: AnyDistributionGraph, options: DistributionL
 
     if (has_legend) {
         set_layout_legend(layout, 1, null, "traces");
-        const item = legend_side_panel_item({
+        const items = legend_side_panel_items({
             legend: plotly_legend(1),
             labels: legend_labels,
             title: null,
@@ -1079,7 +1079,7 @@ function distribution_layout(graph: AnyDistributionGraph, options: DistributionL
             sides_content,
             font_family,
         });
-        place_side_panel(layout, configuration.figure, [item], { sides_content });
+        place_side_panel(layout, configuration.figure, items, { sides_content });
     }
 
     set_layout_margins(layout, configuration.figure, sides_content);
@@ -1176,6 +1176,7 @@ function set_layout_distribution_density_axis(
         set_layout_tickless_density_axis(layout, density_axis_name, {
             title: density_axis_title,
             title_font: density_axis.title_font,
+            font_family: configuration.figure.font_family,
             sides_content,
             domain: null,
         });
@@ -1242,6 +1243,7 @@ function set_layout_distributions_density_axes(
             set_layout_tickless_density_axis(layout, axis, {
                 title,
                 title_font: density_axis.title_font,
+                font_family: configuration.figure.font_family,
                 sides_content,
                 domain,
             });
@@ -1311,7 +1313,7 @@ function push_series_annotations(
             // Each name is at the middle of its distribution's sub-graph.
             const sub_graph = distribution_sub_graph(configuration, index, names.length);
             const [domain_start, domain_end] = plotly_sub_graph_domain(sub_graph, pixel_length) ?? [0, 1];
-            names_widths.push(text_width(name, ticks_font, configuration.figure.font_family));
+            names_widths.push(text_size(name, ticks_font, configuration.figure.font_family).width);
             names_positions.push((domain_start + domain_end) / 2);
         });
     }
@@ -1329,6 +1331,10 @@ function push_series_annotations(
             screen_angle,
             is_vertical_axis: is_vertical_series_axis,
         }).depth;
+    const series_title_height =
+        series_title === null
+            ? 0
+            : text_size(series_title, series_axis.title_font, configuration.figure.font_family).height;
     add_labels(sides_content, {
         widths: names_widths,
         positions: names_positions,
@@ -1336,14 +1342,14 @@ function push_series_annotations(
         screen_angle,
         is_vertical_axis: is_vertical_series_axis,
         gap: density_labels_depth + names_gap,
-        title_height: series_title === null ? 0 : series_axis.title_font.size,
+        title_height: series_title_height,
         standoff: AXIS_TITLE_STANDOFF,
     });
 
     if (series_title !== null) {
         // The title is a text label, placed past the names.
         const title_font = series_axis.title_font;
-        const names_clearance = density_labels_depth + names_depth + AXIS_TITLE_STANDOFF + title_font.size;
+        const names_clearance = density_labels_depth + names_depth + AXIS_TITLE_STANDOFF + series_title_height;
         plotly_annotations.push({
             text: series_title,
             font: plotly_font(title_font),
@@ -1363,19 +1369,21 @@ function push_series_annotations(
 }
 
 // Set the Plotly density `axis` of a style which shows no density ticks (anything but a histogram or a cumulative
-// curve), with its `title` (if any) in the `title_font`, and its `domain` (if any, else the whole plot), and add the
-// title to the `sides_content`. The axis only lays out the distributions' widths, so the user can't zoom or pan it.
+// curve), with its `title` (if any) in the `title_font` of the `font_family`, and its `domain` (if any, else the whole
+// plot), and add the title to the `sides_content`. The axis only lays out the distributions' widths, so the user can't
+// zoom or pan it.
 function set_layout_tickless_density_axis(
     layout: PlotlyLayout,
     axis: string,
     options: {
         readonly title: string | null;
         readonly title_font: FontConfiguration;
+        readonly font_family: string;
         readonly sides_content: SidesContent;
         readonly domain: readonly [number, number] | null;
     },
 ): void {
-    const { title, title_font, sides_content } = options;
+    const { title, title_font, font_family, sides_content } = options;
     const plotly_axis_title = plotly_title(title);
     if (plotly_axis_title !== null) {
         plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
@@ -1395,7 +1403,7 @@ function set_layout_tickless_density_axis(
         screen_angle: 0,
         is_vertical_axis: axis.startsWith("y"),
         gap: 0,
-        title_height: title === null ? 0 : title_font.size,
+        title_height: title === null ? 0 : text_size(title, title_font, font_family).height,
         standoff: AXIS_TITLE_STANDOFF,
     });
 }

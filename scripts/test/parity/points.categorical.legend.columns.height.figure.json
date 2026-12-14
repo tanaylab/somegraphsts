@@ -1,0 +1,279 @@
+{
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
+    "data": [
+        {
+            "cliponaxis": false,
+            "customdata": [1],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C1",
+            "marker": { "color": "red", "line": { "color": "white", "width": 1.0 }, "showscale": false, "size": 12.0 },
+            "mode": "markers",
+            "name": "C1",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "2113d61636530a1c",
+            "x": [0.0],
+            "y": [0.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [2],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C2",
+            "marker": {
+                "color": "orange",
+                "line": { "color": "white", "width": 1.0 },
+                "showscale": false,
+                "size": 12.0
+            },
+            "mode": "markers",
+            "name": "C2",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "2735fe37e1183753",
+            "x": [10.0],
+            "y": [1.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [3],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C3",
+            "marker": {
+                "color": "yellow",
+                "line": { "color": "white", "width": 1.0 },
+                "showscale": false,
+                "size": 12.0
+            },
+            "mode": "markers",
+            "name": "C3",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "ae10e435f6534a43",
+            "x": [20.0],
+            "y": [4.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [4],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C4",
+            "marker": {
+                "color": "green",
+                "line": { "color": "white", "width": 1.0 },
+                "showscale": false,
+                "size": 12.0
+            },
+            "mode": "markers",
+            "name": "C4",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "585e6da18bd27c1c",
+            "x": [30.0],
+            "y": [9.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [5],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C5",
+            "marker": { "color": "cyan", "line": { "color": "white", "width": 1.0 }, "showscale": false, "size": 12.0 },
+            "mode": "markers",
+            "name": "C5",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "3447735569611b41",
+            "x": [40.0],
+            "y": [16.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [6],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C6",
+            "marker": { "color": "blue", "line": { "color": "white", "width": 1.0 }, "showscale": false, "size": 12.0 },
+            "mode": "markers",
+            "name": "C6",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "9b995b2e4c9503ca",
+            "x": [50.0],
+            "y": [25.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [7],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C7",
+            "marker": {
+                "color": "purple",
+                "line": { "color": "white", "width": 1.0 },
+                "showscale": false,
+                "size": 12.0
+            },
+            "mode": "markers",
+            "name": "C7",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "2a61651a36057604",
+            "x": [60.0],
+            "y": [36.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [8],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C8",
+            "marker": {
+                "color": "magenta",
+                "line": { "color": "white", "width": 1.0 },
+                "showscale": false,
+                "size": 12.0
+            },
+            "mode": "markers",
+            "name": "C8",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "e3770cb72f6f0a2a",
+            "x": [70.0],
+            "y": [49.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [9],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C9",
+            "marker": {
+                "color": "brown",
+                "line": { "color": "white", "width": 1.0 },
+                "showscale": false,
+                "size": 12.0
+            },
+            "mode": "markers",
+            "name": "C9",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "03520cf7712985d8",
+            "x": [80.0],
+            "y": [64.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [10],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C10",
+            "marker": { "color": "grey", "line": { "color": "white", "width": 1.0 }, "showscale": false, "size": 12.0 },
+            "mode": "markers",
+            "name": "C10",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "60db74b12ab5f338",
+            "x": [90.0],
+            "y": [81.0]
+        },
+        {
+            "cliponaxis": false,
+            "customdata": [11],
+            "hoverinfo": "none",
+            "legend": "legend",
+            "legendgroup": "Points C11",
+            "marker": {
+                "color": "black",
+                "line": { "color": "white", "width": 1.0 },
+                "showscale": false,
+                "size": 12.0
+            },
+            "mode": "markers",
+            "name": "C11",
+            "showlegend": true,
+            "type": "scatter",
+            "uid": "7990685c8396e858",
+            "x": [100.0],
+            "y": [100.0]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "annotations": [
+            {
+                "align": "left",
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
+                "showarrow": false,
+                "text": "Categories",
+                "x": 1,
+                "xanchor": "left",
+                "xref": "paper",
+                "xshift": 10.0,
+                "y": 1.0,
+                "yanchor": "top",
+                "yref": "paper",
+                "yshift": -5
+            }
+        ],
+        "font": { "family": "Lato, sans-serif" },
+        "height": 250,
+        "legend": {
+            "bgcolor": "rgba(0,0,0,0)",
+            "font": { "size": 12, "style": "normal", "weight": "normal" },
+            "indentation": 10.0,
+            "itemdoubleclick": "toggleothers",
+            "maxheight": 1.0,
+            "title": {
+                "font": { "color": "rgba(0,0,0,0)", "size": 14, "style": "normal", "weight": "bold" },
+                "text": "Categories"
+            },
+            "tracegroupgap": 0,
+            "x": 1,
+            "xanchor": "left",
+            "y": 1.0,
+            "yanchor": "top"
+        },
+        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 93, "t": 17 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": true,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 100.0],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "zeroline": false
+        },
+        "yaxis": {
+            "anchor": "free",
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "position": 0.0,
+            "range": [0.0, 100.0],
+            "showgrid": true,
+            "showline": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "zeroline": false
+        }
+    }
+}

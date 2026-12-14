@@ -1,0 +1,79 @@
+{
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
+    "data": [
+        {
+            "coloraxis": "coloraxis",
+            "hoverinfo": "none",
+            "hoverongaps": false,
+            "name": "",
+            "transpose": true,
+            "type": "heatmap",
+            "uid": "cc554b0eca93dbff",
+            "x": [0.5, 1.5, 2.5, 3.5, 4.5],
+            "y": [0.5, 1.5, 2.5, 3.5],
+            "z": {
+                "bdata": "AAAAAAAA4EAAAABBAACAPwAAwEAAABBBAAAAQAAAoEAAACBBAABAQAAAgEAAADBB",
+                "dtype": "f4",
+                "shape": "4,3"
+            }
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "coloraxis": { "cmax": 11.0, "cmin": 0.0, "showscale": false },
+        "font": { "family": "Lato, sans-serif" },
+        "hoverlabel": { "align": "left" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 107, "l": 54, "r": 10, "t": 128 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "title": {
+            "font": { "size": 30, "style": "normal", "weight": "bold" },
+            "pad": { "t": 31.0 },
+            "text": "Fonts<br>Of<BR>Lines<br/>Unbroken",
+            "y": 1,
+            "yanchor": "top",
+            "yref": "container"
+        },
+        "xaxis": {
+            "automargin": true,
+            "range": [0.5, 4.5],
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": { "size": 20, "style": "normal", "weight": "normal" },
+            "ticktext": ["A", "B", "C", "D"],
+            "tickvals": [1, 2, 3, 4],
+            "title": {
+                "font": { "size": 24, "style": "normal", "weight": "bold" },
+                "standoff": 10,
+                "text": "Columns<br>Title"
+            },
+            "zeroline": false
+        },
+        "yaxis": {
+            "automargin": true,
+            "range": [0.5, 3.5],
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": { "size": 8, "style": "normal", "weight": "normal" },
+            "ticktext": ["X", "Y", "Z"],
+            "tickvals": [1, 2, 3],
+            "title": {
+                "font": { "size": 10, "style": "normal", "weight": "bold" },
+                "standoff": 10,
+                "text": "Rows<br>Title"
+            },
+            "zeroline": false
+        }
+    }
+}

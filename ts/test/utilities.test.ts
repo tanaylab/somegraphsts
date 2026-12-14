@@ -31,7 +31,7 @@ import {
     final_scaled_range,
     finalize_layout,
     least_plot_pixel_size,
-    legend_side_panel_item,
+    legend_side_panel_items,
     masked_hover,
     masked_values,
     MISSING_VALUE,
@@ -68,6 +68,7 @@ import {
     set_layout_twin_log_axis,
     shared_values_title,
     shown_indices,
+    type SidePanelItem,
     type SidePanelPart,
     SidesContent,
     single_value_places,
@@ -77,6 +78,7 @@ import {
     sub_graphs_gaps,
     sub_graphs_overheads,
     type SubGraph,
+    text_size,
     tick_labels_reach_before_start,
     trace_uid,
     validate_colors,
@@ -748,7 +750,7 @@ describe("the legends", () => {
         const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
         const legend_configuration = new LegendConfiguration({ show: true });
         const item = (title: string | null) =>
-            legend_side_panel_item({
+            legend_side_panel_items({
                 legend: "legend",
                 labels: ["a", "bb"],
                 title,
@@ -756,7 +758,7 @@ describe("the legends", () => {
                 default_order: 1,
                 sides_content,
                 font_family: FONT_FAMILY,
-            });
+            })[0] as SidePanelItem;
         assert.equal(item(null).part.width, Math.ceil(text_width("bb", FONT_12, FONT_FAMILY) + 46));
         assert.equal(
             item("A much longer title").part.width,
@@ -771,8 +773,8 @@ describe("the legends", () => {
 
     it("have the default configuration unless configured", () => {
         const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
-        const item = (legend_configuration: LegendConfiguration | null) =>
-            legend_side_panel_item({
+        const items = (legend_configuration: LegendConfiguration | null) =>
+            legend_side_panel_items({
                 legend: "legend",
                 labels: ["a", "bb"],
                 title: null,
@@ -781,7 +783,58 @@ describe("the legends", () => {
                 sides_content,
                 font_family: FONT_FAMILY,
             });
-        assert.deepEqual(item(null), item(new LegendConfiguration()));
+        assert.deepEqual(items(null), items(new LegendConfiguration()));
+    });
+
+    // A legend taller than the plot is split into columns, and only the first has the title.
+    it("are split into columns when taller than the plot", () => {
+        const columns = (n_entries: number, title: string | null, plot_height: number, height: number | null = null) =>
+            legend_side_panel_items({
+                legend: "legend",
+                labels: Array.from({ length: n_entries }, (_label, index) => `L${String(index)}`),
+                title,
+                legend_configuration: new LegendConfiguration({ height }),
+                default_order: 1,
+                sides_content: new SidesContent({ width: 100, height: 10 }, { width: 400, height: plot_height }),
+                font_family: FONT_FAMILY,
+            });
+        const n_entries_of = (items: readonly SidePanelItem[]) => items.map((item) => item.n_entries);
+        assert.deepEqual(n_entries_of(columns(4, null, 100)), [4]);
+        assert.deepEqual(n_entries_of(columns(10, "Title", 100)), [3, 4, 3]);
+        assert.deepEqual(n_entries_of(columns(3, null, 10)), [1, 1, 1]);
+        assert.deepEqual(n_entries_of(columns(10, "Title", 100, 1)), [10]);
+
+        const items = columns(10, "Title", 100);
+        assert.deepEqual(
+            items.map((item) => item.title),
+            ["Title", null, null],
+        );
+        assert.deepEqual(
+            items.map((item) => item.part.is_continuation),
+            [false, true, true],
+        );
+        // 3 rows of 16 + 3 pixels, the padding of 10 pixels, and a slack of 1 pixel, of the plot's 100 pixels.
+        assert.deepEqual(
+            items.map((item) => item.part.height),
+            [1, 1, (Math.ceil(3 * 19 + 10) + 1) / 100],
+        );
+    });
+
+    // A legend split into columns which is pinned to a column takes it and the ones after it.
+    it("take the columns after a pinned one", () => {
+        const items = legend_side_panel_items({
+            legend: "legend",
+            labels: ["a", "b", "c"],
+            title: null,
+            legend_configuration: new LegendConfiguration({ column: 2 }),
+            default_order: 1,
+            sides_content: new SidesContent({ width: 100, height: 10 }, { width: 400, height: 10 }),
+            font_family: FONT_FAMILY,
+        });
+        assert.deepEqual(
+            items.map((item) => item.part.column),
+            [2, 3, 4],
+        );
     });
 });
 
@@ -1210,9 +1263,15 @@ describe("the sub-graphs", () => {
 });
 
 describe("pack_side_panel_parts", () => {
-    // A part of a width, a height and an order, maybe pinned to a column.
-    function part(width: number, height: number, order: number, column: number | null = null): SidePanelPart {
-        return { width, height, column, order };
+    // A part of a width, a height and an order, maybe pinned to a column, which may continue a legend.
+    function part(
+        width: number,
+        height: number,
+        order: number,
+        column: number | null = null,
+        is_continuation = false,
+    ): SidePanelPart {
+        return { width, height, column, order, is_continuation };
     }
 
     // Check the column, offset and top of the place of each part, and the width of the panel (the tops within the
@@ -1319,6 +1378,33 @@ describe("pack_side_panel_parts", () => {
         );
     });
 
+    // A part which continues a legend is at the top of its column, and its column comes right after the previous column
+    // of the legend, even if another part of its column has a smaller order.
+    it("places a continued legend at the top of the next column", () => {
+        assert_packed(
+            [part(50, 1, 1), part(50, 0.4, 1, null, true), part(50, 0.4, 0)],
+            [
+                [1, 10, 1],
+                [2, 70, 1],
+                [2, 70, 0.55],
+            ],
+            120,
+        );
+    });
+
+    it("never places two continued legends in one column", () => {
+        assert_packed(
+            [part(50, 1, 1), part(50, 0.3, 1, null, true), part(50, 1, 1), part(50, 0.3, 1, null, true)],
+            [
+                [1, 10, 1],
+                [2, 70, 1],
+                [3, 130, 1],
+                [4, 190, 1],
+            ],
+            240,
+        );
+    });
+
     it("fails on a part taller than the plot", () => {
         assert.throws(
             () => pack_side_panel_parts([part(10, 2, 1)], 10, 0.05),
@@ -1339,20 +1425,24 @@ describe("place_side_panel", () => {
             figure,
             [
                 {
-                    part: { width: 40, height: 0.5, column: null, order: 1 },
+                    part: { width: 40, height: 0.5, column: null, order: 1, is_continuation: false },
                     legend: null,
                     color_axis: "coloraxis",
                     title: null,
                     font: FONT_12,
                     title_font: new FontConfiguration({ size: 14, is_bold: true }),
+                    labels: [],
+                    n_entries: 0,
                 },
                 {
-                    part: { width: 50, height: 0.25, column: null, order: 2 },
+                    part: { width: 50, height: 0.25, column: null, order: 2, is_continuation: false },
                     legend: "legend",
                     color_axis: null,
                     title: "Title",
                     font: new FontConfiguration({ size: 10, is_italic: true }),
                     title_font: new FontConfiguration({ size: 20, is_bold: true }),
+                    labels: ["a", "b"],
+                    n_entries: 2,
                 },
             ],
             { sides_content },
@@ -1397,8 +1487,82 @@ describe("place_side_panel", () => {
                 yanchor: "top",
                 yshift: -5,
                 font: { size: 20, weight: "bold", style: "normal" },
+                align: "left",
             },
         ]);
+    });
+
+    // Each column of a split legend after the first is a Plotly legend of its own, without the title, and the figure
+    // moves the entries of each column to its legend, in the order Plotly shows them.
+    it("moves the entries of a split legend to the legends of its columns", () => {
+        const figure = new FigureConfiguration();
+        const sides_content = new SidesContent({ width: 100, height: 10 }, { width: 400, height: 50 });
+        const layout: PlotlyLayout = { margin: { l: 0, r: 0, t: 0, b: 0, autoexpand: false } };
+        set_layout_legend(layout, 1, "Title", "traces");
+        const items = legend_side_panel_items({
+            legend: "legend",
+            labels: ["a", "b", "c"],
+            title: "Title",
+            legend_configuration: null,
+            default_order: 1,
+            sides_content,
+            font_family: FONT_FAMILY,
+        });
+        assert.deepEqual(
+            items.map((item) => item.n_entries),
+            [1, 2],
+        );
+        place_side_panel(layout, figure, items, { sides_content });
+        assert.equal((layout.legend2 as Record<string, unknown>).title, undefined);
+
+        const traces = [
+            { name: "a", type: "scatter" },
+            { name: "hidden", type: "scatter", showlegend: false },
+            { name: "b", type: "scatter" },
+            { name: "c", type: "scatter" },
+        ];
+        const plotly = plotly_figure(traces, layout);
+        assert.deepEqual(
+            plotly.data.map((trace) => trace.legend),
+            ["legend", undefined, "legend2", "legend2"],
+        );
+        assert.equal(plotly.layout.meta, undefined);
+        assert.deepEqual(traces[2], { name: "b", type: "scatter" });
+
+        // Plotly shows a legend of stacked bars in reverse order, so the first column holds the last entry.
+        const stacked = plotly_figure(
+            traces.map((trace) => ({ ...trace, type: "bar" })),
+            { ...layout, barmode: "stack" },
+        );
+        assert.deepEqual(
+            stacked.data.map((trace) => trace.legend),
+            ["legend2", undefined, "legend2", "legend"],
+        );
+    });
+});
+
+describe("text_size", () => {
+    it("is one line of the font's size", () => {
+        assert.deepEqual(text_size("", FONT_12, FONT_FAMILY), { width: 0, height: 12 });
+        assert.deepEqual(text_size("Population", FONT_12, FONT_FAMILY), {
+            width: text_width("Population", FONT_12, FONT_FAMILY),
+            height: 12,
+        });
+    });
+
+    // The width is that of the widest line, and each line after the first adds Plotly's line spacing.
+    it("counts every line", () => {
+        const size = text_size("ab<br>WWWWWW<BR>a<br class='x'>abc", FONT_12, FONT_FAMILY);
+        assert.equal(size.width, text_width("WWWWWW", FONT_12, FONT_FAMILY));
+        assert.ok(Math.abs(size.height - 12 * (1 + 3 * 1.3)) < 1e-9);
+    });
+
+    // Plotly doesn't break a line at `<br/>`.
+    it("doesn't break a line at <br/>", () => {
+        assert.deepEqual(text_size("W<br/>W", FONT_12, FONT_FAMILY), {
+            width: text_width("W<br/>W", FONT_12, FONT_FAMILY),
+            height: 12,
+        });
     });
 });
 

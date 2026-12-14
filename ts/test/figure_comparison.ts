@@ -160,6 +160,7 @@ const TEXT_WIDTHS_REASON =
     "The tests measure texts by HarfBuzz in Lato 2.015 (a page measures them in the browser), while SomeGraphs.jl " +
     "used tables of Kaleido's Lato 2.007. So `maybe` is 0.14 pixels wider, which widens the right margin by a pixel. " +
     "The annotation title `a much longer score` is 1.34 pixels wider, which widens the left margin by a pixel. " +
+    "So does the annotation title `letter`, which is 0.49 pixels wider. " +
     "The domains and the gaps between bars are fractions of the plot's size, so they move with it. The colorbar's " +
     "padding holds the legend's width. And `\u2264 3` is 7 pixels narrower: SomeGraphs.jl's table lacks `\u2264`, " +
     "so it counted as its widest character.";
@@ -318,6 +319,10 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
     ...text_widths_differences("heatmap.annotations.automatic", {
         "layout.xaxis.domain[1]": 0.02872531418312388,
         "layout.xaxis2.domain[0]": 0.03231597845601436,
+    }),
+    ...text_widths_differences("heatmap.annotations.columns", {
+        "layout.xaxis.domain[1]": 0.032586558044806514,
+        "layout.xaxis2.domain[0]": 0.03665987780040733,
     }),
     ...text_widths_differences("heatmap.annotations.legend", {
         "layout.coloraxis.colorbar.xpad": 102,

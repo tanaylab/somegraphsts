@@ -146,6 +146,7 @@
     "layout": {
         "annotations": [
             {
+                "align": "left",
                 "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Colors",
@@ -159,6 +160,7 @@
                 "yshift": -5
             },
             {
+                "align": "left",
                 "font": { "size": 14, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Sizes",

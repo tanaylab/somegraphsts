@@ -79261,19 +79261,24 @@ var SidesContent = class {
   }
 };
 var FIGURE_TITLE_GAP = 10;
+var PLOTLY_CAP_SHIFT = 0.7;
 function plotly_layout(figure, options) {
   const { size, sides_content, title, has_legend, has_hovers, shapes } = options;
   let plotly_figure_title = null;
   if (title !== null) {
+    const title_font = figure.title_font;
     plotly_figure_title = {
       text: title,
       yref: "container",
       y: 1,
       yanchor: "top",
-      pad: { t: figure.margins.top },
-      font: plotly_font(figure.title_font)
+      // Shift a title of several lines down the way Plotly shifts a title of one line (see `PLOTLY_CAP_SHIFT`).
+      pad: {
+        t: n_text_lines(title) === 1 ? figure.margins.top : figure.margins.top + PLOTLY_CAP_SHIFT * title_font.size
+      },
+      font: plotly_font(title_font)
     };
-    sides_content.title_band = figure.title_font.size + FIGURE_TITLE_GAP;
+    sides_content.title_band = text_size(title, title_font, figure.font_family).height + FIGURE_TITLE_GAP;
   }
   return {
     title: plotly_figure_title,
@@ -79303,6 +79308,16 @@ function plotly_title(title) {
 }
 function plotly_font(font) {
   return { size: font.size, weight: font.is_bold ? "bold" : "normal", style: font.is_italic ? "italic" : "normal" };
+}
+var TEXT_LINE_BREAK = /<br(?:\s+.*)?>/gi;
+var TEXT_LINE_HEIGHT = 1.3;
+function n_text_lines(text) {
+  return text.includes("<") ? (text.match(TEXT_LINE_BREAK)?.length ?? 0) + 1 : 1;
+}
+function text_size(text, font, font_family) {
+  const n_lines = n_text_lines(text);
+  const width = n_lines === 1 ? text_width(text, font, font_family) : Math.max(...text.split(TEXT_LINE_BREAK).map((line) => text_width(line, font, font_family)));
+  return { width, height: font.size * (1 + (n_lines - 1) * TEXT_LINE_HEIGHT) };
 }
 function plotly_legend(index) {
   return index === 1 ? "legend" : `legend${String(index)}`;
@@ -79379,7 +79394,7 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
       }
       const { minimum, maximum } = labels_range2;
       labels = {
-        widths: ticks_labels.map((label) => text_width(label, ticks_font, font_family)),
+        widths: ticks_labels.map((label) => text_size(label, ticks_font, font_family).width),
         positions: ticks_values.map((value) => (value - minimum) / (maximum - minimum))
       };
     }
@@ -79394,7 +79409,7 @@ function set_layout_axis(layout, axis, axis_configuration, options) {
     screen_angle: screen_ticks_angle,
     is_vertical_axis,
     gap: show_ticks ? tick_labels_gap(ticks_font.size, is_vertical_axis) : 0,
-    title_height: title === null ? 0 : axis_configuration.title_font.size,
+    title_height: title === null ? 0 : text_size(title, axis_configuration.title_font, font_family).height,
     standoff: AXIS_TITLE_STANDOFF,
     line_offset: line_place === null ? 0 : line_place.least_offset,
     is_far_side
@@ -79644,9 +79659,9 @@ function tick_label_pixel_width(label, font, font_family) {
       is_bold: font.is_bold,
       is_italic: font.is_italic
     });
-    return text_width(digit, minor_font, font_family);
+    return text_size(digit, minor_font, font_family).width;
   }
-  return text_width(label, font, font_family);
+  return text_size(label, font, font_family).width;
 }
 var SIDE_PANEL_EXACT_PARTS = 12;
 var SIDE_PANEL_EPSILON = 1e-9;
@@ -79660,10 +79675,10 @@ function pack_side_panel_parts(parts, horizontal_gap, vertical_gap) {
 function ordered_side_panel_columns(column_per_part, parts) {
   const pinned_columns = new Set(parts.map((part) => part.column).filter((column) => column !== null));
   const free_columns = [...new Set(column_per_part)].filter((column) => !pinned_columns.has(column)).sort((left, right) => left - right);
-  const key_of_column = (column) => [
-    Math.min(...parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.order)),
-    column_per_part.indexOf(column)
-  ];
+  const key_of_column = (column) => side_panel_column_key(
+    parts,
+    column_per_part.flatMap((part_column, index) => part_column === column ? [index] : [])
+  );
   const ordered_free_columns = [...free_columns].sort((left, right) => {
     const [left_order, left_first] = key_of_column(left);
     const [right_order, right_first] = key_of_column(right);
@@ -79673,6 +79688,16 @@ function ordered_side_panel_columns(column_per_part, parts) {
     ordered_free_columns.map((column, index) => [column, free_columns[index]])
   );
   return column_per_part.map((column) => new_column_per_old_column.get(column) ?? column);
+}
+function side_panel_column_key(parts, part_indices) {
+  const continuation_index = part_indices.find((index) => parts[index].is_continuation);
+  if (continuation_index === void 0) {
+    return [
+      Math.min(...part_indices.map((index) => parts[index].order)),
+      part_indices[0]
+    ];
+  }
+  return [parts[continuation_index].order, continuation_index];
 }
 function pinned_side_panel_columns(parts) {
   const column_per_part = parts.map((part) => part.column ?? 0);
@@ -79754,19 +79779,23 @@ function search_side_panel_columns(search, next_unpinned, n_columns) {
     }
     return;
   }
-  const part_height = parts[part_index].height;
   for (let column = 1; column <= n_columns + 1; column += 1) {
-    if (column_height_with(parts, column_per_part, column, part_height, search.vertical_gap) <= 1 + SIDE_PANEL_EPSILON) {
+    if (has_side_panel_room(parts, column_per_part, column, part_index, search.vertical_gap)) {
       column_per_part[part_index] = column;
       search_side_panel_columns(search, next_unpinned + 1, Math.max(n_columns, column));
       column_per_part[part_index] = 0;
     }
   }
 }
-function column_height_with(parts, column_per_part, column, part_height, vertical_gap) {
-  const heights = parts.filter((_part, index) => column_per_part[index] === column).map((part) => part.height);
-  heights.push(part_height);
-  return side_panel_column_height(heights, vertical_gap);
+function has_side_panel_room(parts, column_per_part, column, part_index, vertical_gap) {
+  const part = parts[part_index];
+  const column_parts = parts.filter((_part, index) => column_per_part[index] === column);
+  if (part.is_continuation && column_parts.some((column_part) => column_part.is_continuation)) {
+    return false;
+  }
+  const heights = column_parts.map((column_part) => column_part.height);
+  heights.push(part.height);
+  return side_panel_column_height(heights, vertical_gap) <= 1 + SIDE_PANEL_EPSILON;
 }
 function first_fit_side_panel_columns(parts, vertical_gap) {
   const pinned = pinned_side_panel_columns(parts);
@@ -79776,9 +79805,8 @@ function first_fit_side_panel_columns(parts, vertical_gap) {
     (left, right) => parts[right].height - parts[left].height
   );
   for (const part_index of unpinned_indices) {
-    const part_height = parts[part_index].height;
     for (let column = 1; column <= n_columns + 1; column += 1) {
-      if (column_height_with(parts, column_per_part, column, part_height, vertical_gap) <= 1 + SIDE_PANEL_EPSILON) {
+      if (has_side_panel_room(parts, column_per_part, column, part_index, vertical_gap)) {
         column_per_part[part_index] = column;
         n_columns = Math.max(n_columns, column);
         break;
@@ -79796,7 +79824,11 @@ function side_panel_places(parts, column_per_part, horizontal_gap, vertical_gap)
   }
   const y_top_per_column = /* @__PURE__ */ new Map();
   const places = new Array(parts.length);
-  const ordered_indices = parts.map((_part, index) => index).sort((left, right) => parts[left].order - parts[right].order);
+  const ordered_indices = parts.map((_part, index) => index).sort((left_index, right_index) => {
+    const left = parts[left_index];
+    const right = parts[right_index];
+    return Number(right.is_continuation) - Number(left.is_continuation) || left.order - right.order;
+  });
   for (const part_index of ordered_indices) {
     const part = parts[part_index];
     const column = column_per_part[part_index];
@@ -79811,23 +79843,22 @@ var PLOTLY_LEGEND_TITLE_EXTRA_WIDTH = 6;
 var PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT = 16;
 var PLOTLY_LEGEND_ROW_EXTRA_HEIGHT = 3;
 var PLOTLY_LEGEND_EXTRA_HEIGHT = 10;
-var PLOTLY_LINE_HEIGHT = 1.3;
 var PLOTLY_COLORS_SCALE_THICKNESS = 30;
 var PLOTLY_COLORS_SCALE_TICKS_EXTRA_WIDTH = 2;
 var PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH = 2;
 function legend_pixel_width(labels, title, legend_configuration, font_family) {
-  let width = Math.max(0, ...labels.map((label) => text_width(label, legend_configuration.font, font_family))) + PLOTLY_LEGEND_LABEL_EXTRA_WIDTH;
+  let width = Math.max(0, ...labels.map((label) => text_size(label, legend_configuration.font, font_family).width)) + PLOTLY_LEGEND_LABEL_EXTRA_WIDTH;
   if (title !== null) {
     width = Math.max(
       width,
-      text_width(title, legend_configuration.title_font, font_family) + PLOTLY_LEGEND_TITLE_EXTRA_WIDTH
+      text_size(title, legend_configuration.title_font, font_family).width + PLOTLY_LEGEND_TITLE_EXTRA_WIDTH
     );
   }
   return Math.ceil(width);
 }
-function legend_pixel_height(n_entries, has_title, legend_configuration) {
-  const row_height = Math.max(PLOTLY_LINE_HEIGHT * legend_configuration.font.size, PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT) + PLOTLY_LEGEND_ROW_EXTRA_HEIGHT;
-  const title_height = has_title ? PLOTLY_LINE_HEIGHT * legend_configuration.title_font.size : 0;
+function legend_pixel_height(n_entries, title, legend_configuration) {
+  const row_height = Math.max(TEXT_LINE_HEIGHT * legend_configuration.font.size, PLOTLY_LEGEND_LEAST_ROW_TEXT_HEIGHT) + PLOTLY_LEGEND_ROW_EXTRA_HEIGHT;
+  const title_height = title === null ? 0 : n_text_lines(title) * TEXT_LINE_HEIGHT * legend_configuration.title_font.size;
   return Math.ceil(row_height * n_entries + title_height + PLOTLY_LEGEND_EXTRA_HEIGHT);
 }
 function colors_scale_pixel_width(tick_labels, title, legend_configuration, font_family) {
@@ -79837,7 +79868,7 @@ function colors_scale_pixel_width(tick_labels, title, legend_configuration, font
     const title_font = legend_configuration.title_font;
     width = Math.max(
       width,
-      text_width(title, title_font, font_family) + PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH * title_font.size / 14
+      text_size(title, title_font, font_family).width + PLOTLY_COLORS_SCALE_TITLE_EXTRA_WIDTH * title_font.size / 14
     );
   }
   return width;
@@ -79886,7 +79917,7 @@ function plotly_ticks(scale, scaled_range, n_ticks, font, font_family) {
         const mantissa_places = fewest_places(mantissa, Math.max(0, places + 3 * si_thousands));
         si = decimal_text(mantissa, mantissa_places) + LINEAR_SI_SUFFIXES[si_thousands - 1];
       }
-      label = text_width(si, font, font_family) > text_width(plain, font, font_family) ? si : plain;
+      label = text_size(si, font, font_family).width > text_size(plain, font, font_family).width ? si : plain;
     } else {
       label = decimal_text(value, ticks_digits);
     }
@@ -80113,24 +80144,54 @@ function colors_scale_n_ticks(colors_configuration, sides_content) {
   const pixel_length = (colors_configuration.legend.height ?? COLORS_SCALE_DEFAULT_HEIGHT) * sides_content.plot_size.height;
   return Math.min(Math.max(pixel_length / PLOTLY_VERTICAL_PIXELS_PER_TICK, 4), 9) + 1;
 }
-function legend_side_panel_item(options) {
+function legend_side_panel_items(options) {
   const { legend, labels, title, default_order, sides_content, font_family } = options;
   const legend_configuration = options.legend_configuration ?? new LegendConfiguration();
-  const natural_pixel_height = legend_pixel_height(labels.length, title !== null, legend_configuration) + LEGEND_HEIGHT_SLACK;
-  const natural_height = natural_pixel_height / sides_content.plot_size.height;
-  return {
-    part: {
-      width: legend_configuration.width ?? legend_pixel_width(labels, title, legend_configuration, font_family),
-      height: legend_configuration.height ?? Math.min(natural_height, 1),
-      column: legend_configuration.column,
-      order: legend_configuration.order ?? default_order
-    },
-    legend,
-    color_axis: null,
-    title,
-    font: legend_configuration.font,
-    title_font: legend_configuration.title_font
-  };
+  const plot_height = sides_content.plot_size.height;
+  const n_entries_per_column = legend_configuration.height === null ? legend_n_entries_per_column(labels.length, title, legend_configuration, plot_height) : [labels.length];
+  const n_columns = n_entries_per_column.length;
+  const first_column = legend_configuration.column;
+  return n_entries_per_column.map((n_entries, column_index) => {
+    const column_title = column_index === 0 ? title : null;
+    let height = 1;
+    if (column_index === n_columns - 1) {
+      const natural_pixel_height = legend_pixel_height(n_entries, column_title, legend_configuration) + LEGEND_HEIGHT_SLACK;
+      height = legend_configuration.height ?? Math.min(natural_pixel_height / plot_height, 1);
+    }
+    return {
+      part: {
+        width: legend_configuration.width ?? legend_pixel_width(labels, column_title, legend_configuration, font_family),
+        height,
+        column: first_column === null ? null : first_column + column_index,
+        order: legend_configuration.order ?? default_order,
+        is_continuation: column_index > 0
+      },
+      legend,
+      color_axis: null,
+      title: column_title,
+      font: legend_configuration.font,
+      title_font: legend_configuration.title_font,
+      labels,
+      n_entries
+    };
+  });
+}
+function legend_n_entries_per_column(n_entries, title, legend_configuration, plot_height) {
+  const does_fit = (n_column_entries, column_title2) => legend_pixel_height(n_column_entries, column_title2, legend_configuration) + LEGEND_HEIGHT_SLACK <= plot_height;
+  const n_entries_per_column = [];
+  let n_left_entries = n_entries;
+  let column_title = title;
+  while (n_left_entries > 1 && !does_fit(n_left_entries, column_title)) {
+    let n_column_entries = 1;
+    while (does_fit(n_column_entries + 1, column_title)) {
+      n_column_entries += 1;
+    }
+    n_entries_per_column.push(n_column_entries);
+    n_left_entries -= n_column_entries;
+    column_title = null;
+  }
+  n_entries_per_column.push(n_left_entries);
+  return n_entries_per_column;
 }
 function colors_scale_side_panel_item(options) {
   const { color_axis, colors_configuration, ticks_range, title, sides_content, font_family } = options;
@@ -80147,13 +80208,16 @@ function colors_scale_side_panel_item(options) {
       width: legend_configuration.width ?? colors_scale_pixel_width(tick_labels, title, legend_configuration, font_family),
       height: legend_configuration.height ?? COLORS_SCALE_DEFAULT_HEIGHT,
       column: legend_configuration.column,
-      order: legend_configuration.order ?? COLORS_SCALE_ORDER
+      order: legend_configuration.order ?? COLORS_SCALE_ORDER,
+      is_continuation: false
     },
     legend: null,
     color_axis,
     title,
     font: legend_configuration.font,
-    title_font: legend_configuration.title_font
+    title_font: legend_configuration.title_font,
+    labels: [],
+    n_entries: 0
   };
 }
 function place_side_panel(layout, figure, items, options) {
@@ -80169,10 +80233,12 @@ function place_side_panel(layout, figure, items, options) {
   const panel_offset = sides_content.right_names;
   sides_content.right = Math.max(sides_content.right, panel_offset + width);
   const annotations = layout.annotations ??= [];
+  const legend_per_item = add_legends_columns(layout, items);
   items.forEach((item, index) => {
     const place = places[index];
-    if (item.legend !== null) {
-      const legend = layout[item.legend];
+    const legend_name = legend_per_item[index];
+    if (legend_name !== null) {
+      const legend = layout[legend_name];
       legend.x = 1;
       legend.xanchor = "left";
       legend.y = place.y_top;
@@ -80194,7 +80260,8 @@ function place_side_panel(layout, figure, items, options) {
           yref: "paper",
           yanchor: "top",
           yshift: LEGEND_TITLE_Y_SHIFT,
-          font: plotly_font(item.title_font)
+          font: plotly_font(item.title_font),
+          align: "left"
         });
       }
     } else {
@@ -80211,6 +80278,78 @@ function place_side_panel(layout, figure, items, options) {
       colorbar.thickness = PLOTLY_COLORS_SCALE_THICKNESS;
     }
   });
+}
+var SPLIT_LEGENDS_KEY = "some_graphs_split_legends";
+function add_legends_columns(layout, items) {
+  let n_legends = n_layout_legends(layout);
+  const legend_per_item = [];
+  const split_legends = /* @__PURE__ */ new Map();
+  for (const item of items) {
+    const legend = item.legend;
+    if (legend === null) {
+      legend_per_item.push(null);
+    } else {
+      let column_legend = legend;
+      if (item.part.is_continuation) {
+        n_legends += 1;
+        column_legend = plotly_legend(n_legends);
+        const column_settings = { ...layout[legend] };
+        delete column_settings.title;
+        layout[column_legend] = column_settings;
+      } else {
+        split_legends.set(legend, { labels: new Set(item.labels), columns: [] });
+      }
+      split_legends.get(legend).columns.push([column_legend, item.n_entries]);
+      legend_per_item.push(column_legend);
+    }
+  }
+  for (const [legend, split_legend] of split_legends) {
+    if (split_legend.columns.length === 1) {
+      split_legends.delete(legend);
+    }
+  }
+  if (split_legends.size > 0) {
+    layout.meta = { ...layout.meta, [SPLIT_LEGENDS_KEY]: split_legends };
+  }
+  return legend_per_item;
+}
+function n_layout_legends(layout) {
+  let n_legends = 0;
+  for (const key of Object.keys(layout)) {
+    const legend_digits = /^legend([0-9]*)$/.exec(key)?.[1];
+    if (legend_digits !== void 0) {
+      n_legends = Math.max(n_legends, legend_digits === "" ? 1 : Number(legend_digits));
+    }
+  }
+  return n_legends;
+}
+function move_legend_entries(traces, layout, split_legends) {
+  for (const [legend, split_legend] of split_legends) {
+    const legend_traces = traces.filter((trace) => (trace.legend ?? "legend") === legend);
+    const entry_traces = legend_traces.filter(
+      (trace) => trace.showlegend !== false && typeof trace.name === "string" && split_legend.labels.has(trace.name)
+    );
+    if (is_plotly_reversed_legend(legend_traces, layout)) {
+      entry_traces.reverse();
+    }
+    const n_columns_entries = split_legend.columns.reduce((total, [, n_entries]) => total + n_entries, 0);
+    if (entry_traces.length !== n_columns_entries) {
+      throw new Error(`internal error: the entries of ${legend} don't fill its columns`);
+    }
+    let n_moved_entries = 0;
+    for (const [column_legend, n_entries] of split_legend.columns) {
+      for (const trace of entry_traces.slice(n_moved_entries, n_moved_entries + n_entries)) {
+        trace.legend = column_legend;
+      }
+      n_moved_entries += n_entries;
+    }
+  }
+}
+function is_plotly_reversed_legend(traces, layout) {
+  const is_stacked_bars = layout.barmode === "stack";
+  return traces.some(
+    (trace) => is_stacked_bars && trace.type === "bar" || trace.fill === "tonextx" || trace.fill === "tonexty"
+  );
 }
 function set_layout_margins(layout, figure, sides_content) {
   const margins = figure.margins;
@@ -80401,9 +80540,18 @@ var PLOTLY_CONFIG = {
 };
 var PLOTLY_TEMPLATE = { data: {}, layout: {} };
 function plotly_figure(traces, layout) {
+  const data = traces.map(purged_nulls);
+  let figure_layout = layout;
+  const meta = layout.meta;
+  const split_legends = meta?.[SPLIT_LEGENDS_KEY];
+  if (meta !== void 0 && split_legends !== void 0) {
+    move_legend_entries(data, layout, split_legends);
+    const other_meta = Object.fromEntries(Object.entries(meta).filter(([key]) => key !== SPLIT_LEGENDS_KEY));
+    figure_layout = { ...layout, meta: Object.keys(other_meta).length === 0 ? null : other_meta };
+  }
   return {
-    data: traces.map(purged_nulls),
-    layout: { ...purged_nulls(layout), template: PLOTLY_TEMPLATE },
+    data,
+    layout: { ...purged_nulls(figure_layout), template: PLOTLY_TEMPLATE },
     config: { ...PLOTLY_CONFIG },
     frames: []
   };
@@ -81779,7 +81927,7 @@ function annotations_extra_gap(graph) {
     if (title === null) {
       return;
     }
-    const width = text_width(title, annotations_font, font_family);
+    const width = text_size(title, annotations_font, font_family).width;
     const stack_position = annotation_stack_position(annotation_index + 1, n_annotations, is_vertical_axis);
     const distance = (n_annotations - stack_position + 1) * (annotation_size.size + annotation_size.gap) - annotation_size.size / 2;
     if (is_straight) {
@@ -82528,7 +82676,7 @@ function bars_layout(graph, options) {
   const is_names_shown = show_tick_names && bars_names !== null;
   const font_size = bar_axis.ticks_font.size;
   const widest = is_names_shown ? bars_names.reduce(
-    (width, name) => Math.max(width, text_width(name, bar_axis.ticks_font, figure.font_family)),
+    (width, name) => Math.max(width, text_size(name, bar_axis.ticks_font, figure.font_family).width),
     0
   ) : 0;
   const n_names = is_names_shown ? bars_names.length : 0;
@@ -82539,7 +82687,7 @@ function bars_layout(graph, options) {
     screen_angle: bar_axis_screen_ticks_angle,
     is_vertical_axis: is_vertical_bar_axis,
     gap: is_names_shown ? tick_labels_gap(font_size, is_vertical_bar_axis) : 0,
-    title_height: bar_axis.title === null ? 0 : bar_axis.title_font.size,
+    title_height: bar_axis.title === null ? 0 : text_size(bar_axis.title, bar_axis.title_font, figure.font_family).height,
     standoff: AXIS_TITLE_STANDOFF
   });
   layout.annotations = [];
@@ -82618,7 +82766,7 @@ function set_layout_legends(layout, legends, options) {
   legends.forEach(({ title, labels, legend_configuration, kind }, legend_index) => {
     set_layout_legend(layout, legend_index + 1, title, kind);
     side_panel_items.push(
-      legend_side_panel_item({
+      ...legend_side_panel_items({
         legend: plotly_legend(legend_index + 1),
         labels,
         title,
@@ -82667,7 +82815,7 @@ function push_plotly_annotation(plotly_annotations, options) {
   const screen_angle = annotation_label_screen_angle(ticks_angle, is_vertical_axis);
   const [domain_start, domain_end] = plotly_sub_graph_domain(values_sub_graph, options.pixel_length) ?? [0, 1];
   add_labels(options.sides_content, {
-    widths: [text_width(title, font, font_family)],
+    widths: [text_size(title, font, font_family).width],
     positions: [(domain_start + domain_end) / 2],
     height: font.size,
     screen_angle,
@@ -83377,7 +83525,7 @@ function distribution_layout(graph, options) {
   }
   if (has_legend) {
     set_layout_legend(layout, 1, null, "traces");
-    const item = legend_side_panel_item({
+    const items = legend_side_panel_items({
       legend: plotly_legend(1),
       labels: legend_labels,
       title: null,
@@ -83386,7 +83534,7 @@ function distribution_layout(graph, options) {
       sides_content,
       font_family
     });
-    place_side_panel(layout, configuration.figure, [item], { sides_content });
+    place_side_panel(layout, configuration.figure, items, { sides_content });
   }
   set_layout_margins(layout, configuration.figure, sides_content);
   return layout;
@@ -83459,6 +83607,7 @@ function set_layout_distribution_density_axis(layout, graph, options) {
     set_layout_tickless_density_axis(layout, density_axis_name, {
       title: density_axis_title,
       title_font: density_axis.title_font,
+      font_family: configuration.figure.font_family,
       sides_content,
       domain: null
     });
@@ -83507,6 +83656,7 @@ function set_layout_distributions_density_axes(layout, graph, options) {
       set_layout_tickless_density_axis(layout, axis, {
         title,
         title_font: density_axis.title_font,
+        font_family: configuration.figure.font_family,
         sides_content,
         domain
       });
@@ -83557,7 +83707,7 @@ function push_series_annotations(layout, graph, options) {
       });
       const sub_graph = distribution_sub_graph(configuration, index, names.length);
       const [domain_start, domain_end] = plotly_sub_graph_domain(sub_graph, pixel_length) ?? [0, 1];
-      names_widths.push(text_width(name, ticks_font, configuration.figure.font_family));
+      names_widths.push(text_size(name, ticks_font, configuration.figure.font_family).width);
       names_positions.push((domain_start + domain_end) / 2);
     });
   }
@@ -83572,6 +83722,7 @@ function push_series_annotations(layout, graph, options) {
     screen_angle,
     is_vertical_axis: is_vertical_series_axis
   }).depth;
+  const series_title_height = series_title === null ? 0 : text_size(series_title, series_axis.title_font, configuration.figure.font_family).height;
   add_labels(sides_content, {
     widths: names_widths,
     positions: names_positions,
@@ -83579,12 +83730,12 @@ function push_series_annotations(layout, graph, options) {
     screen_angle,
     is_vertical_axis: is_vertical_series_axis,
     gap: density_labels_depth + names_gap,
-    title_height: series_title === null ? 0 : series_axis.title_font.size,
+    title_height: series_title_height,
     standoff: AXIS_TITLE_STANDOFF
   });
   if (series_title !== null) {
     const title_font = series_axis.title_font;
-    const names_clearance = density_labels_depth + names_depth + AXIS_TITLE_STANDOFF + title_font.size;
+    const names_clearance = density_labels_depth + names_depth + AXIS_TITLE_STANDOFF + series_title_height;
     plotly_annotations.push({
       text: series_title,
       font: plotly_font(title_font),
@@ -83603,7 +83754,7 @@ function push_series_annotations(layout, graph, options) {
   }
 }
 function set_layout_tickless_density_axis(layout, axis, options) {
-  const { title, title_font, sides_content } = options;
+  const { title, title_font, font_family, sides_content } = options;
   const plotly_axis_title = plotly_title(title);
   if (plotly_axis_title !== null) {
     plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
@@ -83623,7 +83774,7 @@ function set_layout_tickless_density_axis(layout, axis, options) {
     screen_angle: 0,
     is_vertical_axis: axis.startsWith("y"),
     gap: 0,
-    title_height: title === null ? 0 : title_font.size,
+    title_height: title === null ? 0 : text_size(title, title_font, font_family).height,
     standoff: AXIS_TITLE_STANDOFF
   });
 }
@@ -85642,7 +85793,7 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_
         const colors = configured.colors;
         set_layout_legend(layout2, legend_index, colors.colors_title, "traces");
         side_panel_items.push(
-          legend_side_panel_item({
+          ...legend_side_panel_items({
             legend: configured.legend,
             labels: configured.legend_labels,
             title: colors.colors_title,
@@ -85690,7 +85841,7 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_
           legend_index
         });
         side_panel_items.push(
-          legend_side_panel_item({
+          ...legend_side_panel_items({
             legend: plotly_legend(legend_index),
             labels: entries.map((entry) => entry.label),
             title: configured.sizes_title,
@@ -86469,7 +86620,7 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
     });
     if (configuration.legend.show) {
       set_layout_legend(layout2, 1, null, "traces");
-      const item = legend_side_panel_item({
+      const items = legend_side_panel_items({
         legend: plotly_legend(1),
         labels: legend_labels,
         title: null,
@@ -86478,7 +86629,7 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
         sides_content,
         font_family: configuration.figure.font_family
       });
-      place_side_panel(layout2, configuration.figure, [item], { sides_content });
+      place_side_panel(layout2, configuration.figure, items, { sides_content });
     }
     set_layout_margins(layout2, configuration.figure, sides_content);
     fit_same_scale_domains(layout2, configuration, { plot_size, free_size });
@@ -86892,7 +87043,8 @@ var LABEL_BORDER_PAD = 1;
 function label_box_size(text, options) {
   const { font, font_family, borderpad, borderwidth } = options;
   const frame = 2 * (borderpad + borderwidth);
-  return [Math.ceil(text_width(text, font, font_family)) + frame, font.size + frame];
+  const size = text_size(text, font, font_family);
+  return [Math.ceil(size.width) + frame, size.height + frame];
 }
 function point_labels_inputs(graph, options) {
   const { scaled_points_xs, scaled_points_ys, configured_points, markers, layout } = options;

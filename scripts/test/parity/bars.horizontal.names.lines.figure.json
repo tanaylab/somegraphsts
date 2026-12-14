@@ -1,0 +1,65 @@
+{
+    "config": {
+        "doubleClick": "reset",
+        "editable": false,
+        "responsive": true,
+        "scrollZoom": true,
+        "showLink": false,
+        "showSendToCloud": false,
+        "staticPlot": false
+    },
+    "data": [
+        {
+            "customdata": [
+                "Bars<br>Axis<br>Title: Foo",
+                "Bars<br>Axis<br>Title: Bar",
+                "Bars<br>Axis<br>Title: Baz",
+                "Bars<br>Axis<br>Title: Vaz"
+            ],
+            "hovertemplate": "%{customdata}<extra></extra>",
+            "orientation": "h",
+            "showlegend": false,
+            "type": "bar",
+            "uid": "51bef3aeb9129388",
+            "x": [-1.0, 0.0, 1.0, 2.0],
+            "y": ["Foo", "Bar", "Baz", "Vaz"]
+        }
+    ],
+    "frames": [],
+    "layout": {
+        "bargap": 0.021739130839705467,
+        "font": { "family": "Lato, sans-serif" },
+        "hoverlabel": { "align": "left" },
+        "legend": { "tracegroupgap": 0 },
+        "margin": { "autoexpand": false, "b": 72, "l": 96, "r": 14, "t": 10 },
+        "paper_bgcolor": "white",
+        "plot_bgcolor": "white",
+        "showlegend": false,
+        "template": { "data": {}, "layout": {} },
+        "xaxis": {
+            "automargin": true,
+            "gridcolor": "lightgrey",
+            "range": [-1.0, 2.0],
+            "showgrid": true,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "title": {
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
+                "standoff": 10,
+                "text": "Values<br>Title"
+            },
+            "zeroline": true
+        },
+        "yaxis": {
+            "automargin": true,
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
+            "title": {
+                "font": { "size": 14, "style": "normal", "weight": "bold" },
+                "standoff": 10,
+                "text": "Bars<br>Axis<br>Title"
+            }
+        }
+    }
+}

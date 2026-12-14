@@ -48,7 +48,6 @@ import {
     validate_some_are_shown,
     validate_sub_graphs_configuration,
 } from "./common.ts";
-import { text_width } from "./text_widths.ts";
 import {
     add_labels,
     annotation_stack_position,
@@ -70,7 +69,7 @@ import {
     final_scaled_range,
     finalize_layout,
     least_plot_pixel_size,
-    legend_side_panel_item,
+    legend_side_panel_items,
     type LegendKind,
     masked_hover,
     masked_indices,
@@ -109,6 +108,7 @@ import {
     sub_graphs_overheads,
     type SubGraph,
     type SubGraphs,
+    text_size,
     tick_labels_gap,
     tick_labels_reach_before_start,
     trace_uid,
@@ -511,7 +511,7 @@ function annotations_extra_gap(graph: AnyBarsGraph): number {
         if (title === null) {
             return;
         }
-        const width = text_width(title, annotations_font, font_family);
+        const width = text_size(title, annotations_font, font_family).width;
         const stack_position = annotation_stack_position(annotation_index + 1, n_annotations, is_vertical_axis);
         // How far the data starts from the middle of the annotation, before any extra gap.
         const distance =
@@ -1616,7 +1616,7 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
     const font_size = bar_axis.ticks_font.size;
     const widest = is_names_shown
         ? bars_names.reduce(
-              (width, name) => Math.max(width, text_width(name, bar_axis.ticks_font, figure.font_family)),
+              (width, name) => Math.max(width, text_size(name, bar_axis.ticks_font, figure.font_family).width),
               0,
           )
         : 0;
@@ -1628,7 +1628,8 @@ function bars_layout(graph: AnyBarsGraph, options: BarsLayoutOptions): PlotlyLay
         screen_angle: bar_axis_screen_ticks_angle,
         is_vertical_axis: is_vertical_bar_axis,
         gap: is_names_shown ? tick_labels_gap(font_size, is_vertical_bar_axis) : 0,
-        title_height: bar_axis.title === null ? 0 : bar_axis.title_font.size,
+        title_height:
+            bar_axis.title === null ? 0 : text_size(bar_axis.title, bar_axis.title_font, figure.font_family).height,
         standoff: AXIS_TITLE_STANDOFF,
     });
 
@@ -1779,7 +1780,7 @@ export function set_layout_legends(
     legends.forEach(({ title, labels, legend_configuration, kind }, legend_index) => {
         set_layout_legend(layout, legend_index + 1, title, kind);
         side_panel_items.push(
-            legend_side_panel_item({
+            ...legend_side_panel_items({
                 legend: plotly_legend(legend_index + 1),
                 labels,
                 title,
@@ -1873,7 +1874,7 @@ function push_plotly_annotation(
     // The label is at the middle of its annotation, along the values axis.
     const [domain_start, domain_end] = plotly_sub_graph_domain(values_sub_graph, options.pixel_length) ?? [0, 1];
     add_labels(options.sides_content, {
-        widths: [text_width(title, font, font_family)],
+        widths: [text_size(title, font, font_family).width],
         positions: [(domain_start + domain_end) / 2],
         height: font.size,
         screen_angle,

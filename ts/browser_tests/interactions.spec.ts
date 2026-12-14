@@ -1729,10 +1729,16 @@ test("a click on the title of the legend of the sizes of a points graph changes 
 });
 
 // Edit the wire case of the points.automatic.legend fixture: each point is of another category, so its legend has
-// more entries than fit in a short plot.
+// more entries than fit in a short plot. The legend's height is configured, so it isn't split into columns.
 function edit_many_categories(input: ReturnType<typeof read_graph_input>): void {
     const categories = input.buffers[2] as unknown as { values: string[] };
     categories.values = categories.values.map((_value, index) => `Category ${String(index)}`);
+    const value = input.value as {
+        readonly configuration: {
+            readonly points: { readonly colors: { readonly legend: { height: number | null } } };
+        };
+    };
+    value.configuration.points.colors.legend.height = 1;
 }
 
 // The vertical translation of the entries of the first legend, which its scroll bar moves.

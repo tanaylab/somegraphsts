@@ -15,8 +15,10 @@
 fields control its place in the side panel to the right of the graph and its text, and can only be specified (or
 changed from their defaults) if <code>show</code> is set.</p>
 <p>The <code>width</code> is in pixels. By default it is computed from the legend's content. The <code>height</code> is a fraction of the
-plot's height. The <code>column</code> is the index of the side panel's column the legend is placed in, where 1 is the column
-next to the plot. By default the legends are packed into columns automatically.</p>
+plot's height. A legend with a specified <code>height</code> isn't split into columns (see <a href="FigureConfiguration.html" class="tsd-kind-class">FigureConfiguration</a>), so
+Plotly scrolls the entries that don't fit. The <code>column</code> is the index of the side panel's column the legend is placed
+in, where 1 is the column next to the plot. A legend split into columns takes this column and the ones after it. By
+default the legends are packed into columns automatically.</p>
 <p>The legends of a column are placed from the top by their <code>order</code>. By default this is 1 for a categorical legend, 2
 for a color scale and 3 for a legend of sizes, and legends of the same <code>order</code> keep the order of the graph's parts.
 For example, an <code>order</code> of 0 places a legend at the top of its column, and 1.5 between the categorical legends and

@@ -60,7 +60,6 @@ import {
     place_point_labels,
     type PointLabelsPlacementInputs,
 } from "./label_placement.ts";
-import { text_width } from "./text_widths.ts";
 import {
     add_markers,
     axis_line_place,
@@ -80,7 +79,7 @@ import {
     finalize_layout,
     is_plotly_object,
     least_plot_pixel_size,
-    legend_side_panel_item,
+    legend_side_panel_items,
     masked_hover,
     masked_values,
     MISSING_VALUE,
@@ -117,6 +116,7 @@ import {
     sizes_legend_entries,
     SIZES_LEGEND_ORDER,
     type SizesLegendEntry,
+    text_size,
     trace_uid,
     validate_colors,
     validate_graph_bands,
@@ -1026,7 +1026,7 @@ function points_graph_to_figure(
                 const colors = configured.colors;
                 set_layout_legend(layout, legend_index, colors.colors_title, "traces");
                 side_panel_items.push(
-                    legend_side_panel_item({
+                    ...legend_side_panel_items({
                         legend: configured.legend,
                         labels: configured.legend_labels,
                         title: colors.colors_title,
@@ -1077,7 +1077,7 @@ function points_graph_to_figure(
                     legend_index,
                 });
                 side_panel_items.push(
-                    legend_side_panel_item({
+                    ...legend_side_panel_items({
                         legend: plotly_legend(legend_index),
                         labels: entries.map((entry) => entry.label),
                         title: configured.sizes_title,
@@ -2214,7 +2214,7 @@ function lines_graph_to_figure(
 
         if (configuration.legend.show) {
             set_layout_legend(layout, 1, null, "traces");
-            const item = legend_side_panel_item({
+            const items = legend_side_panel_items({
                 legend: plotly_legend(1),
                 labels: legend_labels,
                 title: null,
@@ -2223,7 +2223,7 @@ function lines_graph_to_figure(
                 sides_content,
                 font_family: configuration.figure.font_family,
             });
-            place_side_panel(layout, configuration.figure, [item], { sides_content });
+            place_side_panel(layout, configuration.figure, items, { sides_content });
         }
         set_layout_margins(layout, configuration.figure, sides_content);
         fit_same_scale_domains(layout, configuration, { plot_size, free_size });
@@ -2842,7 +2842,8 @@ function label_box_size(
 ): readonly [number, number] {
     const { font, font_family, borderpad, borderwidth } = options;
     const frame = 2 * (borderpad + borderwidth);
-    return [Math.ceil(text_width(text, font, font_family)) + frame, font.size + frame];
+    const size = text_size(text, font, font_family);
+    return [Math.ceil(size.width) + frame, size.height + frame];
 }
 
 // The labels of a points graph, and what `place_point_labels` needs to place them. The labeled points are those which

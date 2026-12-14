@@ -98,6 +98,7 @@
                 "yref": "paper"
             },
             {
+                "align": "left",
                 "font": { "size": 24, "style": "normal", "weight": "bold" },
                 "showarrow": false,
                 "text": "Borders",
