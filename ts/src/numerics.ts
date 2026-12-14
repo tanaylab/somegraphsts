@@ -1007,13 +1007,14 @@ const NO_TREE = 0;
 // The values of the C `enum somegraphs_order_source`, by the order sources.
 const ORDER_SOURCE_CODES: Readonly<Record<OrderSource, number>> = {
     GivenTreeOrder: 0,
-    GruvaeusWainerTreeReorder: 1,
-    RCompatibleTreeReorder: 2,
-    GivenOrder: 3,
-    EntryOrder: 4,
-    SlantedOrder: 5,
-    SlantedPreSquaredOrder: 6,
-    SameOrder: 7,
+    BandedAntiRobinsonTreeReorder: 1,
+    GruvaeusWainerTreeReorder: 2,
+    RCompatibleTreeReorder: 3,
+    GivenOrder: 4,
+    EntryOrder: 5,
+    SlantedOrder: 6,
+    SlantedPreSquaredOrder: 7,
+    SameOrder: 8,
 };
 
 // The index of each field of the C `struct somegraphs_heatmap_side`, which takes 32 bits in WebAssembly.

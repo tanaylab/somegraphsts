@@ -12397,6 +12397,7 @@ const schema65 = {
     type: "string",
     enum: [
         "GivenTreeOrder",
+        "BandedAntiRobinsonTreeReorder",
         "GruvaeusWainerTreeReorder",
         "RCompatibleTreeReorder",
         "GivenOrder",
@@ -12436,6 +12437,7 @@ function validate203(
     }
     if (!(
         data === "GivenTreeOrder" ||
+        data === "BandedAntiRobinsonTreeReorder" ||
         data === "GruvaeusWainerTreeReorder" ||
         data === "RCompatibleTreeReorder" ||
         data === "GivenOrder" ||

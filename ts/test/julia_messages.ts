@@ -37,11 +37,11 @@ export const MESSAGE_DIFFERENCES: Readonly<Record<string, MessageDifference>> = 
         message:
             "can't specify heatmap graph.configuration.columns.metric\n" +
             "without graph.configuration.columns.tree_source: ClusteredTree or OrderTree\n" +
-            "or graph.configuration.columns.order_source: GruvaeusWainerTreeReorder",
+            "or graph.configuration.columns.order_source: BandedAntiRobinsonTreeReorder or GruvaeusWainerTreeReorder",
         path: "graph.configuration.columns.metric",
         reason:
-            "A Gruvaeus-Wainer order of a given or copied tree uses the metric too. SomeGraphs.jl rejects such an " +
-            "order, so its message names only the built trees.",
+            "A Gruvaeus-Wainer or banded anti-Robinson order of a given or copied tree uses the metric too. " +
+            "SomeGraphs.jl rejects such an order, so its message names only the built trees.",
     },
     "heatmaps.invalid.slant.pre_squared.arrange_by": {
         message:

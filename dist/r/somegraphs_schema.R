@@ -5109,12 +5109,17 @@ NULL
 #' Specify where the order of a heatmap side comes from.
 #'
 #'   - `GivenTreeOrder` uses the leaves of the given tree, as they are.
-#'   - `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree
-#'     and use its leaves.
+#'   - `BandedAntiRobinsonTreeReorder`, `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They
+#'     reorder the branches of the tree and use its leaves.
 #'   - `GruvaeusWainerTreeReorder` uses the heuristic of Gruvaeus and Wainer (1972), as R's `gclus::reorder.hclust`
 #'     does. At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices. It
 #'     starts from the order `RCompatibleTreeReorder` gives, so switching between the two never mirrors the side. This
 #'     is the order of Slanter's `ehclust` with `branchorder = :optimal`. It is not the exact optimal leaf order.
+#'   - `BandedAntiRobinsonTreeReorder` improves the order `GruvaeusWainerTreeReorder` gives by the banded anti-Robinson
+#'     method of Earle and Hurley (2015), as R's `DendSer` does. It reverses and swaps the branches of merges to lower
+#'     the cost of the whole order. The cost adds the distance of each 2 leaves at most a fifth of the leaves apart,
+#'     weighted more the nearer they are. This is the order of Slanter's `ehclust` with `branchorder =
+#'     :banded_anti_robinson`. It is slower than `GruvaeusWainerTreeReorder`.
 #'   - `RCompatibleTreeReorder` orders the branches the way R's `hclust` does. The tighter branch of each merge goes
 #'     first: a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also
 #'     Julia's `Clustering.hclust` with `branchorder = :r`.
@@ -5136,8 +5141,9 @@ NULL
 #' and subgroups still come in the order of their numbers. The target orders only the entries inside each of them. An
 #' `OrderTree` is built around the target, so the final order is the target.
 #'
-#' Its value is one of \code{"GivenTreeOrder"}, \code{"GruvaeusWainerTreeReorder"}, \code{"RCompatibleTreeReorder"},
-#' \code{"GivenOrder"}, \code{"EntryOrder"}, \code{"SlantedOrder"}, \code{"SlantedPreSquaredOrder"}, \code{"SameOrder"}.
+#' Its value is one of \code{"GivenTreeOrder"}, \code{"BandedAntiRobinsonTreeReorder"},
+#' \code{"GruvaeusWainerTreeReorder"}, \code{"RCompatibleTreeReorder"}, \code{"GivenOrder"}, \code{"EntryOrder"},
+#' \code{"SlantedOrder"}, \code{"SlantedPreSquaredOrder"}, \code{"SameOrder"}.
 #'
 #' @name OrderSource
 NULL
@@ -5250,11 +5256,11 @@ NULL
 #' `SameOrder`.
 #'
 #' A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
-#' default, `EuclideanMetric`). A `GruvaeusWainerTreeReorder` of a `GivenTree` or a `SameTree` also uses the `metric`
-#' (and the `arrange_by` of the arrangement, if given) for the distances between the leaves. Otherwise neither applies
-#' to a `GivenTree` or a `SameTree`, so specifying them for one is an error. Any linkage works with any metric. Ward's
-#' linkage keeps its tree consistent for any distances, although only Euclidean distances give it its meaning of the
-#' least increase of the variance.
+#' default, `EuclideanMetric`). A `BandedAntiRobinsonTreeReorder` or a `GruvaeusWainerTreeReorder` of a `GivenTree` or a
+#' `SameTree` also uses the `metric` (and the `arrange_by` of the arrangement, if given) for the distances between the
+#' leaves. Otherwise neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an error. Any
+#' linkage works with any metric. Ward's linkage keeps its tree consistent for any distances, although only Euclidean
+#' distances give it its meaning of the least increase of the variance.
 #'
 #' By default (`include_hidden` is \code{TRUE}), hiding entries is purely visual: the placement sees all the entries of
 #' the side, so hiding some does not move the rest. Set `include_hidden` to \code{FALSE} to leave the hidden entries out
@@ -5277,9 +5283,9 @@ NULL
 #' | its `order`, or its `order_by` values | always, since they make its order source `GivenOrder`                   |
 #' | its `hclust`                          | always, since it makes its tree source `GivenTree`                      |
 #' | its `linkage`                         | when it builds a tree (`ClusteredTree` or `OrderTree`)                  |
-#' | its `metric`                          | when it builds a tree, or has a `GruvaeusWainerTreeReorder`             |
+#' | its `metric`                          | when it builds a tree, or reorders it by distances                      |
 #' | its groups and subgroups              | when it builds a `ClusteredTree`                                        |
-#' | its `arrange_by`, else the `entries`  | when it builds a tree, has a `GruvaeusWainerTreeReorder`, or is slanted |
+#' | its `arrange_by`, else the `entries`  | when it builds a tree, reorders it by distances, or is slanted          |
 #' | its cut, and its `mask` if it is cut  | when it doesn't copy the other side                                     |
 #' | the other side's cut                  | when it reads the `entries`                                             |
 #' | the other side's cut                  | when it copies the other side                                           |
@@ -5304,7 +5310,7 @@ NULL
 #' So the cut of a side depends on its `mask`, its `include_hidden` and its `hclust`. A side copying the other one is
 #' cut as the side it copies. A cut copying side still keeps its given tree whole. The hidden entries of a cut side are
 #' left out of the placement of both sides (their clustering, their slanting, and the distances of a
-#' `GruvaeusWainerTreeReorder`).
+#' `BandedAntiRobinsonTreeReorder` or a `GruvaeusWainerTreeReorder`).
 #'
 #' So a side keeps its placement as long as nothing it reads changes. A side which copies or follows the other one reads
 #' the other side's results, and not how they are computed. It also reads the other side's sources and cut, and whether
@@ -5428,6 +5434,7 @@ HeatmapSideConfiguration <- function(
         .check_enum(
             c(
                 "GivenTreeOrder",
+                "BandedAntiRobinsonTreeReorder",
                 "GruvaeusWainerTreeReorder",
                 "RCompatibleTreeReorder",
                 "GivenOrder",
@@ -5472,6 +5479,7 @@ HeatmapSideConfiguration <- function(
                     "OrderSource",
                     c(
                         "GivenTreeOrder",
+                        "BandedAntiRobinsonTreeReorder",
                         "GruvaeusWainerTreeReorder",
                         "RCompatibleTreeReorder",
                         "GivenOrder",

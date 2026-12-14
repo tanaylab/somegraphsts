@@ -165,14 +165,16 @@ Enumerations</h2></td></tr>
 <tr class="memdesc:a82533b7ec93b9605516d1610262d779e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the tree of a side of a heatmap comes from.  <a href="#a82533b7ec93b9605516d1610262d779e">More...</a><br /></td></tr>
 <tr class="memitem:a8e04b9c90df3ba2fdcd93afd6f09d5b5" id="r_a8e04b9c90df3ba2fdcd93afd6f09d5b5"><td class="memItemLeft">enum &#160;</td><td class="memItemRight"><a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5">somegraphs_order_source</a> { <br />
 &#160;&#160;<a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3">SOMEGRAPHS_GIVEN_TREE_ORDER</a> = 0
-, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc">SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER</a> = 1
-, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969">SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER</a> = 2
-, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5aa7894948573d96ee1e2c19426673195a">SOMEGRAPHS_GIVEN_ORDER</a> = 3
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5abc2f42aba0691a26825e83cf88a992f2">SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER</a> = 1
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc">SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER</a> = 2
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969">SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER</a> = 3
 , <br />
-&#160;&#160;<a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a2a3fd5b4dfa8fa82c1beab9ef9d36835">SOMEGRAPHS_ENTRY_ORDER</a> = 4
-, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a517396155ed901a925bd69f4122b18fb">SOMEGRAPHS_SLANTED_ORDER</a> = 5
-, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5aa8d6d9775faf0c51f59814e131dea441">SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER</a> = 6
-, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a34e2fba2fa2adbef16883bf8b0595b76">SOMEGRAPHS_SAME_ORDER</a> = 7
+&#160;&#160;<a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5aa7894948573d96ee1e2c19426673195a">SOMEGRAPHS_GIVEN_ORDER</a> = 4
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a2a3fd5b4dfa8fa82c1beab9ef9d36835">SOMEGRAPHS_ENTRY_ORDER</a> = 5
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a517396155ed901a925bd69f4122b18fb">SOMEGRAPHS_SLANTED_ORDER</a> = 6
+, <a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5aa8d6d9775faf0c51f59814e131dea441">SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER</a> = 7
+, <br />
+&#160;&#160;<a class="el" href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5a34e2fba2fa2adbef16883bf8b0595b76">SOMEGRAPHS_SAME_ORDER</a> = 8
 <br />
  }</td></tr>
 <tr class="memdesc:a8e04b9c90df3ba2fdcd93afd6f09d5b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where the order of a side of a heatmap comes from.  <a href="#a8e04b9c90df3ba2fdcd93afd6f09d5b5">More...</a><br /></td></tr>
@@ -316,6 +318,8 @@ Functions</h2></td></tr>
 <p>These are the values of the schema's <span class="tt">OrderSource</span>. The last 5 give a target order. </p>
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3"></a>SOMEGRAPHS_GIVEN_TREE_ORDER&#160;</td><td class="fielddoc"><p>The order of the tree, as it is. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5abc2f42aba0691a26825e83cf88a992f2" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5abc2f42aba0691a26825e83cf88a992f2"></a>SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>, then by <span class="tt"><a class="el" href="#a1ac49cb497cde9565ee0e7a16fd18659" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>, then by <span class="tt"><a class="el" href="#a0113ccfd8081f400b288010f96b75b0d" title="Order the branches of a tree by the banded anti-Robinson method of Earle and Hurley (2015).">somegraphs_banded_anti_robinson_order_f32</a></span>. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc" name="a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc"></a>SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER&#160;</td><td class="fielddoc"><p>The tree's branches, ordered by <span class="tt"><a class="el" href="#a752b82806a81a209ece5d8b090b8ac16" title="Order the branches of a tree as R&#39;s hclust does.">somegraphs_r_compatible_order_f32</a></span>, then by <span class="tt"><a class="el" href="#a1ac49cb497cde9565ee0e7a16fd18659" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>. </p>
 </td></tr>

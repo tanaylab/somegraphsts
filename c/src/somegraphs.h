@@ -411,21 +411,26 @@ enum somegraphs_order_source {
     SOMEGRAPHS_GIVEN_TREE_ORDER = 0,
     /**
      * The tree's branches, ordered by `somegraphs_r_compatible_order_f32`, then by
+     * `somegraphs_gruvaeus_wainer_order_f32`, then by `somegraphs_banded_anti_robinson_order_f32`.
+     */
+    SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER = 1,
+    /**
+     * The tree's branches, ordered by `somegraphs_r_compatible_order_f32`, then by
      * `somegraphs_gruvaeus_wainer_order_f32`.
      */
-    SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER = 1,
+    SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER = 2,
     /** The tree's branches, ordered by `somegraphs_r_compatible_order_f32`. */
-    SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER = 2,
+    SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER = 3,
     /** The side's given order. */
-    SOMEGRAPHS_GIVEN_ORDER = 3,
+    SOMEGRAPHS_GIVEN_ORDER = 4,
     /** The entries in their own order. */
-    SOMEGRAPHS_ENTRY_ORDER = 4,
+    SOMEGRAPHS_ENTRY_ORDER = 5,
     /** A slant of the side's data (see `somegraphs_slant_f32`). */
-    SOMEGRAPHS_SLANTED_ORDER = 5,
+    SOMEGRAPHS_SLANTED_ORDER = 6,
     /** A slant of the side's data, which is pre-squared. */
-    SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER = 6,
+    SOMEGRAPHS_SLANTED_PRE_SQUARED_ORDER = 7,
     /** The final order of the other side. */
-    SOMEGRAPHS_SAME_ORDER = 7,
+    SOMEGRAPHS_SAME_ORDER = 8,
 };
 
 /**
@@ -483,7 +488,10 @@ struct somegraphs_heatmap_side {
     enum somegraphs_order_source order_source;
     /** The linkage of a built tree (clustered, or around the target order). Any other value traps. */
     enum somegraphs_linkage linkage;
-    /** The metric of the distances of a built tree, or of a Gruvaeus-Wainer order. Any other value traps. */
+    /**
+     * The metric of the distances of a built tree, or of a Gruvaeus-Wainer or banded anti-Robinson order. Any other
+     * value traps.
+     */
     enum somegraphs_metric metric;
     /** The number of features of the `arrange_by` matrix. */
     unsigned n_arrange_by_features;

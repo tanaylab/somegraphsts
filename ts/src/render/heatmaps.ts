@@ -531,7 +531,17 @@ export interface SideSources {
 }
 
 // The order sources which are tree-reorders: the leaves of the tree after its branches are reordered.
-const TREE_REORDERS: ReadonlySet<OrderSource> = new Set(["GruvaeusWainerTreeReorder", "RCompatibleTreeReorder"]);
+const TREE_REORDERS: ReadonlySet<OrderSource> = new Set([
+    "BandedAntiRobinsonTreeReorder",
+    "GruvaeusWainerTreeReorder",
+    "RCompatibleTreeReorder",
+]);
+
+// The tree-reorders which reorder the branches by the distances between the leaves.
+const DISTANCE_TREE_REORDERS: ReadonlySet<OrderSource> = new Set([
+    "BandedAntiRobinsonTreeReorder",
+    "GruvaeusWainerTreeReorder",
+]);
 
 // The order sources which name a target order that is slanted.
 const SLANTED_ORDERS: ReadonlySet<OrderSource> = new Set(["SlantedOrder", "SlantedPreSquaredOrder"]);
@@ -567,16 +577,14 @@ export function is_tree_built(sources: SideSources): boolean {
 }
 
 /**
- * Whether a side computes the distances of its entries: to build its tree, or for a Gruvaeus-Wainer order of a given
- * or copied tree.
+ * Whether a side computes the distances of its entries: to build its tree, or to reorder the branches of a given or
+ * copied tree by them (a Gruvaeus-Wainer or banded anti-Robinson order).
  *
  * @param sources The resolved sources of the side.
  * @returns Whether it computes the distances.
  */
 export function is_distanced(sources: SideSources): boolean {
-    return (
-        is_tree_built(sources) || (sources.tree_source !== null && sources.order_source === "GruvaeusWainerTreeReorder")
-    );
+    return is_tree_built(sources) || (sources.tree_source !== null && DISTANCE_TREE_REORDERS.has(sources.order_source));
 }
 
 /**
@@ -776,7 +784,7 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
         applies: ({ sources }) => !is_tree_built(sources),
         reason: ({ side }) => `without ${location(["configuration", side, "tree_source"])}: ClusteredTree or OrderTree`,
     },
-    // A Gruvaeus-Wainer order of a given or copied tree computes the distances of its leaves.
+    // A Gruvaeus-Wainer or banded anti-Robinson order of a given or copied tree computes the distances of its leaves.
     {
         kind: "forbidden",
         field: ["configuration", "metric"],
@@ -784,7 +792,8 @@ const SIDE_SOURCES_RULES: readonly SideSourcesRule[] = [
         applies: ({ sources }) => !is_distanced(sources),
         reason: ({ side }) =>
             `without ${location(["configuration", side, "tree_source"])}: ClusteredTree or OrderTree\n` +
-            `or ${location(["configuration", side, "order_source"])}: GruvaeusWainerTreeReorder`,
+            `or ${location(["configuration", side, "order_source"])}: ` +
+            "BandedAntiRobinsonTreeReorder or GruvaeusWainerTreeReorder",
     },
     {
         kind: "required",

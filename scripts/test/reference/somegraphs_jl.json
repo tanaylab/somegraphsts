@@ -1,5 +1,5 @@
 {
-    "commit": "e57a88d527e3b3e97ac742e34f086d8d38b852f6",
+    "commit": "d8b744cbac6acef84c73b4e44115a25ad885df7e",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -52,6 +52,7 @@
             "LogBase": ["Log10Base", "Log2Base"],
             "OrderSource": [
                 "GivenTreeOrder",
+                "BandedAntiRobinsonTreeReorder",
                 "GruvaeusWainerTreeReorder",
                 "RCompatibleTreeReorder",
                 "GivenOrder",
@@ -92,6 +93,7 @@
             "AxisPosition",
             "AxisVectorFields",
             "BandConfiguration",
+            "BandedAntiRobinsonTreeReorder",
             "BandsConfiguration",
             "BandsData",
             "BarsConfiguration",
@@ -314,6 +316,8 @@
             "heatmap_data_size",
             "heatmap_graph",
             "heatmap_placement",
+            "is_relevant_field",
+            "is_specified_field",
             "line_graph",
             "line_part_fields",
             "lines_graph",
@@ -505,6 +509,28 @@
                     "default": null,
                     "name": "axis",
                     "type": "AxisConfiguration"
+                }
+            ],
+            "AxisFacts": [
+                {
+                    "default": "nothing",
+                    "name": "no_title_reason",
+                    "type": "Maybe{String}"
+                },
+                {
+                    "default": "nothing",
+                    "name": "no_ticks_reason",
+                    "type": "Maybe{String}"
+                },
+                {
+                    "default": "nothing",
+                    "name": "not_numeric_reason",
+                    "type": "Maybe{String}"
+                },
+                {
+                    "default": "nothing",
+                    "name": "not_positioned_reason",
+                    "type": "Maybe{String}"
                 }
             ],
             "BandConfiguration": [
@@ -2386,6 +2412,16 @@
                     "default": "FontConfiguration(; size = 14)",
                     "name": "title_font",
                     "type": "FontConfiguration"
+                },
+                {
+                    "default": "String[]",
+                    "name": "labels",
+                    "type": "Vector{String}"
+                },
+                {
+                    "default": "0",
+                    "name": "n_entries",
+                    "type": "Int"
                 }
             ],
             "SidePanelPart": [
@@ -2413,6 +2449,11 @@
                     "default": null,
                     "name": "order",
                     "type": "Float32"
+                },
+                {
+                    "default": "false",
+                    "name": "is_continuation",
+                    "type": "Bool"
                 }
             ],
             "SidePanelPlace": [
@@ -2536,6 +2577,16 @@
                     "default": null,
                     "name": "matrix",
                     "type": "AbstractMatrix{<:Real}"
+                },
+                {
+                    "default": null,
+                    "name": "log_base",
+                    "type": "Maybe{LogBase}"
+                },
+                {
+                    "default": null,
+                    "name": "log_regularization",
+                    "type": "Float32"
                 }
             ],
             "SideSources": [
@@ -2695,6 +2746,18 @@
                     "type": "Bool"
                 }
             ],
+            "SplitLegend": [
+                {
+                    "default": null,
+                    "name": "labels",
+                    "type": "Set{String}"
+                },
+                {
+                    "default": null,
+                    "name": "columns",
+                    "type": "Vector{Tuple{String, Int}}"
+                }
+            ],
             "SubGraph": [
                 {
                     "default": null,
@@ -2725,6 +2788,11 @@
                     "default": "nothing",
                     "name": "annotation_size",
                     "type": "Maybe{AnnotationSize}"
+                },
+                {
+                    "default": "false",
+                    "name": "is_vertical",
+                    "type": "Bool"
                 },
                 {
                     "default": "0",

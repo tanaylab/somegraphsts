@@ -84,6 +84,24 @@ function capture_gruvaeus_wainer()::Nothing
     return nothing
 end
 
+# Both sides clustered, ordered by the banded anti-Robinson method, with the moves of fewer than 300 leaves (and the
+# columns by correlation). Then 360 rows, with the moves of 300 leaves or more.
+function capture_banded_anti_robinson()::Nothing
+    graph = values_heatmap(blocks_values(105, 30, 20))
+    for side_configuration in (graph.configuration.rows, graph.configuration.columns)
+        side_configuration.tree_source = ClusteredTree
+        side_configuration.order_source = BandedAntiRobinsonTreeReorder
+    end
+    graph.configuration.columns.metric = CorrDist()
+    capture("banded_anti_robinson", graph)
+
+    graph = values_heatmap(blocks_values(106, 360, 12; n_blocks = 6))
+    graph.configuration.rows.tree_source = ClusteredTree
+    graph.configuration.rows.order_source = BandedAntiRobinsonTreeReorder
+    capture("banded_anti_robinson.many", graph)
+    return nothing
+end
+
 # Trees built around a given order, the entries order and a joint slant.
 function capture_order_trees()::Nothing
     graph = values_heatmap(blocks_values(110, 20, 16))
@@ -167,8 +185,10 @@ function capture_groups()::Nothing
     for (name, subgroups, order_source, order) in (
         ("groups.numbered", nothing, RCompatibleTreeReorder, nothing),
         ("groups.numbered.gruvaeus_wainer", nothing, GruvaeusWainerTreeReorder, nothing),
+        ("groups.numbered.banded_anti_robinson", nothing, BandedAntiRobinsonTreeReorder, nothing),
         ("groups.numbered.given_order", nothing, GivenOrder, given_order),
         ("subgroups.numbered", numbered_subgroups, RCompatibleTreeReorder, nothing),
+        ("subgroups.numbered.banded_anti_robinson", numbered_subgroups, BandedAntiRobinsonTreeReorder, nothing),
         ("subgroups.numbered.given_order", numbered_subgroups, GivenOrder, given_order),
         ("subgroups.named", named_subgroups, RCompatibleTreeReorder, nothing),
     )
@@ -262,6 +282,7 @@ end
 
 capture_linkages_and_metrics()
 capture_gruvaeus_wainer()
+capture_banded_anti_robinson()
 capture_order_trees()
 capture_slants()
 capture_same_trees()

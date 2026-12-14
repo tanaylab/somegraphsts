@@ -427,6 +427,11 @@ describe("validate_graph of a heatmap graph", () => {
             });
             assert_valid((graph) => {
                 graph.data.rows.arrangement.hclust = tree_of_three();
+                graph.configuration.rows.order_source = "BandedAntiRobinsonTreeReorder";
+                graph.configuration.rows.metric = "ManhattanMetric";
+            });
+            assert_valid((graph) => {
+                graph.data.rows.arrangement.hclust = tree_of_three();
                 graph.configuration.columns.tree_source = "SameTree";
                 graph.configuration.columns.order_source = "RCompatibleTreeReorder";
             }, square_heatmap_graph());
@@ -439,7 +444,8 @@ describe("validate_graph of a heatmap graph", () => {
                 "graph.configuration.rows.metric",
                 "can't specify heatmap graph.configuration.rows.metric\n" +
                     "without graph.configuration.rows.tree_source: ClusteredTree or OrderTree\n" +
-                    "or graph.configuration.rows.order_source: GruvaeusWainerTreeReorder",
+                    "or graph.configuration.rows.order_source: " +
+                    "BandedAntiRobinsonTreeReorder or GruvaeusWainerTreeReorder",
             );
             assert_invalid(
                 (graph) => {

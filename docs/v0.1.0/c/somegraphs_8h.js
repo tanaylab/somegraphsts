@@ -21,6 +21,7 @@ var somegraphs_8h =
     ] ],
     [ "somegraphs_order_source", "somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5", [
       [ "SOMEGRAPHS_GIVEN_TREE_ORDER", "somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5a0ff5483b72de59bc556f74143adf6cf3", null ],
+      [ "SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER", "somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5abc2f42aba0691a26825e83cf88a992f2", null ],
       [ "SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER", "somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5afdee428305ce05089db1bcf8f322afcc", null ],
       [ "SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER", "somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5a3f8e7d4f208b8d6eeba1b3b345aa7969", null ],
       [ "SOMEGRAPHS_GIVEN_ORDER", "somegraphs_8h.html#a8e04b9c90df3ba2fdcd93afd6f09d5b5aa7894948573d96ee1e2c19426673195a", null ],

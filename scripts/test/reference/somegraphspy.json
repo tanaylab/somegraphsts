@@ -1,5 +1,5 @@
 {
-    "commit": "d3634686fe55fe8a198bc014f0cdde2cf61d81a7",
+    "commit": "85001c5a0d2cc7c4146bb5a5c8aed50de1ecaeba",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -214,6 +214,8 @@
             "get_matrix_names_data",
             "get_vector_names_data",
             "heatmap_graph",
+            "is_relevant_field",
+            "is_specified_field",
             "jl",
             "jl_version",
             "line_graph",

@@ -24,6 +24,7 @@ export AwayFromTopRightDirection
 export AxisConfiguration
 export AxisPosition
 export BandConfiguration
+export BandedAntiRobinsonTreeReorder
 export BandsConfiguration
 export BandsData
 export BarsConfiguration
@@ -458,6 +459,7 @@ is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tre
 """
     @enum OrderSource begin
         GivenTreeOrder
+        BandedAntiRobinsonTreeReorder
         GruvaeusWainerTreeReorder
         RCompatibleTreeReorder
         GivenOrder
@@ -470,12 +472,17 @@ is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tre
 Specify where the order of a heatmap side comes from.
 
   - `GivenTreeOrder` uses the leaves of the given tree, as they are.
-  - `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They reorder the branches of the tree
-    and use its leaves.
+  - `BandedAntiRobinsonTreeReorder`, `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders. They
+    reorder the branches of the tree and use its leaves.
   - `GruvaeusWainerTreeReorder` uses the heuristic of Gruvaeus and Wainer (1972), as R's `gclus::reorder.hclust` does.
     At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices. It starts
     from the order `RCompatibleTreeReorder` gives, so switching between the two never mirrors the side. This is the
     order of Slanter's `ehclust` with `branchorder = :optimal`. It is not the exact optimal leaf order.
+  - `BandedAntiRobinsonTreeReorder` improves the order `GruvaeusWainerTreeReorder` gives by the banded anti-Robinson
+    method of Earle and Hurley (2015), as R's `DendSer` does. It reverses and swaps the branches of merges to lower the
+    cost of the whole order. The cost adds the distance of each 2 leaves at most a fifth of the leaves apart, weighted
+    more the nearer they are. This is the order of Slanter's `ehclust` with `branchorder = :banded_anti_robinson`. It is
+    slower than `GruvaeusWainerTreeReorder`.
   - `RCompatibleTreeReorder` orders the branches the way R's `hclust` does. The tighter branch of each merge goes first:
     a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also Julia's
     `Clustering.hclust` with `branchorder = :r`.
@@ -498,6 +505,7 @@ built around the target, so the final order is the target.
 """
 @enum OrderSource begin
     GivenTreeOrder
+    BandedAntiRobinsonTreeReorder
     GruvaeusWainerTreeReorder
     RCompatibleTreeReorder
     GivenOrder
@@ -4755,11 +4763,11 @@ One source may be inferred while the other is explicit. An `order` with an expli
 `SameOrder` with a tree needed and nothing given infers `SameTree`. An explicit `SameTree` infers `SameOrder`.
 
 A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
-default, `EuclideanMetric`). A `GruvaeusWainerTreeReorder` of a `GivenTree` or a `SameTree` also uses the `metric` (and
-the `arrange_by` of the arrangement, if given) for the distances between the leaves. Otherwise neither applies to a
-`GivenTree` or a `SameTree`, so specifying them for one is an error. Any linkage works with any metric. Ward's linkage
-keeps its tree consistent for any distances, although only Euclidean distances give it its meaning of the least increase
-of the variance.
+default, `EuclideanMetric`). A `BandedAntiRobinsonTreeReorder` or a `GruvaeusWainerTreeReorder` of a `GivenTree` or a
+`SameTree` also uses the `metric` (and the `arrange_by` of the arrangement, if given) for the distances between the
+leaves. Otherwise neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an error. Any linkage
+works with any metric. Ward's linkage keeps its tree consistent for any distances, although only Euclidean distances
+give it its meaning of the least increase of the variance.
 
 By default (`include_hidden` is `true`), hiding entries is purely visual: the placement sees all the entries of the
 side, so hiding some does not move the rest. Set `include_hidden` to `false` to leave the hidden entries out of every
@@ -4774,23 +4782,23 @@ own `include_hidden`. Its given tree, if any, is then ordered toward the other s
 
 The placement of a side (its order, and its tree if it has one) is computed from these, and from nothing else:
 
-| A side's placement reads              | When                                                                    |
-|:------------------------------------- |:----------------------------------------------------------------------- |
-| its sources, as resolved              | always (see above)                                                      |
-| its number of entries                 | always                                                                  |
-| its `order`, or its `order_by` values | always, since they make its order source `GivenOrder`                   |
-| its `hclust`                          | always, since it makes its tree source `GivenTree`                      |
-| its `linkage`                         | when it builds a tree (`ClusteredTree` or `OrderTree`)                  |
-| its `metric`                          | when it builds a tree, or has a `GruvaeusWainerTreeReorder`             |
-| its groups and subgroups              | when it builds a `ClusteredTree`                                        |
-| its `arrange_by`, else the `entries`  | when it builds a tree, has a `GruvaeusWainerTreeReorder`, or is slanted |
-| its cut, and its `mask` if it is cut  | when it doesn't copy the other side                                     |
-| the other side's cut                  | when it reads the `entries`                                             |
-| the other side's cut                  | when it copies the other side                                           |
-| whether the other has an `arrange_by` | when both sides are slanted, and it has no `arrange_by`                 |
-| the other side's final order and tree | when it copies them, or follows the other side                          |
-| the other side's tree as built        | when it copies it (`SameTree`), and the other side follows this side    |
-| the other side's sources              | when they tie the sides (by `SameOrder`, `SameTree` or slanting)        |
+| A side's placement reads              | When                                                                 |
+|:------------------------------------- |:-------------------------------------------------------------------- |
+| its sources, as resolved              | always (see above)                                                   |
+| its number of entries                 | always                                                               |
+| its `order`, or its `order_by` values | always, since they make its order source `GivenOrder`                |
+| its `hclust`                          | always, since it makes its tree source `GivenTree`                   |
+| its `linkage`                         | when it builds a tree (`ClusteredTree` or `OrderTree`)               |
+| its `metric`                          | when it builds a tree, or reorders it by distances                   |
+| its groups and subgroups              | when it builds a `ClusteredTree`                                     |
+| its `arrange_by`, else the `entries`  | when it builds a tree, reorders it by distances, or is slanted       |
+| its cut, and its `mask` if it is cut  | when it doesn't copy the other side                                  |
+| the other side's cut                  | when it reads the `entries`                                          |
+| the other side's cut                  | when it copies the other side                                        |
+| whether the other has an `arrange_by` | when both sides are slanted, and it has no `arrange_by`              |
+| the other side's final order and tree | when it copies them, or follows the other side                       |
+| the other side's tree as built        | when it copies it (`SameTree`), and the other side follows this side |
+| the other side's sources              | when they tie the sides (by `SameOrder`, `SameTree` or slanting)     |
 
 In this table, the sources of a side are those resolved from its `tree_source`, its `order_source` and what is given
 (see above). Its `dendogram_size` only decides them, so it isn't read otherwise. The `order` and the `mask` belong to
@@ -4807,7 +4815,8 @@ final order.
 A side is cut when it has a `mask`, `include_hidden` is `false`, and it has no `hclust`, whatever its sources. So the
 cut of a side depends on its `mask`, its `include_hidden` and its `hclust`. A side copying the other one is cut as the
 side it copies. A cut copying side still keeps its given tree whole. The hidden entries of a cut side are left out of
-the placement of both sides (their clustering, their slanting, and the distances of a `GruvaeusWainerTreeReorder`).
+the placement of both sides (their clustering, their slanting, and the distances of a `BandedAntiRobinsonTreeReorder` or
+a `GruvaeusWainerTreeReorder`).
 
 So a side keeps its placement as long as nothing it reads changes. A side which copies or follows the other one reads
 the other side's results, and not how they are computed. It also reads the other side's sources and cut, and whether the

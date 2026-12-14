@@ -10,16 +10,20 @@
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
 <li><a href="" aria-current="page">OrderSource</a></li></ul>
 <h1>Type Alias OrderSource</h1></div>
-<div class="tsd-signature"><span class="tsd-kind-type-alias">OrderSource</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GivenTreeOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GruvaeusWainerTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;RCompatibleTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GivenOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;EntryOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SlantedOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SlantedPreSquaredOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SameOrder&quot;</span></div>
+<div class="tsd-signature"><span class="tsd-kind-type-alias">OrderSource</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GivenTreeOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;BandedAntiRobinsonTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GruvaeusWainerTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;RCompatibleTreeReorder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;GivenOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;EntryOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SlantedOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SlantedPreSquaredOrder&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SameOrder&quot;</span></div>
 <div class="tsd-comment tsd-typography"><p>Specify where the order of a heatmap side comes from.</p>
 <ul>
 <li><code>GivenTreeOrder</code> uses the leaves of the given tree, as they are.</li>
-<li><code>GruvaeusWainerTreeReorder</code> and <code>RCompatibleTreeReorder</code> are tree-reorders. They reorder the branches of the tree
-and use its leaves.</li>
+<li><code>BandedAntiRobinsonTreeReorder</code>, <code>GruvaeusWainerTreeReorder</code> and <code>RCompatibleTreeReorder</code> are tree-reorders. They
+reorder the branches of the tree and use its leaves.</li>
 <li><code>GruvaeusWainerTreeReorder</code> uses the heuristic of Gruvaeus and Wainer (1972), as R's <code>gclus::reorder.hclust</code>
 does. At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices. It
 starts from the order <code>RCompatibleTreeReorder</code> gives, so switching between the two never mirrors the side. This
 is the order of Slanter's <code>ehclust</code> with <code>branchorder = :optimal</code>. It is not the exact optimal leaf order.</li>
+<li><code>BandedAntiRobinsonTreeReorder</code> improves the order <code>GruvaeusWainerTreeReorder</code> gives by the banded anti-Robinson
+method of Earle and Hurley (2015), as R's <code>DendSer</code> does. It reverses and swaps the branches of merges to lower
+the cost of the whole order. The cost adds the distance of each 2 leaves at most a fifth of the leaves apart,
+weighted more the nearer they are. This is the order of Slanter's <code>ehclust</code> with <code>branchorder = :banded_anti_robinson</code>. It is slower than <code>GruvaeusWainerTreeReorder</code>.</li>
 <li><code>RCompatibleTreeReorder</code> orders the branches the way R's <code>hclust</code> does. The tighter branch of each merge goes
 first: a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also
 Julia's <code>Clustering.hclust</code> with <code>branchorder = :r</code>.</li>

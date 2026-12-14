@@ -563,6 +563,33 @@
     },
     {
         "language": "python",
+        "name": "OrderSource",
+        "aspect": "values",
+        "reference": [
+            "GivenTreeOrder",
+            "GruvaeusWainerTreeReorder",
+            "RCompatibleTreeReorder",
+            "GivenOrder",
+            "EntryOrder",
+            "SlantedOrder",
+            "SlantedPreSquaredOrder",
+            "SameOrder"
+        ],
+        "ours": [
+            "GivenTreeOrder",
+            "BandedAntiRobinsonTreeReorder",
+            "GruvaeusWainerTreeReorder",
+            "RCompatibleTreeReorder",
+            "GivenOrder",
+            "EntryOrder",
+            "SlantedOrder",
+            "SlantedPreSquaredOrder",
+            "SameOrder"
+        ],
+        "reason": "somegraphspy lacks the new value until B7 (somegraphspy wraps the banded anti-Robinson order)."
+    },
+    {
+        "language": "python",
         "name": "VectorEntitiesData",
         "field": "hover_lines",
         "aspect": "type",

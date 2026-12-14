@@ -232,7 +232,7 @@ describe("place_heatmap of the placement cases of SomeGraphs.jl", () => {
     const names = graph_fixture_names(PLACEMENT_FIXTURES);
 
     it("has all the captured placements", () => {
-        assert.equal(names.length, 48);
+        assert.equal(names.length, 52);
     });
 
     for (const name of names) {

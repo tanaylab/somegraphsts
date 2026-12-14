@@ -389,7 +389,7 @@ static void reference_numbered_levels(unsigned n_entries, const struct somegraph
 
 // Order the branches of a tree as a side's order source does, toward its target if it has one. A clustered side's
 // numbered levels come in the order of their codes. A Gruvaeus-Wainer order starts from the R-compatible order with
-// the numbered levels in order, and keeps them.
+// the numbered levels in order, and keeps them. A banded anti-Robinson order starts from the Gruvaeus-Wainer order.
 static void reference_branches(const float *values, unsigned n_entries, unsigned n_features,
                                const struct somegraphs_heatmap_side *side, const unsigned *target,
                                struct placement *placement) {
@@ -399,6 +399,7 @@ static void reference_branches(const float *values, unsigned n_entries, unsigned
     switch (side->order_source) {
     case SOMEGRAPHS_GIVEN_TREE_ORDER:
         return;
+    case SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER:
     case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
         somegraphs_r_compatible_order_f32(n_entries, placement->lefts, placement->rights, placement->heights,
                                           placement->sizes, reference_workspace, placement->order);
@@ -406,6 +407,11 @@ static void reference_branches(const float *values, unsigned n_entries, unsigned
         somegraphs_gruvaeus_wainer_order_f32(values, n_entries, n_features, side->metric, placement->lefts,
                                              placement->rights, placement->sizes, groups_level, side->groups,
                                              subgroups_level, side->subgroups, reference_workspace, placement->order);
+        if (side->order_source == SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER) {
+            somegraphs_banded_anti_robinson_order_f32(
+                values, n_entries, n_features, side->metric, placement->lefts, placement->rights, placement->sizes,
+                groups_level, side->groups, subgroups_level, side->subgroups, reference_workspace, placement->order);
+        }
         return;
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
         somegraphs_r_compatible_order_f32(n_entries, placement->lefts, placement->rights, placement->heights,
@@ -436,6 +442,7 @@ static void reference_slant(unsigned index, bool is_pre_squared, const unsigned 
 static bool is_tree_order(enum somegraphs_order_source order_source) {
     switch (order_source) {
     case SOMEGRAPHS_GIVEN_TREE_ORDER:
+    case SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER:
     case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
         return true;
@@ -541,9 +548,9 @@ static void expect_square_side(unsigned index) {
 static void check_sources(unsigned index, enum somegraphs_tree_source tree_source,
                           enum somegraphs_order_source order_source, uint32_t *state) {
     static const char *const TREE_NAMES[5] = {"NoTree", "GivenTree", "ClusteredTree", "OrderTree", "SameTree"};
-    static const char *const ORDER_NAMES[8] = {
-        "GivenTreeOrder", "GruvaeusWainer", "RCompatible",       "GivenOrder",
-        "EntryOrder",     "Slanted",        "SlantedPreSquared", "SameOrder",
+    static const char *const ORDER_NAMES[9] = {
+        "GivenTreeOrder", "BandedAntiRobinson", "GruvaeusWainer", "RCompatible", "GivenOrder", "EntryOrder",
+        "Slanted",        "SlantedPreSquared",  "SameOrder",
     };
     unsigned other = 1 - index;
     char case_name[96];

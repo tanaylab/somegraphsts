@@ -22,6 +22,7 @@ _Static_assert(sizeof(struct somegraphs_heatmap_side) == 23 * sizeof(uint32_t), 
 #define CLUSTER_WORDS_PER_ENTRY 10U
 #define TREE_ORDER_WORDS_PER_ENTRY 2U
 #define GRUVAEUS_WAINER_DOUBLES_PER_ENTRY 5U
+#define BANDED_ANTI_ROBINSON_DOUBLES_PER_ENTRY 6U
 #define POSITIONS_DOUBLES_PER_ENTRY 4U
 #define SLANT_DOUBLES_PER_AXIS_ENTRY 4U
 
@@ -91,8 +92,21 @@ static bool is_copy(const struct somegraphs_heatmap_side *side) {
 static bool is_tree_order(const struct somegraphs_heatmap_side *side) {
     switch (side->order_source) {
     case SOMEGRAPHS_GIVEN_TREE_ORDER:
+    case SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER:
     case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
+        return true;
+    default:
+        return false;
+    }
+}
+
+// Whether a side reorders the branches of its tree by the distances of its leaves: a Gruvaeus-Wainer order, which a
+// banded anti-Robinson order starts from.
+static bool is_distance_tree_reorder(const struct somegraphs_heatmap_side *side) {
+    switch (side->order_source) {
+    case SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER:
+    case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
         return true;
     default:
         return false;
@@ -143,7 +157,7 @@ static bool is_dependent(const struct somegraphs_heatmap_side *side, const struc
     return is_joint_slant(side, other);
 }
 
-// Whether a side computes the distances of its entries: to build its tree, or for a Gruvaeus-Wainer order.
+// Whether a side computes the distances of its entries: to build its tree, or to reorder its branches by them.
 static bool is_distanced(const struct somegraphs_heatmap_side *side) {
     switch (side->tree_source) {
     case SOMEGRAPHS_CLUSTERED_TREE:
@@ -151,7 +165,7 @@ static bool is_distanced(const struct somegraphs_heatmap_side *side) {
         return true;
     case SOMEGRAPHS_GIVEN_TREE:
     case SOMEGRAPHS_SAME_TREE:
-        return side->order_source == SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER;
+        return is_distance_tree_reorder(side);
     default:
         return false;
     }
@@ -286,9 +300,14 @@ static uint64_t side_scratch_bytes(const struct heatmap *heatmap, unsigned index
         bytes = bytes > positions_bytes ? bytes : positions_bytes;
         bytes = bytes > tree_order_bytes ? bytes : tree_order_bytes;
     }
-    if (is_distanced(side) && side->order_source == SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER) {
-        uint64_t gruvaeus_wainer_bytes = n_kept * (n_features + GRUVAEUS_WAINER_DOUBLES_PER_ENTRY) * sizeof(double);
-        bytes = bytes > gruvaeus_wainer_bytes ? bytes : gruvaeus_wainer_bytes;
+    if (is_distanced(side) && is_distance_tree_reorder(side)) {
+        uint64_t n_reorder_doubles = n_kept * (n_features + GRUVAEUS_WAINER_DOUBLES_PER_ENTRY);
+        if (side->order_source == SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER) {
+            n_reorder_doubles =
+                (n_kept * (n_features + BANDED_ANTI_ROBINSON_DOUBLES_PER_ENTRY)) + (n_kept * (n_kept + 1) / 2);
+        }
+        uint64_t reorder_bytes = n_reorder_doubles * sizeof(double);
+        bytes = bytes > reorder_bytes ? bytes : reorder_bytes;
     }
     if (is_slanted(side)) {
         uint64_t n_slanted_rows = heatmap->sides[ROWS].n_kept;
@@ -589,6 +608,7 @@ static enum somegraphs_placement_failure set_own_target(struct heatmap *heatmap,
     const struct somegraphs_heatmap_side *other = heatmap->sides[1 - index].side;
     switch (side->order_source) {
     case SOMEGRAPHS_GIVEN_TREE_ORDER:
+    case SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER:
     case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
         state->has_target = true;
@@ -710,7 +730,8 @@ static void order_numbered_levels(struct heatmap *heatmap, unsigned index) {
 
 // Order the branches of the built tree of a side by its order source. On a clustered side, numbered levels come in the
 // order of their codes. A Gruvaeus-Wainer order starts from the R-compatible order with the numbered levels in order,
-// as Slanter's does, so it depends only on the tree.
+// as Slanter's does, so it depends only on the tree. A banded anti-Robinson order starts from the Gruvaeus-Wainer
+// order.
 static void order_branches(struct heatmap *heatmap, unsigned index) {
     struct side_state *state = &heatmap->sides[index];
     const struct somegraphs_heatmap_side *side = state->side;
@@ -721,15 +742,21 @@ static void order_branches(struct heatmap *heatmap, unsigned index) {
     switch (side->order_source) {
     case SOMEGRAPHS_GIVEN_TREE_ORDER:
         return;
+    case SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER:
     case SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER:
     case SOMEGRAPHS_R_COMPATIBLE_TREE_REORDER:
         somegraphs_r_compatible_order_f32(n_leaves, side->lefts, side->rights, side->heights, side->sizes,
                                           heatmap->scratch, side->order);
         order_numbered_levels(heatmap, index);
-        if (side->order_source == SOMEGRAPHS_GRUVAEUS_WAINER_TREE_REORDER) {
+        if (is_distance_tree_reorder(side)) {
             somegraphs_gruvaeus_wainer_order_f32(state->features, n_leaves, state->n_features, side->metric,
                                                  side->lefts, side->rights, side->sizes, groups_level, state->groups,
                                                  subgroups_level, state->subgroups, heatmap->scratch, side->order);
+        }
+        if (side->order_source == SOMEGRAPHS_BANDED_ANTI_ROBINSON_TREE_REORDER) {
+            somegraphs_banded_anti_robinson_order_f32(
+                state->features, n_leaves, state->n_features, side->metric, side->lefts, side->rights, side->sizes,
+                groups_level, state->groups, subgroups_level, state->subgroups, heatmap->scratch, side->order);
         }
         return;
     case SOMEGRAPHS_GIVEN_ORDER:

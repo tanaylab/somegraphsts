@@ -207,11 +207,11 @@ it was built (given or clustered).</p>
 An explicit <code>SameOrder</code> with a tree needed and nothing given infers <code>SameTree</code>. An explicit <code>SameTree</code> infers
 <code>SameOrder</code>.</p>
 <p>A <code>ClusteredTree</code> or an <code>OrderTree</code> is built using the <code>linkage</code> (by default, <code>WardLinkage</code>) and the <code>metric</code> (by
-default, <code>EuclideanMetric</code>). A <code>GruvaeusWainerTreeReorder</code> of a <code>GivenTree</code> or a <code>SameTree</code> also uses the <code>metric</code>
-(and the <code>arrange_by</code> of the arrangement, if given) for the distances between the leaves. Otherwise neither applies
-to a <code>GivenTree</code> or a <code>SameTree</code>, so specifying them for one is an error. Any linkage works with any metric. Ward's
-linkage keeps its tree consistent for any distances, although only Euclidean distances give it its meaning of the
-least increase of the variance.</p>
+default, <code>EuclideanMetric</code>). A <code>BandedAntiRobinsonTreeReorder</code> or a <code>GruvaeusWainerTreeReorder</code> of a <code>GivenTree</code> or a
+<code>SameTree</code> also uses the <code>metric</code> (and the <code>arrange_by</code> of the arrangement, if given) for the distances between the
+leaves. Otherwise neither applies to a <code>GivenTree</code> or a <code>SameTree</code>, so specifying them for one is an error. Any
+linkage works with any metric. Ward's linkage keeps its tree consistent for any distances, although only Euclidean
+distances give it its meaning of the least increase of the variance.</p>
 <p>By default (<code>include_hidden</code> is <code>true</code>), hiding entries is purely visual: the placement sees all the entries of the
 side, so hiding some does not move the rest. Set <code>include_hidden</code> to <code>false</code> to leave the hidden entries out of every
 computation of the placement: out of this side's clustering or slant, and out of the data of the other side (whose
@@ -254,7 +254,7 @@ the entries.</p>
 </tr>
 <tr>
 <td style="text-align:left">its <code>metric</code></td>
-<td style="text-align:left">when it builds a tree, or has a <code>GruvaeusWainerTreeReorder</code></td>
+<td style="text-align:left">when it builds a tree, or reorders it by distances</td>
 </tr>
 <tr>
 <td style="text-align:left">its groups and subgroups</td>
@@ -262,7 +262,7 @@ the entries.</p>
 </tr>
 <tr>
 <td style="text-align:left">its <code>arrange_by</code>, else the <code>entries</code></td>
-<td style="text-align:left">when it builds a tree, has a <code>GruvaeusWainerTreeReorder</code>, or is slanted</td>
+<td style="text-align:left">when it builds a tree, reorders it by distances, or is slanted</td>
 </tr>
 <tr>
 <td style="text-align:left">its cut, and its <code>mask</code> if it is cut</td>
@@ -308,7 +308,7 @@ the other side's final order.</p>
 cut of a side depends on its <code>mask</code>, its <code>include_hidden</code> and its <code>hclust</code>. A side copying the other one is cut as
 the side it copies. A cut copying side still keeps its given tree whole. The hidden entries of a cut side are left
 out of the placement of both sides (their clustering, their slanting, and the distances of a
-<code>GruvaeusWainerTreeReorder</code>).</p>
+<code>BandedAntiRobinsonTreeReorder</code> or a <code>GruvaeusWainerTreeReorder</code>).</p>
 <p>So a side keeps its placement as long as nothing it reads changes. A side which copies or follows the other one reads
 the other side's results, and not how they are computed. It also reads the other side's sources and cut, and whether
 the other side has an <code>arrange_by</code>. Changing it alone doesn't change the other side, unless the change alters its
