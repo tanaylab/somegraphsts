@@ -505,10 +505,32 @@ function expect_close_range(range: readonly [number, number], expected_range: re
     expect(Math.abs(range[1] - expected_range[1])).toBeLessThanOrEqual(tolerance);
 }
 
-// Expect the main axes (`xaxis` and `yaxis`) to show the ranges they showed before.
+// The axes which match another axis, by their name (e.g. `xaxis3`), with the name of the axis they match (e.g.
+// `xaxis`). The far axes of heatmap names on both sides match the near ones.
+async function matching_axes(page: Page): Promise<Record<string, string>> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element as unknown as {
+            readonly layout: Record<string, { readonly matches?: string } | undefined>;
+        };
+        const matched_axes: Record<string, string> = {};
+        for (const [key, axis] of Object.entries(element.layout)) {
+            const matches = axis?.matches;
+            if (/^[xy]axis\d*$/.test(key) && matches !== undefined) {
+                matched_axes[key] = `${matches.slice(0, 1)}axis${matches.slice(1)}`;
+            }
+        }
+        return matched_axes;
+    });
+}
+
+// Expect the main axes (`xaxis` and `yaxis`) to show the ranges they showed before. Expect each axis which matches a
+// main axis to show the same range as it.
 async function expect_ranges_of(page: Page, ranges: Record<string, readonly [number, number]>): Promise<void> {
     for (const axis of ["xaxis", "yaxis"]) {
         expect_close_range(await axis_range(page, axis), ranges[axis] ?? [Number.NaN, Number.NaN]);
+    }
+    for (const [axis, matched_axis] of Object.entries(await matching_axes(page))) {
+        expect_close_range(await axis_range(page, axis), ranges[matched_axis] ?? [Number.NaN, Number.NaN]);
     }
 }
 
