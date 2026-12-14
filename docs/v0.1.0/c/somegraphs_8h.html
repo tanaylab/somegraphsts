@@ -197,6 +197,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a752b82806a81a209ece5d8b090b8ac16"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree as R's <span class="tt">hclust</span> does.  <br /></td></tr>
 <tr class="memitem:a1ac49cb497cde9565ee0e7a16fd18659" id="r_a1ac49cb497cde9565ee0e7a16fd18659"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a1ac49cb497cde9565ee0e7a16fd18659">somegraphs_gruvaeus_wainer_order_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, unsigned *lefts, unsigned *rights, const unsigned *sizes, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *order)</td></tr>
 <tr class="memdesc:a1ac49cb497cde9565ee0e7a16fd18659"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).  <br /></td></tr>
+<tr class="memitem:a0113ccfd8081f400b288010f96b75b0d" id="r_a0113ccfd8081f400b288010f96b75b0d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a0113ccfd8081f400b288010f96b75b0d">somegraphs_banded_anti_robinson_order_f32</a> (const float *values, unsigned n_entries, unsigned n_features, enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a> metric, unsigned *lefts, unsigned *rights, const unsigned *sizes, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *order)</td></tr>
+<tr class="memdesc:a0113ccfd8081f400b288010f96b75b0d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree by the banded anti-Robinson method of Earle and Hurley (2015).  <br /></td></tr>
 <tr class="memitem:a5f5bfb77ef9ff9b31fd651edd87f6e78" id="r_a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a5f5bfb77ef9ff9b31fd651edd87f6e78">somegraphs_positions_order</a> (unsigned n_entries, unsigned *lefts, unsigned *rights, const unsigned *sizes, const unsigned *targets, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> groups_level, const int *groups, enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a> subgroups_level, const int *subgroups, void *workspace, unsigned *order)</td></tr>
 <tr class="memdesc:a5f5bfb77ef9ff9b31fd651edd87f6e78"><td class="mdescLeft">&#160;</td><td class="mdescRight">Order the branches of a tree toward target positions of its leaves.  <br /></td></tr>
 <tr class="memitem:acbc54c81576c5173ebbe4d555947559e" id="r_acbc54c81576c5173ebbe4d555947559e"><td class="memItemLeft">uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#acbc54c81576c5173ebbe4d555947559e">somegraphs_heatmap_workspace_size</a> (unsigned n_rows, unsigned n_columns, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *rows, const struct <a class="el" href="structsomegraphs__heatmap__side.html">somegraphs_heatmap_side</a> *columns, unsigned *n_placed_entries)</td></tr>
@@ -411,6 +413,106 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a0113ccfd8081f400b288010f96b75b0d" name="a0113ccfd8081f400b288010f96b75b0d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0113ccfd8081f400b288010f96b75b0d">&#9670;&#160;</a></span>somegraphs_banded_anti_robinson_order_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void somegraphs_banded_anti_robinson_order_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>values</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_entries</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_features</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a9163c464af338d6de1eca7eca17236ad">somegraphs_metric</a></td>          <td class="paramname"><span class="paramname"><em>metric</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>lefts</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>rights</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const unsigned *</td>          <td class="paramname"><span class="paramname"><em>sizes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>          <td class="paramname"><span class="paramname"><em>groups_level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>groups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">enum <a class="el" href="#a574a56715044de6e40e668d786f71dd7">somegraphs_level</a></td>          <td class="paramname"><span class="paramname"><em>subgroups_level</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const int *</td>          <td class="paramname"><span class="paramname"><em>subgroups</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned *</td>          <td class="paramname"><span class="paramname"><em>order</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Order the branches of a tree by the banded anti-Robinson method of Earle and Hurley (2015). </p>
+<p>The cost of an order adds the distance of each 2 leaves at most <span class="tt">band</span> positions apart, weighted by <span class="tt">band + 1</span> minus their offset. The <span class="tt">band</span> is a fifth of the leaves (rounded down), and at least 2. Each pass visits the merges from the root down. Each merge tries some moves, and keeps the one which lowers the cost the most, if any. With fewer than 300 leaves, the moves are, in this order: reversing the merge; reversing the merge, then its first node, its second node, or both; and reversing its first node, its second node, or both. With 300 leaves or more, the moves are reversing the merge, and swapping its nodes. Of equally good moves, the earliest wins. The search stops after a pass which keeps no move, or which lowers the cost by less than a thousandth of it, or after 10 passes. This is R's <span class="tt">DendSer</span> with <span class="tt">cost = costBAR</span> and <span class="tt">GW = FALSE</span>. It is Slanter's <span class="tt">ehclust</span> with <span class="tt">branchorder =
+:banded_anti_robinson</span>, which starts from the order of <span class="tt"><a class="el" href="#a1ac49cb497cde9565ee0e7a16fd18659" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>.</p>
+<p>Numbered groups and subgroups keep the order of their codes, as in <span class="tt"><a class="el" href="#a1ac49cb497cde9565ee0e7a16fd18659" title="Order the branches of a tree by the heuristic of Gruvaeus and Wainer (1972).">somegraphs_gruvaeus_wainer_order_f32</a></span>. A forced merge is never swapped. Reversing a node keeps the order of the nodes of each forced merge in it.</p>
+<p>The distances between all the leaves are computed, in Float32. Each is bit-identical to the entry of the matrix of <span class="tt"><a class="el" href="#a771d73555f9605a91cbc341929ffe135" title="Compute the distance between each pair of entries.">somegraphs_pairwise_distances_f32</a></span>. Ward's linkage uses the same unsquared distances, since the cost adds them. The changes in cost are summed in Float64. The merges are reoriented to the new order (see <span class="tt"><a class="el" href="#a0e79e5a18df5fe2633226d5845d3f980" title="Order the leaves of a tree with the left node of each merge first.">somegraphs_left_first_order</a></span>).</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">values</td><td>The entries by features matrix of the values, which must be finite. </td></tr>
+    <tr><td class="paramname">n_entries</td><td>The number of entries (leaves). </td></tr>
+    <tr><td class="paramname">n_features</td><td>The number of features of each entry. </td></tr>
+    <tr><td class="paramname">metric</td><td>The metric of the distances. Any other value traps (in WebAssembly, an <span class="tt">unreachable</span>). </td></tr>
+    <tr><td class="paramname">lefts</td><td>The left node of each of the <span class="tt">n_entries - 1</span> merges, which becomes the node which comes first. </td></tr>
+    <tr><td class="paramname">rights</td><td>The right node of each merge, which becomes the node which comes second. </td></tr>
+    <tr><td class="paramname">sizes</td><td>The number of leaves under each merge. </td></tr>
+    <tr><td class="paramname">groups_level</td><td>The level of the groups. Any other value traps. </td></tr>
+    <tr><td class="paramname">groups</td><td>The code of the group of each entry. Unless the groups or the subgroups are numbered, it isn't used. </td></tr>
+    <tr><td class="paramname">subgroups_level</td><td>The level of the subgroups. Any other value, or subgroups without groups, traps. </td></tr>
+    <tr><td class="paramname">subgroups</td><td>The code of the subgroup of each entry. Unless the subgroups are numbered, it isn't used. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt">n_entries * (n_features + 6) + n_entries * (n_entries + 1) / 2</span> Float64 values: the entries centred in Float64 and their norms (only for the correlation and cosine metrics), then the matrix of the distances in Float32, then the state of the nodes. </td></tr>
+    <tr><td class="paramname">order</td><td>The current order of the leaves, which says which node of each merge is first. It is replaced by the new order. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="aab3f4b49ea8d83fcaa574ce1a571d02e" name="aab3f4b49ea8d83fcaa574ce1a571d02e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aab3f4b49ea8d83fcaa574ce1a571d02e">&#9670;&#160;</a></span>somegraphs_cluster_f32()</h2>
 

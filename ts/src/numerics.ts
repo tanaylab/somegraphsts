@@ -76,6 +76,21 @@ interface SomeGraphsExports {
         workspace: number,
         order: number,
     ): void;
+    somegraphs_banded_anti_robinson_order_f32(
+        values: number,
+        n_entries: number,
+        n_features: number,
+        metric: number,
+        lefts: number,
+        rights: number,
+        sizes: number,
+        groups_level: number,
+        groups: number,
+        subgroups_level: number,
+        subgroups: number,
+        workspace: number,
+        order: number,
+    ): void;
     somegraphs_positions_order(
         n_entries: number,
         lefts: number,
@@ -184,6 +199,10 @@ const TREE_ORDER_WORKSPACE_PER_ENTRY = 2;
 // The number of Float64 values of the workspace of `somegraphs_gruvaeus_wainer_order_f32` per entry, beyond one per
 // feature.
 const GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY = 5;
+
+// The number of Float64 values of the workspace of `somegraphs_banded_anti_robinson_order_f32` per entry, beyond one
+// per feature. The workspace also holds the matrix of the Float32 distances, with one more row.
+const BANDED_ANTI_ROBINSON_WORKSPACE_PER_ENTRY = 6;
 
 // The number of 64-bit values of the workspace of `somegraphs_positions_order` per entry.
 const POSITIONS_WORKSPACE_PER_ENTRY = 4;
@@ -754,6 +773,89 @@ export async function gruvaeus_wainer_order(
     groups: ClusteringLevel | null = null,
     subgroups: ClusteringLevel | null = null,
 ): Promise<OrderedTree> {
+    const workspace_values = n_entries * (n_features + GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY);
+    return reordered_tree(
+        "somegraphs_gruvaeus_wainer_order_f32",
+        workspace_values,
+        merges,
+        n_entries,
+        order,
+        values,
+        n_features,
+        metric,
+        groups,
+        subgroups,
+    );
+}
+
+/**
+ * Order the branches of a tree by the banded anti-Robinson method of Earle and Hurley (2015), in the SomeGraphs
+ * WebAssembly module.
+ *
+ * The cost of an order adds the distance of each 2 leaves at most a fifth of the leaves apart (at least 2), weighted
+ * more the nearer they are. Each pass visits the merges from the root down, and keeps the move of each which lowers
+ * the cost the most, if any. Below 300 leaves, a move reverses the merge, its first node, its second node, or some of
+ * these together. From 300 leaves, a move reverses the merge, or swaps its nodes (see
+ * `somegraphs_banded_anti_robinson_order_f32` in the C API). This is R's `DendSer`, and Slanter's `ehclust` with
+ * `branchorder = :banded_anti_robinson`, which start from the order of {@link gruvaeus_wainer_order}. The distances
+ * between all the leaves are computed, so this needs memory for the matrix of their Float32 distances.
+ *
+ * Numbered groups and subgroups keep the order of their codes, as in {@link gruvaeus_wainer_order}.
+ *
+ * @param merges The merges of the tree, which must be valid (see `check_tree`).
+ * @param n_entries The number of entries (leaves).
+ * @param order The current order of the leaves, which must keep the leaves of each merge contiguous.
+ * @param values The entries by features matrix of the values, which must be finite.
+ * @param n_features The number of features of each entry.
+ * @param metric The metric of the distances.
+ * @param groups The groups of the entries, if any.
+ * @param subgroups The subgroups of the entries, if any, nested in the groups.
+ * @returns The tree with the node of each merge which comes first on its left, and its order.
+ * @throws As {@link gruvaeus_wainer_order} does.
+ */
+export async function banded_anti_robinson_order(
+    merges: TreeMerges,
+    n_entries: number,
+    order: Uint32Array,
+    values: Float32Array,
+    n_features: number,
+    metric: HeatmapMetric,
+    groups: ClusteringLevel | null = null,
+    subgroups: ClusteringLevel | null = null,
+): Promise<OrderedTree> {
+    const workspace_values =
+        n_entries * (n_features + BANDED_ANTI_ROBINSON_WORKSPACE_PER_ENTRY) + (n_entries * (n_entries + 1)) / 2;
+    return reordered_tree(
+        "somegraphs_banded_anti_robinson_order_f32",
+        workspace_values,
+        merges,
+        n_entries,
+        order,
+        values,
+        n_features,
+        metric,
+        groups,
+        subgroups,
+    );
+}
+
+// The exports of the module which reorder the branches of a tree by the distances between its leaves.
+type ReorderExport = "somegraphs_gruvaeus_wainer_order_f32" | "somegraphs_banded_anti_robinson_order_f32";
+
+// Reorder the branches of a tree by the distances between its leaves (see `gruvaeus_wainer_order`), by an export of
+// the module whose workspace takes some Float64 values.
+async function reordered_tree(
+    reorder: ReorderExport,
+    workspace_values: number,
+    merges: TreeMerges,
+    n_entries: number,
+    order: Uint32Array,
+    values: Float32Array,
+    n_features: number,
+    metric: HeatmapMetric,
+    groups: ClusteringLevel | null,
+    subgroups: ClusteringLevel | null,
+): Promise<OrderedTree> {
     check_tree_sizes(merges, n_entries, order);
     if (!Number.isInteger(n_features) || n_features < 0 || values.length !== n_entries * n_features) {
         throw new Error(
@@ -763,8 +865,7 @@ export async function gruvaeus_wainer_order(
     }
     check_levels(n_entries, groups, subgroups);
     const module = await loaded_module();
-    const workspace_bytes =
-        n_entries * (n_features + GRUVAEUS_WAINER_WORKSPACE_PER_ENTRY) * Float64Array.BYTES_PER_ELEMENT;
+    const workspace_bytes = workspace_values * Float64Array.BYTES_PER_ELEMENT;
     const codes_bytes = n_entries * Int32Array.BYTES_PER_ELEMENT;
     const workspace_offset = scratch(
         module,
@@ -776,7 +877,7 @@ export async function gruvaeus_wainer_order(
     const subgroups_offset = groups_offset + codes_bytes;
     new Float32Array(module.exports.memory.buffer, values_offset, values.length).set(values);
     write_levels(module, groups_offset, groups, subgroups_offset, subgroups);
-    module.exports.somegraphs_gruvaeus_wainer_order_f32(
+    module.exports[reorder](
         values_offset,
         n_entries,
         n_features,

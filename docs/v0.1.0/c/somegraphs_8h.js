@@ -46,6 +46,7 @@ var somegraphs_8h =
       [ "SOMEGRAPHS_ORDER_TREE", "somegraphs_8h.html#a82533b7ec93b9605516d1610262d779ea72ef27469fad8d988df800cd0f694daf", null ],
       [ "SOMEGRAPHS_SAME_TREE", "somegraphs_8h.html#a82533b7ec93b9605516d1610262d779ea11f2015780547f700422aa266082e441", null ]
     ] ],
+    [ "somegraphs_banded_anti_robinson_order_f32", "somegraphs_8h.html#a0113ccfd8081f400b288010f96b75b0d", null ],
     [ "somegraphs_cluster_f32", "somegraphs_8h.html#aab3f4b49ea8d83fcaa574ce1a571d02e", null ],
     [ "somegraphs_gruvaeus_wainer_order_f32", "somegraphs_8h.html#a1ac49cb497cde9565ee0e7a16fd18659", null ],
     [ "somegraphs_hash64", "somegraphs_8h.html#aaa46c49abd23a24dc4d711f495bb4f0e", null ],

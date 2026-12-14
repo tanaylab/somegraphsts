@@ -307,6 +307,50 @@ void somegraphs_gruvaeus_wainer_order_f32(const float *values, unsigned n_entrie
                                           unsigned *order);
 
 /**
+ * @brief Order the branches of a tree by the banded anti-Robinson method of Earle and Hurley (2015).
+ *
+ * The cost of an order adds the distance of each 2 leaves at most `band` positions apart, weighted by `band + 1` minus
+ * their offset. The `band` is a fifth of the leaves (rounded down), and at least 2. Each pass visits the merges from
+ * the root down. Each merge tries some moves, and keeps the one which lowers the cost the most, if any. With fewer than
+ * 300 leaves, the moves are, in this order: reversing the merge; reversing the merge, then its first node, its second
+ * node, or both; and reversing its first node, its second node, or both. With 300 leaves or more, the moves are
+ * reversing the merge, and swapping its nodes. Of equally good moves, the earliest wins. The search stops after a pass
+ * which keeps no move, or which lowers the cost by less than a thousandth of it, or after 10 passes. This is R's
+ * `DendSer` with `cost = costBAR` and `GW = FALSE`. It is Slanter's `ehclust` with `branchorder =
+ * :banded_anti_robinson`, which starts from the order of `somegraphs_gruvaeus_wainer_order_f32`.
+ *
+ * Numbered groups and subgroups keep the order of their codes, as in `somegraphs_gruvaeus_wainer_order_f32`. A forced
+ * merge is never swapped. Reversing a node keeps the order of the nodes of each forced merge in it.
+ *
+ * The distances between all the leaves are computed, in Float32. Each is bit-identical to the entry of the matrix of
+ * `somegraphs_pairwise_distances_f32`. Ward's linkage uses the same unsquared distances, since the cost adds them. The
+ * changes in cost are summed in Float64. The merges are reoriented to the new order (see
+ * `somegraphs_left_first_order`).
+ *
+ * @param values The entries by features matrix of the values, which must be finite.
+ * @param n_entries The number of entries (leaves).
+ * @param n_features The number of features of each entry.
+ * @param metric The metric of the distances. Any other value traps (in WebAssembly, an `unreachable`).
+ * @param lefts The left node of each of the `n_entries - 1` merges, which becomes the node which comes first.
+ * @param rights The right node of each merge, which becomes the node which comes second.
+ * @param sizes The number of leaves under each merge.
+ * @param groups_level The level of the groups. Any other value traps.
+ * @param groups The code of the group of each entry. Unless the groups or the subgroups are numbered, it isn't used.
+ * @param subgroups_level The level of the subgroups. Any other value, or subgroups without groups, traps.
+ * @param subgroups The code of the subgroup of each entry. Unless the subgroups are numbered, it isn't used.
+ * @param workspace Room for `n_entries * (n_features + 6) + n_entries * (n_entries + 1) / 2` Float64 values: the
+ *     entries centred in Float64 and their norms (only for the correlation and cosine metrics), then the matrix of the
+ *     distances in Float32, then the state of the nodes.
+ * @param order The current order of the leaves, which says which node of each merge is first. It is replaced by the new
+ *     order.
+ */
+void somegraphs_banded_anti_robinson_order_f32(const float *values, unsigned n_entries, unsigned n_features,
+                                               enum somegraphs_metric metric, unsigned *lefts, unsigned *rights,
+                                               const unsigned *sizes, enum somegraphs_level groups_level,
+                                               const int *groups, enum somegraphs_level subgroups_level,
+                                               const int *subgroups, void *workspace, unsigned *order);
+
+/**
  * @brief Order the branches of a tree toward target positions of its leaves.
  *
  * The node of each merge whose leaves have the lower mean target goes first. The means are compared exactly, as

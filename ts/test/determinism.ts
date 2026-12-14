@@ -3,6 +3,7 @@
 // it prints the bit patterns of what the test's function gives for these inputs, in the same format as the test's
 // `--print`.
 import {
+    banded_anti_robinson_order,
     cluster,
     type ClusteringLevel,
     gruvaeus_wainer_order,
@@ -265,25 +266,33 @@ function order_text(order: Uint32Array): string {
     return Array.from(order, (leaf) => ` ${String(leaf)}`).join("");
 }
 
-// Print the Gruvaeus-Wainer order of each metric for each size of the determinism inputs, as `test_orders --print`
-// does.
-async function print_gruvaeus_wainer(n_entries: number): Promise<void> {
+// Print the Gruvaeus-Wainer order of each metric for each size of the determinism inputs, and the banded anti-Robinson
+// order which starts from it, as `test_orders --print` does.
+async function print_reorders(n_entries: number): Promise<void> {
     for (const metric of METRICS) {
         for (const n_features of DETERMINISM_N_FEATURES) {
             const merges = await determinism_tree(n_entries, n_features, LEVELS[0] as Levels);
             const order = await left_first_order(merges, n_entries);
             const values = determinism_inputs(n_entries * n_features);
             const reordered = await gruvaeus_wainer_order(merges, n_entries, order, values, n_features, metric);
-            console.log(
-                `GruvaeusWainer ${metric} ${String(n_entries)} ${String(n_features)}${order_text(reordered.order)}`,
+            const sizes = `${String(n_entries)} ${String(n_features)}`;
+            console.log(`GruvaeusWainer ${metric} ${sizes}${order_text(reordered.order)}`);
+            const banded = await banded_anti_robinson_order(
+                reordered,
+                n_entries,
+                reordered.order,
+                values,
+                n_features,
+                metric,
             );
+            console.log(`BandedAntiRobinson ${metric} ${sizes}${order_text(banded.order)}`);
         }
     }
 }
 
 // Print the orders of the trees of the determinism inputs, as `test_orders --print` does: the left-first and R orders,
-// the Gruvaeus-Wainer order of each metric, and the positions order (from the left-first order) with each levels. The
-// targets of the leaves are (37 times each leaf) modulo the number of entries.
+// the Gruvaeus-Wainer and the banded anti-Robinson orders of each metric, and the positions order (from the left-first
+// order) with each levels. The targets of the leaves are (37 times each leaf) modulo the number of entries.
 async function print_orders(): Promise<void> {
     for (const n_entries of DETERMINISM_N_ENTRIES) {
         const merges = await determinism_tree(n_entries, CLUSTERED_N_FEATURES, LEVELS[0] as Levels);
@@ -291,7 +300,7 @@ async function print_orders(): Promise<void> {
         console.log(
             `RCompatible ${String(n_entries)}${order_text((await r_compatible_order(merges, n_entries)).order)}`,
         );
-        await print_gruvaeus_wainer(n_entries);
+        await print_reorders(n_entries);
         for (const levels of POSITIONS_LEVELS) {
             const leveled_merges = await determinism_tree(n_entries, CLUSTERED_N_FEATURES, levels);
             const targets = Uint32Array.from({ length: n_entries }, (_, entry) => (entry * 37) % n_entries);

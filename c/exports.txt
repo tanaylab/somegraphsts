@@ -1,3 +1,4 @@
+function somegraphs_banded_anti_robinson_order_f32
 function somegraphs_cluster_f32
 function somegraphs_gruvaeus_wainer_order_f32
 function somegraphs_hash64

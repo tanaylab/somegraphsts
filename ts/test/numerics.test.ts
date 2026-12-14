@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+    banded_anti_robinson_order,
     cluster,
     gruvaeus_wainer_order,
     hash_bytes,
@@ -564,6 +565,57 @@ describe("gruvaeus_wainer_order", () => {
         await assert.rejects(
             gruvaeus_wainer_order(LEAF_RIGHT_MERGES, 3, order.subarray(1), new Float32Array(3), 1, "CosineMetric"),
             { message: "can't order a tree of 3 entries given 2 leaves in its order" },
+        );
+    });
+});
+
+describe("banded_anti_robinson_order", () => {
+    // The points (0, 8), (8, 0), (6, 0), (2, 8) and (8, 6). The band is 2, so the distance between neighbours weighs 2,
+    // and between leaves 2 apart weighs 1. Gruvaeus-Wainer puts 4 next to its nearest leaf 1, at distance 6, and the
+    // cost of the last 3 leaves is 2 * 6 + 6.32 + 10 = 28.32. Swapping 1 and 2 brings 2 near 3, and the cost is
+    // 2 * 6.32 + 6 + 8.94 = 27.59.
+    it("lowers the cost of the leaves near each other, not only of the neighbours", async () => {
+        const values = new Float32Array([0, 8, 8, 0, 6, 0, 2, 8, 8, 6]);
+        const merges = await cluster(await pairwise_distances(values, 5, 2, "EuclideanMetric"), 5, "WardLinkage");
+        const reordered = await gruvaeus_wainer_order(
+            merges,
+            5,
+            await left_first_order(merges, 5),
+            values,
+            2,
+            "EuclideanMetric",
+        );
+        assert.deepEqual(Array.from(reordered.order), [0, 3, 4, 1, 2]);
+        const banded = banded_anti_robinson_order(reordered, 5, reordered.order, values, 2, "EuclideanMetric");
+        assert.deepEqual(await checked_order(banded, merges), [0, 3, 4, 2, 1]);
+    });
+
+    // The points 0, 1, 2 in the named group A, and 12, 11, 10 in the named group B, each in the numbered subgroups 1 to
+    // 3. Neither group may be reversed, so 2 stays next to 12. Without the levels, A is reversed to bring 2 next to 10.
+    it("keeps the order of numbered levels", async () => {
+        const values = new Float32Array([0, 1, 2, 12, 11, 10]);
+        const merges = tree_merges([0, 6, 3, 8, 7], [1, 2, 4, 5, 9], [1, 2, 1, 2, 10], [2, 3, 2, 3, 6]);
+        const order = new Uint32Array([0, 1, 2, 3, 4, 5]);
+        const groups = { codes: new Int32Array([0, 0, 0, 1, 1, 1]), is_numbered: false };
+        const subgroups = { codes: new Int32Array([1, 2, 3, 1, 2, 3]), is_numbered: true };
+        assert.deepEqual(
+            await checked_order(
+                banded_anti_robinson_order(merges, 6, order, values, 1, "EuclideanMetric", groups, subgroups),
+                merges,
+            ),
+            [0, 1, 2, 3, 4, 5],
+        );
+        assert.deepEqual(
+            await checked_order(banded_anti_robinson_order(merges, 6, order, values, 1, "EuclideanMetric"), merges),
+            [3, 4, 5, 2, 1, 0],
+        );
+    });
+
+    it("rejects inputs of other sizes", async () => {
+        const order = new Uint32Array([0, 1, 2]);
+        await assert.rejects(
+            banded_anti_robinson_order(LEAF_RIGHT_MERGES, 3, order, new Float32Array(5), 2, "CosineMetric"),
+            { message: "can't order a tree of 3 entries by 2 features given 5 values" },
         );
     });
 });
