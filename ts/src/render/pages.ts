@@ -328,8 +328,13 @@ function base64_bytes(text: string): Uint8Array<ArrayBuffer> {
     return Uint8Array.from(atob(text), char_code);
 }
 
-// The base64 of some bytes.
-function base64(bytes: Uint8Array): string {
+/**
+ * The base64 of some bytes.
+ *
+ * @param bytes The bytes.
+ * @returns Their base64.
+ */
+export function base64(bytes: Uint8Array): string {
     let binary = "";
     for (let start = 0; start < bytes.length; start += BASE64_CHUNK_SIZE) {
         binary += String.fromCharCode(...bytes.subarray(start, start + BASE64_CHUNK_SIZE));

@@ -88785,17 +88785,22 @@ export {
   VectorHoverTexts,
   VectorHoverValues,
   VectorValuesData,
+  base64,
   clone_sharing_data,
   from_wire,
   graph_to_figure,
   graph_to_html,
   is_relevant_field,
   is_specified_field,
+  load_fonts,
+  page_message,
+  page_message_wire,
   place_heatmap,
   set_text_measurer,
   show_error,
   show_graph,
   show_page,
   sum_float32,
-  to_wire
+  to_wire,
+  used_fonts
 };

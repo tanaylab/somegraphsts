@@ -1,4 +1,5 @@
 build/
+dist/js/plotly.min.js
 ts/node_modules/
 ts/src/generated/
 ts/test-results/

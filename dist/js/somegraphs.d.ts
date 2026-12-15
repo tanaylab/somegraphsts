@@ -5793,6 +5793,31 @@ export declare class FontLoadError extends Error {
 	constructor(message: string, options?: ErrorOptions);
 }
 /**
+ * The fonts which a graph's figure bundles and its texts use, in all their families (as all the texts are in the
+ * figure's `font_family`). The texts use the regular face (the hover labels are in it), and the face of each font of
+ * the graph's configuration (see `FontConfiguration`), whether its part is shown or not.
+ *
+ * @param graph The graph.
+ * @returns The used fonts, in the order the figure bundles them.
+ */
+export declare function used_fonts(graph: DrawnGraph): BundledFont[];
+/**
+ * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
+ * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
+ * an `https:` font is fetched (see {@link fetched_font}), and a `file:` font is loaded from its URL (a page can't fetch
+ * a `file:` URL, so its integrity isn't checked).
+ *
+ * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
+ * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
+ * so far are forgotten, as they may be of other fonts. A face can't be loaded from another URL than the one the page
+ * loaded it from, as the page would then hold 2 faces of one name.
+ *
+ * @param fonts The fonts.
+ * @param given_bytes The bytes of some of the fonts, by their URLs.
+ * @throws {FontLoadError} If a font can't be fetched or loaded, or the page loaded its face from another URL.
+ */
+export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined): Promise<void>;
+/**
  * Place the rows and the columns of a heatmap graph, after validating it: compute the final order of the entries of
  * each side, and the tree they were placed by, if one is needed (see `HeatmapSideConfiguration`). The placement is
  * computed in the SomeGraphs WebAssembly module, which is instantiated on the first use. It gives the same placement
@@ -5920,6 +5945,30 @@ export interface GraphToHtmlOptions {
  * heatmap graph.
  */
 export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): Promise<string>;
+/**
+ * The text of a message of a page: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`, holding the JSON of a
+ * value's wire form as is, and its binary buffers in base64. Each `<` is written as its JSON escape (a backslash, then
+ * `u003c`), so the text can be in a script element.
+ *
+ * @param wire The value's wire form.
+ * @returns The text.
+ */
+export declare function page_message(wire: Wire): string;
+/**
+ * The wire form of a parsed message of a page (see {@link page_message}).
+ *
+ * @param message The parsed message.
+ * @param name The name of the message in errors.
+ * @returns The wire form.
+ */
+export declare function page_message_wire(message: unknown, name: string): Wire;
+/**
+ * The base64 of some bytes.
+ *
+ * @param bytes The bytes.
+ * @returns Their base64.
+ */
+export declare function base64(bytes: Uint8Array): string;
 /**
  * The parts of plotly.js which {@link show_graph} uses. A page gets them from a plotly.js bundle (e.g.
  * `plotly.js-dist-min`), which defines the global `Plotly`.
