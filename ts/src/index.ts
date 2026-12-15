@@ -20,6 +20,7 @@ export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions, is_relevan
 export { place_heatmap } from "./render/heatmap_placement.ts";
 export {
     base64,
+    base64_bytes,
     graph_to_html,
     type GraphToHtmlOptions,
     page_message,

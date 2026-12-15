@@ -15,8 +15,11 @@ declare global {
     var SomeGraphsExport: ExportCalls;
 }
 
-/** The formats of a static drawing. */
-type DrawingFormat = "png" | "svg";
+/**
+ * The formats of a static drawing. Plotly makes a PNG or an SVG. A PDF takes 2 steps: the call shows the SVG alone in
+ * the page, with a printed page of the figure's size, and then the driver prints the page.
+ */
+type DrawingFormat = "png" | "svg" | "pdf";
 
 /** The kinds of the errors of a call (see {@link ExportError}). */
 type ExportErrorKind = "invalid_graph" | "font_load" | "internal";
@@ -43,7 +46,9 @@ interface CompileReply {
 
 /**
  * The reply of a render of a graph: the drawing's format and content, and the text of the page message of its sizes.
- * The content of a PNG is its bytes in base64. The content of an SVG is its text.
+ * The content of a PNG is its bytes in base64. The content of an SVG is its text. A PNG and an SVG hold where the
+ * graph's data is drawn (the `used_data` of its sizes), as SomeGraphs.jl's images do. The content of a PDF is empty:
+ * the page shows the drawing, and the driver prints the page.
  */
 interface RenderGraphReply {
     readonly format: DrawingFormat;
@@ -91,17 +96,23 @@ interface ExportCalls {
      *
      * @param figure The JSON text of the figure.
      * @param format The drawing's format.
-     * @param size The size of the whole figure.
+     * @param sizes The text of the page message of the figure's sizes, as the compile gave it.
      */
-    render_figure(figure: string, format: DrawingFormat, size: CallSize): Promise<RenderFigureReply | ExportError>;
+    render_figure(figure: string, format: DrawingFormat, sizes: string): Promise<RenderFigureReply | ExportError>;
 }
+
+// The formats of the images which Plotly's `toImage` makes.
+type ImageFormat = "png" | "svg";
+
+// A figure as Plotly's `toImage` takes it, or the element in which it is drawn.
+type ExportedFigure = HTMLElement | { readonly data: unknown; readonly layout: unknown };
 
 // The part of plotly.js which the calls use.
 interface PlotlyExporter {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     toImage(
-        figure_or_element: HTMLElement | { readonly data: unknown; readonly layout: unknown },
-        options: { readonly format: DrawingFormat; readonly width: number; readonly height: number },
+        figure_or_element: ExportedFigure,
+        options: { readonly format: ImageFormat; readonly width: number; readonly height: number },
     ): Promise<string>;
 }
 
@@ -117,14 +128,29 @@ const PLOTLY_DTYPES: ReadonlyMap<unknown, string> = new Map<unknown, string>([
     [Uint32Array, "u4"],
 ]);
 
+// The formats of a static drawing.
+const DRAWING_FORMATS: ReadonlySet<string> = new Set<DrawingFormat>(["png", "svg", "pdf"]);
+
 // The start of the data URL of each format which Plotly's `toImage` gives.
-const DATA_URL_PREFIXES: Readonly<Record<DrawingFormat, string>> = {
+const DATA_URL_PREFIXES: Readonly<Record<ImageFormat, string>> = {
     png: "data:image/png;base64,",
     svg: "data:image/svg+xml,",
 };
 
+// The XML namespace of the attributes which say where the data is drawn in an SVG, as SomeGraphs.jl names it.
+const SOME_GRAPHS_XML_NAMESPACE = "https://github.com/tanaylab/SomeGraphs.jl";
+
+// The length of the signature and of the header (`IHDR`) chunk which start every PNG.
+const PNG_HEADER_LENGTH = 8 + 4 + 4 + 13 + 4;
+
 // The element of the page in which a graph is drawn.
 const GRAPH_ELEMENT_ID = "somegraphs-graph";
+
+// The image of the page which shows a drawing alone, for printing it to a PDF.
+const DRAWING_ELEMENT_ID = "somegraphs-drawing";
+
+// The style of the page which holds the size of its printed page.
+const PAGE_SIZE_ELEMENT_ID = "somegraphs-page-size";
 
 // Compile a graph (see `ExportCalls.compile`).
 async function compile(graph_message: unknown, size: CallSize): Promise<CompileReply | ExportError> {
@@ -150,18 +176,22 @@ async function render_graph(
 ): Promise<RenderGraphReply | ExportError> {
     try {
         check_format(format);
+        show_graph_element();
         const graph = message_graph(graph_message);
-        const element = graph_element();
+        const element = page_element(GRAPH_ELEMENT_ID, HTMLElement);
         element.style.width = `${String(size.width)}px`;
         element.style.height = `${String(size.height)}px`;
         const shown = await SomeGraphs.show_graph(element, graph);
+        let sizes: SomeGraphsModule.GraphSizes;
+        let image: string;
         try {
-            const sizes = shown.sizes;
-            const content = await exported(element, format, sizes.figure);
-            return { format, content, sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")) };
+            sizes = shown.sizes;
+            image = await exported(element, image_format(format), sizes.figure);
         } finally {
             shown.close();
         }
+        const content = await drawing_content(image, format, sizes);
+        return { format, content, sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")) };
     } catch (error) {
         return export_error(error);
     }
@@ -171,12 +201,16 @@ async function render_graph(
 async function render_figure(
     figure: string,
     format: DrawingFormat,
-    size: CallSize,
+    sizes: string,
 ): Promise<RenderFigureReply | ExportError> {
     try {
         check_format(format);
+        show_graph_element();
+        const wire = SomeGraphs.page_message_wire(JSON.parse(sizes), "sizes");
+        const graph_sizes = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, "sizes");
         const parsed = JSON.parse(figure) as { readonly data: unknown; readonly layout: unknown };
-        return { format, content: await exported(parsed, format, size) };
+        const image = await exported(parsed, image_format(format), graph_sizes.figure);
+        return { format, content: await drawing_content(image, format, graph_sizes) };
     } catch (error) {
         return export_error(error);
     }
@@ -195,26 +229,129 @@ function pixel_size(size: CallSize): SomeGraphsModule.PixelSize {
 
 // Fail unless a format is of a static drawing.
 function check_format(format: string): void {
-    if (!Object.hasOwn(DATA_URL_PREFIXES, format)) {
+    if (!DRAWING_FORMATS.has(format)) {
         throw new Error(`not a format of a static drawing: ${format}`);
     }
 }
 
-// The page's element in which a graph is drawn.
-function graph_element(): HTMLElement {
-    const element = document.getElementById(GRAPH_ELEMENT_ID);
-    if (element === null) {
-        throw new Error(`the export page has no element #${GRAPH_ELEMENT_ID}`);
+// The format of the image which Plotly makes for a drawing: a PDF is printed from an SVG.
+function image_format(format: DrawingFormat): ImageFormat {
+    return format === "pdf" ? "svg" : format;
+}
+
+// An element of the page, of a class.
+function page_element<T extends HTMLElement>(id: string, element_class: new () => T): T {
+    const element = document.getElementById(id);
+    if (!(element instanceof element_class)) {
+        throw new Error(`the export page has no ${element_class.name} #${id}`);
     }
     return element;
 }
 
-// The content of a drawing which Plotly exports: from a drawn element, or from a figure, at a size.
-async function exported(
-    figure_or_element: HTMLElement | { readonly data: unknown; readonly layout: unknown },
+// Show the page's graph element, rather than a drawing alone (see `show_drawing_alone`).
+function show_graph_element(): void {
+    page_element(PAGE_SIZE_ELEMENT_ID, HTMLStyleElement).textContent = "";
+    const drawing = page_element(DRAWING_ELEMENT_ID, HTMLImageElement);
+    drawing.hidden = true;
+    drawing.removeAttribute("src");
+    page_element(GRAPH_ELEMENT_ID, HTMLElement).hidden = false;
+}
+
+// Show an SVG alone in the page, with a printed page of its size and no margins, for the driver to print it to a PDF.
+async function show_drawing_alone(svg: string, size: CallSize): Promise<void> {
+    page_element(GRAPH_ELEMENT_ID, HTMLElement).hidden = true;
+    page_element(PAGE_SIZE_ELEMENT_ID, HTMLStyleElement).textContent =
+        `@page { size: ${String(size.width)}px ${String(size.height)}px; margin: 0; }`;
+    const drawing = page_element(DRAWING_ELEMENT_ID, HTMLImageElement);
+    drawing.width = size.width;
+    drawing.height = size.height;
+    drawing.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    drawing.hidden = false;
+    await drawing.decode();
+}
+
+// The content of a drawing, from the image which Plotly made for it: a PNG or an SVG with where the data is drawn,
+// or nothing for a PDF, whose SVG the page then shows alone.
+async function drawing_content(
+    image: string,
     format: DrawingFormat,
-    size: CallSize,
+    sizes: SomeGraphsModule.GraphSizes,
 ): Promise<string> {
+    switch (format) {
+        case "png":
+            return with_png_data_area(image, sizes.used_data);
+        case "svg":
+            return with_svg_data_area(image, sizes.used_data);
+        case "pdf":
+            await show_drawing_alone(image, sizes.figure);
+            return "";
+    }
+}
+
+// The names of the values which say where the data is drawn, and the values, as SomeGraphs.jl writes them.
+function data_area_entries(data: SomeGraphsModule.PixelRectangle): [string, number][] {
+    return [
+        ["data-left", data.left],
+        ["data-top", data.top],
+        ["data-width", data.width],
+        ["data-height", data.height],
+    ];
+}
+
+// An SVG with where the data is drawn as attributes of its root.
+function with_svg_data_area(svg: string, data: SomeGraphsModule.PixelRectangle): string {
+    if (!svg.startsWith("<svg ")) {
+        throw new Error(`Plotly gave an SVG which doesn't start with its root: ${svg.slice(0, 40)}`);
+    }
+    const attributes = data_area_entries(data)
+        .map(([name, value]) => ` sg:${name}="${String(value)}"`)
+        .join("");
+    return `<svg xmlns:sg="${SOME_GRAPHS_XML_NAMESPACE}"${attributes} ${svg.slice("<svg ".length)}`;
+}
+
+// The base64 of a PNG with where the data is drawn as text (`tEXt`) chunks right after its header.
+function with_png_data_area(png: string, data: SomeGraphsModule.PixelRectangle): string {
+    const bytes = SomeGraphs.base64_bytes(png);
+    if (new TextDecoder().decode(bytes.subarray(12, 16)) !== "IHDR") {
+        throw new Error("Plotly gave a PNG which doesn't start with its header");
+    }
+    const encoder = new TextEncoder();
+    const chunks = data_area_entries(data).map(([name, value]) => {
+        // The chunk's type, its keyword, a zero byte, and its text.
+        const type_and_data = encoder.encode(`tEXtsg:${name}\0${String(value)}`);
+        const chunk = new Uint8Array(4 + type_and_data.length + 4);
+        const view = new DataView(chunk.buffer);
+        view.setUint32(0, type_and_data.length - 4);
+        chunk.set(type_and_data, 4);
+        view.setUint32(4 + type_and_data.length, png_crc32(type_and_data));
+        return chunk;
+    });
+    const with_chunks = new Uint8Array(bytes.length + chunks.reduce((total, chunk) => total + chunk.length, 0));
+    with_chunks.set(bytes.subarray(0, PNG_HEADER_LENGTH), 0);
+    let offset = PNG_HEADER_LENGTH;
+    for (const chunk of chunks) {
+        with_chunks.set(chunk, offset);
+        offset += chunk.length;
+    }
+    with_chunks.set(bytes.subarray(PNG_HEADER_LENGTH), offset);
+    return SomeGraphs.base64(with_chunks);
+}
+
+// The CRC-32 which PNG uses (as zlib does) of the bytes of a chunk's type and data.
+function png_crc32(bytes: Uint8Array): number {
+    let crc = 0xffffffff;
+    for (const byte of bytes) {
+        crc ^= byte;
+        for (let bit = 0; bit < 8; bit += 1) {
+            crc = (crc & 1) === 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+        }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+}
+
+// The content of an image which Plotly exports: from a drawn element, or from a figure, at a size. The content of a
+// PNG is its base64, and of an SVG its text.
+async function exported(figure_or_element: ExportedFigure, format: ImageFormat, size: CallSize): Promise<string> {
     const url = await global_plotly().toImage(figure_or_element, { format, width: size.width, height: size.height });
     const prefix = DATA_URL_PREFIXES[format];
     if (!url.startsWith(prefix)) {

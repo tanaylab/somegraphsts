@@ -323,8 +323,13 @@ function char_code(character: string): number {
     return character.charCodeAt(0);
 }
 
-// The bytes of a base64 text.
-function base64_bytes(text: string): Uint8Array<ArrayBuffer> {
+/**
+ * The bytes of a base64 text.
+ *
+ * @param text The base64 text.
+ * @returns Its bytes.
+ */
+export function base64_bytes(text: string): Uint8Array<ArrayBuffer> {
     return Uint8Array.from(atob(text), char_code);
 }
 

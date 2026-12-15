@@ -5804,8 +5804,8 @@ export declare function used_fonts(graph: DrawnGraph): BundledFont[];
 /**
  * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
  * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
- * an `https:` font is fetched (see {@link fetched_font}), and a `file:` font is loaded from its URL (a page can't fetch
- * a `file:` URL, so its integrity isn't checked).
+ * an `https:` font is fetched, and its bytes are checked against its integrity. A `file:` font is loaded from its URL
+ * (a page can't fetch a `file:` URL, so its integrity isn't checked).
  *
  * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
  * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
@@ -5962,6 +5962,13 @@ export declare function page_message(wire: Wire): string;
  * @returns The wire form.
  */
 export declare function page_message_wire(message: unknown, name: string): Wire;
+/**
+ * The bytes of a base64 text.
+ *
+ * @param text The base64 text.
+ * @returns Its bytes.
+ */
+export declare function base64_bytes(text: string): Uint8Array<ArrayBuffer>;
 /**
  * The base64 of some bytes.
  *

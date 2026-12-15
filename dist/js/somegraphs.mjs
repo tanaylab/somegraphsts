@@ -88786,6 +88786,7 @@ export {
   VectorHoverValues,
   VectorValuesData,
   base64,
+  base64_bytes,
   clone_sharing_data,
   from_wire,
   graph_to_figure,

@@ -14,7 +14,15 @@
             body {
                 margin: 0;
             }
+            #somegraphs-drawing {
+                display: block;
+            }
+            [hidden] {
+                display: none !important;
+            }
         </style>
+        <!-- The size of the printed page of a PDF, which the calls set while the page shows a drawing alone. -->
+        <style id="somegraphs-page-size"></style>
         <script>
             (function () {
                 var missing = [];
@@ -43,5 +51,6 @@
     </head>
     <body>
         <div id="somegraphs-graph"></div>
+        <img id="somegraphs-drawing" alt="" hidden />
     </body>
 </html>

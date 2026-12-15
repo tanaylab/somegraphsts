@@ -2,6 +2,7 @@ import "../test/plotly_globals.ts";
 
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { crc32 } from "node:zlib";
 
 import { expect, type Page, test } from "@playwright/test";
 
@@ -51,7 +52,7 @@ interface ExportWindow {
     readonly SomeGraphsExport: {
         compile(graph_message: unknown, size: typeof SIZE): Promise<CompileReply | ErrorReply>;
         render_graph(graph_message: unknown, format: string, size: typeof SIZE): Promise<RenderGraphReply | ErrorReply>;
-        render_figure(figure: string, format: string, size: typeof SIZE): Promise<RenderFigureReply | ErrorReply>;
+        render_figure(figure: string, format: string, sizes: string): Promise<RenderFigureReply | ErrorReply>;
     };
 }
 
@@ -115,6 +116,50 @@ function png_size(content: string): readonly [number, number] {
     return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
 }
 
+// The text (`tEXt`) chunks of a PNG, from its base64 content, by their keywords. Fail unless each chunk up to the last
+// (`IEND`) has the CRC of its type and data.
+function png_texts(content: string): Record<string, string> {
+    const bytes = Buffer.from(content, "base64");
+    const texts: Record<string, string> = {};
+    let offset = PNG_SIGNATURE.length;
+    let type = "";
+    while (type !== "IEND") {
+        const length = bytes.readUInt32BE(offset);
+        const type_and_data = bytes.subarray(offset + 4, offset + 8 + length);
+        type = type_and_data.subarray(0, 4).toString("latin1");
+        expect(bytes.readUInt32BE(offset + 8 + length)).toBe(crc32(type_and_data));
+        if (type === "tEXt") {
+            const [keyword = "", text = ""] = type_and_data.subarray(4).toString("latin1").split("\0");
+            texts[keyword] = text;
+        }
+        offset += 12 + length;
+    }
+    expect(offset).toBe(bytes.length);
+    return texts;
+}
+
+// Where the data is drawn in a drawing of sizes (their `used_data`), as SomeGraphs.jl's images hold it: by the
+// keywords of a PNG's text chunks, which are also the names of an SVG's root attributes.
+function data_area(sizes: GraphSizes): Record<string, string> {
+    const data = sizes.used_data;
+    return {
+        "sg:data-left": String(data.left),
+        "sg:data-top": String(data.top),
+        "sg:data-width": String(data.width),
+        "sg:data-height": String(data.height),
+    };
+}
+
+// The attributes of the root of an SVG, by their names.
+function svg_root_attributes(svg: string): Record<string, string> {
+    const root = /^<svg [^>]*>/.exec(svg)?.[0] ?? "";
+    const attributes: Record<string, string> = {};
+    for (const [, name = "", value = ""] of root.matchAll(/ ([\w:-]+)="([^"]*)"/g)) {
+        attributes[name] = value;
+    }
+    return attributes;
+}
+
 // Open the export page, and wait until it defines its calls.
 async function open_export_page(page: Page): Promise<void> {
     await page.goto(EXPORT_PAGE_URL);
@@ -150,7 +195,7 @@ test.describe("the export page", () => {
         expect([sizes.figure.width, sizes.figure.height]).toEqual([SIZE.width, SIZE.height]);
     });
 
-    test("renders a graph as a PNG of its figure's size", async ({ page }) => {
+    test("renders a graph as a PNG of its figure's size, which holds where the data is drawn", async ({ page }) => {
         const message = graph_message(fixture_graph("points"));
         const reply = succeeded(
             await page.evaluate(
@@ -162,9 +207,10 @@ test.describe("the export page", () => {
         expect(reply.format).toBe("png");
         const sizes = reply_sizes(reply.sizes);
         expect(png_size(reply.content)).toEqual([sizes.figure.width, sizes.figure.height]);
+        expect(png_texts(reply.content)).toEqual(data_area(sizes));
     });
 
-    test("renders a graph as an SVG of its figure's size", async ({ page }) => {
+    test("renders a graph as an SVG of its figure's size, which holds where the data is drawn", async ({ page }) => {
         const message = graph_message(fixture_graph("points"));
         const reply = succeeded(
             await page.evaluate(
@@ -174,23 +220,69 @@ test.describe("the export page", () => {
             ),
         );
         expect(reply.format).toBe("svg");
-        expect(reply.content).toMatch(/^<svg [^>]*width="640" height="480"/);
+        const attributes = svg_root_attributes(reply.content);
+        expect([attributes["width"], attributes["height"]]).toEqual([String(SIZE.width), String(SIZE.height)]);
+        expect(attributes["xmlns:sg"]).toBe("https://github.com/tanaylab/SomeGraphs.jl");
+        expect(attributes).toMatchObject(data_area(reply_sizes(reply.sizes)));
     });
 
-    test("renders a compiled figure as a PNG of its size", async ({ page }) => {
-        const message = graph_message(fixture_graph("heatmap.names"));
-        const reply = await page.evaluate(
-            async ([message, size]) => {
-                const calls = (window as unknown as ExportWindow).SomeGraphsExport;
-                const compiled = await calls.compile(message, size);
-                if ("error" in compiled) {
-                    return compiled;
-                }
-                return calls.render_figure(compiled.figure, "png", size);
-            },
-            [message, SIZE] as const,
-        );
-        expect(png_size(succeeded(reply).content)).toEqual([SIZE.width, SIZE.height]);
+    for (const format of ["png", "svg"] as const) {
+        test(`renders a compiled figure as a ${format} of its size, which holds where the data is drawn`, async ({
+            page,
+        }) => {
+            const message = graph_message(fixture_graph("heatmap.names"));
+            const [compiled, rendered] = await page.evaluate(
+                async ([message, format, size]) => {
+                    const calls = (window as unknown as ExportWindow).SomeGraphsExport;
+                    const compiled = await calls.compile(message, size);
+                    if ("error" in compiled) {
+                        return [compiled, compiled] as const;
+                    }
+                    return [compiled, await calls.render_figure(compiled.figure, format, compiled.sizes)] as const;
+                },
+                [message, format, SIZE] as const,
+            );
+            const sizes = reply_sizes(succeeded(compiled).sizes);
+            const content = succeeded(rendered).content;
+            if (format === "png") {
+                expect(png_size(content)).toEqual([SIZE.width, SIZE.height]);
+                expect(png_texts(content)).toEqual(data_area(sizes));
+            } else {
+                expect(svg_root_attributes(content)).toMatchObject(data_area(sizes));
+            }
+        });
+    }
+
+    test("shows a graph's SVG alone on a printed page of its figure's size, and then draws again", async ({ page }) => {
+        const message = graph_message(fixture_graph("points"));
+        const render = async (format: string): Promise<RenderGraphReply> =>
+            succeeded(
+                await page.evaluate(
+                    async ([message, format, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, format, size),
+                    [message, format, SIZE] as const,
+                ),
+            );
+        const reply = await render("pdf");
+        expect([reply.format, reply.content]).toEqual(["pdf", ""]);
+        await expect(page.locator("#somegraphs-graph")).toBeHidden();
+        await expect(page.locator("#somegraphs-drawing")).toBeVisible();
+        const pdf = await page.pdf({
+            preferCSSPageSize: true,
+            printBackground: true,
+            pageRanges: "1",
+            margin: { top: 0, right: 0, bottom: 0, left: 0 },
+        });
+        const text = pdf.toString("latin1");
+        expect(text.startsWith("%PDF-")).toBe(true);
+        expect(text.match(/\/Type\s*\/Page\b/g)?.length).toBe(1);
+        // A pixel is 3/4 of a point.
+        const media_box = /\/MediaBox\s*\[([^\]]*)\]/.exec(text)?.[1]?.trim().split(/\s+/).map(Number);
+        expect(media_box).toEqual([0, 0, (SIZE.width * 3) / 4, (SIZE.height * 3) / 4]);
+        const png = await render("png");
+        expect(png_size(png.content)).toEqual([SIZE.width, SIZE.height]);
+        await expect(page.locator("#somegraphs-graph")).toBeVisible();
+        await expect(page.locator("#somegraphs-drawing")).toBeHidden();
     });
 
     test("replies an invalid graph's error", async ({ page }) => {
