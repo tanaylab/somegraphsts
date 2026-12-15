@@ -6,6 +6,7 @@
 // twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn figure. Also showing why a graph
 // can't be drawn, in a box in the element.
 
+import { announce_draw } from "../heartbeats.ts";
 import {
     clone_sharing_data,
     type GraphSizes,
@@ -591,6 +592,7 @@ export async function show_graph_placing_labels(
     // figure, its sizes are the drawn ones.
     const draw_figure = (is_fresh: boolean): Promise<void> => {
         const sizes = shown_sizes;
+        announce_draw(shown_figure);
         const drawing = is_fresh
             ? plotly.newPlot(element, plotly_copy(shown_figure))
             : plotly.react(element, plotly_copy(shown_figure));

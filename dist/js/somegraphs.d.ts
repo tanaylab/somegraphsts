@@ -1,3 +1,15 @@
+/** Send a beat of work (`{"kind": "work"}`), unless the page sent a beat in the last second. */
+export declare function beat(): void;
+/**
+ * Announce that Plotly is about to draw a figure, which beats nothing while it draws: send a beat of the draw, with
+ * the number of the figure's data entries (`{"kind": "draw", "n_entries": ...}`). The driver allows a draw a time by
+ * its number of entries. It is sent before every draw.
+ *
+ * @param figure The figure.
+ */
+export declare function announce_draw(figure: {
+	readonly data: unknown;
+}): void;
 /** The typed arrays which a number field holds as they are, without a copy. */
 export type NumberArray = Float32Array | Float64Array | Int8Array | Int16Array | Int32Array | Uint8Array | Uint16Array | Uint32Array;
 /**

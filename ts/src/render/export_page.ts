@@ -398,6 +398,12 @@ function png_crc32(bytes: Uint8Array): number {
 // The content of an image which Plotly exports: from a drawn element, or from a figure, at a size. The content of a
 // PNG is its base64, and of an SVG its text.
 async function exported(figure_or_element: ExportedFigure, format: ImageFormat, size: CallSize): Promise<string> {
+    // Plotly draws the figure again to export it, so the draw is announced. A drawn element holds its figure's `data`.
+    SomeGraphs.announce_draw(
+        figure_or_element instanceof HTMLElement
+            ? { data: (figure_or_element as unknown as { readonly data?: unknown }).data }
+            : figure_or_element,
+    );
     const url = await global_plotly().toImage(figure_or_element, { format, width: size.width, height: size.height });
     const prefix = DATA_URL_PREFIXES[format];
     if (!url.startsWith(prefix)) {

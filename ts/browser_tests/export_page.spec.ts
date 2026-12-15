@@ -352,6 +352,40 @@ test.describe("the export page", () => {
         }
     });
 
+    test("announces each draw to the driver's beat function, with the figure's number of entries", async ({
+        browser,
+    }) => {
+        const page = await browser.newPage();
+        try {
+            const beats: string[] = [];
+            await page.exposeFunction("somegraphs_beat", (text: string) => beats.push(text));
+            await open_export_page(page);
+            const message = graph_message(fixture_graph("heatmap.names"));
+            const [rendered, compiled] = await page.evaluate(
+                async ([message, size]) => {
+                    const calls = (window as unknown as ExportWindow).SomeGraphsExport;
+                    const rendered = await calls.render_graph(message, "png", size);
+                    const compiled = await calls.compile(message, size);
+                    if ("error" in compiled) {
+                        return [rendered, compiled] as const;
+                    }
+                    return [rendered, await calls.render_figure(compiled.figure, "png", compiled.sizes)] as const;
+                },
+                [message, SIZE] as const,
+            );
+            succeeded(rendered);
+            succeeded(compiled);
+            // `show_graph` draws, then Plotly draws again to export, and then the compiled figure is drawn to export.
+            const draws = beats.map((text) => JSON.parse(text) as { kind: string; n_entries: number });
+            expect(draws.map((draw) => draw.kind)).toEqual(["draw", "draw", "draw"]);
+            const n_entries = draws[0]?.n_entries ?? 0;
+            expect(n_entries).toBeGreaterThanOrEqual(4 * 3);
+            expect(draws.map((draw) => draw.n_entries)).toEqual([n_entries, n_entries, n_entries]);
+        } finally {
+            await page.close();
+        }
+    });
+
     test("replies an invalid graph's error", async ({ page }) => {
         const graph = invalid_graph();
         const message = graph_message(graph);
