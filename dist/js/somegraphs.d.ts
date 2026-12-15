@@ -5809,14 +5809,17 @@ export declare function used_fonts(graph: DrawnGraph): BundledFont[];
  *
  * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
  * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
- * so far are forgotten, as they may be of other fonts. A face can't be loaded from another URL than the one the page
- * loaded it from, as the page would then hold 2 faces of one name.
+ * so far are forgotten, as they may be of other fonts. By default, a face can't be loaded from another URL than the
+ * one the page loaded it from, as the page would then hold 2 faces of one name. A page which draws many graphs (e.g.
+ * the export page) may instead replace the face: the old face is removed from the page, and the new one is loaded.
  *
  * @param fonts The fonts.
  * @param given_bytes The bytes of some of the fonts, by their URLs.
- * @throws {FontLoadError} If a font can't be fetched or loaded, or the page loaded its face from another URL.
+ * @param is_replacing_changed_faces Whether to replace a face which the page loaded from another URL.
+ * @throws {FontLoadError} If a font can't be fetched or loaded, or the page loaded its face from another URL (unless
+ *     it is replacing such faces).
  */
-export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined): Promise<void>;
+export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined, is_replacing_changed_faces?: boolean): Promise<void>;
 /**
  * Place the rows and the columns of a heatmap graph, after validating it: compute the final order of the entries of
  * each side, and the tree they were placed by, if one is needed (see `HeatmapSideConfiguration`). The placement is

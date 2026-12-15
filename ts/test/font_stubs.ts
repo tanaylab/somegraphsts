@@ -52,10 +52,14 @@ class StubFontFace {
     }
 }
 
-/** A stub of the page's font set, which records the faces added to it. */
+/** A stub of the page's font set, which records the faces added to it and removed from it. */
 export const STUB_FONT_SET = {
     add(face: StubFontFace): void {
         font_events.push(`add ${face.family}`);
+    },
+    delete(face: StubFontFace): boolean {
+        font_events.push(`delete ${face.family}`);
+        return true;
     },
 };
 

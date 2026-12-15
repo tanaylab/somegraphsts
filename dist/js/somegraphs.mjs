@@ -77819,24 +77819,26 @@ its status is ${String(response.status)}`);
   return new Uint8Array(await response.arrayBuffer());
 }
 var page_faces = /* @__PURE__ */ new Map();
-async function load_fonts(fonts, given_bytes) {
-  await Promise.all(fonts.map(async (font) => page_face(font, given_bytes?.get(font.url)).loading));
+async function load_fonts(fonts, given_bytes, is_replacing_changed_faces = false) {
+  await Promise.all(
+    fonts.map(async (font) => page_face(font, given_bytes?.get(font.url), is_replacing_changed_faces).loading)
+  );
 }
-function page_face(font, bytes) {
+function page_face(font, bytes, is_replacing_changed_faces) {
   const key = `${font.family.toLowerCase()}
 ${face_name(font)}`;
   const known = page_faces.get(key);
-  if (known !== void 0) {
-    if (known.url !== font.url) {
-      throw new FontLoadError(
-        `can't load the font: ${font.url}
-the page loaded the ${face_name(font)} face of the font family: ${font.family}
-from: ${known.url}`
-      );
-    }
+  if (known?.url === font.url) {
     return known;
   }
-  const face = { url: font.url, loading: added_face(font, bytes) };
+  if (known !== void 0 && !is_replacing_changed_faces) {
+    throw new FontLoadError(
+      `can't load the font: ${font.url}
+the page loaded the ${face_name(font)} face of the font family: ${font.family}
+from: ${known.url}`
+    );
+  }
+  const face = { url: font.url, loading: replaced_face(known, font, bytes) };
   page_faces.set(key, face);
   face.loading.catch(() => {
     if (page_faces.get(key) === face) {
@@ -77845,9 +77847,15 @@ from: ${known.url}`
   });
   return face;
 }
-async function added_face(font, bytes) {
-  document.fonts.add(await loaded_face(font, bytes));
+async function replaced_face(replaced, font, bytes) {
+  const replaced_font_face = await replaced?.loading.catch(() => void 0);
+  if (replaced_font_face !== void 0) {
+    document.fonts.delete(replaced_font_face);
+  }
+  const face = await loaded_face(font, bytes);
+  document.fonts.add(face);
   forget_text_widths();
+  return face;
 }
 async function loaded_face(font, bytes) {
   let source;

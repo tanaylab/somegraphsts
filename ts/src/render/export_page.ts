@@ -37,7 +37,8 @@ interface ExportError {
 /**
  * The reply of a compile: the JSON text of the figure, with each typed array written as Plotly's
  * `{"dtype": ..., "bdata": <base64>}` (and the rows of a matrix as one, with its `"shape"`), and the text of the page
- * message of its sizes (see `page_message`).
+ * message of its sizes (see `page_message`). The figure's `layout.meta.some_graphs_fonts` lists the fonts which it
+ * bundles and uses, with the fields of a `BundledFont`, so rendering it loads them.
  */
 interface CompileReply {
     readonly figure: string;
@@ -68,7 +69,11 @@ interface CallSize {
     readonly height: number;
 }
 
-/** The calls of the export page. */
+/**
+ * The calls of the export page. A call carries only the URLs of the fonts which a graph or a figure bundles, never
+ * their bytes: the page loads each font from its URL, once in its life. It replaces a face whose font changed (see
+ * `load_fonts`).
+ */
 interface ExportCalls {
     /**
      * Compile a graph to its figure, with its sizes. The graph's fonts are loaded first, and a heatmap graph is placed.
@@ -143,6 +148,9 @@ const SOME_GRAPHS_XML_NAMESPACE = "https://github.com/tanaylab/SomeGraphs.jl";
 // The length of the signature and of the header (`IHDR`) chunk which start every PNG.
 const PNG_HEADER_LENGTH = 8 + 4 + 4 + 13 + 4;
 
+// The key of a compiled figure's `layout.meta` which holds the fonts it bundles and uses.
+const FONTS_META_KEY = "some_graphs_fonts";
+
 // The element of the page in which a graph is drawn.
 const GRAPH_ELEMENT_ID = "somegraphs-graph";
 
@@ -156,13 +164,17 @@ const PAGE_SIZE_ELEMENT_ID = "somegraphs-page-size";
 async function compile(graph_message: unknown, size: CallSize): Promise<CompileReply | ExportError> {
     try {
         const graph = message_graph(graph_message);
-        await SomeGraphs.load_fonts(SomeGraphs.used_fonts(graph), undefined);
+        const fonts = SomeGraphs.used_fonts(graph);
+        await load_replacing_fonts(fonts);
         const options: SomeGraphsModule.GraphToFigureOptions = { size: pixel_size(size) };
         if (graph instanceof SomeGraphs.HeatmapGraph) {
             options.placement = await SomeGraphs.place_heatmap(graph);
         }
         const { figure, sizes } = SomeGraphs.graph_to_figure(graph, options);
-        return { figure: figure_json(figure), sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")) };
+        return {
+            figure: figure_json(with_fonts(figure, fonts)),
+            sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")),
+        };
     } catch (error) {
         return export_error(error);
     }
@@ -181,6 +193,8 @@ async function render_graph(
         const element = page_element(GRAPH_ELEMENT_ID, HTMLElement);
         element.style.width = `${String(size.width)}px`;
         element.style.height = `${String(size.height)}px`;
+        // `show_graph` loads the fonts too, but it never replaces a face.
+        await load_replacing_fonts(SomeGraphs.used_fonts(graph));
         const shown = await SomeGraphs.show_graph(element, graph);
         let sizes: SomeGraphsModule.GraphSizes;
         let image: string;
@@ -209,6 +223,7 @@ async function render_figure(
         const wire = SomeGraphs.page_message_wire(JSON.parse(sizes), "sizes");
         const graph_sizes = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, "sizes");
         const parsed = JSON.parse(figure) as { readonly data: unknown; readonly layout: unknown };
+        await load_replacing_fonts(figure_fonts(parsed.layout));
         const image = await exported(parsed, image_format(format), graph_sizes.figure);
         return { format, content: await drawing_content(image, format, graph_sizes) };
     } catch (error) {
@@ -225,6 +240,37 @@ function message_graph(graph_message: unknown): SomeGraphsModule.Graph {
 // A size of the calls as a pixel size.
 function pixel_size(size: CallSize): SomeGraphsModule.PixelSize {
     return new SomeGraphs.PixelSize({ width: size.width, height: size.height });
+}
+
+// Load fonts into the page. The page draws many graphs, so a face whose font changed is replaced.
+async function load_replacing_fonts(fonts: readonly SomeGraphsModule.BundledFont[]): Promise<void> {
+    await SomeGraphs.load_fonts(fonts, undefined, true);
+}
+
+// A figure whose layout's `meta` holds the fonts which it bundles and uses, so rendering it loads them.
+function with_fonts(figure: PlotlyFigure, fonts: readonly SomeGraphsModule.BundledFont[]): PlotlyFigure {
+    const meta = { ...(figure.layout["meta"] as Record<string, unknown> | undefined) };
+    meta[FONTS_META_KEY] = fonts.map((font) => ({
+        family: font.family,
+        url: font.url,
+        integrity: font.integrity,
+        is_bold: font.is_bold,
+        is_italic: font.is_italic,
+    }));
+    return { ...figure, layout: { ...figure.layout, meta } };
+}
+
+// The fonts of a figure's layout, as `with_fonts` writes them (none if it has none).
+function figure_fonts(layout: unknown): SomeGraphsModule.BundledFont[] {
+    const meta = (layout as { readonly meta?: Record<string, unknown> } | null)?.meta;
+    const fonts = meta?.[FONTS_META_KEY];
+    if (fonts === undefined) {
+        return [];
+    }
+    if (!Array.isArray(fonts)) {
+        throw new Error(`the figure's layout.meta.${FONTS_META_KEY} isn't an array`);
+    }
+    return fonts.map((font) => new SomeGraphs.BundledFont(font as SomeGraphsModule.BundledFontOptions));
 }
 
 // Fail unless a format is of a static drawing.

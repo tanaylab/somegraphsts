@@ -8,9 +8,10 @@ import { expect, type Page, test } from "@playwright/test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { page_message, page_message_wire } from "../src/render/pages.ts";
-import { from_wire, type GraphSizes, to_wire } from "../src/schema/types.ts";
+import { BundledFont, from_wire, type GraphSizes, to_wire } from "../src/schema/types.ts";
 import { read_graph_figure } from "../test/parity_fixtures.ts";
-import { fixture_graph, invalid_graph, invalid_graph_lines, ROOT } from "./page_tools.ts";
+import { LATO_PATHS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
+import { fixture_graph, font_faces, invalid_graph, invalid_graph_lines, lato_graph, ROOT } from "./page_tools.ts";
 
 // The export page of the package, as a driver loads it: over file://, from the package's directory.
 const EXPORT_PAGE_URL = pathToFileURL(join(ROOT, "dist", "js", "somegraphs.export.html")).href;
@@ -80,6 +81,11 @@ function z_rows(trace: HeatmapTrace): number[][] {
             Number(is_transposed ? values[column * n_inner + row] : values[row * n_inner + column]),
         ),
     );
+}
+
+// The regular face of Lato, bundled from a file's `file:` URL, with no integrity (as a driver's caller gives it).
+function file_font(path: string): BundledFont {
+    return new BundledFont({ family: "Lato", url: pathToFileURL(path).href });
 }
 
 // The parsed page message of a graph, as a driver sends it.
@@ -283,6 +289,67 @@ test.describe("the export page", () => {
         expect(png_size(png.content)).toEqual([SIZE.width, SIZE.height]);
         await expect(page.locator("#somegraphs-graph")).toBeVisible();
         await expect(page.locator("#somegraphs-drawing")).toBeHidden();
+    });
+
+    test("compiles a graph whose figure lists its file: font, which the page loads by its URL", async ({ page }) => {
+        const message = graph_message(lato_graph(file_font(LATO_PATHS.regular)));
+        const reply = succeeded(
+            await page.evaluate(
+                async ([message, size]) => (window as unknown as ExportWindow).SomeGraphsExport.compile(message, size),
+                [message, SIZE] as const,
+            ),
+        );
+        const figure = JSON.parse(reply.figure) as { layout: { meta?: Record<string, unknown> } };
+        expect(figure.layout.meta?.["some_graphs_fonts"]).toEqual([
+            {
+                family: "Lato",
+                url: pathToFileURL(LATO_PATHS.regular).href,
+                integrity: null,
+                is_bold: false,
+                is_italic: false,
+            },
+        ]);
+        expect(await font_faces(page)).toEqual([["Lato", "loaded"]]);
+    });
+
+    test("renders a compiled figure in a new page, which loads the figure's fonts", async ({ page, browser }) => {
+        const message = graph_message(lato_graph(file_font(LATO_PATHS.regular)));
+        const compiled = succeeded(
+            await page.evaluate(
+                async ([message, size]) => (window as unknown as ExportWindow).SomeGraphsExport.compile(message, size),
+                [message, SIZE] as const,
+            ),
+        );
+        const new_page = await browser.newPage();
+        try {
+            await open_export_page(new_page);
+            expect(await font_faces(new_page)).toEqual([]);
+            const reply = succeeded(
+                await new_page.evaluate(
+                    async ([figure, sizes]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_figure(figure, "png", sizes),
+                    [compiled.figure, compiled.sizes] as const,
+                ),
+            );
+            expect(png_size(reply.content)).toEqual([SIZE.width, SIZE.height]);
+            expect(await font_faces(new_page)).toEqual([["Lato", "loaded"]]);
+        } finally {
+            await new_page.close();
+        }
+    });
+
+    test("replaces a face whose font changed", async ({ page }) => {
+        for (const path of [LATO_PATHS.regular, LATO_WOFF2_PATHS.regular]) {
+            const message = graph_message(lato_graph(file_font(path)));
+            succeeded(
+                await page.evaluate(
+                    async ([message, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                    [message, SIZE] as const,
+                ),
+            );
+            expect(await font_faces(page)).toEqual([["Lato", "loaded"]]);
+        }
     });
 
     test("replies an invalid graph's error", async ({ page }) => {

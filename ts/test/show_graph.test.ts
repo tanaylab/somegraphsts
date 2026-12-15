@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 
-import { FontLoadError } from "../src/render/bundled_fonts.ts";
+import { FontLoadError, load_fonts } from "../src/render/bundled_fonts.ts";
 import type { PlotlyFigure, PlotlyObject, Range, Size } from "../src/render/common.ts";
 import {
     type DrawnGraph,
@@ -1567,6 +1567,26 @@ describe("show_graph", () => {
                 calls.map(([name]) => name),
                 ["newPlot"],
             );
+        });
+
+        it("replaces a face whose font changed, if asked to, removing the old face first", async () => {
+            await load_fonts([LATO_FONTS.regular], undefined);
+            const other_font = new BundledFont({
+                family: "lato",
+                url: GIVEN_FONT.url,
+                integrity: GIVEN_FONT.integrity,
+            });
+            font_events.length = 0;
+            await load_fonts([other_font], new Map([[other_font.url, new Uint8Array([1, 2, 3])]]), true);
+            assert.deepEqual(font_events, [
+                "delete Lato",
+                "face lato (normal normal) of 3 bytes",
+                "load lato",
+                "add lato",
+            ]);
+            font_events.length = 0;
+            await load_fonts([other_font], undefined, true);
+            assert.deepEqual(font_events, []);
         });
 
         it("fails, drawing nothing, if a font can't be fetched or loaded", async () => {

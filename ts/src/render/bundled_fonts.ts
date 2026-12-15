@@ -89,10 +89,10 @@ export async function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayB
 }
 
 // A face of a family which the page holds or is loading: the URL of its font, and its loading, which adds it to the
-// page.
+// page and gives it.
 interface PageFace {
     readonly url: string;
-    readonly loading: Promise<void>;
+    readonly loading: Promise<FontFace>;
 }
 
 // The faces which the page holds or is loading, by their family's name in lower case and their face's name.
@@ -106,18 +106,24 @@ const page_faces = new Map<string, PageFace>();
  *
  * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
  * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
- * so far are forgotten, as they may be of other fonts. A face can't be loaded from another URL than the one the page
- * loaded it from, as the page would then hold 2 faces of one name.
+ * so far are forgotten, as they may be of other fonts. By default, a face can't be loaded from another URL than the
+ * one the page loaded it from, as the page would then hold 2 faces of one name. A page which draws many graphs (e.g.
+ * the export page) may instead replace the face: the old face is removed from the page, and the new one is loaded.
  *
  * @param fonts The fonts.
  * @param given_bytes The bytes of some of the fonts, by their URLs.
- * @throws {FontLoadError} If a font can't be fetched or loaded, or the page loaded its face from another URL.
+ * @param is_replacing_changed_faces Whether to replace a face which the page loaded from another URL.
+ * @throws {FontLoadError} If a font can't be fetched or loaded, or the page loaded its face from another URL (unless
+ *     it is replacing such faces).
  */
 export async function load_fonts(
     fonts: readonly BundledFont[],
     given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
+    is_replacing_changed_faces = false,
 ): Promise<void> {
-    await Promise.all(fonts.map(async (font) => page_face(font, given_bytes?.get(font.url)).loading));
+    await Promise.all(
+        fonts.map(async (font) => page_face(font, given_bytes?.get(font.url), is_replacing_changed_faces).loading),
+    );
 }
 
 /** Forget the faces which the page holds, so each is loaded again. For the tests, whose pages are stubs. */
@@ -125,21 +131,26 @@ export function forget_page_faces(): void {
     page_faces.clear();
 }
 
-// The face of a font which the page holds or is loading. It starts loading it if the page has no face of its name.
-function page_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | undefined): PageFace {
+// The face of a font which the page holds or is loading. It starts loading it if the page has no face of its name, or
+// (if it is replacing changed faces) has one from another URL.
+function page_face(
+    font: BundledFont,
+    bytes: Uint8Array<ArrayBuffer> | undefined,
+    is_replacing_changed_faces: boolean,
+): PageFace {
     const key = `${font.family.toLowerCase()}\n${face_name(font)}`;
     const known = page_faces.get(key);
-    if (known !== undefined) {
-        if (known.url !== font.url) {
-            throw new FontLoadError(
-                `can't load the font: ${font.url}\n` +
-                    `the page loaded the ${face_name(font)} face of the font family: ${font.family}\n` +
-                    `from: ${known.url}`,
-            );
-        }
+    if (known?.url === font.url) {
         return known;
     }
-    const face: PageFace = { url: font.url, loading: added_face(font, bytes) };
+    if (known !== undefined && !is_replacing_changed_faces) {
+        throw new FontLoadError(
+            `can't load the font: ${font.url}\n` +
+                `the page loaded the ${face_name(font)} face of the font family: ${font.family}\n` +
+                `from: ${known.url}`,
+        );
+    }
+    const face: PageFace = { url: font.url, loading: replaced_face(known, font, bytes) };
     page_faces.set(key, face);
     face.loading.catch(() => {
         if (page_faces.get(key) === face) {
@@ -149,10 +160,21 @@ function page_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | undefined
     return face;
 }
 
-// Load the face of a font, add it to the page, and forget the widths measured so far.
-async function added_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | undefined): Promise<void> {
-    document.fonts.add(await loaded_face(font, bytes));
+// Load the face of a font, add it to the page, and forget the widths measured so far. A face it replaces (if any) is
+// first removed from the page, once that one is loaded or failed, so the page never holds both.
+async function replaced_face(
+    replaced: PageFace | undefined,
+    font: BundledFont,
+    bytes: Uint8Array<ArrayBuffer> | undefined,
+): Promise<FontFace> {
+    const replaced_font_face = await replaced?.loading.catch(() => undefined);
+    if (replaced_font_face !== undefined) {
+        document.fonts.delete(replaced_font_face);
+    }
+    const face = await loaded_face(font, bytes);
+    document.fonts.add(face);
     forget_text_widths();
+    return face;
 }
 
 // The loaded face of a font, from its bytes if they are given.
