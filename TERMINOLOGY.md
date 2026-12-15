@@ -51,8 +51,11 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | Editing | Host | Holds the data source, serves the editor | Jupyter kernel, a page's worker |
 
 - One recipe has many possible sets of ingredients. An ingredient is one argument value (`x_gene = Foxa1`).
-- A drawing is interactive (in a browser page, or saved in an HTML file) or static (a PNG or an SVG file). "Drawing"
-  alone means either.
+- A drawing is interactive (in a browser page, or saved in an HTML file) or static (a PNG, an SVG or a PDF file).
+  "Drawing" alone means either.
+- A drawing holds its format, its content and its sizes. A plotly figure holds its sizes too. A graph object has no
+  sizes, since it has no size until compile or render picks one. An HTML drawing has no sizes either: its page lays
+  out the graph object at each size.
 
 ### Entities: Where they live
 
@@ -63,7 +66,7 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | Graph type | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 | Graph object | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 | View | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
-| Plotly figure | Plotly | somegraphsts | - | - | - |
+| Plotly figure | Plotly | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 | Drawing | Plotly | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 | Renderer | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 | Fixed kind | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
@@ -80,7 +83,7 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 
 - The graph types are defined by the schema in `somegraphsts`. Each language's types are generated from it.
 - The renderer runs only in a browser. Python, Julia and R send it their graph objects, for an interactive drawing in
-  a notebook or an HTML file. How they get a static drawing is TBD.
+  a notebook or an HTML file. For a static drawing, each of them drives a current Chrome holding the export page.
 - The fixed kind is proposed, not decided.
 - A property lives with its kind. An analysis graph is declared as data in the TS analysis package, in a format
   defined by `somegraphsts`.
@@ -107,10 +110,15 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | lookup | a widget's request | returns | values (gene names, ...) | Answers a widget |
 | build | ingredients | returns | a graph object, or an error | Builds from ingredients |
 | print | ingredients | returns | code text | Prints them as code |
-| render | a graph object | writes | a drawing | compile, then Plotly |
+| render | a graph object or a plotly figure | returns | a drawing | compile, then Plotly |
 | compile | a graph object | returns | a plotly figure | Rarely used directly |
+| show | a drawing | shows | - | In a notebook or a browser |
+| save | a drawing | writes | a file | Writes the drawing's content |
 
 - Render is the way to get a drawing. Compile is for whoever needs the plotly figure itself.
+- A graph object's show and save render it first. Its render of HTML never compiles in the host: the page compiles
+  the graph object at each size. So HTML renders only from a graph object, and a plotly figure renders only to PNG,
+  SVG or PDF.
 - Ingredients are one call of their recipe's analysis graph builder, with a property per slot as a parameter. Build
   makes that call.
 
@@ -127,9 +135,12 @@ and lookup.
 | build | somegraphsts | a page's worker | somegraphspy | SomeGraphs.jl | TBD |
 | print | TBD | TBD | TBD | TBD | TBD |
 | render | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
-| compile | somegraphsts | somegraphsts | TBD | TBD | TBD |
+| compile | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
+| show, save | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 
 - The fixed kind's per-kind operations are in the somegraphs packages.
 - Put, copy and the constructors are TS templates with fixtures. Python, Julia and R port them.
 - Build's protocol is defined in `somegraphsts/editor`. Each host implements it.
-- Python, Julia and R render by sending the graph object to the renderer. Compile there would cost the same trip.
+- Python, Julia and R render by sending the graph object to the renderer. Only the drawing comes back. Their compile
+  brings the plotly figure back to them, and their render of a plotly figure sends it to the renderer again. So
+  rendering a graph object directly is the cheaper way.
