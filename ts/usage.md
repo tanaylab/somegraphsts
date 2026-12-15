@@ -162,3 +162,87 @@ itself, unless the assets give their bytes. It can't read files, so the assets m
 A script is in a standalone page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor
 `<!--` followed by `<script`. The 2 bundles hold neither, and {@link graph_to_html} checks this. A page is written as
 UTF-8.
+
+## Static exports
+
+A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
+the page, calls the page's functions, and reads their replies. This section is the contract of every driver.
+
+### The export page
+
+The export page is `somegraphs.export.html`. It loads 3 scripts from its own directory: `plotly.min.js` (of the pinned
+`plotly.js-dist-min`), `somegraphs.iife.js`, and the export entry `somegraphs.export.js`. A wrapper ships the 4 files
+in one directory, and the page loads them over `file://`, with no network. The npm package doesn't hold the export page.
+
+A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits.
+The driver launches Chrome with `--allow-file-access-from-files`, so the page can read the `file:` fonts of a figure.
+Before the page loads, the driver defines the page's global function `somegraphs_beat` (see "Heartbeats" below). For
+example, the DevTools protocol's `Runtime.addBinding` defines it.
+
+The page's first script checks the features which the others need, in code which every browser runs. It sets the
+global `somegraphs_missing_features` to the names of the missing ones (e.g. `"WebAssembly SIMD"`). The page is ready
+once it defines the global `SomeGraphsExport`. Then the driver reads `somegraphs_missing_features`. If it isn't empty,
+the driver raises an error which names the Chrome version and the missing features.
+
+### The calls
+
+The driver calls the functions of `SomeGraphsExport`, and awaits each one's promise. A call takes JSON values, and its
+reply is a JSON value. A size is `{"width": ..., "height": ...}`, in whole pixels. A format is `"png"`, `"svg"` or
+`"pdf"`. A graph is the parsed page message of the graph (see "Pages" above).
+
+| Call                                   | Reply                                                    |
+| -------------------------------------- | -------------------------------------------------------- |
+| `compile(graph, size)`                 | `{"figure": <figure JSON text>, "sizes": <sizes text>}`  |
+| `render_graph(graph, format, size)`    | `{"format": ..., "content": ..., "sizes": <sizes text>}` |
+| `render_figure(figure, format, sizes)` | `{"format": ..., "content": ...}`                        |
+
+- `compile` lays a graph out as a Plotly figure, and gives its sizes. The size is of the figure's free dimensions (see
+  "Drawing a graph" above). The figure's JSON writes each typed array as Plotly's `{"dtype": ..., "bdata": ...}`, and
+  the rows of a matrix as one, with its `"shape"`. Its `layout.meta.some_graphs_fonts` lists the fonts which the
+  figure bundles and uses, with the fields of a {@link BundledFont}. The sizes text is the page message of a
+  {@link GraphSizes}.
+- `render_graph` draws a graph as a page shows it, then exports the drawing. The size is of the figure's free
+  dimensions.
+- `render_figure` exports a figure which `compile` gave. It takes the sizes text which `compile` gave with it.
+
+The content of a PNG is its bytes in base64. The content of an SVG is its text. A PNG or an SVG holds where the graph's
+data is drawn, in whole pixels from the image's top-left corner: the `used_data` of its sizes. An SVG holds it as the
+attributes `sg:data-left`, `sg:data-top`, `sg:data-width` and `sg:data-height` of its root, in the namespace
+`xmlns:sg="https://github.com/tanaylab/SomeGraphs.jl"`. A PNG holds them as text (`tEXt`) chunks with the same
+keywords, right after its header. SomeGraphs.jl's images hold them the same way.
+
+The content of a PDF is empty. The call shows the drawing alone in the page, on a printed page of the figure's size.
+Then the driver prints the page to a PDF: page 1, the CSS page size, the backgrounds, and no margins. With the DevTools
+protocol, this is `Page.printToPDF` with `preferCSSPageSize`, `printBackground`, `pageRanges: "1"` and margins of 0.
+The next `render_graph` or `render_figure` shows the page's graph again.
+
+A call never throws. A call which fails replies `{"error": {"kind": ..., "message": ...}}`, and the wrapper raises the
+error of its kind:
+
+| Kind            | The error                                                                         |
+| --------------- | --------------------------------------------------------------------------------- |
+| `invalid_graph` | The graph can't be drawn (see {@link InvalidGraphError}), with the message as is. |
+| `font_load`     | A font which the figure bundles can't be loaded (see {@link FontLoadError}).      |
+| `internal`      | Any other error. The message holds the JavaScript stack.                          |
+
+A call carries only the URLs of a figure's fonts, never their bytes. The page fetches each `https:` font itself,
+checking it by its integrity, and loads each `file:` font from its file. It loads each font once in its life. When the
+font of a face changes (e.g. a later graph bundles the same face from another URL), the page replaces the face.
+
+### Heartbeats
+
+The page calls `somegraphs_beat` with the text of a beat:
+
+- `{"kind": "work"}` while the page works, at most once a second.
+- `{"kind": "draw", "n_entries": ...}` before each time Plotly draws a figure, which sends nothing while it draws. Its
+  `n_entries` is the number of the figure's data entries: of each trace, the most values of its `x`, `y` or `z`.
+
+Placing a heatmap and fetching a font send no beats.
+
+The driver catches a hang by silence. It allows 3 s with no beat. After a draw's beat, it allows 3 s plus 2 s per 10^4
+of its entries. This rate is a setting of each wrapper's defaults. The driver catches a crash at once: with the
+DevTools protocol, it listens for `Inspector.targetCrashed`, and fails the pending call itself, since that call never
+ends. A dead Chrome ends the driver's connection.
+
+On a crash or a hang, the driver warns, opens a new tab (or starts a new Chrome, if Chrome died), and makes the call
+again, once. If it fails again, the wrapper raises an `internal` error which names the cause.
