@@ -77,10 +77,19 @@ for the point. The label is filled with the color the point is drawn in, as Plot
 hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
 hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.</p>
 <p>The mode bar's download button (a camera, with the tooltip &quot;Download plot&quot;) replaces Plotly's own. It shows a menu of
-the formats: &quot;PNG&quot; and &quot;SVG&quot;. Choosing one downloads the figure as it is shown, with the user's view, at its size.
-The file's name is the last part of the <code>base_path</code> option, plus the format's extension. The texts of a PNG are drawn
-in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them.
-A download which fails shows its error in an alert, and the shown graph stays as it is.</p>
+the formats: &quot;PNG&quot;, &quot;SVG&quot;, &quot;HTML&quot;, &quot;Standalone HTML&quot; and &quot;Print / PDF...&quot;. The file's name is the last part of the
+<code>base_path</code> option, plus the format's extension. A PNG, an SVG and a PDF hold the figure as it is shown, with the
+user's view, at its size. The texts of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG
+lacks. An SVG names these fonts, but doesn't hold them. &quot;Print / PDF...&quot; opens the browser's print dialog, where
+&quot;Save as PDF&quot; saves a PDF of the figure alone, on a page of its size, with the bundled fonts. The dialog names the
+PDF by the page's title, so the page's title is the file's name until the dialog closes. Where the graph is shown in
+a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog names the PDF by the host's page instead.</p>
+<p>&quot;HTML&quot; and &quot;Standalone HTML&quot; write the graph as a small page or a standalone page (see <a href="graph_to_html.html" class="tsd-kind-function">graph_to_html</a>), with
+its placement and the <code>base_path</code> option. The page shows the graph afresh, without the user's view. Only a page which
+loads the classic-script bundle <code>somegraphs.iife.js</code> by a script element can write them: by its <code>src</code> with its
+<code>integrity</code>, or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the
+page's own Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and
+the shown graph stays as it is.</p>
 <p>Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
 <a href="show_error.html" class="tsd-kind-function">show_error</a>, then thrown.</p>
 <p>The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:

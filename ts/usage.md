@@ -99,6 +99,12 @@ A standalone page holds the bytes of each font which its figure uses, so it load
 holds none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's
 fonts, and the layout measures them in the same fonts.
 
+The download button of {@link show_graph} also writes the shown graph as a small page or a standalone page. The bundle
+holds both templates for this. It takes its own integrity from the script element which loaded it: the `integrity` of
+a script loaded by its `src`, or the `data-integrity` which the build writes in the standalone template. So a page
+which loads `somegraphs.iife.js` by its `src` gives it its `integrity`. A page which loads this package as a module
+can't write pages, and the download shows an alert.
+
 ### Errors
 
 {@link show_graph} shows any failure in its element, in an error box, then throws it. The box has the title "This graph

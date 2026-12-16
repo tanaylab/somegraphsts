@@ -6219,14 +6219,20 @@ export interface ShownGraph {
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
  * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
- * the formats: "PNG", "SVG" and "Print / PDF...". Choosing one downloads the figure as it is shown, with the user's
- * view, at its size. The file's name is the last part of the `base_path` option, plus the format's extension. The texts
- * of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but
- * doesn't hold them. "Print / PDF..." opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure
- * alone, on a page of its size, with the bundled fonts. The dialog names the PDF by the page's title, so the page's
- * title is the file's name until the dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's
- * and Colab's notebooks), the dialog names the PDF by the host's page instead. A download which fails shows its error
- * in an alert, and the shown graph stays as it is.
+ * the formats: "PNG", "SVG", "HTML", "Standalone HTML" and "Print / PDF...". The file's name is the last part of the
+ * `base_path` option, plus the format's extension. A PNG, an SVG and a PDF hold the figure as it is shown, with the
+ * user's view, at its size. The texts of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG
+ * lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..." opens the browser's print dialog, where
+ * "Save as PDF" saves a PDF of the figure alone, on a page of its size, with the bundled fonts. The dialog names the
+ * PDF by the page's title, so the page's title is the file's name until the dialog closes. Where the graph is shown in
+ * a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog names the PDF by the host's page instead.
+ *
+ * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (see {@link graph_to_html}), with
+ * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which
+ * loads the classic-script bundle `somegraphs.iife.js` by a script element can write them: by its `src` with its
+ * `integrity`, or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the
+ * page's own Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and
+ * the shown graph stays as it is.
  *
  * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
  * {@link show_error}, then thrown.

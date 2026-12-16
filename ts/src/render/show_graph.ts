@@ -27,6 +27,7 @@ import type {
     TraceHover,
 } from "./common.ts";
 import { type DownloadMenuEntry, toggle_download_menu } from "./download_menu.ts";
+import { downloaded_page_assets } from "./downloaded_pages.ts";
 import { print_svg, svg_to_png, svg_with_fonts } from "./drawings.ts";
 import { error_box } from "./error_box.ts";
 import {
@@ -39,7 +40,7 @@ import {
 } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
 import { place_point_labels } from "./label_placement.ts";
-import { base64_bytes } from "./pages.ts";
+import { base64_bytes, graph_to_html } from "./pages.ts";
 import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 import { InvalidGraphError } from "./validations.ts";
 
@@ -249,7 +250,10 @@ interface DownloadConfig {
 const download_configs = new WeakMap<PlotlyLibrary, DownloadConfig>();
 
 // The formats which the download button writes at once, with the MIME types of their files.
-const DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml" } as const;
+const DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml", html: "text/html" } as const;
+
+// The formats of the download menu. A small page and a standalone page are both HTML, and a PDF is printed.
+type DownloadFormat = "png" | "svg" | "html" | "standalone_html" | "pdf";
 
 // The start of the data URL of an SVG which Plotly's `toImage` gives.
 const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
@@ -489,14 +493,20 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
  * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
- * the formats: "PNG", "SVG" and "Print / PDF...". Choosing one downloads the figure as it is shown, with the user's
- * view, at its size. The file's name is the last part of the `base_path` option, plus the format's extension. The texts
- * of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but
- * doesn't hold them. "Print / PDF..." opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure
- * alone, on a page of its size, with the bundled fonts. The dialog names the PDF by the page's title, so the page's
- * title is the file's name until the dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's
- * and Colab's notebooks), the dialog names the PDF by the host's page instead. A download which fails shows its error
- * in an alert, and the shown graph stays as it is.
+ * the formats: "PNG", "SVG", "HTML", "Standalone HTML" and "Print / PDF...". The file's name is the last part of the
+ * `base_path` option, plus the format's extension. A PNG, an SVG and a PDF hold the figure as it is shown, with the
+ * user's view, at its size. The texts of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG
+ * lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..." opens the browser's print dialog, where
+ * "Save as PDF" saves a PDF of the figure alone, on a page of its size, with the bundled fonts. The dialog names the
+ * PDF by the page's title, so the page's title is the file's name until the dialog closes. Where the graph is shown in
+ * a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog names the PDF by the host's page instead.
+ *
+ * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (see {@link graph_to_html}), with
+ * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which
+ * loads the classic-script bundle `somegraphs.iife.js` by a script element can write them: by its `src` with its
+ * `integrity`, or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the
+ * page's own Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and
+ * the shown graph stays as it is.
  *
  * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
  * {@link show_error}, then thrown.
@@ -861,24 +871,42 @@ export async function show_graph_placing_labels(
         }
     };
     // Download the figure as it is shown, at its size, as a file of a format, or print it to a PDF through the
-    // browser's print dialog. A failure is shown in an alert.
-    const download = async (format: keyof typeof DOWNLOAD_TYPES | "pdf"): Promise<void> => {
+    // browser's print dialog. Or download the graph as a page, which shows it afresh. A failure is shown in an alert.
+    const download = async (format: DownloadFormat): Promise<void> => {
         try {
             const size = (drawn_sizes ?? shown_sizes).figure;
-            const svg = await exported_svg(plotly, plotly_element, size);
+            const figure_svg = async (): Promise<string> => exported_svg(plotly, plotly_element, size);
             const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
             const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
             switch (format) {
                 case "svg":
-                    download_file(`${name}.svg`, new Blob([svg], { type: DOWNLOAD_TYPES.svg }));
+                    download_file(`${name}.svg`, new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg }));
                     break;
                 case "png": {
-                    const png = await svg_to_png(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size);
+                    const svg = await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts);
+                    const png = await svg_to_png(svg, size);
                     download_file(`${name}.png`, new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }));
                     break;
                 }
+                case "html":
+                case "standalone_html": {
+                    const is_standalone = format === "standalone_html";
+                    const assets = await downloaded_page_assets(is_standalone, options.fonts);
+                    const page_options = { is_standalone, base_path };
+                    const html = await graph_to_html(
+                        graph,
+                        assets,
+                        placement === undefined ? page_options : { ...page_options, placement },
+                    );
+                    download_file(`${name}.html`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
+                    break;
+                }
                 case "pdf":
-                    await print_svg(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size, name);
+                    await print_svg(
+                        await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts),
+                        size,
+                        name,
+                    );
                     break;
             }
         } catch (error) {
@@ -903,6 +931,18 @@ export async function show_graph_placing_labels(
                 label: "SVG",
                 choose: () => {
                     void download("svg");
+                },
+            },
+            {
+                label: "HTML",
+                choose: () => {
+                    void download("html");
+                },
+            },
+            {
+                label: "Standalone HTML",
+                choose: () => {
+                    void download("standalone_html");
                 },
             },
             {

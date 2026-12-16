@@ -1864,6 +1864,9 @@ test("show_graph stops when closed", async ({ page }) => {
 // The bytes which every PNG file starts with.
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
+// The labels of the entries of the download menu.
+const DOWNLOAD_MENU_LABELS = ["PNG", "SVG", "HTML", "Standalone HTML", "Print / PDF..."];
+
 // Open (or close) the download menu of the shown graph, by its button in the mode bar, which shows while the mouse is
 // over the figure.
 async function click_download_button(page: Page): Promise<void> {
@@ -1893,7 +1896,7 @@ test("show_graph replaces Plotly's download button by its own", async ({ page })
     expect(titles).toContain("Download plot");
     expect(titles).not.toContain("Download plot as a PNG");
     await click_download_button(page);
-    expect(await download_menu_labels(page)).toEqual(["PNG", "SVG", "Print / PDF..."]);
+    expect(await download_menu_labels(page)).toEqual(DOWNLOAD_MENU_LABELS);
 });
 
 test("show_graph downloads the figure as a PNG and as an SVG named by the graph kind", async ({ page }) => {
@@ -1972,7 +1975,7 @@ test("show_graph closes the download menu by Escape, by a press outside it, and 
     await page.mouse.click(5, 5);
     expect(await download_menu_labels(page)).toEqual([]);
     await click_download_button(page);
-    expect(await download_menu_labels(page)).toEqual(["PNG", "SVG", "Print / PDF..."]);
+    expect(await download_menu_labels(page)).toEqual(DOWNLOAD_MENU_LABELS);
     await click_download_button(page);
     expect(await download_menu_labels(page)).toEqual([]);
 });

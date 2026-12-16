@@ -83363,6 +83363,7 @@ var GRAPH_ELEMENT_ID = "somegraphs-graph";
 var GRAPH_MESSAGE_ID = "somegraphs-graph-message";
 var PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
 var FONTS_ELEMENT_ID = "somegraphs-fonts";
+var PLOTLY_ELEMENT_ID = "somegraphs-plotly";
 var BASE_PATH_ELEMENT_ID = "somegraphs-base-path";
 var PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "BASE_PATH", "GRAPH", "PLACEMENT"];
 var DEFAULT_TITLE = "SomeGraphs graph";
@@ -88087,6 +88088,45 @@ function menu_item(entry, close) {
   return item;
 }
 
+// src/generated/page_templates.ts
+var SMALL_PAGE_TEMPLATE_BASE64 = "PCFkb2N0eXBlIGh0bWw+CjwhLS0KICAgIFRoZSB0ZW1wbGF0ZSBvZiBhIHNtYWxsIHBhZ2UsIHdoaWNoIHNob3dzIG9uZSBncmFwaCBmaWxsaW5nIHRoZSB3aW5kb3cuIEl0IGxvYWRzIHBsb3RseS5qcyBhbmQgdGhlIGNsYXNzaWMtc2NyaXB0CiAgICBidW5kbGUgZnJvbSBqc0RlbGl2ciwgZWFjaCBhdCBhbiBleGFjdCB2ZXJzaW9uLCBhbmQgb25seSB3aXRoIHRoZSBpbnRlZ3JpdHkgd2hpY2ggdGhlIGJ1aWxkIHdyb3RlIChzZWUKICAgIHNjcmlwdHMvc21hbGxfcGFnZS50cykuIEl0IGFsc28gaG9sZHMgdGhlIGNvZGUgb2YgdGhlIGVycm9yIGJveCwgd2hpY2ggdGhlIGJ1aWxkIHdyaXRlcyBmcm9tIGl0cyBzb3VyY2UsIGFzIHRoZQogICAgYnVuZGxlJ3MgYHNob3dfZXJyb3JgIHVzZXMgaXQuIEVhY2ggcGxhY2Vob2xkZXIgaXMgYW4gSFRNTCBjb21tZW50LCB3aGljaCBgZ3JhcGhfdG9faHRtbGAgKGFuZCBlYWNoIG90aGVyIGhvc3QpCiAgICByZXBsYWNlcyBieSBpdHMgdmFsdWUgKHNlZSB0aGUgdXNhZ2UgcGFnZSkuCi0tPgo8aHRtbCBsYW5nPSJlbiI+CiAgICA8aGVhZD4KICAgICAgICA8bWV0YSBjaGFyc2V0PSJ1dGYtOCIgLz4KICAgICAgICA8bWV0YSBuYW1lPSJ2aWV3cG9ydCIgY29udGVudD0id2lkdGg9ZGV2aWNlLXdpZHRoLCBpbml0aWFsLXNjYWxlPTEiIC8+CiAgICAgICAgPHRpdGxlPjwhLS1TT01FR1JBUEhTX1RJVExFLS0+PC90aXRsZT4KICAgICAgICA8c3R5bGU+CiAgICAgICAgICAgIGh0bWwsCiAgICAgICAgICAgIGJvZHksCiAgICAgICAgICAgICNzb21lZ3JhcGhzLWdyYXBoIHsKICAgICAgICAgICAgICAgIGhlaWdodDogMTAwJTsKICAgICAgICAgICAgICAgIG1hcmdpbjogMDsKICAgICAgICAgICAgfQogICAgICAgIDwvc3R5bGU+CiAgICA8L2hlYWQ+CiAgICA8Ym9keT4KICAgICAgICA8ZGl2IGlkPSJzb21lZ3JhcGhzLWdyYXBoIj48L2Rpdj4KICAgICAgICA8c2NyaXB0PgogICAgICAgICAgICAvLyBJZiBhIHNjcmlwdCBvZiB0aGUgQ0ROIGRvZXNuJ3QgbG9hZCAob2ZmbGluZSwgb3IgaXRzIGludGVncml0eSBkaWZmZXJzKSwgdGhlIHBhZ2Ugc2hvd3MgYW4gZXJyb3IgYm94CiAgICAgICAgICAgIC8vIGluc3RlYWQgb2YgdGhlIGdyYXBoLCBhbmQgbG9ncyBlYWNoIGVycm9yLgogICAgICAgICAgICBmdW5jdGlvbiBlcnJvcl9ib3goa2luZCwgcGF0aCwgbWVzc2FnZSkgewogICAgICAgICAgICAgICAgY29uc3QgbW9ub3NwYWNlID0gInVpLW1vbm9zcGFjZSwgTWVubG8sIENvbnNvbGFzLCBtb25vc3BhY2UiOwogICAgICAgICAgICAgICAgY29uc3QgYm94ID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiZGl2Iik7CiAgICAgICAgICAgICAgICBib3guc2V0QXR0cmlidXRlKAogICAgICAgICAgICAgICAgICAgICJzdHlsZSIsCiAgICAgICAgICAgICAgICAgICAgImJveC1zaXppbmc6IGJvcmRlci1ib3g7IG1heC13aWR0aDogMTAwJTsgbWF4LWhlaWdodDogMTAwJTsgb3ZlcmZsb3c6IGF1dG87IHBhZGRpbmc6IDEycHggMTZweDsgIiArCiAgICAgICAgICAgICAgICAgICAgICAgICJib3JkZXItbGVmdDogNHB4IHNvbGlkICNkOTMwMjU7IGNvbG9yLXNjaGVtZTogbGlnaHQgZGFyazsgYmFja2dyb3VuZC1jb2xvcjogQ2FudmFzOyAiICsKICAgICAgICAgICAgICAgICAgICAgICAgImNvbG9yOiBDYW52YXNUZXh0OyBmb250OiAxNHB4LzEuNCBzeXN0ZW0tdWksIHNhbnMtc2VyaWY7IHRleHQtYWxpZ246IGxlZnQ7IHVzZXItc2VsZWN0OiB0ZXh0OyIsCiAgICAgICAgICAgICAgICApOwogICAgICAgICAgICAgICAgY29uc3QgdGl0bGUgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCJkaXYiKTsKICAgICAgICAgICAgICAgIHRpdGxlLnNldEF0dHJpYnV0ZSgic3R5bGUiLCAiZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogYm9sZDsiKTsKICAgICAgICAgICAgICAgIHRpdGxlLnRleHRDb250ZW50ID0gIlRoaXMgZ3JhcGggY2FuJ3QgYmUgZHJhd24iOwogICAgICAgICAgICAgICAgY29uc3Qga2luZF9saW5lID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiZGl2Iik7CiAgICAgICAgICAgICAgICBraW5kX2xpbmUudGV4dENvbnRlbnQgPSBraW5kOwogICAgICAgICAgICAgICAgYm94LmFwcGVuZCh0aXRsZSwga2luZF9saW5lKTsKICAgICAgICAgICAgICAgIGlmIChwYXRoICE9PSBudWxsKSB7CiAgICAgICAgICAgICAgICAgICAgY29uc3QgcGF0aF9jb2RlID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiY29kZSIpOwogICAgICAgICAgICAgICAgICAgIHBhdGhfY29kZS5zZXRBdHRyaWJ1dGUoInN0eWxlIiwgYGZvbnQtZmFtaWx5OiAke21vbm9zcGFjZX07YCk7CiAgICAgICAgICAgICAgICAgICAgcGF0aF9jb2RlLnRleHRDb250ZW50ID0gcGF0aDsKICAgICAgICAgICAgICAgICAgICBjb25zdCBwYXRoX2xpbmUgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCJkaXYiKTsKICAgICAgICAgICAgICAgICAgICBwYXRoX2xpbmUuYXBwZW5kKCJGaWVsZDogIiwgcGF0aF9jb2RlKTsKICAgICAgICAgICAgICAgICAgICBib3guYXBwZW5kKHBhdGhfbGluZSk7CiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICBjb25zdCBtZXNzYWdlX2Jsb2NrID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgicHJlIik7CiAgICAgICAgICAgICAgICBtZXNzYWdlX2Jsb2NrLnNldEF0dHJpYnV0ZSgKICAgICAgICAgICAgICAgICAgICAic3R5bGUiLAogICAgICAgICAgICAgICAgICAgICJtYXJnaW46IDhweCAwIDA7IHBhZGRpbmc6IDhweDsgb3ZlcmZsb3c6IGF1dG87IHdoaXRlLXNwYWNlOiBwcmU7IGJvcmRlcjogMXB4IHNvbGlkIEdyYXlUZXh0OyAiICsKICAgICAgICAgICAgICAgICAgICAgICAgYGZvbnQ6IDEzcHgvMS40ICR7bW9ub3NwYWNlfTtgLAogICAgICAgICAgICAgICAgKTsKICAgICAgICAgICAgICAgIG1lc3NhZ2VfYmxvY2sudGV4dENvbnRlbnQgPSBtZXNzYWdlOwogICAgICAgICAgICAgICAgYm94LmFwcGVuZChtZXNzYWdlX2Jsb2NrKTsKICAgICAgICAgICAgICAgIHJldHVybiBib3g7CiAgICAgICAgICAgIH0KICAgICAgICAgICAgbGV0IGlzX3NvbWVncmFwaHNfb2ZmbGluZSA9IGZhbHNlOwogICAgICAgICAgICBmdW5jdGlvbiBzaG93X3NvbWVncmFwaHNfb2ZmbGluZShlcnJvcikgewogICAgICAgICAgICAgICAgY29uc29sZS5lcnJvcihlcnJvcik7CiAgICAgICAgICAgICAgICBpZiAoIWlzX3NvbWVncmFwaHNfb2ZmbGluZSkgewogICAgICAgICAgICAgICAgICAgIGlzX3NvbWVncmFwaHNfb2ZmbGluZSA9IHRydWU7CiAgICAgICAgICAgICAgICAgICAgY29uc3QgbWVzc2FnZSA9CiAgICAgICAgICAgICAgICAgICAgICAgICJUaGlzIGdyYXBoIG5lZWRzIGFuIGludGVybmV0IGNvbm5lY3Rpb247IHVzZSB0aGUgc3RhbmRhbG9uZSBIVE1MIGV4cG9ydCBpbnN0ZWFkLlxuIiArCiAgICAgICAgICAgICAgICAgICAgICAgIGVycm9yLm1lc3NhZ2U7CiAgICAgICAgICAgICAgICAgICAgY29uc3QgYm94ID0gZXJyb3JfYm94KCJBIHNjcmlwdCBvZiB0aGUgcGFnZSBjYW4ndCBiZSBsb2FkZWQuIiwgbnVsbCwgbWVzc2FnZSk7CiAgICAgICAgICAgICAgICAgICAgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoInNvbWVncmFwaHMtZ3JhcGgiKS5yZXBsYWNlQ2hpbGRyZW4oYm94KTsKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQKICAgICAgICAgICAgc3JjPSJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL3Bsb3RseS5qcy1kaXN0LW1pbkA0LjMuMS9wbG90bHkubWluLmpzIgogICAgICAgICAgICBpbnRlZ3JpdHk9InNoYTM4NC0yZFk5VGRoSVdiRzhzMzNUSlBQTk4yWW84Qm4yaXg4SnU0TW1IM3dqTVlHc0lTSXBLaGl0VXo1UUIxTk8xNWk0IgogICAgICAgICAgICBjcm9zc29yaWdpbj0iYW5vbnltb3VzIgogICAgICAgICAgICBvbmVycm9yPSJzaG93X3NvbWVncmFwaHNfb2ZmbGluZShuZXcgRXJyb3IoYGZhaWxlZCB0byBsb2FkICR7dGhpcy5zcmN9YCkpIgogICAgICAgID48L3NjcmlwdD4KICAgICAgICA8c2NyaXB0CiAgICAgICAgICAgIHNyYz0iaHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9zb21lZ3JhcGhzQDAuMS4wL3NvbWVncmFwaHMuaWlmZS5qcyIKICAgICAgICAgICAgaW50ZWdyaXR5PSJ7e0JVTkRMRV9JTlRFR1JJVFl9fSIKICAgICAgICAgICAgY3Jvc3NvcmlnaW49ImFub255bW91cyIKICAgICAgICAgICAgb25lcnJvcj0ic2hvd19zb21lZ3JhcGhzX29mZmxpbmUobmV3IEVycm9yKGBmYWlsZWQgdG8gbG9hZCAke3RoaXMuc3JjfWApKSIKICAgICAgICA+PC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiBpZD0ic29tZWdyYXBocy1iYXNlLXBhdGgiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19CQVNFX1BBVEgtLT4KICAgICAgICA8L3NjcmlwdD4KICAgICAgICA8c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2pzb24iIGlkPSJzb21lZ3JhcGhzLWdyYXBoLW1lc3NhZ2UiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19HUkFQSC0tPgogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vanNvbiIgaWQ9InNvbWVncmFwaHMtcGxhY2VtZW50LW1lc3NhZ2UiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19QTEFDRU1FTlQtLT4KICAgICAgICA8L3NjcmlwdD4KICAgICAgICA8c2NyaXB0PgogICAgICAgICAgICBpZiAoIWlzX3NvbWVncmFwaHNfb2ZmbGluZSkgewogICAgICAgICAgICAgICAgU29tZUdyYXBocy5zaG93X3BhZ2UoKTsKICAgICAgICAgICAgfQogICAgICAgIDwvc2NyaXB0PgogICAgPC9ib2R5Pgo8L2h0bWw+Cg==";
+var STANDALONE_PAGE_TEMPLATE_BASE64 = "PCFkb2N0eXBlIGh0bWw+CjwhLS0KICAgIFRoZSB0ZW1wbGF0ZSBvZiBhIHN0YW5kYWxvbmUgcGFnZSwgd2hpY2ggc2hvd3Mgb25lIGdyYXBoIGZpbGxpbmcgdGhlIHdpbmRvdywgb2ZmbGluZS4gRWFjaCBwbGFjZWhvbGRlciBpcyBhbiBIVE1MCiAgICBjb21tZW50LCB3aGljaCBgZ3JhcGhfdG9faHRtbGAgKGFuZCBlYWNoIG90aGVyIGhvc3QpIHJlcGxhY2VzIGJ5IGl0cyB2YWx1ZSAoc2VlIHRoZSB1c2FnZSBwYWdlKS4gVGhlIHNjcmlwdHMgYXJlCiAgICBpbmxpbmUgd2l0aCBubyBwYWRkaW5nLCBzbyB0aGUgYnVuZGxlIHJlYWRzIHRoZW0gYXMgdGhleSBhcmUuIFRoZSBidWlsZCB3cml0ZXMgdGhlIGludGVncml0eSBvZiB0aGUgYnVuZGxlJ3MgZmlsZQogICAgKHNlZSBzY3JpcHRzL3N0YW5kYWxvbmVfcGFnZS50cyksIHdoaWNoIHRoZSBidW5kbGUgY2FuJ3QgaG9sZC4KLS0+CjxodG1sIGxhbmc9ImVuIj4KICAgIDxoZWFkPgogICAgICAgIDxtZXRhIGNoYXJzZXQ9InV0Zi04IiAvPgogICAgICAgIDxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MSIgLz4KICAgICAgICA8dGl0bGU+PCEtLVNPTUVHUkFQSFNfVElUTEUtLT48L3RpdGxlPgogICAgICAgIDxzdHlsZT4KICAgICAgICAgICAgaHRtbCwKICAgICAgICAgICAgYm9keSwKICAgICAgICAgICAgI3NvbWVncmFwaHMtZ3JhcGggewogICAgICAgICAgICAgICAgaGVpZ2h0OiAxMDAlOwogICAgICAgICAgICAgICAgbWFyZ2luOiAwOwogICAgICAgICAgICB9CiAgICAgICAgPC9zdHlsZT4KICAgICAgICA8IS0tIHByZXR0aWVyLWlnbm9yZSAtLT4KICAgICAgICA8c2NyaXB0IGlkPSJzb21lZ3JhcGhzLXBsb3RseSI+PCEtLVNPTUVHUkFQSFNfUExPVExZLS0+PC9zY3JpcHQ+CiAgICAgICAgPCEtLSBwcmV0dGllci1pZ25vcmUgLS0+CiAgICAgICAgPHNjcmlwdCBkYXRhLWludGVncml0eT0ie3tCVU5ETEVfSU5URUdSSVRZfX0iPjwhLS1TT01FR1JBUEhTX0JVTkRMRS0tPjwvc2NyaXB0PgogICAgPC9oZWFkPgogICAgPGJvZHk+CiAgICAgICAgPGRpdiBpZD0ic29tZWdyYXBocy1ncmFwaCI+PC9kaXY+CiAgICAgICAgPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiBpZD0ic29tZWdyYXBocy1mb250cyI+CiAgICAgICAgICAgIDwhLS1TT01FR1JBUEhTX0ZPTlRTLS0+CiAgICAgICAgPC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiBpZD0ic29tZWdyYXBocy1iYXNlLXBhdGgiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19CQVNFX1BBVEgtLT4KICAgICAgICA8L3NjcmlwdD4KICAgICAgICA8c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2pzb24iIGlkPSJzb21lZ3JhcGhzLWdyYXBoLW1lc3NhZ2UiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19HUkFQSC0tPgogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vanNvbiIgaWQ9InNvbWVncmFwaHMtcGxhY2VtZW50LW1lc3NhZ2UiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19QTEFDRU1FTlQtLT4KICAgICAgICA8L3NjcmlwdD4KICAgICAgICA8c2NyaXB0PgogICAgICAgICAgICBTb21lR3JhcGhzLnNob3dfcGFnZSgpOwogICAgICAgIDwvc2NyaXB0PgogICAgPC9ib2R5Pgo8L2h0bWw+Cg==";
+var BUNDLE_INTEGRITY_TOKEN = "{{BUNDLE_INTEGRITY}}";
+var PLOTLY_URL = "https://cdn.jsdelivr.net/npm/plotly.js-dist-min@4.3.1/plotly.min.js";
+var PLOTLY_INTEGRITY = "sha384-2dY9TdhIWbG8s33TJPPNN2Yo8Bn2ix8Ju4MmH3wjMYGsISIpKhitUz5QB1NO15i4";
+
+// src/render/downloaded_pages.ts
+var bundle_script = typeof document === "undefined" ? null : document.currentScript;
+async function downloaded_page_assets(is_standalone, fonts) {
+  if (!(bundle_script instanceof HTMLScriptElement)) {
+    throw new Error("SomeGraphs wasn't loaded by a classic script element, so it can't write a page");
+  }
+  const is_inline = bundle_script.src === "";
+  const integrity = is_inline ? bundle_script.dataset.integrity : bundle_script.integrity;
+  if (integrity === void 0 || integrity === "") {
+    throw new Error("the script element which loaded SomeGraphs has no integrity, so it can't write a page");
+  }
+  const template_base64 = is_standalone ? STANDALONE_PAGE_TEMPLATE_BASE64 : SMALL_PAGE_TEMPLATE_BASE64;
+  const template = new TextDecoder().decode(base64_bytes(template_base64)).split(BUNDLE_INTEGRITY_TOKEN).join(integrity);
+  if (!is_standalone) {
+    return { template };
+  }
+  const plotly_element = document.getElementById(PLOTLY_ELEMENT_ID);
+  const [plotly, somegraphs] = await Promise.all([
+    plotly_element instanceof HTMLScriptElement ? plotly_element.text : fetched_text(PLOTLY_URL, PLOTLY_INTEGRITY),
+    is_inline ? bundle_script.text : fetched_text(bundle_script.src, integrity)
+  ]);
+  return fonts === void 0 ? { template, plotly, somegraphs } : { template, plotly, somegraphs, fonts };
+}
+async function fetched_text(url, integrity) {
+  const response = await fetch(url, { integrity, mode: "cors" });
+  if (!response.ok) {
+    throw new Error(`can't fetch the script: ${url}
+its status is ${String(response.status)}`);
+  }
+  return response.text();
+}
+
 // src/render/error_box.ts
 function error_box(kind, path, message) {
   const monospace = "ui-monospace, Menlo, Consolas, monospace";
@@ -88126,7 +88166,7 @@ var INTERNAL_KIND = "Internal error.";
 var ERROR_LAYER_STYLE = "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
 var shown_graphs = /* @__PURE__ */ new WeakMap();
 var download_configs = /* @__PURE__ */ new WeakMap();
-var DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml" };
+var DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml", html: "text/html" };
 var SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
 var element_draws = /* @__PURE__ */ new WeakMap();
 function request_draw(element, request) {
@@ -88443,20 +88483,38 @@ async function show_graph_placing_labels(element, graph, options, place) {
   const download = async (format) => {
     try {
       const size = (drawn_sizes ?? shown_sizes).figure;
-      const svg = await exported_svg(plotly, plotly_element, size);
+      const figure_svg = async () => exported_svg(plotly, plotly_element, size);
       const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
       const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
       switch (format) {
         case "svg":
-          download_file(`${name}.svg`, new Blob([svg], { type: DOWNLOAD_TYPES.svg }));
+          download_file(`${name}.svg`, new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg }));
           break;
         case "png": {
-          const png = await svg_to_png(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size);
+          const svg = await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts);
+          const png = await svg_to_png(svg, size);
           download_file(`${name}.png`, new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }));
           break;
         }
+        case "html":
+        case "standalone_html": {
+          const is_standalone = format === "standalone_html";
+          const assets = await downloaded_page_assets(is_standalone, options.fonts);
+          const page_options = { is_standalone, base_path };
+          const html = await graph_to_html(
+            graph,
+            assets,
+            placement === void 0 ? page_options : { ...page_options, placement }
+          );
+          download_file(`${name}.html`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
+          break;
+        }
         case "pdf":
-          await print_svg(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size, name);
+          await print_svg(
+            await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts),
+            size,
+            name
+          );
           break;
       }
     } catch (error) {
@@ -88481,6 +88539,18 @@ async function show_graph_placing_labels(element, graph, options, place) {
         label: "SVG",
         choose: () => {
           void download("svg");
+        }
+      },
+      {
+        label: "HTML",
+        choose: () => {
+          void download("html");
+        }
+      },
+      {
+        label: "Standalone HTML",
+        choose: () => {
+          void download("standalone_html");
         }
       },
       {
