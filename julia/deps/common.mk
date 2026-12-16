@@ -1,7 +1,5 @@
 # The common Makefile rules of a Julia package. A package Makefile includes it, then adds any package-only rules.
 
-DOCS_VERSION := v$(shell sed -n 's/^version = "\(.*\)"$$/\1/p' Project.toml)
-
 # A build goes on after a stage fails, so it shows the errors of every stage which can run. A stage which needs a failed
 # one still doesn't run.
 MAKEFLAGS += --keep-going
@@ -19,7 +17,7 @@ TODO = todo
 TODO_X = $(TODO)x
 
 .PHONY: ci
-ci: format check coverage docs $(TODO_X) unindexed_files check_tools
+ci: format ascii check coverage docs $(TODO_X) unindexed_files check_tools shared_manifest
 
 $(TODO_X): deps/.did.$(TODO_X)
 
@@ -35,6 +33,18 @@ unindexed_files:
 check_tools:
 	@deps/check_tools.sh
 
+.PHONY: shared_manifest
+shared_manifest:
+	@deps/shared_manifest.sh
+
+# The check that the sources are ASCII lists each line which has a non-ASCII character.
+.PHONY: ascii
+ascii: deps/.did.ascii
+
+deps/.did.ascii: $(shell git ls-files)
+	@$(call RUN_LOGGED,deps/ascii.sh,ascii)
+	@touch deps/.did.ascii
+
 # Use `make fetch_tools TOOLS=../JuliaPackageTools` to fetch from a local clone instead of GitHub.
 .PHONY: fetch_tools
 fetch_tools:
@@ -45,6 +55,13 @@ fetch_tools:
 .PHONY: worktree
 worktree:
 	deps/worktree.sh $(TAG) $(COMMIT)
+
+# Use `make remove_worktree TAG=<tag>` to remove a worktree of the package, and the cache files Julia compiled for its
+# projects. It refuses if the worktree has uncommitted changes, or commits on no branch. Add `FORCE=1` to remove it
+# anyway.
+.PHONY: remove_worktree
+remove_worktree:
+	deps/remove_worktree.sh $(TAG) $(if $(FORCE),--force)
 
 .PHONY: format
 format: deps/.did.format
@@ -59,16 +76,29 @@ deps/.did.format: *.md */*.jl deps/format.sh deps/format.jl deps/reflow.py
 precompile:
 	@$(call RUN_LOGGED,deps/precompile.sh,precompile)
 
-deps/.did.lint deps/.did.floss deps/.did.jet deps/.did.aqua deps/.did.test docs/$(DOCS_VERSION)/index.html: \
-    | precompile
+deps/.did.lint deps/.did.floss deps/.did.jet deps/.did.aqua deps/.did.test deps/.did.code_lines \
+    deps/.did.docs: | precompile
+
+# The state of what the package is checked against: the workspace's manifest and the upstream lab packages. The rule
+# runs every time, but rewrites the file only when the state changed. So the stages which depend on it run again after a
+# change upstream, even when none of the package's own files changed.
+deps/.did.upstream: FORCE | precompile
+	@julia --project=. --startup-file=no deps/upstream.jl > deps/.did.upstream.new
+	@if cmp -s deps/.did.upstream.new deps/.did.upstream; then rm deps/.did.upstream.new; \
+	else mv deps/.did.upstream.new deps/.did.upstream; fi
+
+FORCE:
+
+deps/.did.lint deps/.did.floss deps/.did.jet deps/.did.aqua deps/.did.test deps/.did.code_lines \
+    deps/.did.docs: deps/.did.upstream
 
 # In a full build (`ci`, which is also the default goal), the stages are ordered so they can run in parallel (`make
 # -j`). The formatter rewrites the sources, so it runs first. The check that everything is staged runs after everything
 # which writes files, and the check of the tools runs last. A stage run by itself is not affected.
 ifeq ($(if $(MAKECMDGOALS),$(filter ci,$(MAKECMDGOALS)),ci),ci)
 precompile: | deps/.did.format
-deps/.did.$(TODO_X): | deps/.did.format
-unindexed_files: format check coverage docs $(TODO_X)
+deps/.did.$(TODO_X) deps/.did.ascii: | deps/.did.format
+unindexed_files: format ascii check coverage docs $(TODO_X)
 check_tools: unindexed_files
 endif
 
@@ -85,7 +115,7 @@ deps/.did.lint: *.toml src/*.jl test/*.toml test/*.jl deps/lint.sh deps/lint.jl 
 .PHONY: floss
 floss: deps/.did.floss
 
-deps/.did.floss: *.toml src/*.jl test/*.toml test/*.jl deps/floss.sh deps/floss.jl
+deps/.did.floss: *.toml src/*.jl test/*.toml test/*.jl deps/floss.sh deps/floss.jl deps/package_methods.jl
 	@$(call RUN_LOGGED,deps/floss.sh,floss)
 	@touch deps/.did.floss
 
@@ -108,7 +138,7 @@ test: deps/.did.test
 
 # The target is a marker. A run of only some of the tests (`deps/test.sh <prefix>`) deletes it, so the next build runs
 # all the tests again.
-deps/.did.test: *.toml src/*.jl test/*.toml test/*.jl deps/test.sh deps/test.jl deps/clean.sh
+deps/.did.test: *.toml src/*.jl test/*.toml test/*.jl deps/test.sh deps/test.jl
 	@$(call RUN_LOGGED,deps/test.sh,test)
 	@touch deps/.did.test
 
@@ -119,10 +149,19 @@ deps/.did.coverage: deps/.did.test deps/line_coverage.sh deps/line_coverage.jl
 	@$(call RUN_LOGGED,deps/line_coverage.sh,line_coverage)
 	@touch deps/.did.coverage
 
+.PHONY: code_lines
+code_lines: deps/.did.code_lines
+
+# The code lines of the sources, in `deps/code_lines_table.log`, tell the untested lines check which lines without a
+# coverage count are code which the tests never compiled.
+deps/.did.code_lines: *.toml src/*.jl deps/code_lines.sh deps/code_lines.jl deps/package_methods.jl
+	@$(call RUN_LOGGED,deps/code_lines.sh,code_lines)
+	@touch deps/.did.code_lines
+
 .PHONY: untested_lines
 untested_lines: deps/.did.untested
 
-deps/.did.untested: deps/.did.coverage deps/untested_lines.sh
+deps/.did.untested: deps/.did.coverage deps/.did.code_lines deps/untested_lines.sh
 	@$(call RUN_LOGGED,deps/untested_lines.sh,untested_lines)
 	@touch deps/.did.untested
 
@@ -130,14 +169,17 @@ deps/.did.untested: deps/.did.coverage deps/untested_lines.sh
 coverage: untested_lines line_coverage
 
 .PHONY: docs
-docs: docs/$(DOCS_VERSION)/index.html
+docs: deps/.did.docs
 
-docs/$(DOCS_VERSION)/index.html: src/*.jl src/*.md deps/document.sh deps/document.jl deps/document.py \
+# The target is a marker, not the generated `index.html`. A `git checkout` of `docs` gives that file a new time, so
+# make would take it as newer than the sources and skip the build.
+deps/.did.docs: src/*.jl src/*.md deps/document.sh deps/document.jl deps/document.py \
     docs/metadata.toml docs/make.jl deps/modules_to_dot.py
 	@$(call RUN_LOGGED,deps/document.sh,document)
 	@# The documentation is generated into the repository, so the check that nothing is left unstaged would
 	@# otherwise trip over the files this very rule just wrote.
 	@git add -A docs $(wildcard src/assets)
+	@touch deps/.did.docs
 
 .PHONY: clean
 clean:

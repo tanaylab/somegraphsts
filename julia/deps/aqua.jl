@@ -13,7 +13,8 @@ PACKAGE_NAME = Symbol(PROJECT["name"])
 PACKAGE = getfield(Main, PACKAGE_NAME)
 
 Aqua.test_ambiguities([PACKAGE])
-# Floss reports the unused dependencies, of the tests too, so Aqua's stale dependencies test is off.
+# Floss reports the unused dependencies, of the tests too, so Aqua's stale dependencies test is off. Floss also reports
+# type piracy, in all the package's modules, where Aqua's piracy test checks only the package's own module.
 Aqua.test_all(
     PACKAGE;
     ambiguities = false,
@@ -21,6 +22,7 @@ Aqua.test_all(
     deps_compat = false,
     persistent_tasks = false,
     stale_deps = false,
+    piracies = false,
 )
 
 # Whether a process that loads the package exits within `tmax` seconds of the loading. A task left running would keep
@@ -46,9 +48,10 @@ function is_exiting_after_loading(; tmax::Real)::Bool
     end
 
     wrapper_name = "$(PACKAGE_NAME)PersistentTasks"
+    wrapper_uuid = Base.UUID(rand(UInt128))
     wrapper_project = Dict(
         "name" => wrapper_name,
-        "uuid" => string(Base.UUID(rand(UInt128))),
+        "uuid" => string(wrapper_uuid),
         "deps" => Dict(String(PACKAGE_NAME) => PROJECT["uuid"]),
     )
     open(joinpath(wrapper_directory, "Project.toml"), "w") do io
@@ -81,22 +84,32 @@ function is_exiting_after_loading(; tmax::Real)::Bool
         stderr;
         wait = false,
     )
-    while !isfile(status_path) && process_running(process)
-        sleep(0.5)
+    try
+        while !isfile(status_path) && process_running(process)
+            sleep(0.5)
+        end
+        if !isfile(status_path)
+            @error "the precompilation process exited without loading $(PACKAGE_NAME)"
+            return false
+        end
+        loaded_time = time()
+        while process_running(process) && time() - loaded_time < tmax
+            sleep(0.1)
+        end
+        return !process_running(process)
+    finally
+        # The wrapper's source is deleted with its directory, and its UUID is never used again, so no process can use
+        # its cache files.
+        if process_running(process)
+            kill(process, Base.SIGKILL)
+        end
+        wait(process)
+        for cache_file in Base.find_all_in_cache_path(Base.PkgId(wrapper_uuid, wrapper_name))
+            for path in (cache_file, Base.ocachefile_from_cachefile(cache_file))
+                rm(path; force = true)
+            end
+        end
     end
-    if !isfile(status_path)
-        @error "the precompilation process exited without loading $(PACKAGE_NAME)"
-        return false
-    end
-    loaded_time = time()
-    while process_running(process) && time() - loaded_time < tmax
-        sleep(0.1)
-    end
-    is_exiting = !process_running(process)
-    if !is_exiting
-        kill(process, Base.SIGKILL)
-    end
-    return is_exiting
 end
 
 # The time is that of the whole precompilation process to exit after the loading, which on a loaded machine writing its
