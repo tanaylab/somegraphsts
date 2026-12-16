@@ -67,8 +67,9 @@ function add_used_faces(value: unknown, faces: Set<string>): void {
 }
 
 /**
- * The bytes of the file of a font which a figure bundles, fetched from its `https:` URL. The fetch checks them against
- * the font's integrity.
+ * The bytes of the file of a font which a figure bundles, fetched from its URL. The fetch checks them against the
+ * font's integrity. A page can fetch a `file:` URL only if the browser allows it (e.g. Chrome run with
+ * `--allow-file-access-from-files`).
  *
  * @param font The font.
  * @returns The bytes.

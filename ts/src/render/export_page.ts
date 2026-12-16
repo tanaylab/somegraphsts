@@ -106,9 +106,6 @@ interface ExportCalls {
     render_figure(figure: string, format: DrawingFormat, sizes: string): Promise<RenderFigureReply | ExportError>;
 }
 
-// The formats of the images which Plotly's `toImage` makes.
-type ImageFormat = "png" | "svg";
-
 // A figure as Plotly's `toImage` takes it, or the element in which it is drawn.
 type ExportedFigure = HTMLElement | { readonly data: unknown; readonly layout: unknown };
 
@@ -117,7 +114,7 @@ interface PlotlyExporter {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     toImage(
         figure_or_element: ExportedFigure,
-        options: { readonly format: ImageFormat; readonly width: number; readonly height: number },
+        options: { readonly format: "svg"; readonly width: number; readonly height: number },
     ): Promise<string>;
 }
 
@@ -136,11 +133,14 @@ const PLOTLY_DTYPES: ReadonlyMap<unknown, string> = new Map<unknown, string>([
 // The formats of a static drawing.
 const DRAWING_FORMATS: ReadonlySet<string> = new Set<DrawingFormat>(["png", "svg", "pdf"]);
 
-// The start of the data URL of each format which Plotly's `toImage` gives.
-const DATA_URL_PREFIXES: Readonly<Record<ImageFormat, string>> = {
-    png: "data:image/png;base64,",
-    svg: "data:image/svg+xml,",
-};
+// The start of the data URL of an SVG which Plotly's `toImage` gives.
+const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
+
+// The start of the data URL of a PNG which a canvas gives.
+const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
+
+// The XML namespace of SVG.
+const SVG_XML_NAMESPACE = "http://www.w3.org/2000/svg";
 
 // The XML namespace of the attributes which say where the data is drawn in an SVG, as SomeGraphs.jl names it.
 const SOME_GRAPHS_XML_NAMESPACE = "https://github.com/tanaylab/SomeGraphs.jl";
@@ -194,17 +194,18 @@ async function render_graph(
         element.style.width = `${String(size.width)}px`;
         element.style.height = `${String(size.height)}px`;
         // `show_graph` loads the fonts too, but it never replaces a face.
-        await load_replacing_fonts(SomeGraphs.used_fonts(graph));
+        const fonts = SomeGraphs.used_fonts(graph);
+        await load_replacing_fonts(fonts);
         const shown = await SomeGraphs.show_graph(element, graph);
         let sizes: SomeGraphsModule.GraphSizes;
-        let image: string;
+        let svg: string;
         try {
             sizes = shown.sizes;
-            image = await exported(element, image_format(format), sizes.figure);
+            svg = await exported_svg(element, sizes.figure);
         } finally {
             shown.close();
         }
-        const content = await drawing_content(image, format, sizes);
+        const content = await drawing_content(svg, format, sizes, fonts);
         return { format, content, sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")) };
     } catch (error) {
         return export_error(error);
@@ -223,9 +224,10 @@ async function render_figure(
         const wire = SomeGraphs.page_message_wire(JSON.parse(sizes), "sizes");
         const graph_sizes = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, "sizes");
         const parsed = JSON.parse(figure) as { readonly data: unknown; readonly layout: unknown };
-        await load_replacing_fonts(figure_fonts(parsed.layout));
-        const image = await exported(parsed, image_format(format), graph_sizes.figure);
-        return { format, content: await drawing_content(image, format, graph_sizes) };
+        const fonts = figure_fonts(parsed.layout);
+        await load_replacing_fonts(fonts);
+        const svg = await exported_svg(parsed, graph_sizes.figure);
+        return { format, content: await drawing_content(svg, format, graph_sizes, fonts) };
     } catch (error) {
         return export_error(error);
     }
@@ -280,11 +282,6 @@ function check_format(format: string): void {
     }
 }
 
-// The format of the image which Plotly makes for a drawing: a PDF is printed from an SVG.
-function image_format(format: DrawingFormat): ImageFormat {
-    return format === "pdf" ? "svg" : format;
-}
-
 // An element of the page, of a class.
 function page_element<T extends HTMLElement>(id: string, element_class: new () => T): T {
     const element = document.getElementById(id);
@@ -311,27 +308,123 @@ async function show_drawing_alone(svg: string, size: CallSize): Promise<void> {
     const drawing = page_element(DRAWING_ELEMENT_ID, HTMLImageElement);
     drawing.width = size.width;
     drawing.height = size.height;
-    drawing.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    drawing.src = svg_data_url(svg);
     drawing.hidden = false;
     await drawing.decode();
 }
 
-// The content of a drawing, from the image which Plotly made for it: a PNG or an SVG with where the data is drawn,
-// or nothing for a PDF, whose SVG the page then shows alone.
+// The data URL of an SVG.
+function svg_data_url(svg: string): string {
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+// The content of a drawing, from the SVG which Plotly made for it: an SVG or a PNG with where the data is drawn, or
+// nothing for a PDF, whose SVG the page then shows alone. An image can't use the page's fonts, so the SVG of a PNG or a
+// PDF holds its fonts.
 async function drawing_content(
-    image: string,
+    svg: string,
     format: DrawingFormat,
     sizes: SomeGraphsModule.GraphSizes,
+    fonts: readonly SomeGraphsModule.BundledFont[],
 ): Promise<string> {
     switch (format) {
-        case "png":
-            return with_png_data_area(image, sizes.used_data);
         case "svg":
-            return with_svg_data_area(image, sizes.used_data);
+            return with_svg_data_area(svg, sizes.used_data);
+        case "png":
+            return with_png_data_area(
+                await rasterized(await with_font_faces(svg, fonts), sizes.figure),
+                sizes.used_data,
+            );
         case "pdf":
-            await show_drawing_alone(image, sizes.figure);
+            await show_drawing_alone(await with_font_faces(svg, fonts), sizes.figure);
             return "";
     }
+}
+
+// The base64 of a PNG of an SVG, drawn at a size.
+async function rasterized(svg: string, size: CallSize): Promise<string> {
+    const image = new Image(size.width, size.height);
+    image.src = svg_data_url(svg);
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext("2d");
+    if (context === null) {
+        throw new Error("the export page can't draw on a canvas");
+    }
+    context.drawImage(image, 0, 0, size.width, size.height);
+    const url = canvas.toDataURL("image/png");
+    if (!url.startsWith(PNG_DATA_URL_PREFIX)) {
+        throw new Error(`the canvas gave no PNG data URL: ${url.slice(0, 40)}`);
+    }
+    return url.slice(PNG_DATA_URL_PREFIX.length);
+}
+
+// An SVG which holds the bytes of its fonts, in `@font-face` rules of a `<style>` at the start of its root.
+async function with_font_faces(svg: string, fonts: readonly SomeGraphsModule.BundledFont[]): Promise<string> {
+    if (fonts.length === 0) {
+        return svg;
+    }
+    const rules = await Promise.all(
+        fonts.map(async (font) => {
+            const bytes = await font_bytes(font);
+            const font_weight = font.is_bold ? "bold" : "normal";
+            const font_style = font.is_italic ? "italic" : "normal";
+            return (
+                `@font-face { font-family: ${css_string(font.family)};` +
+                ` font-weight: ${font_weight}; font-style: ${font_style};` +
+                ` src: url(data:${font_type(bytes, font)};base64,${SomeGraphs.base64(bytes)}); }`
+            );
+        }),
+    );
+    const svg_document = new DOMParser().parseFromString(svg, "image/svg+xml");
+    if (svg_document.documentElement.localName !== "svg") {
+        throw new Error(`Plotly gave an SVG which can't be parsed: ${svg.slice(0, 40)}`);
+    }
+    const style = svg_document.createElementNS(SVG_XML_NAMESPACE, "style");
+    style.textContent = rules.join("\n");
+    svg_document.documentElement.prepend(style);
+    return new XMLSerializer().serializeToString(svg_document);
+}
+
+// The bytes of the file of each font which the page fetched, by its URL. The page fetches a font once in its life.
+const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
+
+// The bytes of the file of a font. A `file:` font is read from its file, so the page must be allowed to read files.
+function font_bytes(font: SomeGraphsModule.BundledFont): Promise<Uint8Array<ArrayBuffer>> {
+    let bytes = font_bytes_by_url.get(font.url);
+    if (bytes === undefined) {
+        bytes = SomeGraphs.fetched_font(font).catch((error: unknown) => {
+            font_bytes_by_url.delete(font.url);
+            throw error;
+        });
+        font_bytes_by_url.set(font.url, bytes);
+    }
+    return bytes;
+}
+
+// The MIME type of a font's file, by its signature.
+function font_type(bytes: Uint8Array, font: SomeGraphsModule.BundledFont): string {
+    const signature = String.fromCharCode(...bytes.subarray(0, 4));
+    switch (signature) {
+        case "wOF2":
+            return "font/woff2";
+        case "wOFF":
+            return "font/woff";
+        case "OTTO":
+            return "font/otf";
+        case "\0\x01\0\0":
+        case "true":
+            return "font/ttf";
+        default:
+            throw new SomeGraphs.FontLoadError(`the file isn't of a font: ${font.url}`);
+    }
+}
+
+// A text as a CSS string.
+function css_string(text: string): string {
+    return `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 }
 
 // The names of the values which say where the data is drawn, and the values, as SomeGraphs.jl writes them.
@@ -395,22 +488,23 @@ function png_crc32(bytes: Uint8Array): number {
     return (crc ^ 0xffffffff) >>> 0;
 }
 
-// The content of an image which Plotly exports: from a drawn element, or from a figure, at a size. The content of a
-// PNG is its base64, and of an SVG its text.
-async function exported(figure_or_element: ExportedFigure, format: ImageFormat, size: CallSize): Promise<string> {
+// The text of the SVG which Plotly exports: from a drawn element, or from a figure, at a size.
+async function exported_svg(figure_or_element: ExportedFigure, size: CallSize): Promise<string> {
     // Plotly draws the figure again to export it, so the draw is announced. A drawn element holds its figure's `data`.
     SomeGraphs.announce_draw(
         figure_or_element instanceof HTMLElement
             ? { data: (figure_or_element as unknown as { readonly data?: unknown }).data }
             : figure_or_element,
     );
-    const url = await global_plotly().toImage(figure_or_element, { format, width: size.width, height: size.height });
-    const prefix = DATA_URL_PREFIXES[format];
-    if (!url.startsWith(prefix)) {
-        throw new Error(`Plotly gave no ${format} data URL: ${url.slice(0, 40)}`);
+    const url = await global_plotly().toImage(figure_or_element, {
+        format: "svg",
+        width: size.width,
+        height: size.height,
+    });
+    if (!url.startsWith(SVG_DATA_URL_PREFIX)) {
+        throw new Error(`Plotly gave no SVG data URL: ${url.slice(0, 40)}`);
     }
-    const data = url.slice(prefix.length);
-    return format === "svg" ? decodeURIComponent(data) : data;
+    return decodeURIComponent(url.slice(SVG_DATA_URL_PREFIX.length));
 }
 
 // The global plotly.js, which the page loads.

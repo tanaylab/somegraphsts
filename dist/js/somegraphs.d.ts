@@ -5814,6 +5814,17 @@ export declare class FontLoadError extends Error {
  */
 export declare function used_fonts(graph: DrawnGraph): BundledFont[];
 /**
+ * The bytes of the file of a font which a figure bundles, fetched from its URL. The fetch checks them against the
+ * font's integrity. A page can fetch a `file:` URL only if the browser allows it (e.g. Chrome run with
+ * `--allow-file-access-from-files`).
+ *
+ * @param font The font.
+ * @returns The bytes.
+ * @throws {FontLoadError} If the fetch fails (e.g. offline, or the bytes aren't of the integrity), or its status isn't
+ *     OK.
+ */
+export declare function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayBuffer>>;
+/**
  * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
  * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
  * an `https:` font is fetched, and its bytes are checked against its integrity. A `file:` font is loaded from its URL

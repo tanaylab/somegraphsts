@@ -172,6 +172,9 @@ async function open_export_page(page: Page): Promise<void> {
     await page.waitForFunction(() => "SomeGraphsExport" in window);
 }
 
+// Chrome is launched as a driver launches it, so the page can read the `file:` fonts of a figure.
+test.use({ launchOptions: { args: ["--allow-file-access-from-files"] } });
+
 test.describe("the export page", () => {
     test.beforeEach(async ({ page }) => {
         await open_export_page(page);
@@ -289,6 +292,57 @@ test.describe("the export page", () => {
         expect(png_size(png.content)).toEqual([SIZE.width, SIZE.height]);
         await expect(page.locator("#somegraphs-graph")).toBeVisible();
         await expect(page.locator("#somegraphs-drawing")).toBeHidden();
+    });
+
+    test("draws PNGs and PDFs in the figure's bundled fonts, which an image can't take from the page", async ({
+        page,
+    }) => {
+        // A family which no machine has, so without its bundled font, the machine's font draws the texts.
+        const family_graph = (fonts: readonly BundledFont[]): unknown => {
+            const graph = fixture_graph("points");
+            graph.configuration.figure.font_family = "SomeGraphs Test, sans-serif";
+            graph.configuration.figure.fonts = [...fonts];
+            return graph_message(graph);
+        };
+        const bundled = family_graph([
+            new BundledFont({ family: "SomeGraphs Test", url: pathToFileURL(LATO_PATHS.regular).href }),
+        ]);
+        const render_graph = async (message: unknown, format: string): Promise<string> =>
+            succeeded(
+                await page.evaluate(
+                    async ([message, format, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, format, size),
+                    [message, format, SIZE] as const,
+                ),
+            ).content;
+        const png = await render_graph(bundled, "png");
+        expect(png).not.toEqual(await render_graph(family_graph([]), "png"));
+        const compiled = succeeded(
+            await page.evaluate(
+                async ([message, size]) => (window as unknown as ExportWindow).SomeGraphsExport.compile(message, size),
+                [bundled, SIZE] as const,
+            ),
+        );
+        const figure_png = succeeded(
+            await page.evaluate(
+                async ([figure, sizes]) =>
+                    (window as unknown as ExportWindow).SomeGraphsExport.render_figure(figure, "png", sizes),
+                [compiled.figure, compiled.sizes] as const,
+            ),
+        ).content;
+        expect(figure_png).toEqual(png);
+        await render_graph(bundled, "pdf");
+        const pdf = await page.pdf({
+            preferCSSPageSize: true,
+            printBackground: true,
+            pageRanges: "1",
+            margin: { top: 0, right: 0, bottom: 0, left: 0 },
+        });
+        // Chrome embeds a subset of each font, named by a tag and the font's name.
+        const font_names = [...pdf.toString("latin1").matchAll(/\/FontName\s*\/[A-Z]{6}\+([\w-]+)/g)].map(
+            ([, name]) => name,
+        );
+        expect(font_names).toEqual(["Lato-Regular"]);
     });
 
     test("compiles a graph whose figure lists its file: font, which the page loads by its URL", async ({ page }) => {

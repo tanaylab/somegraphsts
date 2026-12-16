@@ -15,7 +15,7 @@
 
 export { announce_draw, beat } from "./heartbeats.ts";
 export { sum_float32 } from "./numerics.ts";
-export { FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
+export { fetched_font, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
 export { type GraphFigure, is_specified_field, type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
 export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions, is_relevant_field } from "./render/graphs.ts";
 export { place_heatmap } from "./render/heatmap_placement.ts";

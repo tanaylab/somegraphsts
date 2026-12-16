@@ -88852,6 +88852,7 @@ export {
   base64_bytes,
   beat,
   clone_sharing_data,
+  fetched_font,
   from_wire,
   graph_to_figure,
   graph_to_html,
