@@ -136,12 +136,6 @@ const DRAWING_FORMATS: ReadonlySet<string> = new Set<DrawingFormat>(["png", "svg
 // The start of the data URL of an SVG which Plotly's `toImage` gives.
 const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
 
-// The start of the data URL of a PNG which a canvas gives.
-const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
-
-// The XML namespace of SVG.
-const SVG_XML_NAMESPACE = "http://www.w3.org/2000/svg";
-
 // The XML namespace of the attributes which say where the data is drawn in an SVG, as SomeGraphs.jl names it.
 const SOME_GRAPHS_XML_NAMESPACE = "https://github.com/tanaylab/SomeGraphs.jl";
 
@@ -332,99 +326,13 @@ async function drawing_content(
             return with_svg_data_area(svg, sizes.used_data);
         case "png":
             return with_png_data_area(
-                await rasterized(await with_font_faces(svg, fonts), sizes.figure),
+                await SomeGraphs.svg_to_png(await SomeGraphs.svg_with_fonts(svg, fonts), sizes.figure),
                 sizes.used_data,
             );
         case "pdf":
-            await show_drawing_alone(await with_font_faces(svg, fonts), sizes.figure);
+            await show_drawing_alone(await SomeGraphs.svg_with_fonts(svg, fonts), sizes.figure);
             return "";
     }
-}
-
-// The base64 of a PNG of an SVG, drawn at a size.
-async function rasterized(svg: string, size: CallSize): Promise<string> {
-    const image = new Image(size.width, size.height);
-    image.src = svg_data_url(svg);
-    await image.decode();
-    const canvas = document.createElement("canvas");
-    canvas.width = size.width;
-    canvas.height = size.height;
-    const context = canvas.getContext("2d");
-    if (context === null) {
-        throw new Error("the export page can't draw on a canvas");
-    }
-    context.drawImage(image, 0, 0, size.width, size.height);
-    const url = canvas.toDataURL("image/png");
-    if (!url.startsWith(PNG_DATA_URL_PREFIX)) {
-        throw new Error(`the canvas gave no PNG data URL: ${url.slice(0, 40)}`);
-    }
-    return url.slice(PNG_DATA_URL_PREFIX.length);
-}
-
-// An SVG which holds the bytes of its fonts, in `@font-face` rules of a `<style>` at the start of its root.
-async function with_font_faces(svg: string, fonts: readonly SomeGraphsModule.BundledFont[]): Promise<string> {
-    if (fonts.length === 0) {
-        return svg;
-    }
-    const rules = await Promise.all(
-        fonts.map(async (font) => {
-            const bytes = await font_bytes(font);
-            const font_weight = font.is_bold ? "bold" : "normal";
-            const font_style = font.is_italic ? "italic" : "normal";
-            return (
-                `@font-face { font-family: ${css_string(font.family)};` +
-                ` font-weight: ${font_weight}; font-style: ${font_style};` +
-                ` src: url(data:${font_type(bytes, font)};base64,${SomeGraphs.base64(bytes)}); }`
-            );
-        }),
-    );
-    const svg_document = new DOMParser().parseFromString(svg, "image/svg+xml");
-    if (svg_document.documentElement.localName !== "svg") {
-        throw new Error(`Plotly gave an SVG which can't be parsed: ${svg.slice(0, 40)}`);
-    }
-    const style = svg_document.createElementNS(SVG_XML_NAMESPACE, "style");
-    style.textContent = rules.join("\n");
-    svg_document.documentElement.prepend(style);
-    return new XMLSerializer().serializeToString(svg_document);
-}
-
-// The bytes of the file of each font which the page fetched, by its URL. The page fetches a font once in its life.
-const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
-
-// The bytes of the file of a font, fetched once.
-function font_bytes(font: SomeGraphsModule.BundledFont): Promise<Uint8Array<ArrayBuffer>> {
-    let bytes = font_bytes_by_url.get(font.url);
-    if (bytes === undefined) {
-        bytes = SomeGraphs.fetched_font(font).catch((error: unknown) => {
-            font_bytes_by_url.delete(font.url);
-            throw error;
-        });
-        font_bytes_by_url.set(font.url, bytes);
-    }
-    return bytes;
-}
-
-// The MIME type of a font's file, by its signature.
-function font_type(bytes: Uint8Array, font: SomeGraphsModule.BundledFont): string {
-    const signature = String.fromCharCode(...bytes.subarray(0, 4));
-    switch (signature) {
-        case "wOF2":
-            return "font/woff2";
-        case "wOFF":
-            return "font/woff";
-        case "OTTO":
-            return "font/otf";
-        case "\0\x01\0\0":
-        case "true":
-            return "font/ttf";
-        default:
-            throw new SomeGraphs.FontLoadError(`the file isn't of a font: ${font.url}`);
-    }
-}
-
-// A text as a CSS string.
-function css_string(text: string): string {
-    return `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
 }
 
 // The names of the values which say where the data is drawn, and the values, as SomeGraphs.jl writes them.

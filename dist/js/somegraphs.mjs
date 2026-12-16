@@ -64451,6 +64451,16 @@ validate743.evaluated = { props: true, dynamicProps: false, dynamicItems: false 
 
 // src/schema/types.ts
 var SCHEMA_VERSION = "1.0";
+var DEFAULT_BASE_PATHS = {
+  PointsGraph: "points",
+  LineGraph: "line",
+  LinesGraph: "lines",
+  BarsGraph: "bars",
+  SeriesBarsGraph: "series_bars",
+  DistributionGraph: "distribution",
+  DistributionsGraph: "distributions",
+  HeatmapGraph: "heatmap"
+};
 var Tree = class {
   #lefts;
   #rights;
@@ -77784,1015 +77794,6 @@ ${String(error)}`, { cause: error });
   return face;
 }
 
-// src/schema/keys.ts
-function write_tree_key(value, builder) {
-  builder.struct("Tree");
-  builder.array(value.lefts);
-  builder.array(value.rights);
-  builder.array(value.heights);
-  builder.array(value.sizes);
-  builder.array(value.order);
-  builder.string(value.linkage);
-}
-function write_pixel_size_key(value, builder) {
-  builder.struct("PixelSize");
-  builder.number(value.width);
-  builder.number(value.height);
-}
-function write_maybe_pixel_size_key(value, builder) {
-  builder.struct("MaybePixelSize");
-  builder.number(value.width);
-  builder.number(value.height);
-}
-function write_margins_configuration_key(value, builder) {
-  builder.struct("MarginsConfiguration");
-  builder.number(value.left);
-  builder.number(value.bottom);
-  builder.number(value.right);
-  builder.number(value.top);
-}
-function write_font_configuration_key(value, builder) {
-  builder.struct("FontConfiguration");
-  builder.number(value.size);
-  builder.boolean(value.is_bold);
-  builder.boolean(value.is_italic);
-}
-function write_bundled_font_key(value, builder) {
-  builder.struct("BundledFont");
-  builder.string(value.family);
-  builder.string(value.url);
-  builder.string(value.integrity);
-  builder.boolean(value.is_bold);
-  builder.boolean(value.is_italic);
-}
-function write_figure_configuration_key(value, builder) {
-  builder.struct("FigureConfiguration");
-  write_margins_configuration_key(value.margins, builder);
-  write_maybe_pixel_size_key(value.size, builder);
-  write_maybe_pixel_size_key(value.data_size, builder);
-  write_pixel_size_key(value.minimal_net_data_size, builder);
-  builder.string(value.background_color);
-  builder.string(value.paper_color);
-  write_font_configuration_key(value.title_font, builder);
-  builder.number(value.legends_gap);
-  builder.string(value.font_family);
-  builder.list(value.fonts.length);
-  for (const value_1 of value.fonts) {
-    write_bundled_font_key(value_1, builder);
-  }
-}
-function write_scale_configuration_key(value, builder) {
-  builder.struct("ScaleConfiguration");
-  builder.number(value.minimum);
-  builder.number(value.maximum);
-  builder.boolean(value.include_hidden);
-  builder.string(value.log_base);
-  builder.number(value.log_regularization);
-  builder.boolean(value.percent);
-  builder.number(value.ticks_digits);
-}
-function write_axis_configuration_key(value, builder) {
-  builder.struct("AxisConfiguration");
-  write_scale_configuration_key(value.scale, builder);
-  builder.string(value.position);
-  builder.number(value.position_value);
-  builder.boolean(value.show_ticks);
-  builder.number(value.ticks_angle);
-  write_font_configuration_key(value.ticks_font, builder);
-  builder.boolean(value.show_grid);
-  builder.string(value.grid_color);
-  builder.string(value.title);
-  write_font_configuration_key(value.title_font, builder);
-}
-function write_line_configuration_key(value, builder) {
-  builder.struct("LineConfiguration");
-  builder.number(value.width);
-  builder.string(value.style);
-  builder.boolean(value.is_filled);
-  builder.string(value.color);
-}
-function write_band_configuration_key(value, builder) {
-  builder.struct("BandConfiguration");
-  builder.number(value.offset);
-  write_line_configuration_key(value.line, builder);
-}
-function write_bands_configuration_key(value, builder) {
-  builder.struct("BandsConfiguration");
-  write_band_configuration_key(value.low, builder);
-  write_band_configuration_key(value.middle, builder);
-  write_band_configuration_key(value.high, builder);
-}
-function write_bands_data_key(value, builder) {
-  builder.struct("BandsData");
-  builder.number(value.low_offset);
-  builder.number(value.middle_offset);
-  builder.number(value.high_offset);
-}
-function write_automatic_colors_key(value, builder) {
-  builder.struct("AutomaticColors");
-  builder.string(value.empty_color);
-}
-function write_named_palette_key(value, builder) {
-  builder.struct("NamedPalette");
-  builder.string(value.name);
-}
-function write_continuous_palette_key(value, builder) {
-  builder.struct("ContinuousPalette");
-  builder.array(value.values);
-  builder.array(value.colors);
-}
-function write_categorical_palette_key(value, builder) {
-  builder.struct("CategoricalPalette");
-  builder.array(value.keys);
-  builder.array(value.colors);
-}
-function write_legend_configuration_key(value, builder) {
-  builder.struct("LegendConfiguration");
-  builder.boolean(value.show);
-  builder.number(value.width);
-  builder.number(value.height);
-  builder.number(value.column);
-  builder.number(value.order);
-  write_font_configuration_key(value.font, builder);
-  write_font_configuration_key(value.title_font, builder);
-}
-function write_sizes_configuration_key(value, builder) {
-  builder.struct("SizesConfiguration");
-  builder.number(value.fixed);
-  write_scale_configuration_key(value.scale, builder);
-  builder.number(value.smallest);
-  builder.number(value.span);
-  write_legend_configuration_key(value.legend, builder);
-  builder.string(value.title);
-}
-function write_colors_configuration_key(value, builder) {
-  builder.struct("ColorsConfiguration");
-  if (value.palette === null) {
-    builder.struct(null);
-  } else {
-    write_key(value.palette, builder);
-  }
-  builder.string(value.fixed);
-  write_scale_configuration_key(value.scale, builder);
-  write_legend_configuration_key(value.legend, builder);
-  builder.string(value.title);
-}
-function write_vector_values_data_key(value, builder) {
-  builder.struct("VectorValuesData");
-  builder.array(value.vector);
-  builder.string(value.title);
-}
-function write_number_format_key(value, builder) {
-  builder.struct("NumberFormat");
-  builder.number(value.digits);
-  builder.number(value.sigdigits);
-  builder.boolean(value.separated);
-}
-function write_percent_format_key(value, builder) {
-  builder.struct("PercentFormat");
-  builder.number(value.digits);
-  builder.number(value.sigdigits);
-  builder.boolean(value.separated);
-}
-function write_scientific_format_key(value, builder) {
-  builder.struct("ScientificFormat");
-  builder.number(value.digits);
-  builder.boolean(value.separated);
-}
-function write_log_format_key(value, builder) {
-  builder.struct("LogFormat");
-  write_key(value.format, builder);
-  builder.string(value.log_base);
-  builder.boolean(value.percent);
-}
-function write_vector_hover_texts_key(value, builder) {
-  builder.struct("VectorHoverTexts");
-  builder.array(value.texts);
-}
-function write_vector_hover_values_key(value, builder) {
-  builder.struct("VectorHoverValues");
-  builder.array(value.values);
-  builder.string(value.title);
-  if (value.hover_format === null) {
-    builder.struct(null);
-  } else {
-    write_key(value.hover_format, builder);
-  }
-}
-function write_matrix_hover_texts_key(value, builder) {
-  builder.struct("MatrixHoverTexts");
-  builder.matrix(value.texts);
-}
-function write_matrix_hover_values_key(value, builder) {
-  builder.struct("MatrixHoverValues");
-  builder.matrix(value.values);
-  builder.string(value.title);
-  if (value.hover_format === null) {
-    builder.struct(null);
-  } else {
-    write_key(value.hover_format, builder);
-  }
-}
-function write_vector_entities_data_key(value, builder) {
-  builder.struct("VectorEntitiesData");
-  builder.array(value.names);
-  builder.list(value.hover_lines.length);
-  for (const value_1 of value.hover_lines) {
-    write_key(value_1, builder);
-  }
-  builder.array(value.mask);
-  builder.array(value.order);
-}
-function write_arrangement_data_key(value, builder) {
-  builder.struct("ArrangementData");
-  if (value.hclust === null) {
-    builder.struct(null);
-  } else {
-    write_tree_key(value.hclust, builder);
-  }
-  write_vector_values_data_key(value.groups, builder);
-  write_vector_values_data_key(value.subgroups, builder);
-  write_vector_values_data_key(value.order_by, builder);
-  builder.matrix(value.arrange_by);
-}
-function write_matrix_values_data_key(value, builder) {
-  builder.struct("MatrixValuesData");
-  builder.matrix(value.matrix);
-  builder.string(value.title);
-}
-function write_matrix_entities_data_key(value, builder) {
-  builder.struct("MatrixEntitiesData");
-  builder.list(value.hover_lines.length);
-  for (const value_1 of value.hover_lines) {
-    write_key(value_1, builder);
-  }
-}
-function write_annotation_data_key(value, builder) {
-  builder.struct("AnnotationData");
-  write_vector_values_data_key(value.values, builder);
-  write_colors_configuration_key(value.colors, builder);
-  builder.boolean(value.is_shown);
-}
-function write_annotation_size_key(value, builder) {
-  builder.struct("AnnotationSize");
-  builder.number(value.size);
-  builder.number(value.gap);
-}
-function write_sub_graphs_configuration_key(value, builder) {
-  builder.struct("SubGraphsConfiguration");
-  builder.boolean(value.separate);
-  builder.number(value.gap);
-  builder.number(value.minimal_size);
-}
-function write_scatters_configuration_key(value, builder) {
-  builder.struct("ScattersConfiguration");
-  write_colors_configuration_key(value.colors, builder);
-  write_sizes_configuration_key(value.sizes, builder);
-  builder.number(value.outline_width);
-  builder.string(value.outline_color);
-}
-function write_labels_configuration_key(value, builder) {
-  builder.struct("LabelsConfiguration");
-  write_font_configuration_key(value.font, builder);
-  builder.string(value.color);
-  builder.string(value.background_color);
-  write_line_configuration_key(value.border, builder);
-  write_line_configuration_key(value.line, builder);
-}
-function write_points_graph_configuration_key(value, builder) {
-  builder.struct("PointsGraphConfiguration");
-  write_figure_configuration_key(value.figure, builder);
-  write_axis_configuration_key(value.x_axis, builder);
-  write_axis_configuration_key(value.y_axis, builder);
-  builder.boolean(value.same_scale);
-  write_scatters_configuration_key(value.points, builder);
-  builder.string(value.points_title);
-  write_labels_configuration_key(value.labels, builder);
-  write_scatters_configuration_key(value.borders, builder);
-  write_scatters_configuration_key(value.edges, builder);
-  builder.string(value.edges_style);
-  builder.boolean(value.edges_over_points);
-  write_bands_configuration_key(value.vertical_bands, builder);
-  write_bands_configuration_key(value.horizontal_bands, builder);
-  write_bands_configuration_key(value.diagonal_bands, builder);
-}
-function write_points_data_key(value, builder) {
-  builder.struct("PointsData");
-  write_vector_values_data_key(value.colors, builder);
-  write_vector_values_data_key(value.sizes, builder);
-  write_vector_entities_data_key(value.entities, builder);
-  if (value.label_directions === null) {
-    builder.list(null);
-  } else {
-    builder.list(value.label_directions.length);
-    for (const value_1 of value.label_directions) {
-      builder.string(value_1);
-    }
-  }
-}
-function write_borders_data_key(value, builder) {
-  builder.struct("BordersData");
-  write_vector_values_data_key(value.colors, builder);
-  write_vector_values_data_key(value.sizes, builder);
-  builder.array(value.mask);
-}
-function write_edge_key(value, builder) {
-  builder.struct("Edge");
-  builder.number(value.source);
-  builder.number(value.target);
-}
-function write_edges_data_key(value, builder) {
-  builder.struct("EdgesData");
-  if (value.points === null) {
-    builder.list(null);
-  } else {
-    builder.list(value.points.length);
-    for (const value_1 of value.points) {
-      write_edge_key(value_1, builder);
-    }
-  }
-  write_vector_values_data_key(value.colors, builder);
-  write_vector_values_data_key(value.sizes, builder);
-  builder.array(value.styles);
-  write_vector_entities_data_key(value.entities, builder);
-}
-function write_box_key(value, builder) {
-  builder.struct("Box");
-  builder.number(value.x0);
-  builder.number(value.x1);
-  builder.number(value.y0);
-  builder.number(value.y1);
-}
-function write_point_key(value, builder) {
-  builder.struct("Point");
-  builder.number(value.x);
-  builder.number(value.y);
-}
-function write_selection_data_key(value, builder) {
-  builder.struct("SelectionData");
-  if (value.box === null) {
-    builder.struct(null);
-  } else {
-    write_box_key(value.box, builder);
-  }
-  if (value.polygon === null) {
-    builder.list(null);
-  } else {
-    builder.list(value.polygon.length);
-    for (const value_1 of value.polygon) {
-      write_point_key(value_1, builder);
-    }
-  }
-}
-function write_points_graph_data_key(value, builder) {
-  builder.struct("PointsGraphData");
-  builder.string(value.figure_title);
-  write_vector_values_data_key(value.x, builder);
-  write_vector_values_data_key(value.y, builder);
-  write_points_data_key(value.points, builder);
-  write_borders_data_key(value.borders, builder);
-  write_edges_data_key(value.edges, builder);
-  write_bands_data_key(value.vertical_bands, builder);
-  write_bands_data_key(value.horizontal_bands, builder);
-  write_bands_data_key(value.diagonal_bands, builder);
-  write_selection_data_key(value.selection, builder);
-}
-function write_points_graph_key(value, builder) {
-  builder.struct("PointsGraph");
-  write_points_graph_data_key(value.data, builder);
-  write_points_graph_configuration_key(value.configuration, builder);
-}
-function write_line_graph_configuration_key(value, builder) {
-  builder.struct("LineGraphConfiguration");
-  write_figure_configuration_key(value.figure, builder);
-  write_axis_configuration_key(value.x_axis, builder);
-  write_axis_configuration_key(value.y_axis, builder);
-  builder.boolean(value.same_scale);
-  write_line_configuration_key(value.line, builder);
-  builder.boolean(value.show_points);
-  builder.number(value.points_size);
-  builder.string(value.points_color);
-  builder.string(value.points_title);
-  write_bands_configuration_key(value.vertical_bands, builder);
-  write_bands_configuration_key(value.horizontal_bands, builder);
-  write_bands_configuration_key(value.diagonal_bands, builder);
-}
-function write_line_graph_data_key(value, builder) {
-  builder.struct("LineGraphData");
-  builder.string(value.figure_title);
-  write_vector_values_data_key(value.x, builder);
-  write_vector_values_data_key(value.y, builder);
-  write_vector_entities_data_key(value.points, builder);
-  write_bands_data_key(value.vertical_bands, builder);
-  write_bands_data_key(value.horizontal_bands, builder);
-  write_bands_data_key(value.diagonal_bands, builder);
-}
-function write_line_graph_key(value, builder) {
-  builder.struct("LineGraph");
-  write_line_graph_data_key(value.data, builder);
-  write_line_graph_configuration_key(value.configuration, builder);
-}
-function write_lines_graph_configuration_key(value, builder) {
-  builder.struct("LinesGraphConfiguration");
-  write_figure_configuration_key(value.figure, builder);
-  write_axis_configuration_key(value.x_axis, builder);
-  write_axis_configuration_key(value.y_axis, builder);
-  builder.boolean(value.same_scale);
-  write_line_configuration_key(value.line, builder);
-  builder.boolean(value.show_points);
-  builder.number(value.points_size);
-  builder.string(value.points_color);
-  builder.string(value.points_title);
-  write_bands_configuration_key(value.vertical_bands, builder);
-  write_bands_configuration_key(value.horizontal_bands, builder);
-  write_bands_configuration_key(value.diagonal_bands, builder);
-  write_legend_configuration_key(value.legend, builder);
-  builder.string(value.stacking);
-}
-function write_line_data_key(value, builder) {
-  builder.struct("LineData");
-  write_vector_values_data_key(value.x, builder);
-  write_vector_values_data_key(value.y, builder);
-  write_vector_entities_data_key(value.points, builder);
-  builder.string(value.name);
-  builder.string(value.hover);
-  builder.boolean(value.is_shown);
-  builder.string(value.color);
-  builder.number(value.width);
-  builder.string(value.style);
-  builder.number(value.points_size);
-  builder.string(value.points_color);
-}
-function write_lines_graph_data_key(value, builder) {
-  builder.struct("LinesGraphData");
-  builder.string(value.figure_title);
-  builder.list(value.lines.length);
-  for (const value_1 of value.lines) {
-    write_line_data_key(value_1, builder);
-  }
-  builder.array(value.order);
-  write_bands_data_key(value.vertical_bands, builder);
-  write_bands_data_key(value.horizontal_bands, builder);
-  write_bands_data_key(value.diagonal_bands, builder);
-}
-function write_lines_graph_key(value, builder) {
-  builder.struct("LinesGraph");
-  write_lines_graph_data_key(value.data, builder);
-  write_lines_graph_configuration_key(value.configuration, builder);
-}
-function write_bars_configuration_key(value, builder) {
-  builder.struct("BarsConfiguration");
-  builder.number(value.gap);
-}
-function write_bars_graph_configuration_key(value, builder) {
-  builder.struct("BarsGraphConfiguration");
-  write_figure_configuration_key(value.figure, builder);
-  write_axis_configuration_key(value.value_axis, builder);
-  write_axis_configuration_key(value.bar_axis, builder);
-  write_bands_configuration_key(value.value_bands, builder);
-  builder.string(value.values_orientation);
-  write_colors_configuration_key(value.colors, builder);
-  write_bars_configuration_key(value.bars, builder);
-  write_annotation_size_key(value.annotations, builder);
-  write_font_configuration_key(value.annotations_font, builder);
-}
-function write_bars_graph_data_key(value, builder) {
-  builder.struct("BarsGraphData");
-  builder.string(value.figure_title);
-  write_vector_values_data_key(value.values, builder);
-  write_vector_entities_data_key(value.bars, builder);
-  write_vector_values_data_key(value.colors, builder);
-  builder.list(value.annotations.length);
-  for (const value_1 of value.annotations) {
-    write_annotation_data_key(value_1, builder);
-  }
-  builder.array(value.annotations_order);
-  write_bands_data_key(value.value_bands, builder);
-}
-function write_bars_graph_key(value, builder) {
-  builder.struct("BarsGraph");
-  write_bars_graph_data_key(value.data, builder);
-  write_bars_graph_configuration_key(value.configuration, builder);
-}
-function write_series_bars_graph_configuration_key(value, builder) {
-  builder.struct("SeriesBarsGraphConfiguration");
-  write_figure_configuration_key(value.figure, builder);
-  write_axis_configuration_key(value.value_axis, builder);
-  write_axis_configuration_key(value.bar_axis, builder);
-  builder.string(value.values_orientation);
-  write_bars_configuration_key(value.bars, builder);
-  write_annotation_size_key(value.annotations, builder);
-  write_font_configuration_key(value.annotations_font, builder);
-  write_sub_graphs_configuration_key(value.sub_graphs, builder);
-  builder.string(value.stacking);
-  builder.boolean(value.mirrored);
-}
-function write_series_data_key(value, builder) {
-  builder.struct("SeriesData");
-  write_vector_values_data_key(value.values, builder);
-  write_vector_entities_data_key(value.bars, builder);
-  builder.string(value.name);
-  builder.string(value.hover);
-  builder.boolean(value.is_shown);
-  builder.string(value.color);
-}
-function write_series_bars_graph_data_key(value, builder) {
-  builder.struct("SeriesBarsGraphData");
-  builder.string(value.figure_title);
-  builder.list(value.series.length);
-  for (const value_1 of value.series) {
-    write_series_data_key(value_1, builder);
-  }
-  builder.array(value.order);
-  write_vector_entities_data_key(value.bars, builder);
-  builder.list(value.annotations.length);
-  for (const value_1 of value.annotations) {
-    write_annotation_data_key(value_1, builder);
-  }
-  builder.array(value.annotations_order);
-}
-function write_series_bars_graph_key(value, builder) {
-  builder.struct("SeriesBarsGraph");
-  write_series_bars_graph_data_key(value.data, builder);
-  write_series_bars_graph_configuration_key(value.configuration, builder);
-}
-function write_distribution_configuration_key(value, builder) {
-  builder.struct("DistributionConfiguration");
-  builder.string(value.values_orientation);
-  builder.string(value.style);
-  write_line_configuration_key(value.line, builder);
-  builder.boolean(value.normalize);
-  builder.boolean(value.cumulative_descending);
-  builder.string(value.points_title);
-}
-function write_distribution_graph_configuration_key(value, builder) {
-  builder.struct("DistributionGraphConfiguration");
-  write_figure_configuration_key(value.figure, builder);
-  write_distribution_configuration_key(value.distribution, builder);
-  write_axis_configuration_key(value.value_axis, builder);
-  write_bands_configuration_key(value.value_bands, builder);
-  write_axis_configuration_key(value.density_axis, builder);
-  write_bands_configuration_key(value.cumulative_bands, builder);
-}
-function write_distributions_graph_configuration_key(value, builder) {
-  builder.struct("DistributionsGraphConfiguration");
-  write_figure_configuration_key(value.figure, builder);
-  write_distribution_configuration_key(value.distribution, builder);
-  write_axis_configuration_key(value.value_axis, builder);
-  write_bands_configuration_key(value.value_bands, builder);
-  write_axis_configuration_key(value.density_axis, builder);
-  write_axis_configuration_key(value.series_axis, builder);
-  write_sub_graphs_configuration_key(value.sub_graphs, builder);
-}
-function write_distribution_data_key(value, builder) {
-  builder.struct("DistributionData");
-  write_vector_values_data_key(value.values, builder);
-  write_vector_entities_data_key(value.points, builder);
-  builder.string(value.name);
-  builder.string(value.hover);
-  builder.boolean(value.is_shown);
-  builder.string(value.color);
-}
-function write_distribution_graph_data_key(value, builder) {
-  builder.struct("DistributionGraphData");
-  builder.string(value.figure_title);
-  write_distribution_data_key(value.distribution, builder);
-  write_bands_data_key(value.value_bands, builder);
-  write_bands_data_key(value.cumulative_bands, builder);
-}
-function write_distributions_graph_data_key(value, builder) {
-  builder.struct("DistributionsGraphData");
-  builder.string(value.figure_title);
-  builder.list(value.distributions.length);
-  for (const value_1 of value.distributions) {
-    write_distribution_data_key(value_1, builder);
-  }
-  builder.array(value.order);
-  builder.string(value.density_axis_title);
-  builder.string(value.series_axis_title);
-  write_bands_data_key(value.value_bands, builder);
-}
-function write_distribution_graph_key(value, builder) {
-  builder.struct("DistributionGraph");
-  write_distribution_graph_data_key(value.data, builder);
-  write_distribution_graph_configuration_key(value.configuration, builder);
-}
-function write_distributions_graph_key(value, builder) {
-  builder.struct("DistributionsGraph");
-  write_distributions_graph_data_key(value.data, builder);
-  write_distributions_graph_configuration_key(value.configuration, builder);
-}
-function write_heatmap_side_configuration_key(value, builder) {
-  builder.struct("HeatmapSideConfiguration");
-  builder.string(value.title);
-  write_font_configuration_key(value.title_font, builder);
-  builder.boolean(value.show_ticks);
-  builder.number(value.ticks_angle);
-  write_font_configuration_key(value.ticks_font, builder);
-  builder.boolean(value.alternate_names);
-  builder.string(value.ticks_source);
-  write_annotation_size_key(value.annotations, builder);
-  write_font_configuration_key(value.annotations_font, builder);
-  builder.string(value.tree_source);
-  builder.string(value.order_source);
-  builder.string(value.linkage);
-  builder.string(value.metric);
-  builder.boolean(value.include_hidden);
-  builder.number(value.groups_gap);
-  builder.number(value.subgroups_gap);
-  builder.number(value.dendogram_size);
-  write_line_configuration_key(value.dendogram_line, builder);
-  builder.number(value.max_entries_per_pixel);
-}
-function write_entries_configuration_key(value, builder) {
-  builder.struct("EntriesConfiguration");
-  write_colors_configuration_key(value.colors, builder);
-}
-function write_heatmap_graph_configuration_key(value, builder) {
-  builder.struct("HeatmapGraphConfiguration");
-  write_figure_configuration_key(value.figure, builder);
-  write_entries_configuration_key(value.entries, builder);
-  write_heatmap_side_configuration_key(value.rows, builder);
-  write_heatmap_side_configuration_key(value.columns, builder);
-  builder.string(value.origin);
-}
-function write_heatmap_side_data_key(value, builder) {
-  builder.struct("HeatmapSideData");
-  write_vector_entities_data_key(value.entities, builder);
-  write_arrangement_data_key(value.arrangement, builder);
-  builder.list(value.annotations.length);
-  for (const value_1 of value.annotations) {
-    write_annotation_data_key(value_1, builder);
-  }
-  builder.array(value.annotations_order);
-}
-function write_heatmap_graph_data_key(value, builder) {
-  builder.struct("HeatmapGraphData");
-  builder.string(value.figure_title);
-  write_matrix_values_data_key(value.entries, builder);
-  write_matrix_entities_data_key(value.cells, builder);
-  write_heatmap_side_data_key(value.rows, builder);
-  write_heatmap_side_data_key(value.columns, builder);
-}
-function write_heatmap_graph_key(value, builder) {
-  builder.struct("HeatmapGraph");
-  write_heatmap_graph_data_key(value.data, builder);
-  write_heatmap_graph_configuration_key(value.configuration, builder);
-}
-function write_pixel_rectangle_key(value, builder) {
-  builder.struct("PixelRectangle");
-  builder.number(value.left);
-  builder.number(value.top);
-  builder.number(value.width);
-  builder.number(value.height);
-}
-function write_graph_sizes_key(value, builder) {
-  builder.struct("GraphSizes");
-  write_pixel_size_key(value.figure, builder);
-  write_pixel_rectangle_key(value.plot, builder);
-  write_pixel_rectangle_key(value.data, builder);
-  write_pixel_rectangle_key(value.used_data, builder);
-  write_pixel_size_key(value.net_data, builder);
-  write_pixel_size_key(value.minimal, builder);
-}
-function write_side_placement_key(value, builder) {
-  builder.struct("SidePlacement");
-  builder.array(value.order);
-  if (value.hclust === null) {
-    builder.struct(null);
-  } else {
-    write_tree_key(value.hclust, builder);
-  }
-}
-function write_heatmap_graph_placement_key(value, builder) {
-  builder.struct("HeatmapGraphPlacement");
-  write_side_placement_key(value.rows, builder);
-  write_side_placement_key(value.columns, builder);
-}
-function write_key(value, builder) {
-  if (value instanceof PixelSize) {
-    write_pixel_size_key(value, builder);
-    return;
-  }
-  if (value instanceof MaybePixelSize) {
-    write_maybe_pixel_size_key(value, builder);
-    return;
-  }
-  if (value instanceof MarginsConfiguration) {
-    write_margins_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof FontConfiguration) {
-    write_font_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof BundledFont) {
-    write_bundled_font_key(value, builder);
-    return;
-  }
-  if (value instanceof FigureConfiguration) {
-    write_figure_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof ScaleConfiguration) {
-    write_scale_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof AxisConfiguration) {
-    write_axis_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof LineConfiguration) {
-    write_line_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof BandConfiguration) {
-    write_band_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof BandsConfiguration) {
-    write_bands_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof BandsData) {
-    write_bands_data_key(value, builder);
-    return;
-  }
-  if (value instanceof AutomaticColors) {
-    write_automatic_colors_key(value, builder);
-    return;
-  }
-  if (value instanceof NamedPalette) {
-    write_named_palette_key(value, builder);
-    return;
-  }
-  if (value instanceof ContinuousPalette) {
-    write_continuous_palette_key(value, builder);
-    return;
-  }
-  if (value instanceof CategoricalPalette) {
-    write_categorical_palette_key(value, builder);
-    return;
-  }
-  if (value instanceof LegendConfiguration) {
-    write_legend_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof SizesConfiguration) {
-    write_sizes_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof ColorsConfiguration) {
-    write_colors_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof VectorValuesData) {
-    write_vector_values_data_key(value, builder);
-    return;
-  }
-  if (value instanceof NumberFormat) {
-    write_number_format_key(value, builder);
-    return;
-  }
-  if (value instanceof PercentFormat) {
-    write_percent_format_key(value, builder);
-    return;
-  }
-  if (value instanceof ScientificFormat) {
-    write_scientific_format_key(value, builder);
-    return;
-  }
-  if (value instanceof LogFormat) {
-    write_log_format_key(value, builder);
-    return;
-  }
-  if (value instanceof VectorHoverTexts) {
-    write_vector_hover_texts_key(value, builder);
-    return;
-  }
-  if (value instanceof VectorHoverValues) {
-    write_vector_hover_values_key(value, builder);
-    return;
-  }
-  if (value instanceof MatrixHoverTexts) {
-    write_matrix_hover_texts_key(value, builder);
-    return;
-  }
-  if (value instanceof MatrixHoverValues) {
-    write_matrix_hover_values_key(value, builder);
-    return;
-  }
-  if (value instanceof VectorEntitiesData) {
-    write_vector_entities_data_key(value, builder);
-    return;
-  }
-  if (value instanceof ArrangementData) {
-    write_arrangement_data_key(value, builder);
-    return;
-  }
-  if (value instanceof MatrixValuesData) {
-    write_matrix_values_data_key(value, builder);
-    return;
-  }
-  if (value instanceof MatrixEntitiesData) {
-    write_matrix_entities_data_key(value, builder);
-    return;
-  }
-  if (value instanceof AnnotationData) {
-    write_annotation_data_key(value, builder);
-    return;
-  }
-  if (value instanceof AnnotationSize) {
-    write_annotation_size_key(value, builder);
-    return;
-  }
-  if (value instanceof SubGraphsConfiguration) {
-    write_sub_graphs_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof ScattersConfiguration) {
-    write_scatters_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof LabelsConfiguration) {
-    write_labels_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof PointsGraphConfiguration) {
-    write_points_graph_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof PointsData) {
-    write_points_data_key(value, builder);
-    return;
-  }
-  if (value instanceof BordersData) {
-    write_borders_data_key(value, builder);
-    return;
-  }
-  if (value instanceof Edge) {
-    write_edge_key(value, builder);
-    return;
-  }
-  if (value instanceof EdgesData) {
-    write_edges_data_key(value, builder);
-    return;
-  }
-  if (value instanceof Box) {
-    write_box_key(value, builder);
-    return;
-  }
-  if (value instanceof Point) {
-    write_point_key(value, builder);
-    return;
-  }
-  if (value instanceof SelectionData) {
-    write_selection_data_key(value, builder);
-    return;
-  }
-  if (value instanceof PointsGraphData) {
-    write_points_graph_data_key(value, builder);
-    return;
-  }
-  if (value instanceof PointsGraph) {
-    write_points_graph_key(value, builder);
-    return;
-  }
-  if (value instanceof LineGraphConfiguration) {
-    write_line_graph_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof LineGraphData) {
-    write_line_graph_data_key(value, builder);
-    return;
-  }
-  if (value instanceof LineGraph) {
-    write_line_graph_key(value, builder);
-    return;
-  }
-  if (value instanceof LinesGraphConfiguration) {
-    write_lines_graph_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof LineData) {
-    write_line_data_key(value, builder);
-    return;
-  }
-  if (value instanceof LinesGraphData) {
-    write_lines_graph_data_key(value, builder);
-    return;
-  }
-  if (value instanceof LinesGraph) {
-    write_lines_graph_key(value, builder);
-    return;
-  }
-  if (value instanceof BarsConfiguration) {
-    write_bars_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof BarsGraphConfiguration) {
-    write_bars_graph_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof BarsGraphData) {
-    write_bars_graph_data_key(value, builder);
-    return;
-  }
-  if (value instanceof BarsGraph) {
-    write_bars_graph_key(value, builder);
-    return;
-  }
-  if (value instanceof SeriesBarsGraphConfiguration) {
-    write_series_bars_graph_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof SeriesData) {
-    write_series_data_key(value, builder);
-    return;
-  }
-  if (value instanceof SeriesBarsGraphData) {
-    write_series_bars_graph_data_key(value, builder);
-    return;
-  }
-  if (value instanceof SeriesBarsGraph) {
-    write_series_bars_graph_key(value, builder);
-    return;
-  }
-  if (value instanceof DistributionConfiguration) {
-    write_distribution_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof DistributionGraphConfiguration) {
-    write_distribution_graph_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof DistributionsGraphConfiguration) {
-    write_distributions_graph_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof DistributionData) {
-    write_distribution_data_key(value, builder);
-    return;
-  }
-  if (value instanceof DistributionGraphData) {
-    write_distribution_graph_data_key(value, builder);
-    return;
-  }
-  if (value instanceof DistributionsGraphData) {
-    write_distributions_graph_data_key(value, builder);
-    return;
-  }
-  if (value instanceof DistributionGraph) {
-    write_distribution_graph_key(value, builder);
-    return;
-  }
-  if (value instanceof DistributionsGraph) {
-    write_distributions_graph_key(value, builder);
-    return;
-  }
-  if (value instanceof HeatmapSideConfiguration) {
-    write_heatmap_side_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof EntriesConfiguration) {
-    write_entries_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof HeatmapGraphConfiguration) {
-    write_heatmap_graph_configuration_key(value, builder);
-    return;
-  }
-  if (value instanceof HeatmapSideData) {
-    write_heatmap_side_data_key(value, builder);
-    return;
-  }
-  if (value instanceof HeatmapGraphData) {
-    write_heatmap_graph_data_key(value, builder);
-    return;
-  }
-  if (value instanceof HeatmapGraph) {
-    write_heatmap_graph_key(value, builder);
-    return;
-  }
-  if (value instanceof PixelRectangle) {
-    write_pixel_rectangle_key(value, builder);
-    return;
-  }
-  if (value instanceof GraphSizes) {
-    write_graph_sizes_key(value, builder);
-    return;
-  }
-  if (value instanceof SidePlacement) {
-    write_side_placement_key(value, builder);
-    return;
-  }
-  if (value instanceof HeatmapGraphPlacement) {
-    write_heatmap_graph_placement_key(value, builder);
-    return;
-  }
-  throw type_error("write_key", "a value of a struct of the schema", value);
-}
-
 // src/render/utilities.ts
 var import_color3 = __toESM(require_color(), 1);
 
@@ -82890,931 +81891,6 @@ function slanted_label_anchor(screen_angle, options) {
   }
 }
 
-// src/render/distributions.ts
-function validate_any_distribution_graph(graph) {
-  if (graph instanceof DistributionGraph) {
-    validate_distribution_graph_data(["data"], graph.data);
-    validate_distribution_graph_configuration(["configuration"], graph.configuration);
-    validate_distribution_graph(graph);
-  } else {
-    validate_distributions_graph_data(["data"], graph.data);
-    validate_distributions_graph_configuration(["configuration"], graph.configuration);
-    validate_distributions_graph(graph);
-  }
-}
-function any_distribution_graph_to_figure(graph, free_size, hover_per_trace) {
-  validate_any_distribution_graph(graph);
-  return graph instanceof DistributionGraph ? distribution_graph_to_figure(graph, free_size, hover_per_trace) : distributions_graph_to_figure(graph, free_size, hover_per_trace);
-}
-var BOX_STYLES = /* @__PURE__ */ new Set(["BoxDistribution", "BoxOutliersDistribution"]);
-var BOXED_STYLES = /* @__PURE__ */ new Set([
-  "BoxDistribution",
-  "ViolinBoxDistribution",
-  "CurveBoxDistribution"
-]);
-var ANY_BOX_STYLES = /* @__PURE__ */ new Set([...BOX_STYLES, ...BOXED_STYLES]);
-var CURVE_STYLES = /* @__PURE__ */ new Set(["CurveDistribution", "CurveBoxDistribution"]);
-var DENSITY_STYLES = /* @__PURE__ */ new Set(["HistogramDistribution", "CumulativeDistribution"]);
-var TWIN_LOG_AXIS_INDEX = 2;
-var DISTRIBUTIONS_SCALE_GROUP = "Distributions";
-function validate_distribution_configuration(where, distribution) {
-  const line_where = [...where, "line"];
-  const line = distribution.line;
-  validate_line_configuration(line_where, line);
-  if (line.style !== "SolidLine") {
-    const style_where = [...line_where, "style"];
-    throw new InvalidGraphError(style_where, `unsupported ${location(style_where)}: ${line.style ?? "null"}`);
-  }
-  const style_text = `${location([...where, "style"])}: ${distribution.style}`;
-  if (distribution.style === "HistogramDistribution") {
-    if (line.width !== null) {
-      const width_where = [...line_where, "width"];
-      throw new InvalidGraphError(
-        width_where,
-        `unsupported ${location(width_where)}: ${number_text2(line.width, "float32")}
-for ${style_text}`
-      );
-    }
-    if (!line.is_filled) {
-      const is_filled_where = [...line_where, "is_filled"];
-      throw new InvalidGraphError(
-        is_filled_where,
-        `unsupported ${location(is_filled_where)}: false
-for ${style_text}`
-      );
-    }
-  }
-  if (distribution.normalize && !DENSITY_STYLES.has(distribution.style)) {
-    const normalize_where = [...where, "normalize"];
-    throw new InvalidGraphError(normalize_where, `specified ${location(normalize_where)}
-for ${style_text}`);
-  }
-  if (distribution.cumulative_descending && distribution.style !== "CumulativeDistribution") {
-    const descending_where = [...where, "cumulative_descending"];
-    throw new InvalidGraphError(
-      descending_where,
-      `specified ${location(descending_where)}
-for non-cumulative ${style_text}`
-    );
-  }
-}
-function validate_distribution_graph_configuration(where, configuration) {
-  validate_figure_configuration([...where, "figure"], configuration.figure);
-  validate_distribution_configuration([...where, "distribution"], configuration.distribution);
-  validate_distribution_axes(where, configuration);
-  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
-  const cumulative_bands_where = [...where, "cumulative_bands"];
-  validate_bands_configuration(cumulative_bands_where, configuration.cumulative_bands);
-  for (const side of ["low", "middle", "high"]) {
-    validate_is_fraction([...cumulative_bands_where, side, "offset"], configuration.cumulative_bands[side].offset);
-  }
-  validate_density_percent(where, configuration);
-  const style = configuration.distribution.style;
-  const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
-  const cumulative_bands = configuration.cumulative_bands;
-  if (style !== "CumulativeDistribution" && (cumulative_bands.low.offset !== null || cumulative_bands.middle.offset !== null || cumulative_bands.high.offset !== null)) {
-    throw new InvalidGraphError(
-      cumulative_bands_where,
-      `specified ${location(cumulative_bands_where)}
-for non-cumulative ${style_text}`
-    );
-  }
-}
-function distributions_axis_facts(configuration, axis_field) {
-  const is_separate = configuration.kind === "DistributionsGraphConfiguration" && configuration.sub_graphs.separate;
-  switch (axis_field) {
-    case "value_axis":
-      return { not_positioned_reason: NOT_POSITIONED_REASON };
-    case "density_axis": {
-      const style = configuration.distribution.style;
-      const no_scale_reason = DENSITY_STYLES.has(style) ? null : `for graph.configuration.distribution.style: ${style}`;
-      return {
-        no_title_reason: is_separate ? "with graph.configuration.sub_graphs.separate" : null,
-        no_ticks_reason: no_scale_reason,
-        not_numeric_reason: no_scale_reason,
-        not_positioned_reason: NOT_POSITIONED_REASON
-      };
-    }
-    case "series_axis": {
-      if (is_separate) {
-        return {
-          not_numeric_reason: "for the cross-series names",
-          not_positioned_reason: NOT_POSITIONED_REASON
-        };
-      }
-      const overlay_reason = "for overlay (no graph.configuration.sub_graphs.separate)";
-      return {
-        no_title_reason: overlay_reason,
-        no_ticks_reason: overlay_reason,
-        not_numeric_reason: overlay_reason,
-        not_positioned_reason: NOT_POSITIONED_REASON
-      };
-    }
-    default:
-      throw new Error(`internal error: no ${axis_field} in a distribution graph`);
-  }
-}
-function validate_distribution_axes(where, configuration) {
-  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-  validate_axis_fields(where, configuration, "value_axis", distributions_axis_facts(configuration, "value_axis"));
-  const density_axis = configuration.density_axis;
-  validate_axis_configuration([...where, "density_axis"], density_axis);
-  if (density_axis.scale.log_base !== null) {
-    const log_base_where = [...where, "density_axis", "scale", "log_base"];
-    throw new InvalidGraphError(
-      log_base_where,
-      `unsupported ${location(log_base_where)}: ${density_axis.scale.log_base}`
-    );
-  }
-  validate_axis_fields(where, configuration, "density_axis", distributions_axis_facts(configuration, "density_axis"));
-}
-function validate_density_percent(where, configuration) {
-  if (configuration.density_axis.scale.percent && !configuration.distribution.normalize) {
-    const percent_where = [...where, "density_axis", "scale", "percent"];
-    throw new InvalidGraphError(
-      percent_where,
-      `specified ${location(percent_where)}
-without ${location([...where, "distribution", "normalize"])}`
-    );
-  }
-}
-function validate_distributions_graph_configuration(where, configuration) {
-  validate_figure_configuration([...where, "figure"], configuration.figure);
-  validate_distribution_configuration([...where, "distribution"], configuration.distribution);
-  const sub_graphs_where = [...where, "sub_graphs"];
-  validate_sub_graphs_configuration(sub_graphs_where, configuration.sub_graphs);
-  const separate_text = `(no ${location([...sub_graphs_where, "separate"])})`;
-  if (!configuration.sub_graphs.separate && ANY_BOX_STYLES.has(configuration.distribution.style)) {
-    throw new InvalidGraphError(
-      [...sub_graphs_where, "separate"],
-      `overlay ${separate_text} for box distributions`
-    );
-  }
-  validate_distribution_axes(where, configuration);
-  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
-  validate_density_percent(where, configuration);
-  validate_axis_configuration([...where, "series_axis"], configuration.series_axis);
-  validate_axis_fields(where, configuration, "series_axis", distributions_axis_facts(configuration, "series_axis"));
-}
-function validate_is_fraction(where, offset) {
-  validate_is_at_least(where, offset, 0, "float32");
-  validate_is_at_most(where, offset, 1, "float32");
-}
-function validate_distribution_data(where, distribution) {
-  const values_where = [...where, "values", "vector"];
-  const values = validate_numeric_values(values_where, distribution.values.vector, true);
-  validate_vector_is_not_empty(values_where, values);
-  const n_values = values.length;
-  const points_where = [...where, "points"];
-  const points = distribution.points;
-  validate_vector_length([...points_where, "names"], points.names, values_where, n_values);
-  validate_hover_lines_length(points_where, points.hover_lines, values_where, n_values);
-  validate_hover_formats(points_where, points.hover_lines);
-  validate_vector_length([...points_where, "mask"], points.mask, values_where, n_values);
-  if (distribution.is_shown) {
-    validate_mask_is_not_empty([...points_where, "mask"], points.mask);
-  }
-  validate_entities_order(points_where, points, values_where, n_values, { is_ordered: false });
-  validate_is_color([...where, "color"], distribution.color);
-}
-function validate_distribution_graph_data(where, data) {
-  const distribution_where = [...where, "distribution"];
-  validate_distribution_data(distribution_where, data.distribution);
-  if (!data.distribution.is_shown) {
-    throw new InvalidGraphError(distribution_where, `not is_shown ${location(distribution_where)}`);
-  }
-}
-function validate_distributions_graph_data(where, data) {
-  const distributions_where = [...where, "distributions"];
-  validate_vector_is_not_empty(distributions_where, data.distributions);
-  validate_vector_length([...where, "order"], data.order, distributions_where, data.distributions.length);
-  validate_order_is_permutation([...where, "order"], data.order);
-  validate_vector_entries(distributions_where, data.distributions, null, (distribution, distribution_where) => {
-    validate_distribution_data(distribution_where, distribution);
-  });
-  validate_some_are_shown(distributions_where, data.distributions);
-  distributions_value_axis_title(data);
-}
-function validate_distribution_graph(graph) {
-  const data = graph.data;
-  const configuration = graph.configuration;
-  validate_values(
-    ["data", "distribution", "values", "vector"],
-    numeric_values(data.distribution.values),
-    ["configuration", "value_axis"],
-    configuration.value_axis
-  );
-  validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
-  const cumulative_bands = data.cumulative_bands;
-  validate_graph_bands("cumulative_bands", configuration.cumulative_bands, cumulative_bands);
-  const style = configuration.distribution.style;
-  if (style !== "CumulativeDistribution" && (cumulative_bands.low_offset !== null || cumulative_bands.middle_offset !== null || cumulative_bands.high_offset !== null)) {
-    const cumulative_bands_where = ["data", "cumulative_bands"];
-    throw new InvalidGraphError(
-      cumulative_bands_where,
-      `specified ${location(cumulative_bands_where)}
-for non-cumulative ${location(["configuration", "distribution", "style"])}: ${style}`
-    );
-  }
-  for (const offset_field of ["low_offset", "middle_offset", "high_offset"]) {
-    validate_is_fraction(["data", "cumulative_bands", offset_field], cumulative_bands[offset_field]);
-  }
-  validate_pointless_hovers(["data", "distribution"], data.distribution, style);
-}
-function validate_distributions_graph(graph) {
-  const data = graph.data;
-  const configuration = graph.configuration;
-  const style = configuration.distribution.style;
-  data.distributions.forEach((distribution, distribution_index) => {
-    const distribution_where = ["data", "distributions", distribution_index];
-    validate_values(
-      [...distribution_where, "values", "vector"],
-      numeric_values(distribution.values),
-      ["configuration", "value_axis"],
-      configuration.value_axis
-    );
-    validate_pointless_hovers(distribution_where, distribution, style);
-  });
-  validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
-  const density_axis_title = data.density_axis_title;
-  const series_axis_title = data.series_axis_title;
-  const density_title_where = ["data", "density_axis_title"];
-  const series_title_where = ["data", "series_axis_title"];
-  if (density_axis_title !== null && series_axis_title !== null) {
-    throw new InvalidGraphError(
-      density_title_where,
-      `can't specify both ${location(density_title_where)}: ${density_axis_title}
-and ${location(series_title_where)}: ${series_axis_title}`
-    );
-  }
-  if (series_axis_title !== null && !configuration.sub_graphs.separate) {
-    throw new InvalidGraphError(
-      series_title_where,
-      `can't specify ${location(series_title_where)}: ${series_axis_title}
-for overlay (no ${location(["configuration", "sub_graphs", "separate"])})`
-    );
-  }
-}
-function distributions_value_axis_title(data) {
-  return shared_values_title(
-    ["data", "distributions"],
-    "values",
-    data.distributions.map((distribution) => distribution.is_shown ? distribution.values : null)
-  );
-}
-function displayed_distributions(data) {
-  const distributions = data.distributions;
-  return shown_indices(data.order ?? distributions.map((_distribution, index) => index), distributions);
-}
-function validate_pointless_hovers(where, distribution, style) {
-  if (style !== "BoxDistribution" && style !== "HistogramDistribution") {
-    return;
-  }
-  const points = distribution.points;
-  for (const [field_where, is_specified] of [
-    [[...where, "hover"], distribution.hover !== null],
-    [[...where, "points", "names"], points.names !== null],
-    [[...where, "points", "hover_lines"], points.hover_lines.length > 0]
-  ]) {
-    if (is_specified) {
-      throw new InvalidGraphError(
-        field_where,
-        `no effect for specified ${location(field_where)}
-for ${location(["configuration", "distribution", "style"])}: ${style}`
-      );
-    }
-  }
-}
-function displayed_values(distribution) {
-  return masked_values(numeric_values(distribution.values), distribution.points.mask, null);
-}
-function displayed_hover(distribution, points_title) {
-  const hover = distribution.hover;
-  const points = distribution.points;
-  const point_hover = masked_hover(
-    entities_hover(points, points_title),
-    // The values were validated to be numeric.
-    numeric_values(distribution.values).length,
-    points.mask,
-    null
-  );
-  if (hover === null && point_hover === null) {
-    return null;
-  }
-  return (position) => parts_hover(hover, point_hover?.(position) ?? null);
-}
-function collect_hidden_values_range(implicit_values_range, value_axis, distribution) {
-  const scale = value_axis.scale;
-  collect_hidden_range(
-    implicit_values_range,
-    scale,
-    scale_axis_values(scale, numeric_values(distribution.values), false),
-    distribution.points.mask
-  );
-}
-function axes_letters(distribution) {
-  return distribution.values_orientation === "VerticalValues" ? ["y", "x"] : ["x", "y"];
-}
-function distribution_graph_to_figure(graph, free_size, hover_per_trace) {
-  const configuration = graph.configuration;
-  const distribution = graph.data.distribution;
-  const implicit_values_range = { minimum: null, maximum: null };
-  const values = displayed_values(distribution);
-  const hover = displayed_hover(distribution, configuration.distribution.points_title);
-  const line = configuration.distribution.line;
-  const traces = [
-    distribution_trace({
-      values,
-      hover,
-      hover_per_trace,
-      trace_index: 0,
-      distribution_index: null,
-      name: distribution.name ?? "Trace",
-      color: distribution.color ?? line.color,
-      width: line.width,
-      is_filled: line.is_filled,
-      configuration,
-      sub_graph: null,
-      implicit_values_range,
-      scale_group: null,
-      is_one_of_many: false,
-      has_legend: false
-    })
-  ];
-  collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
-  return distribution_figure(graph, free_size, traces, {
-    implicit_values_range,
-    values_title: distribution.values.title,
-    legend_labels: [],
-    has_hovers: hover !== null
-  });
-}
-function distributions_graph_to_figure(graph, free_size, hover_per_trace) {
-  const data = graph.data;
-  const configuration = graph.configuration;
-  const is_separate = configuration.sub_graphs.separate;
-  const implicit_values_range = { minimum: null, maximum: null };
-  const distributions_indices = displayed_distributions(data);
-  const n_distributions = distributions_indices.length;
-  const line = configuration.distribution.line;
-  const legend_labels = is_separate ? [] : distributions_indices.flatMap((distribution_index) => {
-    const name = data.distributions[distribution_index].name;
-    return name === null ? [] : [name];
-  });
-  let has_hovers = false;
-  const traces = distributions_indices.map((distribution_index, position) => {
-    const distribution = data.distributions[distribution_index];
-    const values = displayed_values(distribution);
-    const hover = displayed_hover(distribution, configuration.distribution.points_title);
-    has_hovers ||= hover !== null;
-    const trace = distribution_trace({
-      values,
-      hover,
-      hover_per_trace,
-      trace_index: position,
-      distribution_index,
-      name: distribution.name,
-      color: distribution.color ?? line.color,
-      width: line.width,
-      is_filled: line.is_filled,
-      configuration,
-      sub_graph: distribution_sub_graph(configuration, position + 1, n_distributions),
-      implicit_values_range,
-      scale_group: DISTRIBUTIONS_SCALE_GROUP,
-      is_one_of_many: !is_separate,
-      has_legend: legend_labels.length > 0
-    });
-    collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
-    return trace;
-  });
-  return distribution_figure(graph, free_size, traces, {
-    implicit_values_range,
-    values_title: distributions_value_axis_title(data),
-    legend_labels,
-    has_hovers
-  });
-}
-function distribution_sub_graph(configuration, index, n_distributions) {
-  return {
-    index,
-    n_graphs: n_distributions,
-    graphs_gap: sub_graphs_gap(configuration.sub_graphs),
-    is_mirrored: false,
-    n_annotations: 0,
-    annotation_size: null
-  };
-}
-function n_density_axes(graph) {
-  if (graph instanceof DistributionGraph || !graph.configuration.sub_graphs.separate) {
-    return 1;
-  }
-  return displayed_distributions(graph.data).length;
-}
-function distributions_data_sizing(graph) {
-  const configuration = graph.configuration;
-  const sub_graphs = configuration.sub_graphs;
-  const n_distributions = displayed_distributions(graph.data).length;
-  const gaps = sub_graphs_gaps({
-    n_graphs: n_distributions,
-    graphs_gap: sub_graphs_gap(sub_graphs),
-    is_mirrored: false
-  });
-  const least_density_length = sub_graphs.separate ? n_distributions * sub_graphs.minimal_size : 0;
-  const { width, height } = configuration.figure.minimal_net_data_size;
-  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
-  return {
-    overheads: { width: [], height: [] },
-    leading_overheads: { width: 0, height: 0 },
-    gaps: is_vertical ? { width: gaps, height: [] } : { width: [], height: gaps },
-    least_net_size: is_vertical ? { width: Math.max(width, least_density_length), height } : { width, height: Math.max(height, least_density_length) }
-  };
-}
-function distribution_figure(graph, free_size, traces, options) {
-  const configuration = graph.configuration;
-  if (configuration.value_axis.scale.log_base === "Log10Base") {
-    const [value_axis_letter] = axes_letters(configuration.distribution);
-    push_twin_log_axis_traces(traces, {
-      letter: value_axis_letter,
-      twin_index: TWIN_LOG_AXIS_INDEX,
-      n_cross_axes: n_density_axes(graph)
-    });
-  }
-  const sizing = graph instanceof DistributionGraph ? default_data_sizing(configuration.figure) : distributions_data_sizing(graph);
-  const [layout, sizes] = finalize_layout(
-    configuration.figure,
-    sizing,
-    free_size,
-    (size, plot_size) => distribution_layout(graph, {
-      ...options,
-      size,
-      plot_size,
-      sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size)
-    })
-  );
-  return { figure: plotly_figure(traces, layout), sizes };
-}
-function histogram_density_histnorm(configuration) {
-  if (configuration.distribution.style !== "HistogramDistribution") {
-    return null;
-  } else if (configuration.density_axis.scale.percent) {
-    return "percent";
-  } else if (configuration.distribution.normalize) {
-    return "probability";
-  } else {
-    return null;
-  }
-}
-function histogram_density_labels_range(configuration, n_values) {
-  switch (histogram_density_histnorm(configuration)) {
-    case "percent":
-      return { minimum: 0, maximum: 100 };
-    case "probability":
-      return { minimum: 0, maximum: 1 };
-    default:
-      return { minimum: 0, maximum: n_values };
-  }
-}
-function cumulative_curve(scaled_values, options) {
-  const { is_descending, is_normalized, is_percent } = options;
-  const n_values = scaled_values.length;
-  const permutation = Array.from({ length: n_values }, (_value, index) => index).sort(
-    (left, right) => scaled_values[left] - scaled_values[right]
-  );
-  const sorted_values = permutation.map((index) => scaled_values[index]);
-  const kept_positions = sorted_values.map((_value, position) => position).filter(
-    (position) => position === 0 || position === n_values - 1 || sorted_values[position - 1] !== sorted_values[position] || sorted_values[position] !== sorted_values[position + 1]
-  );
-  const cumulative_value = (position) => {
-    const count = is_descending ? n_values - position : position + 1;
-    if (is_percent) {
-      return count * 100 / n_values;
-    } else if (is_normalized) {
-      return count / n_values;
-    } else {
-      return count;
-    }
-  };
-  return {
-    scaled_values: kept_positions.map((position) => sorted_values[position]),
-    cumulative_values: kept_positions.map(cumulative_value),
-    value_indices: kept_positions.map((position) => permutation[position])
-  };
-}
-function distribution_trace(options) {
-  const { values, hover, name, color, width, is_filled, configuration, is_one_of_many } = options;
-  const distribution = configuration.distribution;
-  const line_color = color ?? plotly_default_color(options.trace_index);
-  const style = distribution.style;
-  const is_vertical = distribution.values_orientation === "VerticalValues";
-  const scaled_values = scale_axis_values(configuration.value_axis.scale, values, false);
-  collect_range(options.implicit_values_range, scaled_values);
-  const [x_axis_index, x0, y_axis_index, y0] = plotly_sub_graph_axes({
-    basis_sub_graph: options.sub_graph,
-    values_orientation: distribution.values_orientation
-  });
-  const axes = {
-    xaxis: plotly_axis("x", x_axis_index, { is_short: true, is_forced: is_one_of_many }),
-    yaxis: plotly_axis("y", y_axis_index, { is_short: true, is_forced: is_one_of_many }),
-    x0,
-    y0
-  };
-  const showlegend = options.has_legend && name === null ? false : null;
-  const uid = trace_uid("Distribution", options.distribution_index, null);
-  if (style === "CumulativeDistribution") {
-    const curve = cumulative_curve(scaled_values, {
-      is_descending: distribution.cumulative_descending,
-      is_normalized: distribution.normalize,
-      is_percent: configuration.density_axis.scale.percent
-    });
-    if (hover !== null) {
-      const value_indices = curve.value_indices;
-      const label_color = scatter_label_color({
-        mode: "lines",
-        marker_color: null,
-        outline_color: null,
-        outline_width: 0,
-        line_color,
-        line_width: width ?? PLOTLY_LINE_WIDTH,
-        is_filled
-      });
-      options.hover_per_trace.set(options.trace_index, (point_number) => ({
-        text: hover(value_indices[hovered_point_index(point_number, value_indices.length)]),
-        color: label_color
-      }));
-    }
-    return {
-      type: "scatter",
-      uid,
-      x: is_vertical ? curve.cumulative_values : curve.scaled_values,
-      y: is_vertical ? curve.scaled_values : curve.cumulative_values,
-      ...axes,
-      mode: "lines",
-      name,
-      showlegend,
-      hoverinfo: "none",
-      line: { color, width },
-      fill: is_filled ? is_vertical ? "tozerox" : "tozeroy" : "none"
-    };
-  }
-  const is_histogram = style === "HistogramDistribution";
-  const points_hover = is_histogram ? null : hover;
-  if (points_hover !== null) {
-    options.hover_per_trace.set(options.trace_index, (point_number) => ({
-      text: points_hover(hovered_point_index(point_number, values.length)),
-      color: line_color
-    }));
-  }
-  let fillcolor = null;
-  if (!is_histogram) {
-    fillcolor = !is_filled ? NO_COLOR : color === null ? null : fill_color(color);
-  }
-  const overlaid_places = is_one_of_many && !is_histogram ? scaled_values.map(() => is_vertical ? "X" : "Y") : null;
-  return {
-    type: BOX_STYLES.has(style) ? "box" : is_histogram ? "histogram" : "violin",
-    uid,
-    x: is_vertical ? overlaid_places : scaled_values,
-    y: is_vertical ? scaled_values : overlaid_places,
-    ...axes,
-    histnorm: histogram_density_histnorm(configuration),
-    orientation: is_histogram ? null : is_vertical ? "v" : "h",
-    side: CURVE_STYLES.has(style) ? "positive" : null,
-    box: { visible: BOXED_STYLES.has(style) },
-    boxpoints: style === "BoxOutliersDistribution" ? "outliers" : style === "BoxDistribution" ? false : null,
-    name,
-    showlegend,
-    // The hover is on the points alone, without Plotly's statistics of the whole distribution.
-    hoveron: points_hover === null ? null : "points",
-    hoverinfo: "none",
-    // A histogram has neither a line nor a fill color, only the color of its bars.
-    line: { color: is_histogram ? null : color, width: is_histogram ? null : width },
-    fillcolor,
-    marker: { color: is_histogram ? color : null },
-    // Overlaid histograms are half-transparent, like the fills of the other styles.
-    opacity: is_histogram && is_one_of_many ? 0.5 : null,
-    scalegroup: options.scale_group,
-    spanmode: "hard"
-  };
-}
-function distribution_layout(graph, options) {
-  const { size, plot_size, sides_content, legend_labels } = options;
-  const configuration = graph.configuration;
-  const value_axis = configuration.value_axis;
-  const style = configuration.distribution.style;
-  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
-  const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
-  const scaled_values_range = final_scaled_range(options.implicit_values_range, value_axis.scale);
-  const pixel_length = is_vertical ? plot_size.width : plot_size.height;
-  const shapes = [];
-  const push_value_bands_shapes = is_vertical ? push_horizontal_bands_shapes : push_vertical_bands_shapes;
-  for (let density_axis_index = 1; density_axis_index <= n_density_axes(graph); density_axis_index += 1) {
-    const density_ref = plotly_axis(density_axis_letter, density_axis_index, { is_short: true, is_forced: true });
-    push_value_bands_shapes(
-      shapes,
-      value_axis,
-      scaled_values_range,
-      graph.data.value_bands,
-      configuration.value_bands,
-      { cross_ref: `${density_ref} domain`, is_plotly_log: false }
-    );
-  }
-  const has_legend = legend_labels.length > 0;
-  const layout = plotly_layout(configuration.figure, {
-    size,
-    sides_content,
-    title: graph.data.figure_title,
-    has_legend,
-    has_hovers: options.has_hovers,
-    shapes
-  });
-  if (style === "HistogramDistribution") {
-    layout.bargap = 0;
-    layout.barmode = "overlay";
-  }
-  const value_axis_title = options.values_title ?? value_axis.title;
-  const font_family = configuration.figure.font_family;
-  if (value_axis.scale.log_base === "Log10Base") {
-    set_layout_twin_log_axis(layout, {
-      letter: value_axis_letter,
-      twin_index: TWIN_LOG_AXIS_INDEX,
-      axis_configuration: value_axis,
-      title: value_axis_title,
-      range: scaled_values_range,
-      sides_content,
-      font_family
-    });
-  } else {
-    set_layout_axis(layout, `${value_axis_letter}axis`, value_axis, {
-      sides_content,
-      font_family,
-      title: value_axis_title,
-      range: scaled_values_range,
-      line_place: null
-    });
-  }
-  if (graph instanceof DistributionGraph) {
-    set_layout_distribution_density_axis(layout, graph, { sides_content, shapes });
-  } else {
-    set_layout_distributions_density_axes(layout, graph, { sides_content, pixel_length });
-    if (graph.configuration.sub_graphs.separate) {
-      push_series_annotations(layout, graph, { sides_content, pixel_length });
-    }
-  }
-  if (has_legend) {
-    set_layout_legend(layout, 1, null, "traces");
-    const items = legend_side_panel_items({
-      legend: plotly_legend(1),
-      labels: legend_labels,
-      title: null,
-      legend_configuration: null,
-      default_order: CATEGORICAL_LEGEND_ORDER,
-      sides_content,
-      font_family
-    });
-    place_side_panel(layout, configuration.figure, items, { sides_content });
-  }
-  set_layout_margins(layout, configuration.figure, sides_content);
-  return layout;
-}
-function configured_density_range(density_axis) {
-  const density_scale = density_axis.scale;
-  return {
-    minimum: density_scale.minimum === null ? null : scale_axis_value(density_scale, density_scale.minimum),
-    maximum: density_scale.maximum === null ? null : scale_axis_value(density_scale, density_scale.maximum)
-  };
-}
-function cumulative_density_range(configuration, n_values) {
-  const density_range = configured_density_range(configuration.density_axis);
-  let cumulative_maximum = n_values;
-  if (configuration.density_axis.scale.percent) {
-    cumulative_maximum = 100;
-  } else if (configuration.distribution.normalize) {
-    cumulative_maximum = 1;
-  }
-  return { minimum: density_range.minimum ?? 0, maximum: density_range.maximum ?? cumulative_maximum };
-}
-function histogram_density_axis_labels_range(configuration, density_range, n_values) {
-  const labels_range2 = histogram_density_labels_range(configuration, n_values);
-  return {
-    minimum: density_range.minimum ?? labels_range2.minimum,
-    maximum: density_range.maximum ?? labels_range2.maximum
-  };
-}
-function set_layout_distribution_density_axis(layout, graph, options) {
-  const { sides_content, shapes } = options;
-  const configuration = graph.configuration;
-  const distribution = graph.data.distribution;
-  const density_axis = configuration.density_axis;
-  const style = configuration.distribution.style;
-  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
-  const [, density_axis_letter] = axes_letters(configuration.distribution);
-  const density_axis_name = `${density_axis_letter}axis`;
-  const density_axis_title = distribution.name ?? density_axis.title;
-  const n_values = displayed_values(distribution).length;
-  if (style === "CumulativeDistribution") {
-    const cumulative_range = cumulative_density_range(configuration, n_values);
-    set_layout_axis(layout, density_axis_name, density_axis, {
-      sides_content,
-      font_family: configuration.figure.font_family,
-      title: density_axis_title,
-      range: cumulative_range,
-      line_place: null
-    });
-    const is_count = !density_axis.scale.percent && !configuration.distribution.normalize;
-    const push_cumulative_bands_shapes = is_vertical ? push_vertical_bands_shapes : push_horizontal_bands_shapes;
-    push_cumulative_bands_shapes(
-      shapes,
-      density_axis,
-      cumulative_range,
-      graph.data.cumulative_bands,
-      configuration.cumulative_bands,
-      { bands_scale: is_count ? n_values : 1 }
-    );
-  } else if (style === "HistogramDistribution") {
-    const density_range = configured_density_range(density_axis);
-    set_layout_axis(layout, density_axis_name, density_axis, {
-      sides_content,
-      font_family: configuration.figure.font_family,
-      title: density_axis_title,
-      range: density_range,
-      labels_range: histogram_density_axis_labels_range(configuration, density_range, n_values),
-      line_place: null
-    });
-  } else {
-    set_layout_tickless_density_axis(layout, density_axis_name, {
-      title: density_axis_title,
-      title_font: density_axis.title_font,
-      font_family: configuration.figure.font_family,
-      sides_content,
-      domain: null
-    });
-  }
-}
-function set_layout_distributions_density_axes(layout, graph, options) {
-  const { sides_content, pixel_length } = options;
-  const configuration = graph.configuration;
-  const density_axis = configuration.density_axis;
-  const style = configuration.distribution.style;
-  const [, density_axis_letter] = axes_letters(configuration.distribution);
-  const is_separate = configuration.sub_graphs.separate;
-  const title = is_separate ? null : graph.data.density_axis_title ?? density_axis.title;
-  const density_range = configured_density_range(density_axis);
-  const distributions = graph.data.distributions;
-  const n_values_per_distribution = displayed_distributions(graph.data).map(
-    (distribution_index) => displayed_values(distributions[distribution_index]).length
-  );
-  const n_distributions = n_values_per_distribution.length;
-  const most_n_values = Math.max(...n_values_per_distribution);
-  for (let density_axis_index = 1; density_axis_index <= n_density_axes(graph); density_axis_index += 1) {
-    const axis = plotly_axis(density_axis_letter, density_axis_index);
-    const sub_graph = distribution_sub_graph(configuration, density_axis_index, n_distributions);
-    const domain = plotly_sub_graph_domain(sub_graph, pixel_length);
-    if (style === "CumulativeDistribution") {
-      const n_values = is_separate ? n_values_per_distribution[density_axis_index - 1] : most_n_values;
-      set_layout_axis(layout, axis, density_axis, {
-        sides_content,
-        font_family: configuration.figure.font_family,
-        title,
-        range: cumulative_density_range(configuration, n_values),
-        line_place: null,
-        domain
-      });
-    } else if (style === "HistogramDistribution") {
-      set_layout_axis(layout, axis, density_axis, {
-        sides_content,
-        font_family: configuration.figure.font_family,
-        title,
-        range: density_range,
-        labels_range: histogram_density_axis_labels_range(configuration, density_range, most_n_values),
-        line_place: null,
-        domain
-      });
-    } else {
-      set_layout_tickless_density_axis(layout, axis, {
-        title,
-        title_font: density_axis.title_font,
-        font_family: configuration.figure.font_family,
-        sides_content,
-        domain
-      });
-    }
-  }
-}
-function push_series_annotations(layout, graph, options) {
-  const { sides_content, pixel_length } = options;
-  const configuration = graph.configuration;
-  const series_axis = configuration.series_axis;
-  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
-  const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
-  const is_vertical_series_axis = !is_vertical;
-  const names = displayed_distributions(graph.data).map(
-    (distribution_index) => graph.data.distributions[distribution_index].name
-  );
-  const ticks_font = series_axis.ticks_font;
-  const screen_angle = axis_screen_ticks_angle(series_axis.ticks_angle ?? 0, is_vertical_series_axis);
-  const has_density_labels = configuration.density_axis.show_ticks && DENSITY_STYLES.has(configuration.distribution.style);
-  const density_labels_depth = has_density_labels ? is_vertical ? sides_content.bottom : sides_content.left : 0;
-  const names_shift = has_density_labels ? -density_labels_depth : null;
-  const value_ref = `${value_axis_letter} domain`;
-  const plotly_annotations = layout.annotations ??= [];
-  const names_widths = [];
-  const names_positions = [];
-  if (series_axis.show_ticks) {
-    names.forEach((name, position) => {
-      if (name === null) {
-        return;
-      }
-      const index = position + 1;
-      const density_axis = plotly_axis(density_axis_letter, index, { is_short: true, is_forced: true });
-      const density_ref = `${density_axis} domain`;
-      plotly_annotations.push({
-        text: name,
-        font: plotly_font(ticks_font),
-        textangle: screen_angle === 0 ? null : screen_angle,
-        x: is_vertical ? 0.5 : 0,
-        xref: is_vertical ? density_ref : value_ref,
-        xanchor: is_vertical ? "center" : "right",
-        xshift: is_vertical ? null : names_shift,
-        y: is_vertical ? 0 : 0.5,
-        yref: is_vertical ? value_ref : density_ref,
-        yanchor: is_vertical ? "top" : "middle",
-        yshift: is_vertical ? names_shift : null,
-        showarrow: false,
-        automargin: true
-      });
-      const sub_graph = distribution_sub_graph(configuration, index, names.length);
-      const [domain_start, domain_end] = plotly_sub_graph_domain(sub_graph, pixel_length) ?? [0, 1];
-      names_widths.push(text_size(name, ticks_font, configuration.figure.font_family).width);
-      names_positions.push((domain_start + domain_end) / 2);
-    });
-  }
-  const data = graph.data;
-  const series_title = data.series_axis_title ?? data.density_axis_title ?? series_axis.title;
-  const is_named = names_widths.length > 0;
-  const names_height = is_named ? ticks_font.size : 0;
-  const names_gap = is_named ? PLOTLY_ANNOTATION_PADDING : 0;
-  const names_depth = names_gap + rotated_label_extent({
-    width: Math.max(0, ...names_widths),
-    height: names_height,
-    screen_angle,
-    is_vertical_axis: is_vertical_series_axis
-  }).depth;
-  const series_title_height = series_title === null ? 0 : text_size(series_title, series_axis.title_font, configuration.figure.font_family).height;
-  add_labels(sides_content, {
-    widths: names_widths,
-    positions: names_positions,
-    height: names_height,
-    screen_angle,
-    is_vertical_axis: is_vertical_series_axis,
-    gap: density_labels_depth + names_gap,
-    title_height: series_title_height,
-    standoff: AXIS_TITLE_STANDOFF
-  });
-  if (series_title !== null) {
-    const title_font = series_axis.title_font;
-    const names_clearance = density_labels_depth + names_depth + AXIS_TITLE_STANDOFF + series_title_height;
-    plotly_annotations.push({
-      text: series_title,
-      font: plotly_font(title_font),
-      textangle: is_vertical ? null : -90,
-      x: is_vertical ? 0.5 : 0,
-      xref: is_vertical ? "paper" : value_ref,
-      xanchor: is_vertical ? "center" : "left",
-      xshift: is_vertical ? null : -names_clearance,
-      y: is_vertical ? 0 : 0.5,
-      yref: is_vertical ? value_ref : "paper",
-      yanchor: is_vertical ? "bottom" : "middle",
-      yshift: is_vertical ? -names_clearance : null,
-      showarrow: false,
-      automargin: true
-    });
-  }
-}
-function set_layout_tickless_density_axis(layout, axis, options) {
-  const { title, title_font, font_family, sides_content } = options;
-  const plotly_axis_title = plotly_title(title);
-  if (plotly_axis_title !== null) {
-    plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
-    plotly_axis_title.font = plotly_font(title_font);
-  }
-  layout[axis] = {
-    showticklabels: false,
-    title: plotly_axis_title,
-    automargin: true,
-    domain: options.domain,
-    fixedrange: true
-  };
-  add_labels(sides_content, {
-    widths: [],
-    positions: [],
-    height: 0,
-    screen_angle: 0,
-    is_vertical_axis: axis.startsWith("y"),
-    gap: 0,
-    title_height: title === null ? 0 : text_size(title, title_font, font_family).height,
-    standoff: AXIS_TITLE_STANDOFF
-  });
-}
-
 // src/render/heatmaps.ts
 var HEATMAP_SIDES2 = ["rows", "columns"];
 function other_side(side) {
@@ -85035,6 +83111,2422 @@ function heatmap_data_sizing(graph, placement) {
       height: Math.max(minimal_net_size.height, rows.least_entries_length)
     }
   };
+}
+
+// src/render/heatmap_placement.ts
+var HEATMAP_SIDES3 = ["rows", "columns"];
+var MAX_CACHED_SIDES = 64;
+var LINKAGE_NAMES = {
+  SingleLinkage: "single",
+  AverageLinkage: "average",
+  CompleteLinkage: "complete",
+  WardLinkage: "ward",
+  WardPreSquaredLinkage: "ward_presquared"
+};
+async function place_heatmap(graph) {
+  return await place_heatmap_using(clone_sharing_data(graph), placement_per_side_key, WASM_PLACERS);
+}
+var WASM_PLACERS = {
+  place_heatmap_arrays,
+  place_heatmap_side_arrays,
+  place_heatmap_dependent_side_arrays
+};
+var placement_per_side_key = /* @__PURE__ */ new Map();
+async function place_heatmap_using(graph, cache, place) {
+  validate_heatmap_graph(graph);
+  const sources_per_side = heatmap_sides_sources(graph);
+  const inputs = {
+    entries: arranging_matrix(graph),
+    rows: side_inputs(graph.data.rows, graph, "rows", sources_per_side.rows),
+    columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns)
+  };
+  const dependent_sides = heatmap_dependent_sides(graph, sources_per_side);
+  const keys = {
+    rows: side_key(inputs, "rows", dependent_sides),
+    columns: side_key(inputs, "columns", dependent_sides)
+  };
+  const arrays = await placed_sides({ inputs, dependent_sides, keys, cache, place }, (memory) => {
+    check_memory(sources_per_side, memory);
+  });
+  return new HeatmapGraphPlacement({
+    rows: side_placement(graph, "rows", sources_per_side, copied_side(arrays.rows)),
+    columns: side_placement(graph, "columns", sources_per_side, copied_side(arrays.columns))
+  });
+}
+function side_key(inputs, side, dependent_sides) {
+  const builder = new KeyBuilder();
+  builder.string(side);
+  write_side_reads(builder, inputs, side);
+  const is_dependent = dependent_sides === side || dependent_sides === "both";
+  builder.boolean(is_dependent);
+  if (is_dependent) {
+    write_side_reads(builder, inputs, other_side2(side));
+  }
+  return builder.key();
+}
+function write_side_reads(builder, inputs, side) {
+  const side_inputs2 = inputs[side];
+  const other_inputs = inputs[other_side2(side)];
+  const is_slanted = is_slanted_order(side_inputs2.order_source);
+  const is_data_read = is_distanced(side_inputs2) || is_slanted;
+  const is_entries_read = is_data_read && side_inputs2.arrange_by === null;
+  const is_tied = is_copy(side_inputs2) || is_slanted;
+  builder.string(side_inputs2.tree_source);
+  builder.string(side_inputs2.order_source);
+  builder.number(inputs.entries[side]);
+  builder.array(side_inputs2.given_order);
+  builder.tree(side_inputs2.given_tree);
+  builder.string(is_tree_built(side_inputs2) ? side_inputs2.linkage : null);
+  builder.string(is_distanced(side_inputs2) ? side_inputs2.metric : null);
+  write_clustering_level(builder, side_inputs2.groups);
+  write_clustering_level(builder, side_inputs2.subgroups);
+  builder.matrix(is_data_read ? side_inputs2.arrange_by : null);
+  builder.matrix(is_entries_read ? inputs.entries : null);
+  builder.array(cut_mask(inputs, side));
+  builder.array(is_entries_read ? cut_mask(inputs, other_side2(side)) : null);
+  builder.boolean(
+    is_entries_read && is_slanted && is_slanted_order(other_inputs.order_source) ? other_inputs.arrange_by !== null : null
+  );
+  builder.string(is_tied ? other_inputs.tree_source : null);
+  builder.string(is_tied ? other_inputs.order_source : null);
+}
+function write_clustering_level(builder, level) {
+  builder.array(level?.codes ?? null);
+  builder.boolean(level?.is_numbered ?? null);
+}
+function cut_mask(inputs, side) {
+  const owner = inputs[is_copy(inputs[side]) ? other_side2(side) : side];
+  return owner.is_hidden_included || owner.tree_source === "GivenTree" ? null : owner.mask;
+}
+async function placed_sides(placing, check) {
+  const { inputs, dependent_sides, keys, cache, place } = placing;
+  const cached = { rows: cached_side(cache, keys.rows), columns: cached_side(cache, keys.columns) };
+  const placed_alone = async (side) => cache_side(cache, keys[side], await place.place_heatmap_side_arrays(inputs, side, check));
+  switch (dependent_sides) {
+    case "neither":
+      return {
+        rows: cached.rows ?? await placed_alone("rows"),
+        columns: cached.columns ?? await placed_alone("columns")
+      };
+    case "rows":
+    case "columns": {
+      const independent_side = other_side2(dependent_sides);
+      const independent = cached[independent_side] ?? await placed_alone(independent_side);
+      const dependent = cached[dependent_sides] ?? cache_side(
+        cache,
+        keys[dependent_sides],
+        await place.place_heatmap_dependent_side_arrays(inputs, dependent_sides, independent, check)
+      );
+      return dependent_sides === "rows" ? { rows: dependent, columns: independent } : { rows: independent, columns: dependent };
+    }
+    case "both": {
+      if (cached.rows !== null && cached.columns !== null) {
+        return { rows: cached.rows, columns: cached.columns };
+      }
+      const arrays = await place.place_heatmap_arrays(inputs, check);
+      return {
+        rows: cache_side(cache, keys.rows, arrays.rows),
+        columns: cache_side(cache, keys.columns, arrays.columns)
+      };
+    }
+  }
+}
+function cached_side(cache, key) {
+  const placement = cache.get(key);
+  if (placement === void 0) {
+    return null;
+  }
+  cache.delete(key);
+  cache.set(key, placement);
+  return placement;
+}
+function cache_side(cache, key, placement) {
+  cache.delete(key);
+  cache.set(key, placement);
+  if (cache.size > MAX_CACHED_SIDES) {
+    cache.delete(cache.keys().next().value);
+  }
+  return placement;
+}
+function copied_side(placement) {
+  const { order, tree } = placement;
+  return {
+    order: order.slice(),
+    tree: tree === null ? null : {
+      lefts: tree.lefts.slice(),
+      rights: tree.rights.slice(),
+      heights: tree.heights.slice(),
+      sizes: tree.sizes.slice()
+    }
+  };
+}
+function side_inputs(side_data, graph, side, sources) {
+  const side_configuration = graph.configuration[side];
+  const arrangement = side_data.arrangement;
+  const is_clustered = sources.tree_source === "ClusteredTree";
+  return {
+    tree_source: sources.tree_source,
+    order_source: sources.order_source,
+    linkage: side_configuration.linkage ?? "WardLinkage",
+    metric: side_configuration.metric ?? "EuclideanMetric",
+    arrange_by: arrangement.arrange_by,
+    mask: side_data.entities.mask,
+    is_hidden_included: side_configuration.include_hidden,
+    given_order: sources.order_source === "GivenOrder" ? given_order(side_data) : null,
+    groups: is_clustered ? clustering_level(arrangement.groups.vector) : null,
+    subgroups: is_clustered ? clustering_level(arrangement.subgroups.vector) : null,
+    given_tree: sources.tree_source === "GivenTree" ? arrangement.hclust : null
+  };
+}
+function given_order(side_data) {
+  const order = side_data.entities.order;
+  if (order !== null) {
+    return order;
+  }
+  const order_by = side_data.arrangement.order_by.vector;
+  if (order_by === null || is_string_vector(order_by)) {
+    throw new Error("internal error: a given order without numeric order_by values");
+  }
+  const indices = Array.from({ length: order_by.length }, (_value, index) => index);
+  return Uint32Array.from(indices.sort((left, right) => order_by[left] - order_by[right]));
+}
+function clustering_level(vector) {
+  if (vector === null) {
+    return null;
+  }
+  const codes = new Int32Array(vector.length);
+  const code_per_group = /* @__PURE__ */ new Map();
+  if (is_string_vector(vector)) {
+    vector.forEach((name, index) => {
+      const code = code_per_group.get(name) ?? code_per_group.size;
+      code_per_group.set(name, code);
+      codes[index] = code;
+    });
+    return { codes, is_numbered: false };
+  }
+  const sorted_numbers = Array.from(new Set(vector)).sort((left, right) => left - right);
+  sorted_numbers.forEach((number, rank) => code_per_group.set(number, rank));
+  vector.forEach((number, index) => {
+    codes[index] = code_per_group.get(number);
+  });
+  return { codes, is_numbered: true };
+}
+function check_memory(sources_per_side, memory) {
+  if (memory.n_bytes <= memory.max_bytes) {
+    return;
+  }
+  let largest = null;
+  for (const [index, side2] of HEATMAP_SIDES3.entries()) {
+    const tree_source = sources_per_side[side2].tree_source;
+    const n_entries2 = memory.n_placed_entries[index] ?? 0;
+    if ((tree_source === "ClusteredTree" || tree_source === "OrderTree") && n_entries2 > (largest?.n_entries ?? -1)) {
+      largest = { side: side2, n_entries: n_entries2 };
+    }
+  }
+  if (largest === null) {
+    return;
+  }
+  const { side, n_entries } = largest;
+  const where = ["configuration", side, "tree_source"];
+  throw new InvalidGraphError(
+    where,
+    `too many ${side} for heatmap ${location(where)}: ${String(sources_per_side[side].tree_source)}
+${String(n_entries)} ${side} need ${String(memory.n_bytes)} bytes of WebAssembly memory, more than ${String(memory.max_bytes)}
+use a slanted or given order, or fewer ${side}`
+  );
+}
+function side_placement(graph, side, sources_per_side, arrays) {
+  const { order, tree } = arrays;
+  if (tree === null) {
+    return new SidePlacement({ order, hclust: null });
+  }
+  const tree_side = sources_per_side[side].tree_source === "SameTree" ? other_side2(side) : side;
+  const given_tree = sources_per_side[tree_side].tree_source === "GivenTree" ? graph.data[tree_side].arrangement.hclust : null;
+  return new SidePlacement({
+    order,
+    hclust: new Tree({
+      lefts: tree.lefts,
+      rights: tree.rights,
+      heights: given_tree?.heights ?? tree.heights,
+      sizes: tree.sizes,
+      order,
+      linkage: given_tree?.linkage ?? LINKAGE_NAMES[graph.configuration[tree_side].linkage ?? "WardLinkage"]
+    })
+  });
+}
+function other_side2(side) {
+  return side === "rows" ? "columns" : "rows";
+}
+
+// src/render/pages.ts
+var GRAPH_ELEMENT_ID = "somegraphs-graph";
+var GRAPH_MESSAGE_ID = "somegraphs-graph-message";
+var PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
+var FONTS_ELEMENT_ID = "somegraphs-fonts";
+var PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "GRAPH", "PLACEMENT"];
+var DEFAULT_TITLE = "SomeGraphs graph";
+var BASE64_CHUNK_SIZE = 8192;
+var PLOTLY_TAGS = /* @__PURE__ */ new Set(["br", "sup", "sub", "s", "u", "b", "i", "a", "span", "em"]);
+var TEXT_PARTS = /(<[^<>]*>)/;
+var TAG = /<(\/?)([^ >]*)(\s+(.*))?>/i;
+var ENTITY = /&(#\d+|#x[\da-fA-F]+|[a-z]+);/g;
+var NAMED_ENTITIES = /* @__PURE__ */ new Map([
+  ["mu", 956],
+  ["amp", 38],
+  ["lt", 60],
+  ["gt", 62],
+  ["nbsp", 160],
+  ["times", 215],
+  ["plusmn", 177],
+  ["deg", 176]
+]);
+var LINE_BREAK = /\r\n?|\n/g;
+var SCRIPT_END = /<\/script/i;
+var SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
+async function graph_to_html(graph, assets, options = {}) {
+  const placement = graph instanceof HeatmapGraph && options.placement === void 0 ? await place_heatmap(graph) : options.placement;
+  const is_standalone = options.is_standalone ?? true;
+  const values = {
+    TITLE: escaped_html(options.title ?? graph_title(graph)),
+    GRAPH: page_message(to_wire(graph, "graph")),
+    PLACEMENT: placement === void 0 ? "null" : page_message(to_wire(placement, "placement"))
+  };
+  if (is_standalone) {
+    values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
+    values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
+    values.FONTS = page_fonts(await checked_fonts(graph, assets.fonts));
+  }
+  const kind = is_standalone ? "standalone" : "small";
+  let page = assets.template;
+  for (const name of PLACEHOLDER_NAMES) {
+    const value = values[name];
+    const parts = page.split(placeholder(name));
+    if (parts.length !== (value === void 0 ? 1 : 2)) {
+      throw new Error(`not a ${kind} page template: it has ${String(parts.length - 1)} placeholders of ${name}`);
+    }
+    if (value !== void 0) {
+      page = parts.join(value);
+    }
+  }
+  return page;
+}
+function placeholder(name) {
+  return `<!--SOMEGRAPHS_${name}-->`;
+}
+function needed_asset(name, asset) {
+  if (asset === void 0) {
+    throw new Error(`a standalone page needs the ${name} asset`);
+  }
+  return asset;
+}
+function inline_script(name, script) {
+  if (SCRIPT_END.test(script) || SCRIPT_DOUBLE_ESCAPE.test(script)) {
+    throw new Error(`the ${name} script of the assets can't be in an inline script element`);
+  }
+  return script;
+}
+async function checked_fonts(graph, given_bytes) {
+  validate_bundled_fonts(["configuration", "figure", "fonts"], graph.configuration.figure.fonts);
+  const checked = /* @__PURE__ */ new Map();
+  for (const font of used_fonts(graph)) {
+    const bytes = given_bytes?.get(font.url) ?? checked.get(font.url) ?? await fetched_font(font);
+    await check_integrity(font, bytes);
+    checked.set(font.url, bytes);
+  }
+  return checked;
+}
+async function check_integrity(font, bytes) {
+  const [algorithm = "", digest = ""] = font.integrity.split("-");
+  const actual = base64(new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes)));
+  if (actual !== digest) {
+    throw new Error(`the font of the URL: ${font.url}
+isn't of the integrity: ${font.integrity}`);
+  }
+}
+function page_message(wire) {
+  const buffers = wire.buffers.map((buffer) => `"${base64(buffer)}"`);
+  return `{"message":${wire.json},"buffers":[${buffers.join(",")}]}`.replaceAll("<", "\\u003c");
+}
+function page_message_wire(message, name) {
+  if (!is_page_message(message)) {
+    throw new Error(`the ${name} of the page isn't {"message": ..., "buffers": [<base64>, ...]}`);
+  }
+  return {
+    json: JSON.stringify(message.message),
+    buffers: message.buffers.map(base64_bytes)
+  };
+}
+function page_fonts(fonts) {
+  const entries = [...fonts].map(([url, bytes]) => [url, base64(bytes)]);
+  return JSON.stringify(Object.fromEntries(entries)).replaceAll("<", "\\u003c");
+}
+function page_fonts_bytes(fonts) {
+  if (typeof fonts !== "object" || fonts === null || Array.isArray(fonts) || !Object.values(fonts).every((text) => typeof text === "string")) {
+    throw new Error(`the fonts of the page aren't {"<url>": "<base64>", ...}`);
+  }
+  return new Map(Object.entries(fonts).map(([url, text]) => [url, base64_bytes(text)]));
+}
+function is_page_message(message) {
+  if (typeof message !== "object" || message === null || !("message" in message) || !("buffers" in message)) {
+    return false;
+  }
+  const buffers = message.buffers;
+  return Array.isArray(buffers) && buffers.every((buffer) => typeof buffer === "string");
+}
+function char_code(character) {
+  return character.charCodeAt(0);
+}
+function base64_bytes(text) {
+  return Uint8Array.from(atob(text), char_code);
+}
+function base64(bytes) {
+  let binary = "";
+  for (let start = 0; start < bytes.length; start += BASE64_CHUNK_SIZE) {
+    binary += String.fromCharCode(...bytes.subarray(start, start + BASE64_CHUNK_SIZE));
+  }
+  return btoa(binary);
+}
+function escaped_html(text) {
+  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+function graph_title(graph) {
+  const title = graph.data.figure_title;
+  const text = title === null ? "" : plain_text(title).trim();
+  return text === "" ? DEFAULT_TITLE : text;
+}
+function plain_text(text) {
+  return text.replace(LINE_BREAK, " ").split(TEXT_PARTS).map((part) => {
+    const tag = TAG.exec(part)?.[2]?.toLowerCase();
+    if (tag === "br") {
+      return " ";
+    }
+    if (tag !== void 0 && PLOTLY_TAGS.has(tag)) {
+      return "";
+    }
+    return part.replace(ENTITY, decoded_entity);
+  }).join("");
+}
+function decoded_entity(entity, name) {
+  let code_point;
+  if (name.startsWith("#x")) {
+    code_point = Number.parseInt(name.slice(2), 16);
+  } else if (name.startsWith("#")) {
+    code_point = Number.parseInt(name.slice(1), 10);
+  } else {
+    code_point = NAMED_ENTITIES.get(name);
+  }
+  return code_point === void 0 || code_point > 1114111 ? entity : String.fromCodePoint(code_point);
+}
+
+// src/render/drawings.ts
+var PNG_DATA_URL_PREFIX = "data:image/png;base64,";
+var SVG_XML_NAMESPACE = "http://www.w3.org/2000/svg";
+var font_bytes_by_url = /* @__PURE__ */ new Map();
+async function svg_with_fonts(svg, fonts) {
+  if (fonts.length === 0) {
+    return svg;
+  }
+  const rules = await Promise.all(
+    fonts.map(async (font) => {
+      const bytes = await font_bytes(font);
+      const font_weight = font.is_bold ? "bold" : "normal";
+      const font_style = font.is_italic ? "italic" : "normal";
+      return `@font-face { font-family: ${css_string(font.family)}; font-weight: ${font_weight}; font-style: ${font_style}; src: url(data:${font_type(bytes, font)};base64,${base64(bytes)}); }`;
+    })
+  );
+  const svg_document = new DOMParser().parseFromString(svg, "image/svg+xml");
+  if (svg_document.documentElement.localName !== "svg") {
+    throw new Error(`an SVG which can't be parsed: ${svg.slice(0, 40)}`);
+  }
+  const style = svg_document.createElementNS(SVG_XML_NAMESPACE, "style");
+  style.textContent = rules.join("\n");
+  svg_document.documentElement.prepend(style);
+  return new XMLSerializer().serializeToString(svg_document);
+}
+async function svg_to_png(svg, size) {
+  const image = new Image(size.width, size.height);
+  image.src = svg_data_url(svg);
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = size.width;
+  canvas.height = size.height;
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    throw new Error("the page can't draw on a canvas");
+  }
+  context.drawImage(image, 0, 0, size.width, size.height);
+  const url = canvas.toDataURL("image/png");
+  if (!url.startsWith(PNG_DATA_URL_PREFIX)) {
+    throw new Error(`the canvas gave no PNG data URL: ${url.slice(0, 40)}`);
+  }
+  return url.slice(PNG_DATA_URL_PREFIX.length);
+}
+function svg_data_url(svg) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+function font_bytes(font) {
+  let bytes = font_bytes_by_url.get(font.url);
+  if (bytes === void 0) {
+    bytes = fetched_font(font).catch((error) => {
+      font_bytes_by_url.delete(font.url);
+      throw error;
+    });
+    font_bytes_by_url.set(font.url, bytes);
+  }
+  return bytes;
+}
+function font_type(bytes, font) {
+  const signature = String.fromCharCode(...bytes.subarray(0, 4));
+  switch (signature) {
+    case "wOF2":
+      return "font/woff2";
+    case "wOFF":
+      return "font/woff";
+    case "OTTO":
+      return "font/otf";
+    case "\0\0\0":
+    case "true":
+      return "font/ttf";
+    default:
+      throw new FontLoadError(`the file isn't of a font: ${font.url}`);
+  }
+}
+function css_string(text) {
+  return `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+}
+
+// src/schema/keys.ts
+function write_tree_key(value, builder) {
+  builder.struct("Tree");
+  builder.array(value.lefts);
+  builder.array(value.rights);
+  builder.array(value.heights);
+  builder.array(value.sizes);
+  builder.array(value.order);
+  builder.string(value.linkage);
+}
+function write_pixel_size_key(value, builder) {
+  builder.struct("PixelSize");
+  builder.number(value.width);
+  builder.number(value.height);
+}
+function write_maybe_pixel_size_key(value, builder) {
+  builder.struct("MaybePixelSize");
+  builder.number(value.width);
+  builder.number(value.height);
+}
+function write_margins_configuration_key(value, builder) {
+  builder.struct("MarginsConfiguration");
+  builder.number(value.left);
+  builder.number(value.bottom);
+  builder.number(value.right);
+  builder.number(value.top);
+}
+function write_font_configuration_key(value, builder) {
+  builder.struct("FontConfiguration");
+  builder.number(value.size);
+  builder.boolean(value.is_bold);
+  builder.boolean(value.is_italic);
+}
+function write_bundled_font_key(value, builder) {
+  builder.struct("BundledFont");
+  builder.string(value.family);
+  builder.string(value.url);
+  builder.string(value.integrity);
+  builder.boolean(value.is_bold);
+  builder.boolean(value.is_italic);
+}
+function write_figure_configuration_key(value, builder) {
+  builder.struct("FigureConfiguration");
+  write_margins_configuration_key(value.margins, builder);
+  write_maybe_pixel_size_key(value.size, builder);
+  write_maybe_pixel_size_key(value.data_size, builder);
+  write_pixel_size_key(value.minimal_net_data_size, builder);
+  builder.string(value.background_color);
+  builder.string(value.paper_color);
+  write_font_configuration_key(value.title_font, builder);
+  builder.number(value.legends_gap);
+  builder.string(value.font_family);
+  builder.list(value.fonts.length);
+  for (const value_1 of value.fonts) {
+    write_bundled_font_key(value_1, builder);
+  }
+}
+function write_scale_configuration_key(value, builder) {
+  builder.struct("ScaleConfiguration");
+  builder.number(value.minimum);
+  builder.number(value.maximum);
+  builder.boolean(value.include_hidden);
+  builder.string(value.log_base);
+  builder.number(value.log_regularization);
+  builder.boolean(value.percent);
+  builder.number(value.ticks_digits);
+}
+function write_axis_configuration_key(value, builder) {
+  builder.struct("AxisConfiguration");
+  write_scale_configuration_key(value.scale, builder);
+  builder.string(value.position);
+  builder.number(value.position_value);
+  builder.boolean(value.show_ticks);
+  builder.number(value.ticks_angle);
+  write_font_configuration_key(value.ticks_font, builder);
+  builder.boolean(value.show_grid);
+  builder.string(value.grid_color);
+  builder.string(value.title);
+  write_font_configuration_key(value.title_font, builder);
+}
+function write_line_configuration_key(value, builder) {
+  builder.struct("LineConfiguration");
+  builder.number(value.width);
+  builder.string(value.style);
+  builder.boolean(value.is_filled);
+  builder.string(value.color);
+}
+function write_band_configuration_key(value, builder) {
+  builder.struct("BandConfiguration");
+  builder.number(value.offset);
+  write_line_configuration_key(value.line, builder);
+}
+function write_bands_configuration_key(value, builder) {
+  builder.struct("BandsConfiguration");
+  write_band_configuration_key(value.low, builder);
+  write_band_configuration_key(value.middle, builder);
+  write_band_configuration_key(value.high, builder);
+}
+function write_bands_data_key(value, builder) {
+  builder.struct("BandsData");
+  builder.number(value.low_offset);
+  builder.number(value.middle_offset);
+  builder.number(value.high_offset);
+}
+function write_automatic_colors_key(value, builder) {
+  builder.struct("AutomaticColors");
+  builder.string(value.empty_color);
+}
+function write_named_palette_key(value, builder) {
+  builder.struct("NamedPalette");
+  builder.string(value.name);
+}
+function write_continuous_palette_key(value, builder) {
+  builder.struct("ContinuousPalette");
+  builder.array(value.values);
+  builder.array(value.colors);
+}
+function write_categorical_palette_key(value, builder) {
+  builder.struct("CategoricalPalette");
+  builder.array(value.keys);
+  builder.array(value.colors);
+}
+function write_legend_configuration_key(value, builder) {
+  builder.struct("LegendConfiguration");
+  builder.boolean(value.show);
+  builder.number(value.width);
+  builder.number(value.height);
+  builder.number(value.column);
+  builder.number(value.order);
+  write_font_configuration_key(value.font, builder);
+  write_font_configuration_key(value.title_font, builder);
+}
+function write_sizes_configuration_key(value, builder) {
+  builder.struct("SizesConfiguration");
+  builder.number(value.fixed);
+  write_scale_configuration_key(value.scale, builder);
+  builder.number(value.smallest);
+  builder.number(value.span);
+  write_legend_configuration_key(value.legend, builder);
+  builder.string(value.title);
+}
+function write_colors_configuration_key(value, builder) {
+  builder.struct("ColorsConfiguration");
+  if (value.palette === null) {
+    builder.struct(null);
+  } else {
+    write_key(value.palette, builder);
+  }
+  builder.string(value.fixed);
+  write_scale_configuration_key(value.scale, builder);
+  write_legend_configuration_key(value.legend, builder);
+  builder.string(value.title);
+}
+function write_vector_values_data_key(value, builder) {
+  builder.struct("VectorValuesData");
+  builder.array(value.vector);
+  builder.string(value.title);
+}
+function write_number_format_key(value, builder) {
+  builder.struct("NumberFormat");
+  builder.number(value.digits);
+  builder.number(value.sigdigits);
+  builder.boolean(value.separated);
+}
+function write_percent_format_key(value, builder) {
+  builder.struct("PercentFormat");
+  builder.number(value.digits);
+  builder.number(value.sigdigits);
+  builder.boolean(value.separated);
+}
+function write_scientific_format_key(value, builder) {
+  builder.struct("ScientificFormat");
+  builder.number(value.digits);
+  builder.boolean(value.separated);
+}
+function write_log_format_key(value, builder) {
+  builder.struct("LogFormat");
+  write_key(value.format, builder);
+  builder.string(value.log_base);
+  builder.boolean(value.percent);
+}
+function write_vector_hover_texts_key(value, builder) {
+  builder.struct("VectorHoverTexts");
+  builder.array(value.texts);
+}
+function write_vector_hover_values_key(value, builder) {
+  builder.struct("VectorHoverValues");
+  builder.array(value.values);
+  builder.string(value.title);
+  if (value.hover_format === null) {
+    builder.struct(null);
+  } else {
+    write_key(value.hover_format, builder);
+  }
+}
+function write_matrix_hover_texts_key(value, builder) {
+  builder.struct("MatrixHoverTexts");
+  builder.matrix(value.texts);
+}
+function write_matrix_hover_values_key(value, builder) {
+  builder.struct("MatrixHoverValues");
+  builder.matrix(value.values);
+  builder.string(value.title);
+  if (value.hover_format === null) {
+    builder.struct(null);
+  } else {
+    write_key(value.hover_format, builder);
+  }
+}
+function write_vector_entities_data_key(value, builder) {
+  builder.struct("VectorEntitiesData");
+  builder.array(value.names);
+  builder.list(value.hover_lines.length);
+  for (const value_1 of value.hover_lines) {
+    write_key(value_1, builder);
+  }
+  builder.array(value.mask);
+  builder.array(value.order);
+}
+function write_arrangement_data_key(value, builder) {
+  builder.struct("ArrangementData");
+  if (value.hclust === null) {
+    builder.struct(null);
+  } else {
+    write_tree_key(value.hclust, builder);
+  }
+  write_vector_values_data_key(value.groups, builder);
+  write_vector_values_data_key(value.subgroups, builder);
+  write_vector_values_data_key(value.order_by, builder);
+  builder.matrix(value.arrange_by);
+}
+function write_matrix_values_data_key(value, builder) {
+  builder.struct("MatrixValuesData");
+  builder.matrix(value.matrix);
+  builder.string(value.title);
+}
+function write_matrix_entities_data_key(value, builder) {
+  builder.struct("MatrixEntitiesData");
+  builder.list(value.hover_lines.length);
+  for (const value_1 of value.hover_lines) {
+    write_key(value_1, builder);
+  }
+}
+function write_annotation_data_key(value, builder) {
+  builder.struct("AnnotationData");
+  write_vector_values_data_key(value.values, builder);
+  write_colors_configuration_key(value.colors, builder);
+  builder.boolean(value.is_shown);
+}
+function write_annotation_size_key(value, builder) {
+  builder.struct("AnnotationSize");
+  builder.number(value.size);
+  builder.number(value.gap);
+}
+function write_sub_graphs_configuration_key(value, builder) {
+  builder.struct("SubGraphsConfiguration");
+  builder.boolean(value.separate);
+  builder.number(value.gap);
+  builder.number(value.minimal_size);
+}
+function write_scatters_configuration_key(value, builder) {
+  builder.struct("ScattersConfiguration");
+  write_colors_configuration_key(value.colors, builder);
+  write_sizes_configuration_key(value.sizes, builder);
+  builder.number(value.outline_width);
+  builder.string(value.outline_color);
+}
+function write_labels_configuration_key(value, builder) {
+  builder.struct("LabelsConfiguration");
+  write_font_configuration_key(value.font, builder);
+  builder.string(value.color);
+  builder.string(value.background_color);
+  write_line_configuration_key(value.border, builder);
+  write_line_configuration_key(value.line, builder);
+}
+function write_points_graph_configuration_key(value, builder) {
+  builder.struct("PointsGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.x_axis, builder);
+  write_axis_configuration_key(value.y_axis, builder);
+  builder.boolean(value.same_scale);
+  write_scatters_configuration_key(value.points, builder);
+  builder.string(value.points_title);
+  write_labels_configuration_key(value.labels, builder);
+  write_scatters_configuration_key(value.borders, builder);
+  write_scatters_configuration_key(value.edges, builder);
+  builder.string(value.edges_style);
+  builder.boolean(value.edges_over_points);
+  write_bands_configuration_key(value.vertical_bands, builder);
+  write_bands_configuration_key(value.horizontal_bands, builder);
+  write_bands_configuration_key(value.diagonal_bands, builder);
+}
+function write_points_data_key(value, builder) {
+  builder.struct("PointsData");
+  write_vector_values_data_key(value.colors, builder);
+  write_vector_values_data_key(value.sizes, builder);
+  write_vector_entities_data_key(value.entities, builder);
+  if (value.label_directions === null) {
+    builder.list(null);
+  } else {
+    builder.list(value.label_directions.length);
+    for (const value_1 of value.label_directions) {
+      builder.string(value_1);
+    }
+  }
+}
+function write_borders_data_key(value, builder) {
+  builder.struct("BordersData");
+  write_vector_values_data_key(value.colors, builder);
+  write_vector_values_data_key(value.sizes, builder);
+  builder.array(value.mask);
+}
+function write_edge_key(value, builder) {
+  builder.struct("Edge");
+  builder.number(value.source);
+  builder.number(value.target);
+}
+function write_edges_data_key(value, builder) {
+  builder.struct("EdgesData");
+  if (value.points === null) {
+    builder.list(null);
+  } else {
+    builder.list(value.points.length);
+    for (const value_1 of value.points) {
+      write_edge_key(value_1, builder);
+    }
+  }
+  write_vector_values_data_key(value.colors, builder);
+  write_vector_values_data_key(value.sizes, builder);
+  builder.array(value.styles);
+  write_vector_entities_data_key(value.entities, builder);
+}
+function write_box_key(value, builder) {
+  builder.struct("Box");
+  builder.number(value.x0);
+  builder.number(value.x1);
+  builder.number(value.y0);
+  builder.number(value.y1);
+}
+function write_point_key(value, builder) {
+  builder.struct("Point");
+  builder.number(value.x);
+  builder.number(value.y);
+}
+function write_selection_data_key(value, builder) {
+  builder.struct("SelectionData");
+  if (value.box === null) {
+    builder.struct(null);
+  } else {
+    write_box_key(value.box, builder);
+  }
+  if (value.polygon === null) {
+    builder.list(null);
+  } else {
+    builder.list(value.polygon.length);
+    for (const value_1 of value.polygon) {
+      write_point_key(value_1, builder);
+    }
+  }
+}
+function write_points_graph_data_key(value, builder) {
+  builder.struct("PointsGraphData");
+  builder.string(value.figure_title);
+  write_vector_values_data_key(value.x, builder);
+  write_vector_values_data_key(value.y, builder);
+  write_points_data_key(value.points, builder);
+  write_borders_data_key(value.borders, builder);
+  write_edges_data_key(value.edges, builder);
+  write_bands_data_key(value.vertical_bands, builder);
+  write_bands_data_key(value.horizontal_bands, builder);
+  write_bands_data_key(value.diagonal_bands, builder);
+  write_selection_data_key(value.selection, builder);
+}
+function write_points_graph_key(value, builder) {
+  builder.struct("PointsGraph");
+  write_points_graph_data_key(value.data, builder);
+  write_points_graph_configuration_key(value.configuration, builder);
+}
+function write_line_graph_configuration_key(value, builder) {
+  builder.struct("LineGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.x_axis, builder);
+  write_axis_configuration_key(value.y_axis, builder);
+  builder.boolean(value.same_scale);
+  write_line_configuration_key(value.line, builder);
+  builder.boolean(value.show_points);
+  builder.number(value.points_size);
+  builder.string(value.points_color);
+  builder.string(value.points_title);
+  write_bands_configuration_key(value.vertical_bands, builder);
+  write_bands_configuration_key(value.horizontal_bands, builder);
+  write_bands_configuration_key(value.diagonal_bands, builder);
+}
+function write_line_graph_data_key(value, builder) {
+  builder.struct("LineGraphData");
+  builder.string(value.figure_title);
+  write_vector_values_data_key(value.x, builder);
+  write_vector_values_data_key(value.y, builder);
+  write_vector_entities_data_key(value.points, builder);
+  write_bands_data_key(value.vertical_bands, builder);
+  write_bands_data_key(value.horizontal_bands, builder);
+  write_bands_data_key(value.diagonal_bands, builder);
+}
+function write_line_graph_key(value, builder) {
+  builder.struct("LineGraph");
+  write_line_graph_data_key(value.data, builder);
+  write_line_graph_configuration_key(value.configuration, builder);
+}
+function write_lines_graph_configuration_key(value, builder) {
+  builder.struct("LinesGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.x_axis, builder);
+  write_axis_configuration_key(value.y_axis, builder);
+  builder.boolean(value.same_scale);
+  write_line_configuration_key(value.line, builder);
+  builder.boolean(value.show_points);
+  builder.number(value.points_size);
+  builder.string(value.points_color);
+  builder.string(value.points_title);
+  write_bands_configuration_key(value.vertical_bands, builder);
+  write_bands_configuration_key(value.horizontal_bands, builder);
+  write_bands_configuration_key(value.diagonal_bands, builder);
+  write_legend_configuration_key(value.legend, builder);
+  builder.string(value.stacking);
+}
+function write_line_data_key(value, builder) {
+  builder.struct("LineData");
+  write_vector_values_data_key(value.x, builder);
+  write_vector_values_data_key(value.y, builder);
+  write_vector_entities_data_key(value.points, builder);
+  builder.string(value.name);
+  builder.string(value.hover);
+  builder.boolean(value.is_shown);
+  builder.string(value.color);
+  builder.number(value.width);
+  builder.string(value.style);
+  builder.number(value.points_size);
+  builder.string(value.points_color);
+}
+function write_lines_graph_data_key(value, builder) {
+  builder.struct("LinesGraphData");
+  builder.string(value.figure_title);
+  builder.list(value.lines.length);
+  for (const value_1 of value.lines) {
+    write_line_data_key(value_1, builder);
+  }
+  builder.array(value.order);
+  write_bands_data_key(value.vertical_bands, builder);
+  write_bands_data_key(value.horizontal_bands, builder);
+  write_bands_data_key(value.diagonal_bands, builder);
+}
+function write_lines_graph_key(value, builder) {
+  builder.struct("LinesGraph");
+  write_lines_graph_data_key(value.data, builder);
+  write_lines_graph_configuration_key(value.configuration, builder);
+}
+function write_bars_configuration_key(value, builder) {
+  builder.struct("BarsConfiguration");
+  builder.number(value.gap);
+}
+function write_bars_graph_configuration_key(value, builder) {
+  builder.struct("BarsGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.value_axis, builder);
+  write_axis_configuration_key(value.bar_axis, builder);
+  write_bands_configuration_key(value.value_bands, builder);
+  builder.string(value.values_orientation);
+  write_colors_configuration_key(value.colors, builder);
+  write_bars_configuration_key(value.bars, builder);
+  write_annotation_size_key(value.annotations, builder);
+  write_font_configuration_key(value.annotations_font, builder);
+}
+function write_bars_graph_data_key(value, builder) {
+  builder.struct("BarsGraphData");
+  builder.string(value.figure_title);
+  write_vector_values_data_key(value.values, builder);
+  write_vector_entities_data_key(value.bars, builder);
+  write_vector_values_data_key(value.colors, builder);
+  builder.list(value.annotations.length);
+  for (const value_1 of value.annotations) {
+    write_annotation_data_key(value_1, builder);
+  }
+  builder.array(value.annotations_order);
+  write_bands_data_key(value.value_bands, builder);
+}
+function write_bars_graph_key(value, builder) {
+  builder.struct("BarsGraph");
+  write_bars_graph_data_key(value.data, builder);
+  write_bars_graph_configuration_key(value.configuration, builder);
+}
+function write_series_bars_graph_configuration_key(value, builder) {
+  builder.struct("SeriesBarsGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_axis_configuration_key(value.value_axis, builder);
+  write_axis_configuration_key(value.bar_axis, builder);
+  builder.string(value.values_orientation);
+  write_bars_configuration_key(value.bars, builder);
+  write_annotation_size_key(value.annotations, builder);
+  write_font_configuration_key(value.annotations_font, builder);
+  write_sub_graphs_configuration_key(value.sub_graphs, builder);
+  builder.string(value.stacking);
+  builder.boolean(value.mirrored);
+}
+function write_series_data_key(value, builder) {
+  builder.struct("SeriesData");
+  write_vector_values_data_key(value.values, builder);
+  write_vector_entities_data_key(value.bars, builder);
+  builder.string(value.name);
+  builder.string(value.hover);
+  builder.boolean(value.is_shown);
+  builder.string(value.color);
+}
+function write_series_bars_graph_data_key(value, builder) {
+  builder.struct("SeriesBarsGraphData");
+  builder.string(value.figure_title);
+  builder.list(value.series.length);
+  for (const value_1 of value.series) {
+    write_series_data_key(value_1, builder);
+  }
+  builder.array(value.order);
+  write_vector_entities_data_key(value.bars, builder);
+  builder.list(value.annotations.length);
+  for (const value_1 of value.annotations) {
+    write_annotation_data_key(value_1, builder);
+  }
+  builder.array(value.annotations_order);
+}
+function write_series_bars_graph_key(value, builder) {
+  builder.struct("SeriesBarsGraph");
+  write_series_bars_graph_data_key(value.data, builder);
+  write_series_bars_graph_configuration_key(value.configuration, builder);
+}
+function write_distribution_configuration_key(value, builder) {
+  builder.struct("DistributionConfiguration");
+  builder.string(value.values_orientation);
+  builder.string(value.style);
+  write_line_configuration_key(value.line, builder);
+  builder.boolean(value.normalize);
+  builder.boolean(value.cumulative_descending);
+  builder.string(value.points_title);
+}
+function write_distribution_graph_configuration_key(value, builder) {
+  builder.struct("DistributionGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_distribution_configuration_key(value.distribution, builder);
+  write_axis_configuration_key(value.value_axis, builder);
+  write_bands_configuration_key(value.value_bands, builder);
+  write_axis_configuration_key(value.density_axis, builder);
+  write_bands_configuration_key(value.cumulative_bands, builder);
+}
+function write_distributions_graph_configuration_key(value, builder) {
+  builder.struct("DistributionsGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_distribution_configuration_key(value.distribution, builder);
+  write_axis_configuration_key(value.value_axis, builder);
+  write_bands_configuration_key(value.value_bands, builder);
+  write_axis_configuration_key(value.density_axis, builder);
+  write_axis_configuration_key(value.series_axis, builder);
+  write_sub_graphs_configuration_key(value.sub_graphs, builder);
+}
+function write_distribution_data_key(value, builder) {
+  builder.struct("DistributionData");
+  write_vector_values_data_key(value.values, builder);
+  write_vector_entities_data_key(value.points, builder);
+  builder.string(value.name);
+  builder.string(value.hover);
+  builder.boolean(value.is_shown);
+  builder.string(value.color);
+}
+function write_distribution_graph_data_key(value, builder) {
+  builder.struct("DistributionGraphData");
+  builder.string(value.figure_title);
+  write_distribution_data_key(value.distribution, builder);
+  write_bands_data_key(value.value_bands, builder);
+  write_bands_data_key(value.cumulative_bands, builder);
+}
+function write_distributions_graph_data_key(value, builder) {
+  builder.struct("DistributionsGraphData");
+  builder.string(value.figure_title);
+  builder.list(value.distributions.length);
+  for (const value_1 of value.distributions) {
+    write_distribution_data_key(value_1, builder);
+  }
+  builder.array(value.order);
+  builder.string(value.density_axis_title);
+  builder.string(value.series_axis_title);
+  write_bands_data_key(value.value_bands, builder);
+}
+function write_distribution_graph_key(value, builder) {
+  builder.struct("DistributionGraph");
+  write_distribution_graph_data_key(value.data, builder);
+  write_distribution_graph_configuration_key(value.configuration, builder);
+}
+function write_distributions_graph_key(value, builder) {
+  builder.struct("DistributionsGraph");
+  write_distributions_graph_data_key(value.data, builder);
+  write_distributions_graph_configuration_key(value.configuration, builder);
+}
+function write_heatmap_side_configuration_key(value, builder) {
+  builder.struct("HeatmapSideConfiguration");
+  builder.string(value.title);
+  write_font_configuration_key(value.title_font, builder);
+  builder.boolean(value.show_ticks);
+  builder.number(value.ticks_angle);
+  write_font_configuration_key(value.ticks_font, builder);
+  builder.boolean(value.alternate_names);
+  builder.string(value.ticks_source);
+  write_annotation_size_key(value.annotations, builder);
+  write_font_configuration_key(value.annotations_font, builder);
+  builder.string(value.tree_source);
+  builder.string(value.order_source);
+  builder.string(value.linkage);
+  builder.string(value.metric);
+  builder.boolean(value.include_hidden);
+  builder.number(value.groups_gap);
+  builder.number(value.subgroups_gap);
+  builder.number(value.dendogram_size);
+  write_line_configuration_key(value.dendogram_line, builder);
+  builder.number(value.max_entries_per_pixel);
+}
+function write_entries_configuration_key(value, builder) {
+  builder.struct("EntriesConfiguration");
+  write_colors_configuration_key(value.colors, builder);
+}
+function write_heatmap_graph_configuration_key(value, builder) {
+  builder.struct("HeatmapGraphConfiguration");
+  write_figure_configuration_key(value.figure, builder);
+  write_entries_configuration_key(value.entries, builder);
+  write_heatmap_side_configuration_key(value.rows, builder);
+  write_heatmap_side_configuration_key(value.columns, builder);
+  builder.string(value.origin);
+}
+function write_heatmap_side_data_key(value, builder) {
+  builder.struct("HeatmapSideData");
+  write_vector_entities_data_key(value.entities, builder);
+  write_arrangement_data_key(value.arrangement, builder);
+  builder.list(value.annotations.length);
+  for (const value_1 of value.annotations) {
+    write_annotation_data_key(value_1, builder);
+  }
+  builder.array(value.annotations_order);
+}
+function write_heatmap_graph_data_key(value, builder) {
+  builder.struct("HeatmapGraphData");
+  builder.string(value.figure_title);
+  write_matrix_values_data_key(value.entries, builder);
+  write_matrix_entities_data_key(value.cells, builder);
+  write_heatmap_side_data_key(value.rows, builder);
+  write_heatmap_side_data_key(value.columns, builder);
+}
+function write_heatmap_graph_key(value, builder) {
+  builder.struct("HeatmapGraph");
+  write_heatmap_graph_data_key(value.data, builder);
+  write_heatmap_graph_configuration_key(value.configuration, builder);
+}
+function write_pixel_rectangle_key(value, builder) {
+  builder.struct("PixelRectangle");
+  builder.number(value.left);
+  builder.number(value.top);
+  builder.number(value.width);
+  builder.number(value.height);
+}
+function write_graph_sizes_key(value, builder) {
+  builder.struct("GraphSizes");
+  write_pixel_size_key(value.figure, builder);
+  write_pixel_rectangle_key(value.plot, builder);
+  write_pixel_rectangle_key(value.data, builder);
+  write_pixel_rectangle_key(value.used_data, builder);
+  write_pixel_size_key(value.net_data, builder);
+  write_pixel_size_key(value.minimal, builder);
+}
+function write_side_placement_key(value, builder) {
+  builder.struct("SidePlacement");
+  builder.array(value.order);
+  if (value.hclust === null) {
+    builder.struct(null);
+  } else {
+    write_tree_key(value.hclust, builder);
+  }
+}
+function write_heatmap_graph_placement_key(value, builder) {
+  builder.struct("HeatmapGraphPlacement");
+  write_side_placement_key(value.rows, builder);
+  write_side_placement_key(value.columns, builder);
+}
+function write_key(value, builder) {
+  if (value instanceof PixelSize) {
+    write_pixel_size_key(value, builder);
+    return;
+  }
+  if (value instanceof MaybePixelSize) {
+    write_maybe_pixel_size_key(value, builder);
+    return;
+  }
+  if (value instanceof MarginsConfiguration) {
+    write_margins_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof FontConfiguration) {
+    write_font_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BundledFont) {
+    write_bundled_font_key(value, builder);
+    return;
+  }
+  if (value instanceof FigureConfiguration) {
+    write_figure_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof ScaleConfiguration) {
+    write_scale_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof AxisConfiguration) {
+    write_axis_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof LineConfiguration) {
+    write_line_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BandConfiguration) {
+    write_band_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BandsConfiguration) {
+    write_bands_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BandsData) {
+    write_bands_data_key(value, builder);
+    return;
+  }
+  if (value instanceof AutomaticColors) {
+    write_automatic_colors_key(value, builder);
+    return;
+  }
+  if (value instanceof NamedPalette) {
+    write_named_palette_key(value, builder);
+    return;
+  }
+  if (value instanceof ContinuousPalette) {
+    write_continuous_palette_key(value, builder);
+    return;
+  }
+  if (value instanceof CategoricalPalette) {
+    write_categorical_palette_key(value, builder);
+    return;
+  }
+  if (value instanceof LegendConfiguration) {
+    write_legend_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof SizesConfiguration) {
+    write_sizes_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof ColorsConfiguration) {
+    write_colors_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof VectorValuesData) {
+    write_vector_values_data_key(value, builder);
+    return;
+  }
+  if (value instanceof NumberFormat) {
+    write_number_format_key(value, builder);
+    return;
+  }
+  if (value instanceof PercentFormat) {
+    write_percent_format_key(value, builder);
+    return;
+  }
+  if (value instanceof ScientificFormat) {
+    write_scientific_format_key(value, builder);
+    return;
+  }
+  if (value instanceof LogFormat) {
+    write_log_format_key(value, builder);
+    return;
+  }
+  if (value instanceof VectorHoverTexts) {
+    write_vector_hover_texts_key(value, builder);
+    return;
+  }
+  if (value instanceof VectorHoverValues) {
+    write_vector_hover_values_key(value, builder);
+    return;
+  }
+  if (value instanceof MatrixHoverTexts) {
+    write_matrix_hover_texts_key(value, builder);
+    return;
+  }
+  if (value instanceof MatrixHoverValues) {
+    write_matrix_hover_values_key(value, builder);
+    return;
+  }
+  if (value instanceof VectorEntitiesData) {
+    write_vector_entities_data_key(value, builder);
+    return;
+  }
+  if (value instanceof ArrangementData) {
+    write_arrangement_data_key(value, builder);
+    return;
+  }
+  if (value instanceof MatrixValuesData) {
+    write_matrix_values_data_key(value, builder);
+    return;
+  }
+  if (value instanceof MatrixEntitiesData) {
+    write_matrix_entities_data_key(value, builder);
+    return;
+  }
+  if (value instanceof AnnotationData) {
+    write_annotation_data_key(value, builder);
+    return;
+  }
+  if (value instanceof AnnotationSize) {
+    write_annotation_size_key(value, builder);
+    return;
+  }
+  if (value instanceof SubGraphsConfiguration) {
+    write_sub_graphs_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof ScattersConfiguration) {
+    write_scatters_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof LabelsConfiguration) {
+    write_labels_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof PointsGraphConfiguration) {
+    write_points_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof PointsData) {
+    write_points_data_key(value, builder);
+    return;
+  }
+  if (value instanceof BordersData) {
+    write_borders_data_key(value, builder);
+    return;
+  }
+  if (value instanceof Edge) {
+    write_edge_key(value, builder);
+    return;
+  }
+  if (value instanceof EdgesData) {
+    write_edges_data_key(value, builder);
+    return;
+  }
+  if (value instanceof Box) {
+    write_box_key(value, builder);
+    return;
+  }
+  if (value instanceof Point) {
+    write_point_key(value, builder);
+    return;
+  }
+  if (value instanceof SelectionData) {
+    write_selection_data_key(value, builder);
+    return;
+  }
+  if (value instanceof PointsGraphData) {
+    write_points_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof PointsGraph) {
+    write_points_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof LineGraphConfiguration) {
+    write_line_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof LineGraphData) {
+    write_line_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof LineGraph) {
+    write_line_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof LinesGraphConfiguration) {
+    write_lines_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof LineData) {
+    write_line_data_key(value, builder);
+    return;
+  }
+  if (value instanceof LinesGraphData) {
+    write_lines_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof LinesGraph) {
+    write_lines_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof BarsConfiguration) {
+    write_bars_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BarsGraphConfiguration) {
+    write_bars_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof BarsGraphData) {
+    write_bars_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof BarsGraph) {
+    write_bars_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof SeriesBarsGraphConfiguration) {
+    write_series_bars_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof SeriesData) {
+    write_series_data_key(value, builder);
+    return;
+  }
+  if (value instanceof SeriesBarsGraphData) {
+    write_series_bars_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof SeriesBarsGraph) {
+    write_series_bars_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionConfiguration) {
+    write_distribution_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionGraphConfiguration) {
+    write_distribution_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionsGraphConfiguration) {
+    write_distributions_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionData) {
+    write_distribution_data_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionGraphData) {
+    write_distribution_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionsGraphData) {
+    write_distributions_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionGraph) {
+    write_distribution_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof DistributionsGraph) {
+    write_distributions_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapSideConfiguration) {
+    write_heatmap_side_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof EntriesConfiguration) {
+    write_entries_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapGraphConfiguration) {
+    write_heatmap_graph_configuration_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapSideData) {
+    write_heatmap_side_data_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapGraphData) {
+    write_heatmap_graph_data_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapGraph) {
+    write_heatmap_graph_key(value, builder);
+    return;
+  }
+  if (value instanceof PixelRectangle) {
+    write_pixel_rectangle_key(value, builder);
+    return;
+  }
+  if (value instanceof GraphSizes) {
+    write_graph_sizes_key(value, builder);
+    return;
+  }
+  if (value instanceof SidePlacement) {
+    write_side_placement_key(value, builder);
+    return;
+  }
+  if (value instanceof HeatmapGraphPlacement) {
+    write_heatmap_graph_placement_key(value, builder);
+    return;
+  }
+  throw type_error("write_key", "a value of a struct of the schema", value);
+}
+
+// src/render/distributions.ts
+function validate_any_distribution_graph(graph) {
+  if (graph instanceof DistributionGraph) {
+    validate_distribution_graph_data(["data"], graph.data);
+    validate_distribution_graph_configuration(["configuration"], graph.configuration);
+    validate_distribution_graph(graph);
+  } else {
+    validate_distributions_graph_data(["data"], graph.data);
+    validate_distributions_graph_configuration(["configuration"], graph.configuration);
+    validate_distributions_graph(graph);
+  }
+}
+function any_distribution_graph_to_figure(graph, free_size, hover_per_trace) {
+  validate_any_distribution_graph(graph);
+  return graph instanceof DistributionGraph ? distribution_graph_to_figure(graph, free_size, hover_per_trace) : distributions_graph_to_figure(graph, free_size, hover_per_trace);
+}
+var BOX_STYLES = /* @__PURE__ */ new Set(["BoxDistribution", "BoxOutliersDistribution"]);
+var BOXED_STYLES = /* @__PURE__ */ new Set([
+  "BoxDistribution",
+  "ViolinBoxDistribution",
+  "CurveBoxDistribution"
+]);
+var ANY_BOX_STYLES = /* @__PURE__ */ new Set([...BOX_STYLES, ...BOXED_STYLES]);
+var CURVE_STYLES = /* @__PURE__ */ new Set(["CurveDistribution", "CurveBoxDistribution"]);
+var DENSITY_STYLES = /* @__PURE__ */ new Set(["HistogramDistribution", "CumulativeDistribution"]);
+var TWIN_LOG_AXIS_INDEX = 2;
+var DISTRIBUTIONS_SCALE_GROUP = "Distributions";
+function validate_distribution_configuration(where, distribution) {
+  const line_where = [...where, "line"];
+  const line = distribution.line;
+  validate_line_configuration(line_where, line);
+  if (line.style !== "SolidLine") {
+    const style_where = [...line_where, "style"];
+    throw new InvalidGraphError(style_where, `unsupported ${location(style_where)}: ${line.style ?? "null"}`);
+  }
+  const style_text = `${location([...where, "style"])}: ${distribution.style}`;
+  if (distribution.style === "HistogramDistribution") {
+    if (line.width !== null) {
+      const width_where = [...line_where, "width"];
+      throw new InvalidGraphError(
+        width_where,
+        `unsupported ${location(width_where)}: ${number_text2(line.width, "float32")}
+for ${style_text}`
+      );
+    }
+    if (!line.is_filled) {
+      const is_filled_where = [...line_where, "is_filled"];
+      throw new InvalidGraphError(
+        is_filled_where,
+        `unsupported ${location(is_filled_where)}: false
+for ${style_text}`
+      );
+    }
+  }
+  if (distribution.normalize && !DENSITY_STYLES.has(distribution.style)) {
+    const normalize_where = [...where, "normalize"];
+    throw new InvalidGraphError(normalize_where, `specified ${location(normalize_where)}
+for ${style_text}`);
+  }
+  if (distribution.cumulative_descending && distribution.style !== "CumulativeDistribution") {
+    const descending_where = [...where, "cumulative_descending"];
+    throw new InvalidGraphError(
+      descending_where,
+      `specified ${location(descending_where)}
+for non-cumulative ${style_text}`
+    );
+  }
+}
+function validate_distribution_graph_configuration(where, configuration) {
+  validate_figure_configuration([...where, "figure"], configuration.figure);
+  validate_distribution_configuration([...where, "distribution"], configuration.distribution);
+  validate_distribution_axes(where, configuration);
+  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
+  const cumulative_bands_where = [...where, "cumulative_bands"];
+  validate_bands_configuration(cumulative_bands_where, configuration.cumulative_bands);
+  for (const side of ["low", "middle", "high"]) {
+    validate_is_fraction([...cumulative_bands_where, side, "offset"], configuration.cumulative_bands[side].offset);
+  }
+  validate_density_percent(where, configuration);
+  const style = configuration.distribution.style;
+  const style_text = `${location([...where, "distribution", "style"])}: ${style}`;
+  const cumulative_bands = configuration.cumulative_bands;
+  if (style !== "CumulativeDistribution" && (cumulative_bands.low.offset !== null || cumulative_bands.middle.offset !== null || cumulative_bands.high.offset !== null)) {
+    throw new InvalidGraphError(
+      cumulative_bands_where,
+      `specified ${location(cumulative_bands_where)}
+for non-cumulative ${style_text}`
+    );
+  }
+}
+function distributions_axis_facts(configuration, axis_field) {
+  const is_separate = configuration.kind === "DistributionsGraphConfiguration" && configuration.sub_graphs.separate;
+  switch (axis_field) {
+    case "value_axis":
+      return { not_positioned_reason: NOT_POSITIONED_REASON };
+    case "density_axis": {
+      const style = configuration.distribution.style;
+      const no_scale_reason = DENSITY_STYLES.has(style) ? null : `for graph.configuration.distribution.style: ${style}`;
+      return {
+        no_title_reason: is_separate ? "with graph.configuration.sub_graphs.separate" : null,
+        no_ticks_reason: no_scale_reason,
+        not_numeric_reason: no_scale_reason,
+        not_positioned_reason: NOT_POSITIONED_REASON
+      };
+    }
+    case "series_axis": {
+      if (is_separate) {
+        return {
+          not_numeric_reason: "for the cross-series names",
+          not_positioned_reason: NOT_POSITIONED_REASON
+        };
+      }
+      const overlay_reason = "for overlay (no graph.configuration.sub_graphs.separate)";
+      return {
+        no_title_reason: overlay_reason,
+        no_ticks_reason: overlay_reason,
+        not_numeric_reason: overlay_reason,
+        not_positioned_reason: NOT_POSITIONED_REASON
+      };
+    }
+    default:
+      throw new Error(`internal error: no ${axis_field} in a distribution graph`);
+  }
+}
+function validate_distribution_axes(where, configuration) {
+  validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
+  validate_axis_fields(where, configuration, "value_axis", distributions_axis_facts(configuration, "value_axis"));
+  const density_axis = configuration.density_axis;
+  validate_axis_configuration([...where, "density_axis"], density_axis);
+  if (density_axis.scale.log_base !== null) {
+    const log_base_where = [...where, "density_axis", "scale", "log_base"];
+    throw new InvalidGraphError(
+      log_base_where,
+      `unsupported ${location(log_base_where)}: ${density_axis.scale.log_base}`
+    );
+  }
+  validate_axis_fields(where, configuration, "density_axis", distributions_axis_facts(configuration, "density_axis"));
+}
+function validate_density_percent(where, configuration) {
+  if (configuration.density_axis.scale.percent && !configuration.distribution.normalize) {
+    const percent_where = [...where, "density_axis", "scale", "percent"];
+    throw new InvalidGraphError(
+      percent_where,
+      `specified ${location(percent_where)}
+without ${location([...where, "distribution", "normalize"])}`
+    );
+  }
+}
+function validate_distributions_graph_configuration(where, configuration) {
+  validate_figure_configuration([...where, "figure"], configuration.figure);
+  validate_distribution_configuration([...where, "distribution"], configuration.distribution);
+  const sub_graphs_where = [...where, "sub_graphs"];
+  validate_sub_graphs_configuration(sub_graphs_where, configuration.sub_graphs);
+  const separate_text = `(no ${location([...sub_graphs_where, "separate"])})`;
+  if (!configuration.sub_graphs.separate && ANY_BOX_STYLES.has(configuration.distribution.style)) {
+    throw new InvalidGraphError(
+      [...sub_graphs_where, "separate"],
+      `overlay ${separate_text} for box distributions`
+    );
+  }
+  validate_distribution_axes(where, configuration);
+  validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
+  validate_density_percent(where, configuration);
+  validate_axis_configuration([...where, "series_axis"], configuration.series_axis);
+  validate_axis_fields(where, configuration, "series_axis", distributions_axis_facts(configuration, "series_axis"));
+}
+function validate_is_fraction(where, offset) {
+  validate_is_at_least(where, offset, 0, "float32");
+  validate_is_at_most(where, offset, 1, "float32");
+}
+function validate_distribution_data(where, distribution) {
+  const values_where = [...where, "values", "vector"];
+  const values = validate_numeric_values(values_where, distribution.values.vector, true);
+  validate_vector_is_not_empty(values_where, values);
+  const n_values = values.length;
+  const points_where = [...where, "points"];
+  const points = distribution.points;
+  validate_vector_length([...points_where, "names"], points.names, values_where, n_values);
+  validate_hover_lines_length(points_where, points.hover_lines, values_where, n_values);
+  validate_hover_formats(points_where, points.hover_lines);
+  validate_vector_length([...points_where, "mask"], points.mask, values_where, n_values);
+  if (distribution.is_shown) {
+    validate_mask_is_not_empty([...points_where, "mask"], points.mask);
+  }
+  validate_entities_order(points_where, points, values_where, n_values, { is_ordered: false });
+  validate_is_color([...where, "color"], distribution.color);
+}
+function validate_distribution_graph_data(where, data) {
+  const distribution_where = [...where, "distribution"];
+  validate_distribution_data(distribution_where, data.distribution);
+  if (!data.distribution.is_shown) {
+    throw new InvalidGraphError(distribution_where, `not is_shown ${location(distribution_where)}`);
+  }
+}
+function validate_distributions_graph_data(where, data) {
+  const distributions_where = [...where, "distributions"];
+  validate_vector_is_not_empty(distributions_where, data.distributions);
+  validate_vector_length([...where, "order"], data.order, distributions_where, data.distributions.length);
+  validate_order_is_permutation([...where, "order"], data.order);
+  validate_vector_entries(distributions_where, data.distributions, null, (distribution, distribution_where) => {
+    validate_distribution_data(distribution_where, distribution);
+  });
+  validate_some_are_shown(distributions_where, data.distributions);
+  distributions_value_axis_title(data);
+}
+function validate_distribution_graph(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  validate_values(
+    ["data", "distribution", "values", "vector"],
+    numeric_values(data.distribution.values),
+    ["configuration", "value_axis"],
+    configuration.value_axis
+  );
+  validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
+  const cumulative_bands = data.cumulative_bands;
+  validate_graph_bands("cumulative_bands", configuration.cumulative_bands, cumulative_bands);
+  const style = configuration.distribution.style;
+  if (style !== "CumulativeDistribution" && (cumulative_bands.low_offset !== null || cumulative_bands.middle_offset !== null || cumulative_bands.high_offset !== null)) {
+    const cumulative_bands_where = ["data", "cumulative_bands"];
+    throw new InvalidGraphError(
+      cumulative_bands_where,
+      `specified ${location(cumulative_bands_where)}
+for non-cumulative ${location(["configuration", "distribution", "style"])}: ${style}`
+    );
+  }
+  for (const offset_field of ["low_offset", "middle_offset", "high_offset"]) {
+    validate_is_fraction(["data", "cumulative_bands", offset_field], cumulative_bands[offset_field]);
+  }
+  validate_pointless_hovers(["data", "distribution"], data.distribution, style);
+}
+function validate_distributions_graph(graph) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const style = configuration.distribution.style;
+  data.distributions.forEach((distribution, distribution_index) => {
+    const distribution_where = ["data", "distributions", distribution_index];
+    validate_values(
+      [...distribution_where, "values", "vector"],
+      numeric_values(distribution.values),
+      ["configuration", "value_axis"],
+      configuration.value_axis
+    );
+    validate_pointless_hovers(distribution_where, distribution, style);
+  });
+  validate_graph_bands("value_bands", configuration.value_bands, data.value_bands, configuration.value_axis);
+  const density_axis_title = data.density_axis_title;
+  const series_axis_title = data.series_axis_title;
+  const density_title_where = ["data", "density_axis_title"];
+  const series_title_where = ["data", "series_axis_title"];
+  if (density_axis_title !== null && series_axis_title !== null) {
+    throw new InvalidGraphError(
+      density_title_where,
+      `can't specify both ${location(density_title_where)}: ${density_axis_title}
+and ${location(series_title_where)}: ${series_axis_title}`
+    );
+  }
+  if (series_axis_title !== null && !configuration.sub_graphs.separate) {
+    throw new InvalidGraphError(
+      series_title_where,
+      `can't specify ${location(series_title_where)}: ${series_axis_title}
+for overlay (no ${location(["configuration", "sub_graphs", "separate"])})`
+    );
+  }
+}
+function distributions_value_axis_title(data) {
+  return shared_values_title(
+    ["data", "distributions"],
+    "values",
+    data.distributions.map((distribution) => distribution.is_shown ? distribution.values : null)
+  );
+}
+function displayed_distributions(data) {
+  const distributions = data.distributions;
+  return shown_indices(data.order ?? distributions.map((_distribution, index) => index), distributions);
+}
+function validate_pointless_hovers(where, distribution, style) {
+  if (style !== "BoxDistribution" && style !== "HistogramDistribution") {
+    return;
+  }
+  const points = distribution.points;
+  for (const [field_where, is_specified] of [
+    [[...where, "hover"], distribution.hover !== null],
+    [[...where, "points", "names"], points.names !== null],
+    [[...where, "points", "hover_lines"], points.hover_lines.length > 0]
+  ]) {
+    if (is_specified) {
+      throw new InvalidGraphError(
+        field_where,
+        `no effect for specified ${location(field_where)}
+for ${location(["configuration", "distribution", "style"])}: ${style}`
+      );
+    }
+  }
+}
+function displayed_values(distribution) {
+  return masked_values(numeric_values(distribution.values), distribution.points.mask, null);
+}
+function displayed_hover(distribution, points_title) {
+  const hover = distribution.hover;
+  const points = distribution.points;
+  const point_hover = masked_hover(
+    entities_hover(points, points_title),
+    // The values were validated to be numeric.
+    numeric_values(distribution.values).length,
+    points.mask,
+    null
+  );
+  if (hover === null && point_hover === null) {
+    return null;
+  }
+  return (position) => parts_hover(hover, point_hover?.(position) ?? null);
+}
+function collect_hidden_values_range(implicit_values_range, value_axis, distribution) {
+  const scale = value_axis.scale;
+  collect_hidden_range(
+    implicit_values_range,
+    scale,
+    scale_axis_values(scale, numeric_values(distribution.values), false),
+    distribution.points.mask
+  );
+}
+function axes_letters(distribution) {
+  return distribution.values_orientation === "VerticalValues" ? ["y", "x"] : ["x", "y"];
+}
+function distribution_graph_to_figure(graph, free_size, hover_per_trace) {
+  const configuration = graph.configuration;
+  const distribution = graph.data.distribution;
+  const implicit_values_range = { minimum: null, maximum: null };
+  const values = displayed_values(distribution);
+  const hover = displayed_hover(distribution, configuration.distribution.points_title);
+  const line = configuration.distribution.line;
+  const traces = [
+    distribution_trace({
+      values,
+      hover,
+      hover_per_trace,
+      trace_index: 0,
+      distribution_index: null,
+      name: distribution.name ?? "Trace",
+      color: distribution.color ?? line.color,
+      width: line.width,
+      is_filled: line.is_filled,
+      configuration,
+      sub_graph: null,
+      implicit_values_range,
+      scale_group: null,
+      is_one_of_many: false,
+      has_legend: false
+    })
+  ];
+  collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
+  return distribution_figure(graph, free_size, traces, {
+    implicit_values_range,
+    values_title: distribution.values.title,
+    legend_labels: [],
+    has_hovers: hover !== null
+  });
+}
+function distributions_graph_to_figure(graph, free_size, hover_per_trace) {
+  const data = graph.data;
+  const configuration = graph.configuration;
+  const is_separate = configuration.sub_graphs.separate;
+  const implicit_values_range = { minimum: null, maximum: null };
+  const distributions_indices = displayed_distributions(data);
+  const n_distributions = distributions_indices.length;
+  const line = configuration.distribution.line;
+  const legend_labels = is_separate ? [] : distributions_indices.flatMap((distribution_index) => {
+    const name = data.distributions[distribution_index].name;
+    return name === null ? [] : [name];
+  });
+  let has_hovers = false;
+  const traces = distributions_indices.map((distribution_index, position) => {
+    const distribution = data.distributions[distribution_index];
+    const values = displayed_values(distribution);
+    const hover = displayed_hover(distribution, configuration.distribution.points_title);
+    has_hovers ||= hover !== null;
+    const trace = distribution_trace({
+      values,
+      hover,
+      hover_per_trace,
+      trace_index: position,
+      distribution_index,
+      name: distribution.name,
+      color: distribution.color ?? line.color,
+      width: line.width,
+      is_filled: line.is_filled,
+      configuration,
+      sub_graph: distribution_sub_graph(configuration, position + 1, n_distributions),
+      implicit_values_range,
+      scale_group: DISTRIBUTIONS_SCALE_GROUP,
+      is_one_of_many: !is_separate,
+      has_legend: legend_labels.length > 0
+    });
+    collect_hidden_values_range(implicit_values_range, configuration.value_axis, distribution);
+    return trace;
+  });
+  return distribution_figure(graph, free_size, traces, {
+    implicit_values_range,
+    values_title: distributions_value_axis_title(data),
+    legend_labels,
+    has_hovers
+  });
+}
+function distribution_sub_graph(configuration, index, n_distributions) {
+  return {
+    index,
+    n_graphs: n_distributions,
+    graphs_gap: sub_graphs_gap(configuration.sub_graphs),
+    is_mirrored: false,
+    n_annotations: 0,
+    annotation_size: null
+  };
+}
+function n_density_axes(graph) {
+  if (graph instanceof DistributionGraph || !graph.configuration.sub_graphs.separate) {
+    return 1;
+  }
+  return displayed_distributions(graph.data).length;
+}
+function distributions_data_sizing(graph) {
+  const configuration = graph.configuration;
+  const sub_graphs = configuration.sub_graphs;
+  const n_distributions = displayed_distributions(graph.data).length;
+  const gaps = sub_graphs_gaps({
+    n_graphs: n_distributions,
+    graphs_gap: sub_graphs_gap(sub_graphs),
+    is_mirrored: false
+  });
+  const least_density_length = sub_graphs.separate ? n_distributions * sub_graphs.minimal_size : 0;
+  const { width, height } = configuration.figure.minimal_net_data_size;
+  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+  return {
+    overheads: { width: [], height: [] },
+    leading_overheads: { width: 0, height: 0 },
+    gaps: is_vertical ? { width: gaps, height: [] } : { width: [], height: gaps },
+    least_net_size: is_vertical ? { width: Math.max(width, least_density_length), height } : { width, height: Math.max(height, least_density_length) }
+  };
+}
+function distribution_figure(graph, free_size, traces, options) {
+  const configuration = graph.configuration;
+  if (configuration.value_axis.scale.log_base === "Log10Base") {
+    const [value_axis_letter] = axes_letters(configuration.distribution);
+    push_twin_log_axis_traces(traces, {
+      letter: value_axis_letter,
+      twin_index: TWIN_LOG_AXIS_INDEX,
+      n_cross_axes: n_density_axes(graph)
+    });
+  }
+  const sizing = graph instanceof DistributionGraph ? default_data_sizing(configuration.figure) : distributions_data_sizing(graph);
+  const [layout, sizes] = finalize_layout(
+    configuration.figure,
+    sizing,
+    free_size,
+    (size, plot_size) => distribution_layout(graph, {
+      ...options,
+      size,
+      plot_size,
+      sides_content: new SidesContent(least_plot_pixel_size(sizing), plot_size)
+    })
+  );
+  return { figure: plotly_figure(traces, layout), sizes };
+}
+function histogram_density_histnorm(configuration) {
+  if (configuration.distribution.style !== "HistogramDistribution") {
+    return null;
+  } else if (configuration.density_axis.scale.percent) {
+    return "percent";
+  } else if (configuration.distribution.normalize) {
+    return "probability";
+  } else {
+    return null;
+  }
+}
+function histogram_density_labels_range(configuration, n_values) {
+  switch (histogram_density_histnorm(configuration)) {
+    case "percent":
+      return { minimum: 0, maximum: 100 };
+    case "probability":
+      return { minimum: 0, maximum: 1 };
+    default:
+      return { minimum: 0, maximum: n_values };
+  }
+}
+function cumulative_curve(scaled_values, options) {
+  const { is_descending, is_normalized, is_percent } = options;
+  const n_values = scaled_values.length;
+  const permutation = Array.from({ length: n_values }, (_value, index) => index).sort(
+    (left, right) => scaled_values[left] - scaled_values[right]
+  );
+  const sorted_values = permutation.map((index) => scaled_values[index]);
+  const kept_positions = sorted_values.map((_value, position) => position).filter(
+    (position) => position === 0 || position === n_values - 1 || sorted_values[position - 1] !== sorted_values[position] || sorted_values[position] !== sorted_values[position + 1]
+  );
+  const cumulative_value = (position) => {
+    const count = is_descending ? n_values - position : position + 1;
+    if (is_percent) {
+      return count * 100 / n_values;
+    } else if (is_normalized) {
+      return count / n_values;
+    } else {
+      return count;
+    }
+  };
+  return {
+    scaled_values: kept_positions.map((position) => sorted_values[position]),
+    cumulative_values: kept_positions.map(cumulative_value),
+    value_indices: kept_positions.map((position) => permutation[position])
+  };
+}
+function distribution_trace(options) {
+  const { values, hover, name, color, width, is_filled, configuration, is_one_of_many } = options;
+  const distribution = configuration.distribution;
+  const line_color = color ?? plotly_default_color(options.trace_index);
+  const style = distribution.style;
+  const is_vertical = distribution.values_orientation === "VerticalValues";
+  const scaled_values = scale_axis_values(configuration.value_axis.scale, values, false);
+  collect_range(options.implicit_values_range, scaled_values);
+  const [x_axis_index, x0, y_axis_index, y0] = plotly_sub_graph_axes({
+    basis_sub_graph: options.sub_graph,
+    values_orientation: distribution.values_orientation
+  });
+  const axes = {
+    xaxis: plotly_axis("x", x_axis_index, { is_short: true, is_forced: is_one_of_many }),
+    yaxis: plotly_axis("y", y_axis_index, { is_short: true, is_forced: is_one_of_many }),
+    x0,
+    y0
+  };
+  const showlegend = options.has_legend && name === null ? false : null;
+  const uid = trace_uid("Distribution", options.distribution_index, null);
+  if (style === "CumulativeDistribution") {
+    const curve = cumulative_curve(scaled_values, {
+      is_descending: distribution.cumulative_descending,
+      is_normalized: distribution.normalize,
+      is_percent: configuration.density_axis.scale.percent
+    });
+    if (hover !== null) {
+      const value_indices = curve.value_indices;
+      const label_color = scatter_label_color({
+        mode: "lines",
+        marker_color: null,
+        outline_color: null,
+        outline_width: 0,
+        line_color,
+        line_width: width ?? PLOTLY_LINE_WIDTH,
+        is_filled
+      });
+      options.hover_per_trace.set(options.trace_index, (point_number) => ({
+        text: hover(value_indices[hovered_point_index(point_number, value_indices.length)]),
+        color: label_color
+      }));
+    }
+    return {
+      type: "scatter",
+      uid,
+      x: is_vertical ? curve.cumulative_values : curve.scaled_values,
+      y: is_vertical ? curve.scaled_values : curve.cumulative_values,
+      ...axes,
+      mode: "lines",
+      name,
+      showlegend,
+      hoverinfo: "none",
+      line: { color, width },
+      fill: is_filled ? is_vertical ? "tozerox" : "tozeroy" : "none"
+    };
+  }
+  const is_histogram = style === "HistogramDistribution";
+  const points_hover = is_histogram ? null : hover;
+  if (points_hover !== null) {
+    options.hover_per_trace.set(options.trace_index, (point_number) => ({
+      text: points_hover(hovered_point_index(point_number, values.length)),
+      color: line_color
+    }));
+  }
+  let fillcolor = null;
+  if (!is_histogram) {
+    fillcolor = !is_filled ? NO_COLOR : color === null ? null : fill_color(color);
+  }
+  const overlaid_places = is_one_of_many && !is_histogram ? scaled_values.map(() => is_vertical ? "X" : "Y") : null;
+  return {
+    type: BOX_STYLES.has(style) ? "box" : is_histogram ? "histogram" : "violin",
+    uid,
+    x: is_vertical ? overlaid_places : scaled_values,
+    y: is_vertical ? scaled_values : overlaid_places,
+    ...axes,
+    histnorm: histogram_density_histnorm(configuration),
+    orientation: is_histogram ? null : is_vertical ? "v" : "h",
+    side: CURVE_STYLES.has(style) ? "positive" : null,
+    box: { visible: BOXED_STYLES.has(style) },
+    boxpoints: style === "BoxOutliersDistribution" ? "outliers" : style === "BoxDistribution" ? false : null,
+    name,
+    showlegend,
+    // The hover is on the points alone, without Plotly's statistics of the whole distribution.
+    hoveron: points_hover === null ? null : "points",
+    hoverinfo: "none",
+    // A histogram has neither a line nor a fill color, only the color of its bars.
+    line: { color: is_histogram ? null : color, width: is_histogram ? null : width },
+    fillcolor,
+    marker: { color: is_histogram ? color : null },
+    // Overlaid histograms are half-transparent, like the fills of the other styles.
+    opacity: is_histogram && is_one_of_many ? 0.5 : null,
+    scalegroup: options.scale_group,
+    spanmode: "hard"
+  };
+}
+function distribution_layout(graph, options) {
+  const { size, plot_size, sides_content, legend_labels } = options;
+  const configuration = graph.configuration;
+  const value_axis = configuration.value_axis;
+  const style = configuration.distribution.style;
+  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+  const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
+  const scaled_values_range = final_scaled_range(options.implicit_values_range, value_axis.scale);
+  const pixel_length = is_vertical ? plot_size.width : plot_size.height;
+  const shapes = [];
+  const push_value_bands_shapes = is_vertical ? push_horizontal_bands_shapes : push_vertical_bands_shapes;
+  for (let density_axis_index = 1; density_axis_index <= n_density_axes(graph); density_axis_index += 1) {
+    const density_ref = plotly_axis(density_axis_letter, density_axis_index, { is_short: true, is_forced: true });
+    push_value_bands_shapes(
+      shapes,
+      value_axis,
+      scaled_values_range,
+      graph.data.value_bands,
+      configuration.value_bands,
+      { cross_ref: `${density_ref} domain`, is_plotly_log: false }
+    );
+  }
+  const has_legend = legend_labels.length > 0;
+  const layout = plotly_layout(configuration.figure, {
+    size,
+    sides_content,
+    title: graph.data.figure_title,
+    has_legend,
+    has_hovers: options.has_hovers,
+    shapes
+  });
+  if (style === "HistogramDistribution") {
+    layout.bargap = 0;
+    layout.barmode = "overlay";
+  }
+  const value_axis_title = options.values_title ?? value_axis.title;
+  const font_family = configuration.figure.font_family;
+  if (value_axis.scale.log_base === "Log10Base") {
+    set_layout_twin_log_axis(layout, {
+      letter: value_axis_letter,
+      twin_index: TWIN_LOG_AXIS_INDEX,
+      axis_configuration: value_axis,
+      title: value_axis_title,
+      range: scaled_values_range,
+      sides_content,
+      font_family
+    });
+  } else {
+    set_layout_axis(layout, `${value_axis_letter}axis`, value_axis, {
+      sides_content,
+      font_family,
+      title: value_axis_title,
+      range: scaled_values_range,
+      line_place: null
+    });
+  }
+  if (graph instanceof DistributionGraph) {
+    set_layout_distribution_density_axis(layout, graph, { sides_content, shapes });
+  } else {
+    set_layout_distributions_density_axes(layout, graph, { sides_content, pixel_length });
+    if (graph.configuration.sub_graphs.separate) {
+      push_series_annotations(layout, graph, { sides_content, pixel_length });
+    }
+  }
+  if (has_legend) {
+    set_layout_legend(layout, 1, null, "traces");
+    const items = legend_side_panel_items({
+      legend: plotly_legend(1),
+      labels: legend_labels,
+      title: null,
+      legend_configuration: null,
+      default_order: CATEGORICAL_LEGEND_ORDER,
+      sides_content,
+      font_family
+    });
+    place_side_panel(layout, configuration.figure, items, { sides_content });
+  }
+  set_layout_margins(layout, configuration.figure, sides_content);
+  return layout;
+}
+function configured_density_range(density_axis) {
+  const density_scale = density_axis.scale;
+  return {
+    minimum: density_scale.minimum === null ? null : scale_axis_value(density_scale, density_scale.minimum),
+    maximum: density_scale.maximum === null ? null : scale_axis_value(density_scale, density_scale.maximum)
+  };
+}
+function cumulative_density_range(configuration, n_values) {
+  const density_range = configured_density_range(configuration.density_axis);
+  let cumulative_maximum = n_values;
+  if (configuration.density_axis.scale.percent) {
+    cumulative_maximum = 100;
+  } else if (configuration.distribution.normalize) {
+    cumulative_maximum = 1;
+  }
+  return { minimum: density_range.minimum ?? 0, maximum: density_range.maximum ?? cumulative_maximum };
+}
+function histogram_density_axis_labels_range(configuration, density_range, n_values) {
+  const labels_range2 = histogram_density_labels_range(configuration, n_values);
+  return {
+    minimum: density_range.minimum ?? labels_range2.minimum,
+    maximum: density_range.maximum ?? labels_range2.maximum
+  };
+}
+function set_layout_distribution_density_axis(layout, graph, options) {
+  const { sides_content, shapes } = options;
+  const configuration = graph.configuration;
+  const distribution = graph.data.distribution;
+  const density_axis = configuration.density_axis;
+  const style = configuration.distribution.style;
+  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+  const [, density_axis_letter] = axes_letters(configuration.distribution);
+  const density_axis_name = `${density_axis_letter}axis`;
+  const density_axis_title = distribution.name ?? density_axis.title;
+  const n_values = displayed_values(distribution).length;
+  if (style === "CumulativeDistribution") {
+    const cumulative_range = cumulative_density_range(configuration, n_values);
+    set_layout_axis(layout, density_axis_name, density_axis, {
+      sides_content,
+      font_family: configuration.figure.font_family,
+      title: density_axis_title,
+      range: cumulative_range,
+      line_place: null
+    });
+    const is_count = !density_axis.scale.percent && !configuration.distribution.normalize;
+    const push_cumulative_bands_shapes = is_vertical ? push_vertical_bands_shapes : push_horizontal_bands_shapes;
+    push_cumulative_bands_shapes(
+      shapes,
+      density_axis,
+      cumulative_range,
+      graph.data.cumulative_bands,
+      configuration.cumulative_bands,
+      { bands_scale: is_count ? n_values : 1 }
+    );
+  } else if (style === "HistogramDistribution") {
+    const density_range = configured_density_range(density_axis);
+    set_layout_axis(layout, density_axis_name, density_axis, {
+      sides_content,
+      font_family: configuration.figure.font_family,
+      title: density_axis_title,
+      range: density_range,
+      labels_range: histogram_density_axis_labels_range(configuration, density_range, n_values),
+      line_place: null
+    });
+  } else {
+    set_layout_tickless_density_axis(layout, density_axis_name, {
+      title: density_axis_title,
+      title_font: density_axis.title_font,
+      font_family: configuration.figure.font_family,
+      sides_content,
+      domain: null
+    });
+  }
+}
+function set_layout_distributions_density_axes(layout, graph, options) {
+  const { sides_content, pixel_length } = options;
+  const configuration = graph.configuration;
+  const density_axis = configuration.density_axis;
+  const style = configuration.distribution.style;
+  const [, density_axis_letter] = axes_letters(configuration.distribution);
+  const is_separate = configuration.sub_graphs.separate;
+  const title = is_separate ? null : graph.data.density_axis_title ?? density_axis.title;
+  const density_range = configured_density_range(density_axis);
+  const distributions = graph.data.distributions;
+  const n_values_per_distribution = displayed_distributions(graph.data).map(
+    (distribution_index) => displayed_values(distributions[distribution_index]).length
+  );
+  const n_distributions = n_values_per_distribution.length;
+  const most_n_values = Math.max(...n_values_per_distribution);
+  for (let density_axis_index = 1; density_axis_index <= n_density_axes(graph); density_axis_index += 1) {
+    const axis = plotly_axis(density_axis_letter, density_axis_index);
+    const sub_graph = distribution_sub_graph(configuration, density_axis_index, n_distributions);
+    const domain = plotly_sub_graph_domain(sub_graph, pixel_length);
+    if (style === "CumulativeDistribution") {
+      const n_values = is_separate ? n_values_per_distribution[density_axis_index - 1] : most_n_values;
+      set_layout_axis(layout, axis, density_axis, {
+        sides_content,
+        font_family: configuration.figure.font_family,
+        title,
+        range: cumulative_density_range(configuration, n_values),
+        line_place: null,
+        domain
+      });
+    } else if (style === "HistogramDistribution") {
+      set_layout_axis(layout, axis, density_axis, {
+        sides_content,
+        font_family: configuration.figure.font_family,
+        title,
+        range: density_range,
+        labels_range: histogram_density_axis_labels_range(configuration, density_range, most_n_values),
+        line_place: null,
+        domain
+      });
+    } else {
+      set_layout_tickless_density_axis(layout, axis, {
+        title,
+        title_font: density_axis.title_font,
+        font_family: configuration.figure.font_family,
+        sides_content,
+        domain
+      });
+    }
+  }
+}
+function push_series_annotations(layout, graph, options) {
+  const { sides_content, pixel_length } = options;
+  const configuration = graph.configuration;
+  const series_axis = configuration.series_axis;
+  const is_vertical = configuration.distribution.values_orientation === "VerticalValues";
+  const [value_axis_letter, density_axis_letter] = axes_letters(configuration.distribution);
+  const is_vertical_series_axis = !is_vertical;
+  const names = displayed_distributions(graph.data).map(
+    (distribution_index) => graph.data.distributions[distribution_index].name
+  );
+  const ticks_font = series_axis.ticks_font;
+  const screen_angle = axis_screen_ticks_angle(series_axis.ticks_angle ?? 0, is_vertical_series_axis);
+  const has_density_labels = configuration.density_axis.show_ticks && DENSITY_STYLES.has(configuration.distribution.style);
+  const density_labels_depth = has_density_labels ? is_vertical ? sides_content.bottom : sides_content.left : 0;
+  const names_shift = has_density_labels ? -density_labels_depth : null;
+  const value_ref = `${value_axis_letter} domain`;
+  const plotly_annotations = layout.annotations ??= [];
+  const names_widths = [];
+  const names_positions = [];
+  if (series_axis.show_ticks) {
+    names.forEach((name, position) => {
+      if (name === null) {
+        return;
+      }
+      const index = position + 1;
+      const density_axis = plotly_axis(density_axis_letter, index, { is_short: true, is_forced: true });
+      const density_ref = `${density_axis} domain`;
+      plotly_annotations.push({
+        text: name,
+        font: plotly_font(ticks_font),
+        textangle: screen_angle === 0 ? null : screen_angle,
+        x: is_vertical ? 0.5 : 0,
+        xref: is_vertical ? density_ref : value_ref,
+        xanchor: is_vertical ? "center" : "right",
+        xshift: is_vertical ? null : names_shift,
+        y: is_vertical ? 0 : 0.5,
+        yref: is_vertical ? value_ref : density_ref,
+        yanchor: is_vertical ? "top" : "middle",
+        yshift: is_vertical ? names_shift : null,
+        showarrow: false,
+        automargin: true
+      });
+      const sub_graph = distribution_sub_graph(configuration, index, names.length);
+      const [domain_start, domain_end] = plotly_sub_graph_domain(sub_graph, pixel_length) ?? [0, 1];
+      names_widths.push(text_size(name, ticks_font, configuration.figure.font_family).width);
+      names_positions.push((domain_start + domain_end) / 2);
+    });
+  }
+  const data = graph.data;
+  const series_title = data.series_axis_title ?? data.density_axis_title ?? series_axis.title;
+  const is_named = names_widths.length > 0;
+  const names_height = is_named ? ticks_font.size : 0;
+  const names_gap = is_named ? PLOTLY_ANNOTATION_PADDING : 0;
+  const names_depth = names_gap + rotated_label_extent({
+    width: Math.max(0, ...names_widths),
+    height: names_height,
+    screen_angle,
+    is_vertical_axis: is_vertical_series_axis
+  }).depth;
+  const series_title_height = series_title === null ? 0 : text_size(series_title, series_axis.title_font, configuration.figure.font_family).height;
+  add_labels(sides_content, {
+    widths: names_widths,
+    positions: names_positions,
+    height: names_height,
+    screen_angle,
+    is_vertical_axis: is_vertical_series_axis,
+    gap: density_labels_depth + names_gap,
+    title_height: series_title_height,
+    standoff: AXIS_TITLE_STANDOFF
+  });
+  if (series_title !== null) {
+    const title_font = series_axis.title_font;
+    const names_clearance = density_labels_depth + names_depth + AXIS_TITLE_STANDOFF + series_title_height;
+    plotly_annotations.push({
+      text: series_title,
+      font: plotly_font(title_font),
+      textangle: is_vertical ? null : -90,
+      x: is_vertical ? 0.5 : 0,
+      xref: is_vertical ? "paper" : value_ref,
+      xanchor: is_vertical ? "center" : "left",
+      xshift: is_vertical ? null : -names_clearance,
+      y: is_vertical ? 0 : 0.5,
+      yref: is_vertical ? value_ref : "paper",
+      yanchor: is_vertical ? "bottom" : "middle",
+      yshift: is_vertical ? -names_clearance : null,
+      showarrow: false,
+      automargin: true
+    });
+  }
+}
+function set_layout_tickless_density_axis(layout, axis, options) {
+  const { title, title_font, font_family, sides_content } = options;
+  const plotly_axis_title = plotly_title(title);
+  if (plotly_axis_title !== null) {
+    plotly_axis_title.standoff = AXIS_TITLE_STANDOFF;
+    plotly_axis_title.font = plotly_font(title_font);
+  }
+  layout[axis] = {
+    showticklabels: false,
+    title: plotly_axis_title,
+    automargin: true,
+    domain: options.domain,
+    fixedrange: true
+  };
+  add_labels(sides_content, {
+    widths: [],
+    positions: [],
+    height: 0,
+    screen_angle: 0,
+    is_vertical_axis: axis.startsWith("y"),
+    gap: 0,
+    title_height: title === null ? 0 : text_size(title, title_font, font_family).height,
+    standoff: AXIS_TITLE_STANDOFF
+  });
 }
 
 // src/render/label_placement.ts
@@ -87476,411 +87968,6 @@ function validate_free_size(free_size) {
   }
 }
 
-// src/render/heatmap_placement.ts
-var HEATMAP_SIDES3 = ["rows", "columns"];
-var MAX_CACHED_SIDES = 64;
-var LINKAGE_NAMES = {
-  SingleLinkage: "single",
-  AverageLinkage: "average",
-  CompleteLinkage: "complete",
-  WardLinkage: "ward",
-  WardPreSquaredLinkage: "ward_presquared"
-};
-async function place_heatmap(graph) {
-  return await place_heatmap_using(clone_sharing_data(graph), placement_per_side_key, WASM_PLACERS);
-}
-var WASM_PLACERS = {
-  place_heatmap_arrays,
-  place_heatmap_side_arrays,
-  place_heatmap_dependent_side_arrays
-};
-var placement_per_side_key = /* @__PURE__ */ new Map();
-async function place_heatmap_using(graph, cache, place) {
-  validate_heatmap_graph(graph);
-  const sources_per_side = heatmap_sides_sources(graph);
-  const inputs = {
-    entries: arranging_matrix(graph),
-    rows: side_inputs(graph.data.rows, graph, "rows", sources_per_side.rows),
-    columns: side_inputs(graph.data.columns, graph, "columns", sources_per_side.columns)
-  };
-  const dependent_sides = heatmap_dependent_sides(graph, sources_per_side);
-  const keys = {
-    rows: side_key(inputs, "rows", dependent_sides),
-    columns: side_key(inputs, "columns", dependent_sides)
-  };
-  const arrays = await placed_sides({ inputs, dependent_sides, keys, cache, place }, (memory) => {
-    check_memory(sources_per_side, memory);
-  });
-  return new HeatmapGraphPlacement({
-    rows: side_placement(graph, "rows", sources_per_side, copied_side(arrays.rows)),
-    columns: side_placement(graph, "columns", sources_per_side, copied_side(arrays.columns))
-  });
-}
-function side_key(inputs, side, dependent_sides) {
-  const builder = new KeyBuilder();
-  builder.string(side);
-  write_side_reads(builder, inputs, side);
-  const is_dependent = dependent_sides === side || dependent_sides === "both";
-  builder.boolean(is_dependent);
-  if (is_dependent) {
-    write_side_reads(builder, inputs, other_side2(side));
-  }
-  return builder.key();
-}
-function write_side_reads(builder, inputs, side) {
-  const side_inputs2 = inputs[side];
-  const other_inputs = inputs[other_side2(side)];
-  const is_slanted = is_slanted_order(side_inputs2.order_source);
-  const is_data_read = is_distanced(side_inputs2) || is_slanted;
-  const is_entries_read = is_data_read && side_inputs2.arrange_by === null;
-  const is_tied = is_copy(side_inputs2) || is_slanted;
-  builder.string(side_inputs2.tree_source);
-  builder.string(side_inputs2.order_source);
-  builder.number(inputs.entries[side]);
-  builder.array(side_inputs2.given_order);
-  builder.tree(side_inputs2.given_tree);
-  builder.string(is_tree_built(side_inputs2) ? side_inputs2.linkage : null);
-  builder.string(is_distanced(side_inputs2) ? side_inputs2.metric : null);
-  write_clustering_level(builder, side_inputs2.groups);
-  write_clustering_level(builder, side_inputs2.subgroups);
-  builder.matrix(is_data_read ? side_inputs2.arrange_by : null);
-  builder.matrix(is_entries_read ? inputs.entries : null);
-  builder.array(cut_mask(inputs, side));
-  builder.array(is_entries_read ? cut_mask(inputs, other_side2(side)) : null);
-  builder.boolean(
-    is_entries_read && is_slanted && is_slanted_order(other_inputs.order_source) ? other_inputs.arrange_by !== null : null
-  );
-  builder.string(is_tied ? other_inputs.tree_source : null);
-  builder.string(is_tied ? other_inputs.order_source : null);
-}
-function write_clustering_level(builder, level) {
-  builder.array(level?.codes ?? null);
-  builder.boolean(level?.is_numbered ?? null);
-}
-function cut_mask(inputs, side) {
-  const owner = inputs[is_copy(inputs[side]) ? other_side2(side) : side];
-  return owner.is_hidden_included || owner.tree_source === "GivenTree" ? null : owner.mask;
-}
-async function placed_sides(placing, check) {
-  const { inputs, dependent_sides, keys, cache, place } = placing;
-  const cached = { rows: cached_side(cache, keys.rows), columns: cached_side(cache, keys.columns) };
-  const placed_alone = async (side) => cache_side(cache, keys[side], await place.place_heatmap_side_arrays(inputs, side, check));
-  switch (dependent_sides) {
-    case "neither":
-      return {
-        rows: cached.rows ?? await placed_alone("rows"),
-        columns: cached.columns ?? await placed_alone("columns")
-      };
-    case "rows":
-    case "columns": {
-      const independent_side = other_side2(dependent_sides);
-      const independent = cached[independent_side] ?? await placed_alone(independent_side);
-      const dependent = cached[dependent_sides] ?? cache_side(
-        cache,
-        keys[dependent_sides],
-        await place.place_heatmap_dependent_side_arrays(inputs, dependent_sides, independent, check)
-      );
-      return dependent_sides === "rows" ? { rows: dependent, columns: independent } : { rows: independent, columns: dependent };
-    }
-    case "both": {
-      if (cached.rows !== null && cached.columns !== null) {
-        return { rows: cached.rows, columns: cached.columns };
-      }
-      const arrays = await place.place_heatmap_arrays(inputs, check);
-      return {
-        rows: cache_side(cache, keys.rows, arrays.rows),
-        columns: cache_side(cache, keys.columns, arrays.columns)
-      };
-    }
-  }
-}
-function cached_side(cache, key) {
-  const placement = cache.get(key);
-  if (placement === void 0) {
-    return null;
-  }
-  cache.delete(key);
-  cache.set(key, placement);
-  return placement;
-}
-function cache_side(cache, key, placement) {
-  cache.delete(key);
-  cache.set(key, placement);
-  if (cache.size > MAX_CACHED_SIDES) {
-    cache.delete(cache.keys().next().value);
-  }
-  return placement;
-}
-function copied_side(placement) {
-  const { order, tree } = placement;
-  return {
-    order: order.slice(),
-    tree: tree === null ? null : {
-      lefts: tree.lefts.slice(),
-      rights: tree.rights.slice(),
-      heights: tree.heights.slice(),
-      sizes: tree.sizes.slice()
-    }
-  };
-}
-function side_inputs(side_data, graph, side, sources) {
-  const side_configuration = graph.configuration[side];
-  const arrangement = side_data.arrangement;
-  const is_clustered = sources.tree_source === "ClusteredTree";
-  return {
-    tree_source: sources.tree_source,
-    order_source: sources.order_source,
-    linkage: side_configuration.linkage ?? "WardLinkage",
-    metric: side_configuration.metric ?? "EuclideanMetric",
-    arrange_by: arrangement.arrange_by,
-    mask: side_data.entities.mask,
-    is_hidden_included: side_configuration.include_hidden,
-    given_order: sources.order_source === "GivenOrder" ? given_order(side_data) : null,
-    groups: is_clustered ? clustering_level(arrangement.groups.vector) : null,
-    subgroups: is_clustered ? clustering_level(arrangement.subgroups.vector) : null,
-    given_tree: sources.tree_source === "GivenTree" ? arrangement.hclust : null
-  };
-}
-function given_order(side_data) {
-  const order = side_data.entities.order;
-  if (order !== null) {
-    return order;
-  }
-  const order_by = side_data.arrangement.order_by.vector;
-  if (order_by === null || is_string_vector(order_by)) {
-    throw new Error("internal error: a given order without numeric order_by values");
-  }
-  const indices = Array.from({ length: order_by.length }, (_value, index) => index);
-  return Uint32Array.from(indices.sort((left, right) => order_by[left] - order_by[right]));
-}
-function clustering_level(vector) {
-  if (vector === null) {
-    return null;
-  }
-  const codes = new Int32Array(vector.length);
-  const code_per_group = /* @__PURE__ */ new Map();
-  if (is_string_vector(vector)) {
-    vector.forEach((name, index) => {
-      const code = code_per_group.get(name) ?? code_per_group.size;
-      code_per_group.set(name, code);
-      codes[index] = code;
-    });
-    return { codes, is_numbered: false };
-  }
-  const sorted_numbers = Array.from(new Set(vector)).sort((left, right) => left - right);
-  sorted_numbers.forEach((number, rank) => code_per_group.set(number, rank));
-  vector.forEach((number, index) => {
-    codes[index] = code_per_group.get(number);
-  });
-  return { codes, is_numbered: true };
-}
-function check_memory(sources_per_side, memory) {
-  if (memory.n_bytes <= memory.max_bytes) {
-    return;
-  }
-  let largest = null;
-  for (const [index, side2] of HEATMAP_SIDES3.entries()) {
-    const tree_source = sources_per_side[side2].tree_source;
-    const n_entries2 = memory.n_placed_entries[index] ?? 0;
-    if ((tree_source === "ClusteredTree" || tree_source === "OrderTree") && n_entries2 > (largest?.n_entries ?? -1)) {
-      largest = { side: side2, n_entries: n_entries2 };
-    }
-  }
-  if (largest === null) {
-    return;
-  }
-  const { side, n_entries } = largest;
-  const where = ["configuration", side, "tree_source"];
-  throw new InvalidGraphError(
-    where,
-    `too many ${side} for heatmap ${location(where)}: ${String(sources_per_side[side].tree_source)}
-${String(n_entries)} ${side} need ${String(memory.n_bytes)} bytes of WebAssembly memory, more than ${String(memory.max_bytes)}
-use a slanted or given order, or fewer ${side}`
-  );
-}
-function side_placement(graph, side, sources_per_side, arrays) {
-  const { order, tree } = arrays;
-  if (tree === null) {
-    return new SidePlacement({ order, hclust: null });
-  }
-  const tree_side = sources_per_side[side].tree_source === "SameTree" ? other_side2(side) : side;
-  const given_tree = sources_per_side[tree_side].tree_source === "GivenTree" ? graph.data[tree_side].arrangement.hclust : null;
-  return new SidePlacement({
-    order,
-    hclust: new Tree({
-      lefts: tree.lefts,
-      rights: tree.rights,
-      heights: given_tree?.heights ?? tree.heights,
-      sizes: tree.sizes,
-      order,
-      linkage: given_tree?.linkage ?? LINKAGE_NAMES[graph.configuration[tree_side].linkage ?? "WardLinkage"]
-    })
-  });
-}
-function other_side2(side) {
-  return side === "rows" ? "columns" : "rows";
-}
-
-// src/render/pages.ts
-var GRAPH_ELEMENT_ID = "somegraphs-graph";
-var GRAPH_MESSAGE_ID = "somegraphs-graph-message";
-var PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
-var FONTS_ELEMENT_ID = "somegraphs-fonts";
-var PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "GRAPH", "PLACEMENT"];
-var DEFAULT_TITLE = "SomeGraphs graph";
-var BASE64_CHUNK_SIZE = 8192;
-var PLOTLY_TAGS = /* @__PURE__ */ new Set(["br", "sup", "sub", "s", "u", "b", "i", "a", "span", "em"]);
-var TEXT_PARTS = /(<[^<>]*>)/;
-var TAG = /<(\/?)([^ >]*)(\s+(.*))?>/i;
-var ENTITY = /&(#\d+|#x[\da-fA-F]+|[a-z]+);/g;
-var NAMED_ENTITIES = /* @__PURE__ */ new Map([
-  ["mu", 956],
-  ["amp", 38],
-  ["lt", 60],
-  ["gt", 62],
-  ["nbsp", 160],
-  ["times", 215],
-  ["plusmn", 177],
-  ["deg", 176]
-]);
-var LINE_BREAK = /\r\n?|\n/g;
-var SCRIPT_END = /<\/script/i;
-var SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
-async function graph_to_html(graph, assets, options = {}) {
-  const placement = graph instanceof HeatmapGraph && options.placement === void 0 ? await place_heatmap(graph) : options.placement;
-  const is_standalone = options.is_standalone ?? true;
-  const values = {
-    TITLE: escaped_html(options.title ?? graph_title(graph)),
-    GRAPH: page_message(to_wire(graph, "graph")),
-    PLACEMENT: placement === void 0 ? "null" : page_message(to_wire(placement, "placement"))
-  };
-  if (is_standalone) {
-    values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
-    values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
-    values.FONTS = page_fonts(await checked_fonts(graph, assets.fonts));
-  }
-  const kind = is_standalone ? "standalone" : "small";
-  let page = assets.template;
-  for (const name of PLACEHOLDER_NAMES) {
-    const value = values[name];
-    const parts = page.split(placeholder(name));
-    if (parts.length !== (value === void 0 ? 1 : 2)) {
-      throw new Error(`not a ${kind} page template: it has ${String(parts.length - 1)} placeholders of ${name}`);
-    }
-    if (value !== void 0) {
-      page = parts.join(value);
-    }
-  }
-  return page;
-}
-function placeholder(name) {
-  return `<!--SOMEGRAPHS_${name}-->`;
-}
-function needed_asset(name, asset) {
-  if (asset === void 0) {
-    throw new Error(`a standalone page needs the ${name} asset`);
-  }
-  return asset;
-}
-function inline_script(name, script) {
-  if (SCRIPT_END.test(script) || SCRIPT_DOUBLE_ESCAPE.test(script)) {
-    throw new Error(`the ${name} script of the assets can't be in an inline script element`);
-  }
-  return script;
-}
-async function checked_fonts(graph, given_bytes) {
-  validate_bundled_fonts(["configuration", "figure", "fonts"], graph.configuration.figure.fonts);
-  const checked = /* @__PURE__ */ new Map();
-  for (const font of used_fonts(graph)) {
-    const bytes = given_bytes?.get(font.url) ?? checked.get(font.url) ?? await fetched_font(font);
-    await check_integrity(font, bytes);
-    checked.set(font.url, bytes);
-  }
-  return checked;
-}
-async function check_integrity(font, bytes) {
-  const [algorithm = "", digest = ""] = font.integrity.split("-");
-  const actual = base64(new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes)));
-  if (actual !== digest) {
-    throw new Error(`the font of the URL: ${font.url}
-isn't of the integrity: ${font.integrity}`);
-  }
-}
-function page_message(wire) {
-  const buffers = wire.buffers.map((buffer) => `"${base64(buffer)}"`);
-  return `{"message":${wire.json},"buffers":[${buffers.join(",")}]}`.replaceAll("<", "\\u003c");
-}
-function page_message_wire(message, name) {
-  if (!is_page_message(message)) {
-    throw new Error(`the ${name} of the page isn't {"message": ..., "buffers": [<base64>, ...]}`);
-  }
-  return {
-    json: JSON.stringify(message.message),
-    buffers: message.buffers.map(base64_bytes)
-  };
-}
-function page_fonts(fonts) {
-  const entries = [...fonts].map(([url, bytes]) => [url, base64(bytes)]);
-  return JSON.stringify(Object.fromEntries(entries)).replaceAll("<", "\\u003c");
-}
-function page_fonts_bytes(fonts) {
-  if (typeof fonts !== "object" || fonts === null || Array.isArray(fonts) || !Object.values(fonts).every((text) => typeof text === "string")) {
-    throw new Error(`the fonts of the page aren't {"<url>": "<base64>", ...}`);
-  }
-  return new Map(Object.entries(fonts).map(([url, text]) => [url, base64_bytes(text)]));
-}
-function is_page_message(message) {
-  if (typeof message !== "object" || message === null || !("message" in message) || !("buffers" in message)) {
-    return false;
-  }
-  const buffers = message.buffers;
-  return Array.isArray(buffers) && buffers.every((buffer) => typeof buffer === "string");
-}
-function char_code(character) {
-  return character.charCodeAt(0);
-}
-function base64_bytes(text) {
-  return Uint8Array.from(atob(text), char_code);
-}
-function base64(bytes) {
-  let binary = "";
-  for (let start = 0; start < bytes.length; start += BASE64_CHUNK_SIZE) {
-    binary += String.fromCharCode(...bytes.subarray(start, start + BASE64_CHUNK_SIZE));
-  }
-  return btoa(binary);
-}
-function escaped_html(text) {
-  return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-function graph_title(graph) {
-  const title = graph.data.figure_title;
-  const text = title === null ? "" : plain_text(title).trim();
-  return text === "" ? DEFAULT_TITLE : text;
-}
-function plain_text(text) {
-  return text.replace(LINE_BREAK, " ").split(TEXT_PARTS).map((part) => {
-    const tag = TAG.exec(part)?.[2]?.toLowerCase();
-    if (tag === "br") {
-      return " ";
-    }
-    if (tag !== void 0 && PLOTLY_TAGS.has(tag)) {
-      return "";
-    }
-    return part.replace(ENTITY, decoded_entity);
-  }).join("");
-}
-function decoded_entity(entity, name) {
-  let code_point;
-  if (name.startsWith("#x")) {
-    code_point = Number.parseInt(name.slice(2), 16);
-  } else if (name.startsWith("#")) {
-    code_point = Number.parseInt(name.slice(1), 10);
-  } else {
-    code_point = NAMED_ENTITIES.get(name);
-  }
-  return code_point === void 0 || code_point > 1114111 ? entity : String.fromCodePoint(code_point);
-}
-
 // src/render/error_box.ts
 function error_box(kind, path, message) {
   const monospace = "ui-monospace, Menlo, Consolas, monospace";
@@ -88622,6 +88709,7 @@ export {
   CategoricalPalette,
   ColorsConfiguration,
   ContinuousPalette,
+  DEFAULT_BASE_PATHS,
   DistributionConfiguration,
   DistributionData,
   DistributionGraph,
@@ -88710,6 +88798,8 @@ export {
   show_graph,
   show_page,
   sum_float32,
+  svg_to_png,
+  svg_with_fonts,
   to_wire,
   used_fonts
 };

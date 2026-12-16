@@ -113,6 +113,11 @@ export interface Wire {
 /** The version of the schema, which every message on the wire carries. */
 export declare const SCHEMA_VERSION = "1.0";
 /**
+ * The default base path of the files of a graph, by the name of its graph kind: the name in snake case, without its
+ * `Graph` (e.g. `heatmap` for `HeatmapGraph`).
+ */
+export declare const DEFAULT_BASE_PATHS: Readonly<Record<"PointsGraph" | "LineGraph" | "LinesGraph" | "BarsGraph" | "SeriesBarsGraph" | "DistributionGraph" | "DistributionsGraph" | "HeatmapGraph", string>>;
+/**
  * An index of an entry (e.g. of a point, or of a row of a heatmap). On the wire, indices are 0-based. The Julia and R
  * wrappers convert them to and from 1-based.
  */
@@ -5842,6 +5847,28 @@ export declare function fetched_font(font: BundledFont): Promise<Uint8Array<Arra
  *     it is replacing such faces).
  */
 export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined, is_replacing_changed_faces?: boolean): Promise<void>;
+/**
+ * An SVG which holds the bytes of the files of some fonts, in `@font-face` rules of a `<style>` at the start of its
+ * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life.
+ *
+ * @param svg The text of the SVG (e.g. as Plotly exports a figure).
+ * @param fonts The fonts which the SVG's texts use. If there are none, the SVG is returned as is.
+ * @returns The text of the SVG with the fonts.
+ * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
+ */
+export declare function svg_with_fonts(svg: string, fonts: readonly BundledFont[]): Promise<string>;
+/**
+ * A PNG of an SVG, drawn at a size through a canvas. The image of the SVG can't use the page's fonts (see
+ * {@link svg_with_fonts}).
+ *
+ * @param svg The text of the SVG.
+ * @param size The size of the PNG, in pixels.
+ * @returns The bytes of the PNG, in base64.
+ */
+export declare function svg_to_png(svg: string, size: {
+	readonly width: number;
+	readonly height: number;
+}): Promise<string>;
 /**
  * Place the rows and the columns of a heatmap graph, after validating it: compute the final order of the entries of
  * each side, and the tree they were placed by, if one is needed (see `HeatmapSideConfiguration`). The placement is
