@@ -41,8 +41,8 @@ interface ExportTestCalls {
     cases(): Promise<ReferenceCase[]>;
     /**
      * Check the reply which a driver got for a case. The page makes the case's call itself, and compares its reply. A
-     * PNG must be the same, and an SVG the same but for Plotly's random id of its figure. A PDF is checked by its
-     * pages, its page size and its fonts.
+     * PNG must be the same. An SVG must be the same but for Plotly's random id of its figure, and the order of its
+     * root's attributes. A PDF is checked by its pages, its page size and its fonts.
      *
      * @param case_name The name of the case.
      * @param reply The reply, as the driver got it. A PDF's reply also holds the printed PDF's bytes in base64, as its
@@ -181,7 +181,7 @@ function reply_problems(
         const value = reply[key];
         const is_same =
             key === "content" && "format" in expected && expected.format === "svg"
-                ? typeof value === "string" && without_plotly_uid(value) === without_plotly_uid(String(expected_value))
+                ? typeof value === "string" && normalized_svg(value) === normalized_svg(String(expected_value))
                 : value === expected_value;
         if (!is_same) {
             problems.push(`the reply's ${key} is ${preview(value)}, not ${preview(expected_value)}`);
@@ -367,11 +367,20 @@ function graph_message(graph: SomeGraphsModule.Graph): unknown {
     return JSON.parse(SomeGraphs.page_message(SomeGraphs.to_wire(graph, "graph")));
 }
 
-// An SVG with Plotly's random id of its figure (in the id of its `defs`, and in about 20 other ids) replaced by one
-// token, so 2 renders of a figure give the same text.
-function without_plotly_uid(svg: string): string {
+// An SVG as any render of its figure gives it, so 2 renders give the same text. Plotly's random id of the figure (in
+// the id of its `defs`, and in about 20 other ids) is replaced by one token. The attributes of the root are sorted,
+// since Plotly writes them in either of 2 orders.
+function normalized_svg(svg: string): string {
     const uid = /<defs id="defs-([0-9a-z]+)"/.exec(svg)?.[1];
-    return uid === undefined ? svg : svg.replaceAll(uid, PLOTLY_UID_TOKEN);
+    const without_uid = uid === undefined ? svg : svg.replaceAll(uid, PLOTLY_UID_TOKEN);
+    return without_uid.replace(/<svg\b([^>]*)>/, (root, attributes: string) => {
+        const attribute_pattern = /\s+[^\s=]+="[^"]*"/g;
+        if (attributes.replace(attribute_pattern, "").trim() !== "") {
+            return root;
+        }
+        const sorted = [...attributes.matchAll(attribute_pattern)].map(([attribute]) => attribute.trim()).sort();
+        return `<svg ${sorted.join(" ")}>`;
+    });
 }
 
 // Whether a value is a JSON object.

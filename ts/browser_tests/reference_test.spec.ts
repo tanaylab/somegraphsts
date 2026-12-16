@@ -148,6 +148,25 @@ test.describe("the reference test of the export drivers", () => {
         }
     });
 
+    test("accepts an SVG whose root has its attributes in another order", async () => {
+        const driver = await ReferenceDriver.start({ page_url: test_page_url });
+        try {
+            const svg_case = (await reference_cases(driver)).find(
+                (reference_case) => reference_case.name === "render_graph_svg",
+            ) as ReferenceCase;
+            const svg = (await case_reply(driver, svg_case)) as Record<string, unknown>;
+            const content = String(svg["content"]);
+            const root = /<svg\b[^>]*>/.exec(content)?.[0] ?? "";
+            const attributes = root.slice("<svg ".length, -">".length).match(/[^\s=]+="[^"]*"/g) ?? [];
+            expect(attributes.length).toBeGreaterThan(2);
+            const reordered = content.replace(root, `<svg ${[...attributes].reverse().join(" ")}>`);
+            expect(reordered).not.toEqual(content);
+            expect(await checked(driver, "render_graph_svg", { ...svg, content: reordered })).toEqual([]);
+        } finally {
+            await driver.close();
+        }
+    });
+
     test("recovers from a call which hangs once, then raises", async () => {
         test.setTimeout(RECOVERY_TIMEOUT);
         await expect_recovery_failure("hang", /no beat for/);
