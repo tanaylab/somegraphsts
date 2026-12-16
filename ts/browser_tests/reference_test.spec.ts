@@ -1,0 +1,162 @@
+// The reference test of the export drivers (see the usage page), run through the reference driver. So its cases are
+// proven before any language's driver runs them. The driver starts its own Chrome.
+import "../test/plotly_globals.ts";
+
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+import { expect, test } from "@playwright/test";
+
+import { ROOT } from "./page_tools.ts";
+import { type DriverOptions, ExportCallError, ReferenceDriver } from "./reference_driver.ts";
+
+// The test page of the reference test, as a driver loads it: over file://, from the package's directory.
+const TEST_PAGE_URL = pathToFileURL(join(ROOT, "dist", "js", "somegraphs.export_test.html")).href;
+
+// The global of the test page's calls.
+const TEST_GLOBAL = "SomeGraphsExportTest";
+
+// How long a recovery call takes, in seconds: longer than the driver waits for a beat.
+const RECOVERY_SECONDS = 10;
+
+// The time a recovery test may take, in milliseconds.
+const RECOVERY_TIMEOUT = 60000;
+
+// A case of the reference test, as the test page gives it.
+interface ReferenceCase {
+    readonly name: string;
+    readonly call: string;
+    readonly arguments: readonly unknown[];
+}
+
+// The cases of the test page.
+async function reference_cases(driver: ReferenceDriver): Promise<ReferenceCase[]> {
+    return (await driver.call("cases", [], TEST_GLOBAL)) as ReferenceCase[];
+}
+
+// The reply of a case, as a driver passes it to `check`: the call's reply, or the error which the driver raised.
+async function case_reply(driver: ReferenceDriver, reference_case: ReferenceCase): Promise<unknown> {
+    try {
+        return await driver.call(reference_case.call, reference_case.arguments);
+    } catch (error) {
+        if (!(error instanceof ExportCallError)) {
+            throw error;
+        }
+        return { error: { kind: error.kind, message: error.message } };
+    }
+}
+
+// The problems which `check` finds in a reply of a case.
+async function checked(driver: ReferenceDriver, case_name: string, reply: unknown): Promise<string[]> {
+    return (await driver.call("check", [case_name, reply], TEST_GLOBAL)) as string[];
+}
+
+// Make a recovery call of the test page through a driver, which must warn once and then raise.
+async function expect_recovery_failure(
+    call_name: string,
+    cause: RegExp,
+    on_call_start?: DriverOptions["on_call_start"],
+): Promise<void> {
+    const driver = await ReferenceDriver.start({
+        page_url: TEST_PAGE_URL,
+        ...(on_call_start === undefined ? {} : { on_call_start }),
+    });
+    try {
+        const failure = driver.call(call_name, [RECOVERY_SECONDS], TEST_GLOBAL);
+        await expect(failure).rejects.toBeInstanceOf(ExportCallError);
+        await expect(failure).rejects.toMatchObject({ kind: "internal", message: expect.stringMatching(cause) });
+        expect(driver.warnings).toHaveLength(1);
+        expect(driver.warnings[0]).toMatch(cause);
+        // The driver works on, in its new Chrome.
+        expect(await reference_cases(driver)).not.toHaveLength(0);
+    } finally {
+        await driver.close();
+    }
+}
+
+test.describe("the reference test of the export drivers", () => {
+    test("passes every case through the reference driver", async () => {
+        const driver = await ReferenceDriver.start({ page_url: TEST_PAGE_URL });
+        try {
+            const cases = await reference_cases(driver);
+            expect(cases.map((reference_case) => reference_case.name)).toEqual([
+                "compile",
+                "render_graph_png",
+                "render_graph_svg",
+                "render_graph_pdf",
+                "render_heatmap_png",
+                "render_figure_png",
+                "invalid_graph",
+                "missing_font",
+            ]);
+            for (const reference_case of cases) {
+                const problems = await checked(driver, reference_case.name, await case_reply(driver, reference_case));
+                expect.soft(problems, reference_case.name).toEqual([]);
+            }
+            expect(driver.warnings).toEqual([]);
+        } finally {
+            await driver.close();
+        }
+    });
+
+    test("finds the problems of wrong replies", async () => {
+        const driver = await ReferenceDriver.start({ page_url: TEST_PAGE_URL });
+        try {
+            const cases = new Map(
+                (await reference_cases(driver)).map((reference_case) => [reference_case.name, reference_case]),
+            );
+            const reply_of = async (name: string): Promise<Record<string, unknown>> =>
+                (await case_reply(driver, cases.get(name) as ReferenceCase)) as Record<string, unknown>;
+            const png = await reply_of("render_graph_png");
+            const svg = await reply_of("render_graph_svg");
+            const pdf = await reply_of("render_graph_pdf");
+            const error = await reply_of("invalid_graph");
+            expect(await checked(driver, "render_graph_png", { ...png, content: svg["content"] })).toHaveLength(1);
+            expect(
+                await checked(driver, "render_graph_svg", { ...svg, content: `${String(svg["content"])} ` }),
+            ).toHaveLength(1);
+            expect(await checked(driver, "render_graph_pdf", { ...pdf, pdf: undefined })).toHaveLength(1);
+            expect(await checked(driver, "render_graph_png", error)).toHaveLength(1);
+            expect(await checked(driver, "invalid_graph", png)).toHaveLength(1);
+            expect(
+                await checked(driver, "invalid_graph", {
+                    error: { kind: "invalid_graph", message: "another message" },
+                }),
+            ).toHaveLength(1);
+            expect(await checked(driver, "no_such_case", png)).toEqual(["no case is named no_such_case"]);
+        } finally {
+            await driver.close();
+        }
+    });
+
+    test("recovers from a call which hangs once, then raises", async () => {
+        test.setTimeout(RECOVERY_TIMEOUT);
+        await expect_recovery_failure("hang", /no beat for/);
+    });
+
+    test("recovers from a draw past its limit once, then raises", async () => {
+        test.setTimeout(RECOVERY_TIMEOUT);
+        await expect_recovery_failure("draw_past_limit", /no beat for/);
+    });
+
+    test("recovers from a tab which crashes once, then raises", async () => {
+        test.setTimeout(RECOVERY_TIMEOUT);
+        await expect_recovery_failure("slow", /the tab crashed/, (session, call_name) => {
+            if (call_name === "slow") {
+                setTimeout(() => {
+                    void session.send("Page.crash").catch(() => undefined);
+                }, 500);
+            }
+        });
+    });
+
+    test("fails to start in a browser which lacks a feature, naming the browser and the feature", async () => {
+        const start = ReferenceDriver.start({ page_url: `${TEST_PAGE_URL}#missing_feature` });
+        await expect(start).rejects.toMatchObject({
+            kind: "internal",
+            message: expect.stringMatching(
+                /the browser \(\d+(\.\d+)+\).*a feature which the test page fakes as missing/,
+            ),
+        });
+    });
+});

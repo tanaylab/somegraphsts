@@ -1,5 +1,6 @@
 build/
 dist/js/plotly.min.js
+dist/js/somegraphs.export_test.woff2
 ts/node_modules/
 ts/src/generated/
 ts/test-results/

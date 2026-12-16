@@ -66,11 +66,19 @@ PLOTLY = dist/js/plotly.min.js
 EXPORT_PAGE_SOURCE = ts/src/render/export_page.html
 EXPORT_PAGE = dist/js/somegraphs.export.html
 EXPORT_ENTRY = dist/js/somegraphs.export.js
+# The reference test of the export drivers (see ts/usage.md): the test page (the export page with the test script),
+# the test script, and the test page's font, Lato's regular face. The npm package holds none of them. The font isn't
+# tracked.
+EXPORT_TEST_PAGE = dist/js/somegraphs.export_test.html
+EXPORT_TEST_ENTRY = dist/js/somegraphs.export_test.js
+EXPORT_TEST_FONT = dist/js/somegraphs.export_test.woff2
+LATO_REGULAR_WOFF2 = ts/node_modules/lato-webfont/fonts/Lato-Regular.woff2
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
 R_SCHEMA = dist/r/somegraphs_schema.R
 DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) $(PLOTLY) \
-    $(EXPORT_PAGE) $(EXPORT_ENTRY) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
+    $(EXPORT_PAGE) $(EXPORT_ENTRY) $(EXPORT_TEST_PAGE) $(EXPORT_TEST_ENTRY) $(EXPORT_TEST_FONT) $(JULIA_SCHEMA) \
+    $(PYTHON_SCHEMA) $(R_SCHEMA)
 # julia/ is SomeGraphsSchemaHarness, the Julia package of the real schema's module, with the Julia packages' toolchain
 # in julia/deps. Its source includes the module (`src/schema.jl`, a link to the module in dist/), re-exports it, and
 # runs the module's workload, as a package which uses the module does. The golden module of the fixture schema is
@@ -283,6 +291,19 @@ $(EXPORT_PAGE): $(EXPORT_PAGE_SOURCE)
 # The export entry imports only the types of the bundle, so it holds only its own code.
 $(EXPORT_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
 	$(NPX) esbuild src/render/export_page.ts --bundle --format=iife --minify --outfile=../$@
+
+# The test page is the export page with the test script right after the feature check, before the other scripts.
+$(EXPORT_TEST_PAGE): $(EXPORT_PAGE_SOURCE)
+	sed 's|^\( *\)<script src="plotly.min.js"></script>$$|\1<script src="somegraphs.export_test.js"></script>\n&|' \
+	    $< > $@.tmp
+	grep -q '<script src="somegraphs.export_test.js"></script>' $@.tmp
+	mv $@.tmp $@
+
+$(EXPORT_TEST_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
+	$(NPX) esbuild src/render/export_test_page.ts --bundle --format=iife --minify --outfile=../$@
+
+$(EXPORT_TEST_FONT): $(LATO_REGULAR_WOFF2) ts/package-lock.json
+	cp $< $@
 
 # The small page's template holds the jsDelivr URL and the integrity of each script it loads: plotly.js at the version
 # of the lockfile, and the classic script at the version of the package. It also holds the code of the error box, from

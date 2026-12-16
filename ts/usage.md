@@ -174,10 +174,11 @@ The export page is `somegraphs.export.html`. It loads 3 scripts from its own dir
 `plotly.js-dist-min`), `somegraphs.iife.js`, and the export entry `somegraphs.export.js`. A wrapper ships the 4 files
 in one directory, and the page loads them over `file://`, with no network. The npm package doesn't hold the export page.
 
-A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits.
-The driver launches Chrome with `--allow-file-access-from-files`, so the page can read the `file:` fonts of a figure.
-Before the page loads, the driver defines the page's global function `somegraphs_beat` (see "Heartbeats" below). For
-example, the DevTools protocol's `Runtime.addBinding` defines it.
+A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits,
+and replaces it only to recover from a crash or a hang (see "Heartbeats" below). The driver launches Chrome with
+`--allow-file-access-from-files`, so the page can read the `file:` fonts of a figure. Before the page loads, the driver
+defines the page's global function `somegraphs_beat` (see "Heartbeats" below). For example, the DevTools protocol's
+`Runtime.addBinding` defines it.
 
 The page's first script checks the features which the others need, in code which every browser runs. It sets the
 global `somegraphs_missing_features` to the names of the missing ones (e.g. `"WebAssembly SIMD"`). The page is ready
@@ -244,5 +245,37 @@ of its entries. This rate is a setting of each wrapper's defaults. The driver ca
 DevTools protocol, it listens for `Inspector.targetCrashed`, and fails the pending call itself, since that call never
 ends. A dead Chrome ends the driver's connection.
 
-On a crash or a hang, the driver warns, opens a new tab (or starts a new Chrome, if Chrome died), and makes the call
-again, once. If it fails again, the wrapper raises an `internal` error which names the cause.
+On a crash or a hang, the driver warns, kills Chrome, starts a new one, and makes the call again, once. If it fails
+again, the wrapper raises an `internal` error which names the cause.
+
+### The reference test
+
+Every driver's tests run the reference test, which checks the driver against the page. Its files are beside the
+export page: the test page `somegraphs.export_test.html`, its script `somegraphs.export_test.js`, and its font
+`somegraphs.export_test.woff2`. The test page is the export page with the test script. Its global
+`SomeGraphsExportTest` holds the test's calls. The driver calls them as it calls the export page's calls.
+
+A driver's test:
+
+1. Starts the driver on the test page.
+2. Gets the cases from `cases()`. Each case has a `name`, a `call` of the export page, and the call's `arguments`.
+3. Makes each case's call. The case's reply is the call's reply. For a PDF, the reply also holds the printed PDF's
+   bytes in base64, as its `pdf`. If the driver raises an error, the reply is `{"error": {"kind": ..., "message":
+...}}`, from the error.
+4. Passes the case's name and its reply to `check(case_name, reply)`. The page makes the call itself, and compares the
+   replies. `check` replies with the problems it finds, and the test expects none.
+
+Then the test checks the driver's recovery. Each of these calls must make the driver warn once, make the call again,
+and raise an `internal` error. Give each one a time longer than the driver's limits (e.g. 10 s). After each one, the
+driver must go on making calls.
+
+- `hang(seconds)` works without a beat.
+- `draw_past_limit(seconds)` sends a draw's beat of no entries, then works without a beat.
+- `slow(seconds)` beats while it waits. The test crashes the tab while it waits, each time (e.g. with the DevTools
+  protocol's `Page.crash`).
+
+Last, a driver started on `somegraphs.export_test.html#missing_feature` must fail. Its error names the Chrome version
+and the feature "a feature which the test page fakes as missing".
+
+SomeGraphs.js runs the reference test through its own driver, in TypeScript over the DevTools protocol:
+`ts/browser_tests/reference_driver.ts`.

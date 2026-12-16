@@ -177,10 +177,11 @@ the page, calls the page's functions, and reads their replies. This section is t
 <p>The export page is <code>somegraphs.export.html</code>. It loads 3 scripts from its own directory: <code>plotly.min.js</code> (of the pinned
 <code>plotly.js-dist-min</code>), <code>somegraphs.iife.js</code>, and the export entry <code>somegraphs.export.js</code>. A wrapper ships the 4 files
 in one directory, and the page loads them over <code>file://</code>, with no network. The npm package doesn't hold the export page.</p>
-<p>A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits.
-The driver launches Chrome with <code>--allow-file-access-from-files</code>, so the page can read the <code>file:</code> fonts of a figure.
-Before the page loads, the driver defines the page's global function <code>somegraphs_beat</code> (see &quot;Heartbeats&quot; below). For
-example, the DevTools protocol's <code>Runtime.addBinding</code> defines it.</p>
+<p>A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits,
+and replaces it only to recover from a crash or a hang (see &quot;Heartbeats&quot; below). The driver launches Chrome with
+<code>--allow-file-access-from-files</code>, so the page can read the <code>file:</code> fonts of a figure. Before the page loads, the driver
+defines the page's global function <code>somegraphs_beat</code> (see &quot;Heartbeats&quot; below). For example, the DevTools protocol's
+<code>Runtime.addBinding</code> defines it.</p>
 <p>The page's first script checks the features which the others need, in code which every browser runs. It sets the
 global <code>somegraphs_missing_features</code> to the names of the missing ones (e.g. <code>&quot;WebAssembly SIMD&quot;</code>). The page is ready
 once it defines the global <code>SomeGraphsExport</code>. Then the driver reads <code>somegraphs_missing_features</code>. If it isn't empty,
@@ -269,8 +270,35 @@ font of a face changes (e.g. a later graph bundles the same face from another UR
 of its entries. This rate is a setting of each wrapper's defaults. The driver catches a crash at once: with the
 DevTools protocol, it listens for <code>Inspector.targetCrashed</code>, and fails the pending call itself, since that call never
 ends. A dead Chrome ends the driver's connection.</p>
-<p>On a crash or a hang, the driver warns, opens a new tab (or starts a new Chrome, if Chrome died), and makes the call
-again, once. If it fails again, the wrapper raises an <code>internal</code> error which names the cause.</p>
+<p>On a crash or a hang, the driver warns, kills Chrome, starts a new one, and makes the call again, once. If it fails
+again, the wrapper raises an <code>internal</code> error which names the cause.</p>
+<h3 id="the-reference-test" class="tsd-anchor-link">The reference test<a href="#the-reference-test" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every driver's tests run the reference test, which checks the driver against the page. Its files are beside the
+export page: the test page <code>somegraphs.export_test.html</code>, its script <code>somegraphs.export_test.js</code>, and its font
+<code>somegraphs.export_test.woff2</code>. The test page is the export page with the test script. Its global
+<code>SomeGraphsExportTest</code> holds the test's calls. The driver calls them as it calls the export page's calls.</p>
+<p>A driver's test:</p>
+<ol>
+<li>Starts the driver on the test page.</li>
+<li>Gets the cases from <code>cases()</code>. Each case has a <code>name</code>, a <code>call</code> of the export page, and the call's <code>arguments</code>.</li>
+<li>Makes each case's call. The case's reply is the call's reply. For a PDF, the reply also holds the printed PDF's
+bytes in base64, as its <code>pdf</code>. If the driver raises an error, the reply is <code>{&quot;error&quot;: {&quot;kind&quot;: ..., &quot;message&quot;: ...}}</code>, from the error.</li>
+<li>Passes the case's name and its reply to <code>check(case_name, reply)</code>. The page makes the call itself, and compares the
+replies. <code>check</code> replies with the problems it finds, and the test expects none.</li>
+</ol>
+<p>Then the test checks the driver's recovery. Each of these calls must make the driver warn once, make the call again,
+and raise an <code>internal</code> error. Give each one a time longer than the driver's limits (e.g. 10 s). After each one, the
+driver must go on making calls.</p>
+<ul>
+<li><code>hang(seconds)</code> works without a beat.</li>
+<li><code>draw_past_limit(seconds)</code> sends a draw's beat of no entries, then works without a beat.</li>
+<li><code>slow(seconds)</code> beats while it waits. The test crashes the tab while it waits, each time (e.g. with the DevTools
+protocol's <code>Page.crash</code>).</li>
+</ul>
+<p>Last, a driver started on <code>somegraphs.export_test.html#missing_feature</code> must fail. Its error names the Chrome version
+and the feature &quot;a feature which the test page fakes as missing&quot;.</p>
+<p>SomeGraphs.js runs the reference test through its own driver, in TypeScript over the DevTools protocol:
+<code>ts/browser_tests/reference_driver.ts</code>.</p>
 </div></div>
 <div class="col-sidebar">
 <div class="page-menu">
@@ -301,7 +329,8 @@ again, once. If it fails again, the wrapper raises an <code>internal</code> erro
 <ul>
 <li><a href="#the-export-page"><span>The export page</span></a></li>
 <li><a href="#the-calls"><span>The calls</span></a></li>
-<li><a href="#heartbeats"><span>Heartbeats</span></a></li></ul></li></ul></div></details></div>
+<li><a href="#heartbeats"><span>Heartbeats</span></a></li>
+<li><a href="#the-reference-test"><span>The reference test</span></a></li></ul></li></ul></div></details></div>
 <div class="site-menu">
 <nav class="tsd-navigation"><a href="../index.html">SomeGraphs.js</a>
 <ul class="tsd-small-nested-navigation" id="tsd-nav-container">

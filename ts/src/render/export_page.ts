@@ -576,3 +576,6 @@ function export_error(error: unknown): ExportError {
 }
 
 globalThis.SomeGraphsExport = { compile, render_graph, render_figure };
+
+// The types of the calls, for the test page's script.
+export type { CallSize, CompileReply, DrawingFormat, ExportError, RenderFigureReply, RenderGraphReply };
