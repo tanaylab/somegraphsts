@@ -160,6 +160,18 @@ describe("r_module emits", () => {
     it("the version of the schema", () => {
         assert.match(r, /^schema_version <- "1\.0"$/m);
     });
+
+    it("the exported default base path of each graph kind, if the schema has graph kinds", () => {
+        const graphs = r_of({
+            ...graph_kind("Points"),
+            ...graph_kind("SeriesBars"),
+            Data: union("PointsGraphData", "SeriesBarsGraphData"),
+            Configuration: union("PointsGraphConfiguration", "SeriesBarsGraphConfiguration"),
+        });
+        const table = 'c(\n    PointsGraph = "points",\n    SeriesBarsGraph = "series_bars"\n)';
+        assert.ok(graphs.includes(`\n#' @export\ndefault_base_paths <- ${table}\n`));
+        assert.doesNotMatch(r_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /default_base_paths/);
+    });
 });
 
 describe("r_module emits array shorthands", () => {

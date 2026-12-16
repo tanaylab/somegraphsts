@@ -1453,6 +1453,14 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 #' @export
 schema_version <- "1.0"
 
+#' The default base path of the files of a graph, by the name of its graph kind: the name in snake
+#' case, without its \code{Graph} (e.g. \code{heatmap} for \code{HeatmapGraph}).
+#'
+#' @export
+default_base_paths <- c(
+    PointsGraph = "points"
+)
+
 #' How to draw the points.
 #'
 #' Its value is one of \code{"fast"}, \code{"slow"}.

@@ -47,6 +47,7 @@ export CosineMetric
 export CumulativeDistribution
 export CurveBoxDistribution
 export CurveDistribution
+export DEFAULT_BASE_PATHS
 export DashDotLine
 export DashLine
 export DistributionConfiguration
@@ -202,6 +203,21 @@ const Maybe = Union{T, Nothing} where {T}
 The version of the schema, which every message on the wire carries (see `to_wire` and `from_wire`).
 """
 const SCHEMA_VERSION = "1.0"
+
+"""
+The default base path of the files of a graph, by the name of its graph kind: the name in snake case,
+without its `Graph` (e.g. `heatmap` for `HeatmapGraph`).
+"""
+const DEFAULT_BASE_PATHS = Dict{String, String}(
+    "PointsGraph" => "points",
+    "LineGraph" => "line",
+    "LinesGraph" => "lines",
+    "BarsGraph" => "bars",
+    "SeriesBarsGraph" => "series_bars",
+    "DistributionGraph" => "distribution",
+    "DistributionsGraph" => "distributions",
+    "HeatmapGraph" => "heatmap",
+)
 
 """
     abstract type AbstractGraphConfiguration end

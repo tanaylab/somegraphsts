@@ -55,6 +55,33 @@ import * as checks from "./check_schema.js";
 export const SCHEMA_VERSION = "1.0";
 
 /**
+ * The default base path of the files of a graph, by the name of its graph kind: the name in snake case, without its
+ * `Graph` (e.g. `heatmap` for `HeatmapGraph`).
+ */
+export const DEFAULT_BASE_PATHS: Readonly<
+    Record<
+        | "PointsGraph"
+        | "LineGraph"
+        | "LinesGraph"
+        | "BarsGraph"
+        | "SeriesBarsGraph"
+        | "DistributionGraph"
+        | "DistributionsGraph"
+        | "HeatmapGraph",
+        string
+    >
+> = {
+    PointsGraph: "points",
+    LineGraph: "line",
+    LinesGraph: "lines",
+    BarsGraph: "bars",
+    SeriesBarsGraph: "series_bars",
+    DistributionGraph: "distribution",
+    DistributionsGraph: "distributions",
+    HeatmapGraph: "heatmap",
+};
+
+/**
  * An index of an entry (e.g. of a point, or of a row of a heatmap). On the wire, indices are 0-based. The Julia and R
  * wrappers convert them to and from 1-based.
  */

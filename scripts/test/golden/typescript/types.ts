@@ -54,6 +54,14 @@ import * as checks from "./check_schema.js";
 /** The version of the schema, which every message on the wire carries. */
 export const SCHEMA_VERSION = "1.0";
 
+/**
+ * The default base path of the files of a graph, by the name of its graph kind: the name in snake case, without its
+ * `Graph` (e.g. `heatmap` for `HeatmapGraph`).
+ */
+export const DEFAULT_BASE_PATHS: Readonly<Record<"PointsGraph", string>> = {
+    PointsGraph: "points",
+};
+
 /** A 0-based index. */
 export type Index = number;
 

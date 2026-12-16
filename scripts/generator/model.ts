@@ -200,6 +200,20 @@ export interface GraphKind {
     readonly configuration: string;
 }
 
+/**
+ * The default base path of the files of a graph kind's graphs: its name in snake case, without its `Graph` (e.g.
+ * `series_bars` for `SeriesBarsGraph`).
+ *
+ * @param graph The graph kind.
+ * @returns The default base path.
+ */
+export function default_base_path(graph: GraphKind): string {
+    return graph.name
+        .replace(/Graph$/, "")
+        .replace(/(?<!^)([A-Z])/g, "_$1")
+        .toLowerCase();
+}
+
 /** Both schema files. */
 export interface Model {
     /**

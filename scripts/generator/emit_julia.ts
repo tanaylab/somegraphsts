@@ -13,6 +13,7 @@ import { join } from "node:path";
 
 import { doc_text, wrapped_lines } from "./docs.ts";
 import {
+    default_base_path,
     type Doc,
     type EnumDefinition,
     type Field,
@@ -91,6 +92,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "WireWriter",
     "Workloads",
     "SCHEMA_VERSION",
+    "DEFAULT_BASE_PATHS",
     "DTYPE_TYPES",
     "INTEGER_DTYPES",
     "ELEMENT_DTYPES",
@@ -207,6 +209,20 @@ export function julia_module(model: Model): string {
             `const SCHEMA_VERSION = ${JSON.stringify(model.version)}`,
         ].join("\n"),
     );
+    if (model.graphs.length > 0) {
+        const entries = model.graphs.map(
+            (graph) => `${JSON.stringify(graph.name)} => ${JSON.stringify(default_base_path(graph))}`,
+        );
+        blocks.push(
+            [
+                '"""',
+                "The default base path of the files of a graph, by the name of its graph kind: the name in snake case,",
+                "without its `Graph` (e.g. `heatmap` for `HeatmapGraph`).",
+                '"""',
+                `const DEFAULT_BASE_PATHS = Dict{String, String}(${entries.join(", ")})`,
+            ].join("\n"),
+        );
+    }
     for (const union of union_order(model, layout)) {
         const declaration = `abstract type ${union.name}${union.parent === null ? "" : ` <: ${union.parent}`} end`;
         blocks.push(docstring([declaration], union.doc, []) + declaration);
@@ -552,6 +568,9 @@ function exported_names(model: Model, layout: GraphLayout | null): string[] {
     }
     if (layout !== null && layout.union === null) {
         names.push(GRAPH);
+    }
+    if (model.graphs.length > 0) {
+        names.push("DEFAULT_BASE_PATHS");
     }
     names.push("SCHEMA_VERSION", "from_wire", "precompile_wire", "to_wire");
     return [...new Set(names)].sort();

@@ -12,6 +12,7 @@ import { join } from "node:path";
 
 import { doc_text, wrapped_lines } from "./docs.ts";
 import {
+    default_base_path,
     type Doc,
     type EnumDefinition,
     type Field,
@@ -61,7 +62,14 @@ const KEYWORDS: ReadonlySet<string> = new Set([
     "NA_character_",
 ]);
 // The names the file itself defines, which no definition may take.
-const MODULE_NAMES: ReadonlySet<string> = new Set([GRAPH, "SchemaStruct", "schema_version", "to_wire", "from_wire"]);
+const MODULE_NAMES: ReadonlySet<string> = new Set([
+    GRAPH,
+    "SchemaStruct",
+    "schema_version",
+    "default_base_paths",
+    "to_wire",
+    "from_wire",
+]);
 // The scalar types of single values. A number or a string is only the element of an array (or a matrix) which may be a
 // buffer.
 type SingleScalarName = Exclude<ScalarName, "number_or_string">;
@@ -142,6 +150,20 @@ export function r_module(model: Model): string {
             `schema_version <- ${JSON.stringify(model.version)}`,
         ].join("\n"),
     ];
+    if (model.graphs.length > 0) {
+        const entries = model.graphs.map(
+            (graph) => `${INDENT}${graph.name} = ${JSON.stringify(default_base_path(graph))}`,
+        );
+        blocks.push(
+            [
+                "#' The default base path of the files of a graph, by the name of its graph kind: the name in snake",
+                "#' case, without its \\code{Graph} (e.g. \\code{heatmap} for \\code{HeatmapGraph}).",
+                "#'",
+                "#' @export",
+                `default_base_paths <- c(\n${entries.join(",\n")}\n)`,
+            ].join("\n"),
+        );
+    }
     if (model.graphs.length > 0 && !has_graph_union) {
         blocks.push(topic(GRAPH, ["A graph: its data and its configuration. It has no constructor."]));
     }

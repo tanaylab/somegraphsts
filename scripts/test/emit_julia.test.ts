@@ -194,6 +194,19 @@ describe("julia_module emits", () => {
         assert.match(julia, /^const SCHEMA_VERSION = "1\.0"$/m);
     });
 
+    it("defines and exports the default base path of each graph kind, if the schema has graph kinds", () => {
+        const graphs = julia_of({
+            ...graph_kind("Points"),
+            ...graph_kind("SeriesBars"),
+            Data: union("PointsGraphData", "SeriesBarsGraphData"),
+            Configuration: union("PointsGraphConfiguration", "SeriesBarsGraphConfiguration"),
+        });
+        const table = 'Dict{String, String}("PointsGraph" => "points", "SeriesBarsGraph" => "series_bars")';
+        assert.ok(graphs.includes(`\nconst DEFAULT_BASE_PATHS = ${table}\n`));
+        assert.match(graphs, /^export DEFAULT_BASE_PATHS$/m);
+        assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /DEFAULT_BASE_PATHS/);
+    });
+
     it("writes the elements of a vector of enum values as strings", () => {
         const writer = "(element_0, path_0) -> string(element_0)";
         const write = `Core.invokelatest(write_vector, String, ${writer}, value.modes, "$(path).modes")`;

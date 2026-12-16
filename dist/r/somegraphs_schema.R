@@ -1453,6 +1453,21 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
 #' @export
 schema_version <- "1.0"
 
+#' The default base path of the files of a graph, by the name of its graph kind: the name in snake
+#' case, without its \code{Graph} (e.g. \code{heatmap} for \code{HeatmapGraph}).
+#'
+#' @export
+default_base_paths <- c(
+    PointsGraph = "points",
+    LineGraph = "line",
+    LinesGraph = "lines",
+    BarsGraph = "bars",
+    SeriesBarsGraph = "series_bars",
+    DistributionGraph = "distribution",
+    DistributionsGraph = "distributions",
+    HeatmapGraph = "heatmap"
+)
+
 #' A configuration of a \link{Graph} specifies how to display the data while being (as much as possible) independent of
 #' the data itself. That is, it should be possible to apply the same configuration to multiple sets of data to generate
 #' multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it

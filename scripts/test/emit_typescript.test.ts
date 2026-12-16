@@ -7,6 +7,7 @@ import {
     array_of,
     BUFFER,
     field,
+    graph_kind,
     INDEX,
     inputs_file,
     INTEGER,
@@ -63,6 +64,19 @@ describe("typescript_types and typescript_keys emit", () => {
     };
     const typescript = typescript_of(definitions);
     const keys = keys_of(definitions);
+
+    it("the default base path of each graph kind, if the schema has graph kinds", () => {
+        const graphs = typescript_of({
+            ...graph_kind("Points"),
+            ...graph_kind("SeriesBars"),
+            Data: union("PointsGraphData", "SeriesBarsGraphData"),
+            Configuration: union("PointsGraphConfiguration", "SeriesBarsGraphConfiguration"),
+        });
+        const type = 'Readonly<Record<"PointsGraph" | "SeriesBarsGraph", string>>';
+        const entries = '    PointsGraph: "points",\n    SeriesBarsGraph: "series_bars",';
+        assert.ok(graphs.includes(`\nexport const DEFAULT_BASE_PATHS: ${type} = {\n${entries}\n};\n`));
+        assert.doesNotMatch(typescript, /DEFAULT_BASE_PATHS/);
+    });
 
     it("matrices of integers and of booleans", () => {
         assert.match(typescript, /#counts: Matrix<IntegerArray>;/);

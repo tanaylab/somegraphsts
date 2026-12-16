@@ -31,6 +31,7 @@ import { Ajv2020, standalone_code } from "../typescript_tools.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import type { SchemaFile } from "./load_schema.ts";
 import {
+    default_base_path,
     type Doc,
     type Dtype,
     element_dtypes,
@@ -218,6 +219,19 @@ export function typescript_types(model: Model, support_module: string, wire_modu
         "/** The version of the schema, which every message on the wire carries. */\n" +
             `export const SCHEMA_VERSION = ${quoted(model.version)};`,
     ];
+    if (model.graphs.length > 0) {
+        const kinds = model.graphs.map((graph) => quoted(graph.name)).join(" | ");
+        const entries = model.graphs.map((graph) => `${INDENT}${graph.name}: ${quoted(default_base_path(graph))},`);
+        blocks.push(
+            tsdoc(
+                [
+                    "The default base path of the files of a graph, by the name of its graph kind: the name in snake " +
+                        "case, without its `Graph` (e.g. `heatmap` for `HeatmapGraph`).",
+                ],
+                "",
+            ) + `export const DEFAULT_BASE_PATHS: Readonly<Record<${kinds}, string>> = {\n${entries.join("\n")}\n};`,
+        );
+    }
     if (model.index_doc !== null) {
         blocks.push(`${doc_comment(model.index_doc, "")}export type ${INDEX_NAME} = number;`);
     }

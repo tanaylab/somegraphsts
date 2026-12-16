@@ -36,6 +36,7 @@ __all__ = [
     "CategoricalPalette",
     "Circle",
     "ContinuousPalette",
+    "DEFAULT_BASE_PATHS",
     "DistributionStyle",
     "Drawn",
     "Edge",
@@ -81,6 +82,13 @@ __all__ = [
 
 SCHEMA_VERSION = "1.0"
 """The version of the schema, which every message on the wire carries."""
+
+
+DEFAULT_BASE_PATHS: dict[str, str] = {"PointsGraph": "points"}
+"""
+The default base path of the files of a graph, by the name of its graph kind: the name in snake
+case, without its ``Graph`` (e.g. ``heatmap`` for ``HeatmapGraph``).
+"""
 
 
 Value = TypeVar("Value")

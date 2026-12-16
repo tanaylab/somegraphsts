@@ -23,6 +23,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { doc_text, wrapped_lines } from "./docs.ts";
 import {
+    default_base_path,
     type Doc,
     type EnumDefinition,
     type Field,
@@ -122,6 +123,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "to_wire",
     "from_wire",
     "SCHEMA_VERSION",
+    "DEFAULT_BASE_PATHS",
 ]);
 // The scalar types of a single value. A number or string is only the element of an array sent as a buffer.
 type SingleScalar = Exclude<ScalarName, "number_or_string">;
@@ -219,6 +221,19 @@ export function python_module(model: Model): string {
             `SCHEMA_VERSION = ${JSON.stringify(model.version)}`,
             '"""The version of the schema, which every message on the wire carries."""',
         ].join("\n"),
+        ...(model.graphs.length === 0
+            ? []
+            : [
+                  [
+                      `DEFAULT_BASE_PATHS: dict[str, str] = {${model.graphs
+                          .map((graph) => `${JSON.stringify(graph.name)}: ${JSON.stringify(default_base_path(graph))}`)
+                          .join(", ")}}`,
+                      '"""',
+                      "The default base path of the files of a graph, by the name of its graph kind: the name in snake",
+                      "case, without its ``Graph`` (e.g. ``heatmap`` for ``HeatmapGraph``).",
+                      '"""',
+                  ].join("\n"),
+              ]),
         HELPERS,
     ];
     if (model.tree !== null) {
@@ -329,7 +344,7 @@ function exported_names(model: Model): string[] {
         names.push(TREE_NAME);
     }
     if (model.graphs.length > 0) {
-        names.push(GRAPH);
+        names.push(GRAPH, "DEFAULT_BASE_PATHS");
     }
     for (const definition of model.definitions.values()) {
         switch (definition.kind) {
