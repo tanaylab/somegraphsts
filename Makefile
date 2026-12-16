@@ -270,14 +270,41 @@ $(BUNDLE_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json | build
 $(LICENSE_BANNER): $(BUNDLE_METAFILE) LICENSE.md scripts/license_banner.ts
 	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@
 
+BUNDLE_OPTIONS = --format=esm --minify $(BANNER)
+MODULE_OPTIONS = --format=esm $(BANNER)
+IIFE_OPTIONS = --format=iife --global-name=SomeGraphs --minify $(BANNER)
+
 $(BUNDLE): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
-	$(ESBUILD) --format=esm --minify $(BANNER) --outfile=../$@
+	$(ESBUILD) $(BUNDLE_OPTIONS) --outfile=../$@
 
 $(MODULE): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
-	$(ESBUILD) --format=esm $(BANNER) --outfile=../$@
+	$(ESBUILD) $(MODULE_OPTIONS) --outfile=../$@
 
 $(IIFE): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
-	$(ESBUILD) --format=iife --global-name=SomeGraphs --minify $(BANNER) --outfile=../$@
+	$(ESBUILD) $(IIFE_OPTIONS) --outfile=../$@
+
+# The coverage of the browser tests maps the bundles which they load to the sources (see
+# ts/browser_tests/coverage_lcov.ts).
+# So each such bundle is built again in build/maps/, with the same options and its source map. The shipped bundle
+# holds no link to the map. The coverage checks that both builds of a bundle are the same.
+SOURCE_MAPS = build/maps
+SOURCE_MAP = --sourcemap=external
+MAPPED_BUNDLES = $(addprefix $(SOURCE_MAPS)/,$(notdir $(BUNDLE) $(MODULE) $(IIFE) $(EXPORT_ENTRY) $(EXPORT_TEST_ENTRY)))
+
+$(SOURCE_MAPS)/$(notdir $(BUNDLE)): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
+	$(ESBUILD) $(BUNDLE_OPTIONS) $(SOURCE_MAP) --outfile=../$@
+
+$(SOURCE_MAPS)/$(notdir $(MODULE)): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
+	$(ESBUILD) $(MODULE_OPTIONS) $(SOURCE_MAP) --outfile=../$@
+
+$(SOURCE_MAPS)/$(notdir $(IIFE)): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
+	$(ESBUILD) $(IIFE_OPTIONS) $(SOURCE_MAP) --outfile=../$@
+
+$(SOURCE_MAPS)/$(notdir $(EXPORT_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
+	$(NPX) esbuild $(EXPORT_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
+
+$(SOURCE_MAPS)/$(notdir $(EXPORT_TEST_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
+	$(NPX) esbuild $(EXPORT_TEST_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
 
 $(STANDALONE_TEMPLATE): $(STANDALONE_TEMPLATE_SOURCE)
 	cp $< $@
@@ -289,8 +316,9 @@ $(EXPORT_PAGE): $(EXPORT_PAGE_SOURCE)
 	cp $< $@
 
 # The export entry imports only the types of the bundle, so it holds only its own code.
+EXPORT_ENTRY_OPTIONS = src/render/export_page.ts --bundle --format=iife --minify
 $(EXPORT_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
-	$(NPX) esbuild src/render/export_page.ts --bundle --format=iife --minify --outfile=../$@
+	$(NPX) esbuild $(EXPORT_ENTRY_OPTIONS) --outfile=../$@
 
 # The test page is the export page with the test script right after the feature check, before the other scripts.
 $(EXPORT_TEST_PAGE): $(EXPORT_PAGE_SOURCE)
@@ -299,8 +327,9 @@ $(EXPORT_TEST_PAGE): $(EXPORT_PAGE_SOURCE)
 	grep -q '<script src="somegraphs.export_test.js"></script>' $@.tmp
 	mv $@.tmp $@
 
+EXPORT_TEST_ENTRY_OPTIONS = src/render/export_test_page.ts --bundle --format=iife --minify
 $(EXPORT_TEST_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
-	$(NPX) esbuild src/render/export_test_page.ts --bundle --format=iife --minify --outfile=../$@
+	$(NPX) esbuild $(EXPORT_TEST_ENTRY_OPTIONS) --outfile=../$@
 
 $(EXPORT_TEST_FONT): $(LATO_REGULAR_WOFF2) ts/package-lock.json
 	cp $< $@
@@ -364,11 +393,16 @@ build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATE
 # The browser tests draw with the pinned plotly.js, and show graphs of the parity fixtures, also in standalone pages,
 # and in small pages whose requests to jsDelivr are served from the local files. They compare the widths of texts which
 # the Node tests measure with Chromium's. At most 16 workers run them. With Playwright's default of half the cores,
-# they timed out on a loaded machine.
+# they timed out on a loaded machine. The pages of the tests record the coverage of the bundles' code (see
+# ts/browser_tests/coverage.ts), which ts/browser_tests/coverage_lcov.ts maps to the sources.
 build/.did.test-browser: $(DIST) $(wildcard ts/browser_tests/*) ts/playwright.config.ts scripts/serve.ts \
     ts/package-lock.json ts/test/parity_fixtures.ts ts/test/text_measurer.ts ts/test/plotly_globals.ts \
-    $(wildcard $(PARITY)/*.json) | build
-	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib npx --no-install playwright test --project=chromium --workers=16
+    $(wildcard $(PARITY)/*.json) $(MAPPED_BUNDLES) | build
+	rm -rf build/coverage/browser
+	cd ts && LD_LIBRARY_PATH=$(CONDA_ENV)/lib SOMEGRAPHS_BROWSER_COVERAGE=../build/coverage/browser/recorded \
+	    npx --no-install playwright test --project=chromium --workers=16
+	cd ts && $(NODE) browser_tests/coverage_lcov.ts ../build/coverage/browser/recorded ../dist/js ../$(SOURCE_MAPS) \
+	    ../build/coverage/browser/lcov.info
 	@touch $@
 
 # Only the scripts are covered here (the TS sources the tests import are covered by their own tests), without the
@@ -526,9 +560,9 @@ build/coverage/c.lcov: $(C_COVERAGE_TESTS)
 
 # Each lcov file names its sources relative to where its tests ran: ts/ for the TypeScript sources, the root for the C
 # sources, the scripts and the golden Python and R modules.
-build/.did.coverage: build/.did.test-ts build/.did.test-scripts build/.did.test-python build/.did.test-r \
-    build/coverage/c.lcov scripts/untested_lines.ts
-	cd ts && $(NODE) ../scripts/untested_lines.ts ../build/coverage/ts/lcov.info
+build/.did.coverage: build/.did.test-ts build/.did.test-browser build/.did.test-scripts build/.did.test-python \
+    build/.did.test-r build/coverage/c.lcov scripts/untested_lines.ts
+	cd ts && $(NODE) ../scripts/untested_lines.ts ../build/coverage/ts/lcov.info ../build/coverage/browser/lcov.info
 	$(NODE) scripts/untested_lines.ts build/coverage/c.lcov build/coverage/scripts/lcov.info \
 	    build/coverage/python.lcov build/coverage/r.lcov
 	@touch $@

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./coverage.ts";
 
 // The published bundles of the library, in dist/js.
 const BUNDLES = ["somegraphs.js", "somegraphs.mjs", "somegraphs.iife.js"];

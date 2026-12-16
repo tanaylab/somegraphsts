@@ -16,20 +16,27 @@ const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
 
 /**
  * An SVG which holds the bytes of the files of some fonts, in `@font-face` rules of a `<style>` at the start of its
- * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life.
+ * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life,
+ * unless its bytes are given.
  *
  * @param svg The text of the SVG (e.g. as Plotly exports a figure).
  * @param fonts The fonts which the SVG's texts use. If there are none, the SVG is returned as is.
+ * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
+ * holds). These fonts aren't fetched.
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */
-export async function svg_with_fonts(svg: string, fonts: readonly BundledFont[]): Promise<string> {
+export async function svg_with_fonts(
+    svg: string,
+    fonts: readonly BundledFont[],
+    given_bytes?: ReadonlyMap<string, Uint8Array>,
+): Promise<string> {
     if (fonts.length === 0) {
         return svg;
     }
     const rules = await Promise.all(
         fonts.map(async (font) => {
-            const bytes = await font_bytes(font);
+            const bytes = given_bytes?.get(font.url) ?? (await font_bytes(font));
             const font_weight = font.is_bold ? "bold" : "normal";
             const font_style = font.is_italic ? "italic" : "normal";
             return (
@@ -41,7 +48,7 @@ export async function svg_with_fonts(svg: string, fonts: readonly BundledFont[])
     );
     const svg_document = new DOMParser().parseFromString(svg, "image/svg+xml");
     if (svg_document.documentElement.localName !== "svg") {
-        throw new Error(`an SVG which can't be parsed: ${svg.slice(0, 40)}`);
+        throw new Error(`an SVG which can't be parsed: ${svg.slice(0, 40)}`); // UNTESTED
     }
     const style = svg_document.createElementNS(SVG_XML_NAMESPACE, "style");
     style.textContent = rules.join("\n");
@@ -69,12 +76,12 @@ export async function svg_to_png(
     canvas.height = size.height;
     const context = canvas.getContext("2d");
     if (context === null) {
-        throw new Error("the page can't draw on a canvas");
+        throw new Error("the page can't draw on a canvas"); // UNTESTED
     }
     context.drawImage(image, 0, 0, size.width, size.height);
     const url = canvas.toDataURL("image/png");
     if (!url.startsWith(PNG_DATA_URL_PREFIX)) {
-        throw new Error(`the canvas gave no PNG data URL: ${url.slice(0, 40)}`);
+        throw new Error(`the canvas gave no PNG data URL: ${url.slice(0, 40)}`); // UNTESTED
     }
     return url.slice(PNG_DATA_URL_PREFIX.length);
 }

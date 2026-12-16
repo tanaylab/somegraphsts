@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 
 import {
@@ -17,6 +17,7 @@ import {
 } from "../src/numerics.ts";
 import type { HeatmapLinkage, HeatmapMetric } from "../src/schema/types.ts";
 import { determinism_inputs } from "../test/determinism.ts";
+import { expect, test } from "./coverage.ts";
 
 const METRICS: readonly HeatmapMetric[] = ["EuclideanMetric", "CorrelationMetric", "CosineMetric", "ManhattanMetric"];
 

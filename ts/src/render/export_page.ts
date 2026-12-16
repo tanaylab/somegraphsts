@@ -280,7 +280,7 @@ function check_format(format: string): void {
 function page_element<T extends HTMLElement>(id: string, element_class: new () => T): T {
     const element = document.getElementById(id);
     if (!(element instanceof element_class)) {
-        throw new Error(`the export page has no ${element_class.name} #${id}`);
+        throw new Error(`the export page has no ${element_class.name} #${id}`); // UNTESTED
     }
     return element;
 }
@@ -348,7 +348,7 @@ function data_area_entries(data: SomeGraphsModule.PixelRectangle): [string, numb
 // An SVG with where the data is drawn as attributes of its root.
 function with_svg_data_area(svg: string, data: SomeGraphsModule.PixelRectangle): string {
     if (!svg.startsWith("<svg ")) {
-        throw new Error(`Plotly gave an SVG which doesn't start with its root: ${svg.slice(0, 40)}`);
+        throw new Error(`Plotly gave an SVG which doesn't start with its root: ${svg.slice(0, 40)}`); // UNTESTED
     }
     const attributes = data_area_entries(data)
         .map(([name, value]) => ` sg:${name}="${String(value)}"`)
@@ -360,7 +360,7 @@ function with_svg_data_area(svg: string, data: SomeGraphsModule.PixelRectangle):
 function with_png_data_area(png: string, data: SomeGraphsModule.PixelRectangle): string {
     const bytes = SomeGraphs.base64_bytes(png);
     if (new TextDecoder().decode(bytes.subarray(12, 16)) !== "IHDR") {
-        throw new Error("Plotly gave a PNG which doesn't start with its header");
+        throw new Error("Plotly gave a PNG which doesn't start with its header"); // UNTESTED
     }
     const encoder = new TextEncoder();
     const chunks = data_area_entries(data).map(([name, value]) => {
@@ -410,7 +410,7 @@ async function exported_svg(figure_or_element: ExportedFigure, size: CallSize): 
         height: size.height,
     });
     if (!url.startsWith(SVG_DATA_URL_PREFIX)) {
-        throw new Error(`Plotly gave no SVG data URL: ${url.slice(0, 40)}`);
+        throw new Error(`Plotly gave no SVG data URL: ${url.slice(0, 40)}`); // UNTESTED
     }
     return decodeURIComponent(url.slice(SVG_DATA_URL_PREFIX.length));
 }
@@ -420,27 +420,27 @@ function global_plotly(): PlotlyExporter {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     const plotly = (globalThis as { Plotly?: PlotlyExporter }).Plotly;
     if (plotly === undefined) {
-        throw new Error("the export page has no global Plotly");
+        throw new Error("the export page has no global Plotly"); // UNTESTED
     }
     return plotly;
 }
 
-// The JSON text of a figure, with each typed array written as Plotly's `{"dtype": ..., "bdata": ...}`. An array of
-// typed arrays of one type and one length (the rows of a matrix) is written as one, with its `"shape"`.
+// The JSON text of a figure, with each array of typed arrays of one type and one length (the rows of a matrix) written
+// as Plotly's `{"dtype": ..., "bdata": ..., "shape": ...}`. Fail if the figure holds another typed array.
 function figure_json(figure: PlotlyFigure): string {
     return JSON.stringify(figure, (_key, value: unknown) => {
-        if (ArrayBuffer.isView(value) && !(value instanceof DataView)) {
-            return plotly_typed_array([value], null);
+        if (ArrayBuffer.isView(value)) {
+            throw new Error("a figure holds a typed array which isn't a row of a matrix"); // UNTESTED
         }
         if (Array.isArray(value) && value.length > 0 && is_matrix_rows(value)) {
-            return plotly_typed_array(value, [value.length, (value[0] as ArrayLike<number>).length]);
+            return plotly_matrix(value);
         }
         return value;
     });
 }
 
 // Whether an array holds typed arrays of one type and one length.
-function is_matrix_rows(values: readonly unknown[]): boolean {
+function is_matrix_rows(values: readonly unknown[]): values is ArrayBufferView[] {
     const first = values[0];
     if (!ArrayBuffer.isView(first) || first instanceof DataView) {
         return false;
@@ -451,12 +451,12 @@ function is_matrix_rows(values: readonly unknown[]): boolean {
     );
 }
 
-// Plotly's form of the rows of a typed array: of one array with no shape, or of the rows of a matrix with its shape.
-function plotly_typed_array(rows: readonly ArrayBufferView[], shape: readonly number[] | null): Record<string, string> {
-    const first = rows[0] as ArrayBufferView;
+// Plotly's form of the typed rows of a matrix (see `is_matrix_rows`).
+function plotly_matrix(rows: readonly ArrayBufferView[]): Record<string, string> {
+    const first = rows[0] as ArrayBufferView & ArrayLike<number>;
     const dtype = PLOTLY_DTYPES.get(first.constructor);
     if (dtype === undefined) {
-        throw new Error(`a figure holds a typed array of no Plotly dtype: ${first.constructor.name}`);
+        throw new Error(`a figure holds a typed array of no Plotly dtype: ${first.constructor.name}`); // UNTESTED
     }
     const bytes = new Uint8Array(rows.reduce((total, row) => total + row.byteLength, 0));
     let offset = 0;
@@ -464,11 +464,7 @@ function plotly_typed_array(rows: readonly ArrayBufferView[], shape: readonly nu
         bytes.set(new Uint8Array(row.buffer, row.byteOffset, row.byteLength), offset);
         offset += row.byteLength;
     }
-    const encoded: Record<string, string> = { dtype, bdata: SomeGraphs.base64(bytes) };
-    if (shape !== null) {
-        encoded["shape"] = shape.join(",");
-    }
-    return encoded;
+    return { dtype, bdata: SomeGraphs.base64(bytes), shape: `${String(rows.length)},${String(first.length)}` };
 }
 
 // The reply of a call which failed with an error.

@@ -4,13 +4,14 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { crc32 } from "node:zlib";
 
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { page_message, page_message_wire } from "../src/render/pages.ts";
 import { BundledFont, from_wire, type GraphSizes, to_wire } from "../src/schema/types.ts";
 import { read_graph_figure } from "../test/parity_fixtures.ts";
 import { LATO_PATHS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
+import { expect, save_coverage, start_coverage, test } from "./coverage.ts";
 import {
     fixture_graph,
     font_faces,
@@ -394,6 +395,7 @@ test.describe("the export page", () => {
         );
         const new_page = await browser.newPage();
         try {
+            await start_coverage(new_page);
             await open_export_page(new_page);
             expect(await font_faces(new_page)).toEqual([]);
             const reply = succeeded(
@@ -406,6 +408,7 @@ test.describe("the export page", () => {
             expect(png_size(reply.content)).toEqual([SIZE.width, SIZE.height]);
             expect(await font_faces(new_page)).toEqual([["Lato", "loaded"]]);
         } finally {
+            await save_coverage(new_page);
             await new_page.close();
         }
     });
@@ -431,6 +434,7 @@ test.describe("the export page", () => {
         try {
             const beats: string[] = [];
             await page.exposeFunction("somegraphs_beat", (text: string) => beats.push(text));
+            await start_coverage(page);
             await open_export_page(page);
             const message = graph_message(fixture_graph("heatmap.names"));
             const [rendered, compiled] = await page.evaluate(
@@ -454,6 +458,7 @@ test.describe("the export page", () => {
             expect(n_entries).toBeGreaterThanOrEqual(4 * 3);
             expect(draws.map((draw) => draw.n_entries)).toEqual([n_entries, n_entries, n_entries]);
         } finally {
+            await save_coverage(page);
             await page.close();
         }
     });
@@ -489,5 +494,38 @@ test.describe("the export page", () => {
         const error = failed(reply);
         expect(error.kind).toBe("internal");
         expect(error.message).toContain("not a format of a static drawing: jpeg");
+    });
+
+    test("renders a figure which lists no fonts, and replies an internal error for a bad format or fonts", async ({
+        page,
+    }) => {
+        const message = graph_message(fixture_graph("points"));
+        const [rendered, jpeg_render, bad_fonts_render] = await page.evaluate(
+            async ([message, size]) => {
+                const calls = (window as unknown as ExportWindow).SomeGraphsExport;
+                const compiled = await calls.compile(message, size);
+                if ("error" in compiled) {
+                    return [compiled, compiled, compiled] as const;
+                }
+                const figure = JSON.parse(compiled.figure) as { layout: { meta: Record<string, unknown> } };
+                delete figure.layout.meta["some_graphs_fonts"];
+                const no_fonts_figure = JSON.stringify(figure);
+                figure.layout.meta["some_graphs_fonts"] = "Lato";
+                const bad_fonts_figure = JSON.stringify(figure);
+                return [
+                    await calls.render_figure(no_fonts_figure, "png", compiled.sizes),
+                    await calls.render_figure(no_fonts_figure, "jpeg", compiled.sizes),
+                    await calls.render_figure(bad_fonts_figure, "png", compiled.sizes),
+                ] as const;
+            },
+            [message, SIZE] as const,
+        );
+        expect(png_size(succeeded(rendered).content)).toEqual([SIZE.width, SIZE.height]);
+        const jpeg_error = failed(jpeg_render);
+        expect(jpeg_error.kind).toBe("internal");
+        expect(jpeg_error.message).toContain("not a format of a static drawing: jpeg");
+        const fonts_error = failed(bad_fonts_render);
+        expect(fonts_error.kind).toBe("internal");
+        expect(fonts_error.message).toContain("the figure's layout.meta.some_graphs_fonts isn't an array");
     });
 });

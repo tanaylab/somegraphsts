@@ -149,7 +149,7 @@ async function check(case_name: string, reply: unknown): Promise<string[]> {
     const expected = await made_call(definition.call, await arguments_of(case_name, definition));
     if ("error" in expected) {
         if (expected.error.kind !== definition.error_kind) {
-            return [`the page's own call failed: ${preview(expected.error)}`];
+            return [`the page's own call failed: ${preview(expected.error)}`]; // UNTESTED
         }
         if (!is_record(reply) || !("error" in reply)) {
             return [`the reply isn't an error: ${preview(reply)}`];
@@ -159,10 +159,10 @@ async function check(case_name: string, reply: unknown): Promise<string[]> {
             : [`the reply's error is ${preview(reply["error"])}, not ${preview(expected.error)}`];
     }
     if (definition.error_kind !== null) {
-        return [`the page's own call didn't fail with an error of the kind ${definition.error_kind}`];
+        return [`the page's own call didn't fail with an error of the kind ${definition.error_kind}`]; // UNTESTED
     }
     if (!is_record(reply)) {
-        return [`the reply isn't an object: ${preview(reply)}`];
+        return [`the reply isn't an object: ${preview(reply)}`]; // UNTESTED
     }
     if ("error" in reply) {
         return [`the reply is an error: ${preview(reply["error"])}`];
@@ -203,17 +203,17 @@ function pdf_problems(
         return [`the reply has no pdf: ${preview(pdf)}`];
     }
     if (!("sizes" in expected)) {
-        return ["a PDF case must render a graph, whose reply has its sizes"];
+        return ["a PDF case must render a graph, whose reply has its sizes"]; // UNTESTED
     }
     // The PDF's structure is ASCII. Each other byte is read as one character.
     const text = new TextDecoder("latin1").decode(SomeGraphs.base64_bytes(pdf));
     if (!text.startsWith("%PDF-")) {
-        return [`the pdf doesn't start as a PDF: ${preview(text.slice(0, 8))}`];
+        return [`the pdf doesn't start as a PDF: ${preview(text.slice(0, 8))}`]; // UNTESTED
     }
     const problems: string[] = [];
     const n_pages = text.match(/\/Type\s*\/Page\b/g)?.length ?? 0;
     if (n_pages !== 1) {
-        problems.push(`the pdf has ${String(n_pages)} pages, not 1`);
+        problems.push(`the pdf has ${String(n_pages)} pages, not 1`); // UNTESTED
     }
     const wire = SomeGraphs.page_message_wire(JSON.parse(expected.sizes), "sizes");
     const figure = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, "sizes").figure;
@@ -221,14 +221,14 @@ function pdf_problems(
     const expected_box = [0, 0, (figure.width * 3) / 4, (figure.height * 3) / 4];
     const box = /\/MediaBox\s*\[([^\]]*)\]/.exec(text)?.[1]?.trim().split(/\s+/).map(Number);
     if (JSON.stringify(box) !== JSON.stringify(expected_box)) {
-        problems.push(`the pdf's MediaBox is ${preview(box)}, not ${preview(expected_box)}`);
+        problems.push(`the pdf's MediaBox is ${preview(box)}, not ${preview(expected_box)}`); // UNTESTED
     }
     // A PDF names an embedded subset of a font by a tag of 6 capitals, a "+", and the font's name. A text in a face
     // which the figure doesn't bundle (e.g. bold) is drawn in a synthesized face, which the PDF embeds as another font
     // of the same name.
     const names = [...new Set([...text.matchAll(/\/FontName\s*\/[A-Z]{6}\+([\w-]+)/g)].map(([, name]) => name))].sort();
     if (JSON.stringify(names) !== JSON.stringify(font_names)) {
-        problems.push(`the pdf embeds the fonts ${preview(names)}, not ${preview(font_names)}`);
+        problems.push(`the pdf embeds the fonts ${preview(names)}, not ${preview(font_names)}`); // UNTESTED
     }
     return problems;
 }
@@ -279,7 +279,7 @@ function render_points_definition(format: DrawingFormat): CaseDefinition {
 async function compiled_figure_arguments(): Promise<unknown[]> {
     const reply = await SomeGraphsExport.compile(await points_message(), SIZE);
     if ("error" in reply) {
-        throw new Error(`can't compile the points graph: ${reply.error.message}`);
+        throw new Error(`can't compile the points graph: ${reply.error.message}`); // UNTESTED
     }
     return [reply.figure, "png", reply.sizes];
 }
@@ -302,11 +302,12 @@ function page_font(): Promise<SomeGraphsModule.BundledFont> {
 async function fetched_page_font(): Promise<SomeGraphsModule.BundledFont> {
     const url = PAGE_PARAMETERS.get("font_url");
     if (url === null) {
-        throw new Error("the fragment of the test page has no font_url");
+        throw new Error("the fragment of the test page has no font_url"); // UNTESTED
     }
     const response = await fetch(url, { mode: "cors" });
     if (!response.ok) {
-        throw new Error(`can't fetch the font of the test page: ${url}\nits status is ${String(response.status)}`);
+        const status = String(response.status); // UNTESTED
+        throw new Error(`can't fetch the font of the test page: ${url}\nits status is ${status}`); // UNTESTED
     }
     const digest = await crypto.subtle.digest("SHA-384", await response.arrayBuffer());
     const integrity = `sha384-${SomeGraphs.base64(new Uint8Array(digest))}`;
@@ -376,7 +377,7 @@ function normalized_svg(svg: string): string {
     return without_uid.replace(/<svg\b([^>]*)>/, (root, attributes: string) => {
         const attribute_pattern = /\s+[^\s=]+="[^"]*"/g;
         if (attributes.replace(attribute_pattern, "").trim() !== "") {
-            return root;
+            return root; // UNTESTED
         }
         const sorted = [...attributes.matchAll(attribute_pattern)].map(([attribute]) => attribute.trim()).sort();
         return `<svg ${sorted.join(" ")}>`;

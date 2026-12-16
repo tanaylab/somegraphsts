@@ -1,6 +1,8 @@
 import "../test/plotly_globals.ts";
 
-import { expect, type Page, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+import type { Page } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
 import {
@@ -23,7 +25,8 @@ import {
     read_placement_input,
     wire_case_value,
 } from "../test/parity_fixtures.ts";
-import { LATO_FONTS } from "../test/text_measurer.ts";
+import { LATO_FONTS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
+import { expect, test } from "./coverage.ts";
 import {
     all_plotly_calls,
     click_legend_entry,
@@ -38,9 +41,11 @@ import {
     expect_labels_placed_for,
     hover_cell,
     hover_point,
+    image_svg_fonts,
     INVALID_FIXTURE,
     invalid_graph,
     invalid_graph_lines,
+    lato_graph,
     length_text_width,
     LENGTH_WIDTH,
     page_message,
@@ -48,6 +53,7 @@ import {
     plot_area_box,
     plotly_calls,
     type PlotlyTraceGroup,
+    record_image_sources,
     resize_element,
     scaled_range,
     show_again,
@@ -1513,6 +1519,9 @@ for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
                     purge: (plot_element) => {
                         plotly.purge(plot_element);
                     },
+                    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+                    toImage: (plot_element, image_options) => plotly.toImage(plot_element, image_options),
+                    Icons: plotly.Icons,
                     Fx: plotly.Fx,
                 };
                 // Record the element's visibility, and the calls of Plotly so far, in each animation frame.
@@ -1850,6 +1859,180 @@ test("show_graph stops when closed", async ({ page }) => {
     expect(
         await page.evaluate(() => (window as unknown as TestWindow).test_state.element.querySelector("svg") === null),
     ).toBe(true);
+});
+
+// The bytes which every PNG file starts with.
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+
+// Open (or close) the download menu of the shown graph, by its button in the mode bar, which shows while the mouse is
+// over the figure.
+async function click_download_button(page: Page): Promise<void> {
+    await page.locator(`#${TEST_ELEMENT_ID}`).hover();
+    await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="Download plot"]`).click();
+}
+
+// The labels of the entries of the download menu which is shown, if any.
+async function download_menu_labels(page: Page): Promise<string[]> {
+    return page.getByRole("menuitem").allTextContents();
+}
+
+// The name and the bytes of the file which an entry of the download menu downloads.
+async function downloaded_file(page: Page, label: string): Promise<{ name: string; bytes: Buffer }> {
+    const download = page.waitForEvent("download");
+    await click_download_button(page);
+    await page.getByRole("menuitem", { name: label }).click();
+    const downloaded = await download;
+    return { name: downloaded.suggestedFilename(), bytes: readFileSync(await downloaded.path()) };
+}
+
+test("show_graph replaces Plotly's download button by its own", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    const titles = await page
+        .locator(`#${TEST_ELEMENT_ID} .modebar-btn`)
+        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-title")));
+    expect(titles).toContain("Download plot");
+    expect(titles).not.toContain("Download plot as a PNG");
+    await click_download_button(page);
+    expect(await download_menu_labels(page)).toEqual(["PNG", "SVG"]);
+});
+
+test("show_graph downloads the figure as a PNG and as an SVG named by the graph kind", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    const png = await downloaded_file(page, "PNG");
+    expect(png.name).toBe("points.png");
+    expect([...png.bytes.subarray(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
+    // The width and the height of the image, in the PNG's header.
+    expect([png.bytes.readUInt32BE(16), png.bytes.readUInt32BE(20)]).toEqual([640, 480]);
+    const svg = await downloaded_file(page, "SVG");
+    expect(svg.name).toBe("points.svg");
+    const svg_text = svg.bytes.toString("utf8");
+    expect(svg_text).toMatch(/^<svg [^>]*width="640" height="480"/);
+    expect(await download_menu_labels(page)).toEqual([]);
+});
+
+test("show_graph names a download by the last part of its base path", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 }, { base_path: "figures/the_points" });
+    expect((await downloaded_file(page, "SVG")).name).toBe("the_points.svg");
+});
+
+test("show_graph closes the download menu by Escape, by a press outside it, and by its button", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    await click_download_button(page);
+    await page.keyboard.press("Escape");
+    expect(await download_menu_labels(page)).toEqual([]);
+    await click_download_button(page);
+    await page.mouse.click(5, 5);
+    expect(await download_menu_labels(page)).toEqual([]);
+    await click_download_button(page);
+    expect(await download_menu_labels(page)).toEqual(["PNG", "SVG"]);
+    await click_download_button(page);
+    expect(await download_menu_labels(page)).toEqual([]);
+});
+
+test("show_graph shows a download which fails in an alert, and keeps the graph", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    await page.evaluate(() => {
+        Object.assign((window as unknown as TestWindow).test_state.plotly, {
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+            toImage: () => Promise.reject(new Error("no image")),
+        });
+    });
+    // The alert blocks the page until it is accepted, so it is accepted as it opens.
+    const alerts: (readonly [string, string])[] = [];
+    page.once("dialog", (dialog) => {
+        alerts.push([dialog.type(), dialog.message()]);
+        void dialog.accept();
+    });
+    await click_download_button(page);
+    await page.getByRole("menuitem", { name: "PNG" }).click();
+    await expect.poll(() => alerts).toEqual([["alert", "The graph can't be downloaded: no image"]]);
+    expect(await shown_error_box(page, `#${TEST_ELEMENT_ID}`)).toBeNull();
+    expect(await drawn_size(page)).toEqual([640, 480]);
+});
+
+test("show_graph downloads a PNG of an SVG which holds the graph's bundled font", async ({ page }) => {
+    const lato_bytes = readFileSync(LATO_WOFF2_PATHS.regular);
+    await page.route(LATO_FONTS.regular.url, (route) =>
+        route.fulfill({ body: lato_bytes, headers: { "Access-Control-Allow-Origin": "*" } }),
+    );
+    await record_image_sources(page);
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    const wire = to_wire(lato_graph(LATO_FONTS.regular), "graph");
+    const lato_message: PageMessage = {
+        type: "PointsGraph",
+        json: wire.json,
+        buffers: wire.buffers.map((buffer) => Array.from(buffer)),
+    };
+    expect(await show_again(page, lato_message)).toBeNull();
+    const png = await downloaded_file(page, "PNG");
+    expect([...png.bytes.subarray(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
+    expect(await image_svg_fonts(page)).toEqual([["font/woff2", lato_bytes.toString("base64")]]);
+});
+
+test("svg_with_fonts gives each font's MIME type by its file's signature, and fails on a file of no font", async ({
+    page,
+}) => {
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    const types = await page.evaluate(async (integrity) => {
+        const { somegraphs } = window as unknown as TestWindow;
+        const signatures = ["wOF2", "wOFF", "OTTO", "true", "\0\x01\0\0", "none"];
+        return Promise.all(
+            signatures.map(async (signature, index) => {
+                const font = new somegraphs.BundledFont({
+                    family: "Test",
+                    url: `https://fonts.example/${String(index)}`,
+                    integrity,
+                });
+                const bytes = new TextEncoder().encode(`${signature} and the rest of the file`);
+                const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+                return somegraphs.svg_with_fonts(svg, [font], new Map([[font.url, bytes]])).then(
+                    (with_fonts) => /src: url\(data:([^;]+);base64,/.exec(with_fonts)?.[1] ?? with_fonts,
+                    (error: unknown) => String(error),
+                );
+            }),
+        );
+    }, LATO_FONTS.regular.integrity);
+    expect(types).toEqual([
+        "font/woff2",
+        "font/woff",
+        "font/otf",
+        "font/ttf",
+        "font/ttf",
+        "FontLoadError: the file isn't of a font: https://fonts.example/5",
+    ]);
+});
+
+test("svg_with_fonts fetches a font's file again after a failed fetch, and not after one which succeeded", async ({
+    page,
+}) => {
+    const lato_bytes = readFileSync(LATO_WOFF2_PATHS.regular);
+    const font_url = "https://fonts.example/flaky.woff2";
+    let n_requests = 0;
+    await page.route(font_url, (route) => {
+        n_requests += 1;
+        return n_requests === 1
+            ? route.abort()
+            : route.fulfill({ body: lato_bytes, headers: { "Access-Control-Allow-Origin": "*" } });
+    });
+    await page.goto("/ts/browser_tests/page.html");
+    await page.waitForFunction(() => "somegraphs" in window);
+    const results = await page.evaluate(
+        async ({ url, integrity }) => {
+            const { somegraphs } = window as unknown as TestWindow;
+            const font = new somegraphs.BundledFont({ family: "Lato", url, integrity });
+            const svg = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+            const attempt = (): Promise<string> =>
+                somegraphs.svg_with_fonts(svg, [font]).then(
+                    (with_fonts) => (with_fonts.includes("data:font/woff2;base64,") ? "embedded" : with_fonts),
+                    (error: unknown) => String(error).split("\n")[0] ?? "",
+                );
+            return [await attempt(), await attempt(), await attempt()];
+        },
+        { url: font_url, integrity: LATO_FONTS.regular.integrity },
+    );
+    expect(results).toEqual([`FontLoadError: can't fetch the font: ${font_url}`, "embedded", "embedded"]);
+    expect(n_requests).toBe(2);
 });
 
 test("place_heatmap places the heatmaps of SomeGraphs.jl in the browser as in Node", async ({ page }) => {

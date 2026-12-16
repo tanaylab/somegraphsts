@@ -3,12 +3,13 @@
 // labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
 // pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Drags which start inside
 // the plot area stay there, also over an axis inside it. A drag box of a subplot never takes the drags of another's. A
-// twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn figure. Also showing why a graph
-// can't be drawn, in a box in the element.
+// twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn figure. Downloading the graph as a
+// file, from a button which replaces Plotly's own. Also showing why a graph can't be drawn, in a box in the element.
 
 import { announce_draw } from "../heartbeats.ts";
 import {
     clone_sharing_data,
+    DEFAULT_BASE_PATHS,
     type GraphSizes,
     HeatmapGraph,
     type HeatmapGraphPlacement,
@@ -25,6 +26,8 @@ import type {
     Range,
     TraceHover,
 } from "./common.ts";
+import { type DownloadMenuEntry, toggle_download_menu } from "./download_menu.ts";
+import { svg_to_png, svg_with_fonts } from "./drawings.ts";
 import { error_box } from "./error_box.ts";
 import {
     type DrawnGraph,
@@ -36,6 +39,7 @@ import {
 } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
 import { place_point_labels } from "./label_placement.ts";
+import { base64_bytes } from "./pages.ts";
 import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 import { InvalidGraphError } from "./validations.ts";
 
@@ -71,6 +75,24 @@ export interface PlotlyLibrary {
      * @param element The element.
      */
     purge(element: HTMLElement): void;
+    /**
+     * Export the figure which an element shows as an SVG, drawn again at a size.
+     *
+     * @param element The element.
+     * @param options The format (always `svg`) and the size.
+     * @returns The data URL of the SVG.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    toImage(
+        element: HTMLElement,
+        options: { readonly format: "svg"; readonly width: number; readonly height: number },
+    ): Promise<string>;
+    /** Plotly's icons of the buttons of its mode bar. */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly Icons: {
+        /** The icon of Plotly's download button. */
+        readonly camera: PlotlyObject;
+    };
     /** Plotly's hover labels. */
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     readonly Fx: {
@@ -112,6 +134,12 @@ export interface ShowGraphOptions {
      * time a resize draws it with other sizes.
      */
     on_sizes?: (sizes: GraphSizes) => void;
+    /**
+     * The base path of the files which the download button writes: each file's name is its last part, plus the
+     * extension of the format (e.g. `.png`). A wrapper's show gives the base path of its save, so a download and a save
+     * of a graph have the same name. By default, the graph kind's default base path (see `DEFAULT_BASE_PATHS`).
+     */
+    base_path?: string;
 }
 
 /** A graph which {@link show_graph} shows in an element. */
@@ -194,17 +222,37 @@ const ERROR_LAYER_STYLE =
     "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; " +
     "color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
 
-// A graph which an element shows (see `show_graph`): the plotly.js which drew it, the `uirevision` of its figure, and
-// the function which stops showing it when another graph replaces it. The graph which replaces it removes its figure
-// from the element, if needed (see `DrawRequest`).
+// A graph which an element shows (see `show_graph`): the plotly.js which drew it, the `uirevision` of its figure, the
+// function which stops showing it when another graph replaces it, and the entries of its download menu. The graph
+// which replaces it removes its figure from the element, if needed (see `DrawRequest`).
 interface ElementGraph {
     readonly plotly: PlotlyLibrary;
     readonly uirevision: string;
     readonly replace: () => void;
+    readonly download_entries: readonly DownloadMenuEntry[];
 }
 
 // The graph which each element shows.
 const shown_graphs = new WeakMap<HTMLElement, ElementGraph>();
+
+// The configuration of the mode bar of a shown figure: Plotly's download button is replaced by one which shows the
+// download menu of the shown graph.
+interface DownloadConfig {
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly modeBarButtonsToRemove: readonly string[];
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly modeBarButtonsToAdd: readonly PlotlyObject[];
+}
+
+// The configuration of the download button of each plotly.js. It is one object, whose button's `click` is one
+// function, since Plotly draws the whole figure again when a `react` gives it a configuration with another function.
+const download_configs = new WeakMap<PlotlyLibrary, DownloadConfig>();
+
+// The formats which the download button writes at once, with the MIME types of their files.
+const DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml" } as const;
+
+// The start of the data URL of an SVG which Plotly's `toImage` gives.
+const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
 
 // A request to draw in an element (see `request_draw`): the removal of the figure which it shows (by Plotly's `purge`),
 // if any, then the drawing of a figure, if any, fresh (by Plotly's `newPlot`) if `is_fresh`, else over the shown one
@@ -440,6 +488,12 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
+ * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
+ * the formats: "PNG" and "SVG". Choosing one downloads the figure as it is shown, with the user's view, at its size.
+ * The file's name is the last part of the `base_path` option, plus the format's extension. The texts of a PNG are drawn
+ * in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them.
+ * A download which fails shows its error in an alert, and the shown graph stays as it is.
+ *
  * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
  * {@link show_error}, then thrown.
  *
@@ -483,8 +537,8 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  *
  * @param element The element.
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, and the
- * function which gets the sizes of the drawn figure.
+ * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, the
+ * function which gets the sizes of the drawn figure, and the base path of the downloaded files.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
  * @throws {FontLoadError} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
@@ -593,8 +647,8 @@ export async function show_graph_placing_labels(
         const sizes = shown_sizes;
         announce_draw(shown_figure);
         const drawing = is_fresh
-            ? plotly.newPlot(element, plotly_copy(shown_figure))
-            : plotly.react(element, plotly_copy(shown_figure));
+            ? plotly.newPlot(element, plotly_copy(shown_figure, plotly))
+            : plotly.react(element, plotly_copy(shown_figure, plotly));
         return drawing.then(() => {
             drawn_sizes = sizes;
         });
@@ -802,6 +856,22 @@ export async function show_graph_placing_labels(
             });
         }
     };
+    // Download the figure as it is shown, at its size, as a file of a format. A failure is shown in an alert.
+    const download = async (format: keyof typeof DOWNLOAD_TYPES): Promise<void> => {
+        try {
+            const size = (drawn_sizes ?? shown_sizes).figure;
+            const svg = await exported_svg(plotly, plotly_element, size);
+            const content =
+                format === "svg"
+                    ? svg
+                    : base64_bytes(await svg_to_png(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size));
+            const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
+            const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
+            download_file(`${name}.${format}`, new Blob([content], { type: DOWNLOAD_TYPES[format] }));
+        } catch (error) {
+            alert(`The graph can't be downloaded: ${error instanceof Error ? error.message : String(error)}`);
+        }
+    };
     const element_graph: ElementGraph = {
         plotly,
         uirevision,
@@ -809,6 +879,20 @@ export async function show_graph_placing_labels(
             is_replaced = true;
             stop(false);
         },
+        download_entries: [
+            {
+                label: "PNG",
+                choose: () => {
+                    void download("png");
+                },
+            },
+            {
+                label: "SVG",
+                choose: () => {
+                    void download("svg");
+                },
+            },
+        ],
     };
     shown_graphs.set(element, element_graph);
     const shown_graph: ShownGraph = {
@@ -968,17 +1052,64 @@ const PLOTLY_LAYOUT_DATA_ARRAYS: ReadonlySet<string> = new Set(["tickvals", "tic
 // A copy of a figure to give Plotly. Plotly writes the user's zoom and clicks on the legend into the objects it is
 // given. The layout is copied whole, except its template, which every figure shares (see `plotly_figure`), and its
 // arrays of data (see `PLOTLY_LAYOUT_DATA_ARRAYS`), which the copy shares. Each trace is copied with the objects it
-// holds, which share their arrays (and their typed arrays) with the figure's.
-function plotly_copy(figure: PlotlyFigure): PlotlyFigure {
+// holds, which share their arrays (and their typed arrays) with the figure's. The configuration has the download button
+// of the plotly.js which draws the copy (see `download_config`).
+function plotly_copy(figure: PlotlyFigure, plotly: PlotlyLibrary): PlotlyFigure {
     const layout_entries = Object.entries(figure.layout).map(
         ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)] as const,
     );
     return {
         data: figure.data.map((trace) => copied_objects(trace, false) as PlotlyObject),
         layout: Object.fromEntries(layout_entries),
-        config: { ...figure.config },
+        config: { ...figure.config, ...download_config(plotly) },
         frames: [...figure.frames],
     };
+}
+
+// The configuration of the download button of a plotly.js, made once.
+function download_config(plotly: PlotlyLibrary): DownloadConfig {
+    let config = download_configs.get(plotly);
+    if (config === undefined) {
+        config = {
+            modeBarButtonsToRemove: ["toImage"],
+            modeBarButtonsToAdd: [
+                { name: "download", title: "Download plot", icon: plotly.Icons.camera, click: click_download_button },
+            ],
+        };
+        download_configs.set(plotly, config);
+    }
+    return config;
+}
+
+// Show (or hide) the download menu of the graph which an element shows, under the download button which was clicked.
+function click_download_button(element: HTMLElement, event: MouseEvent): void {
+    const shown_graph = shown_graphs.get(element);
+    if (shown_graph !== undefined && event.currentTarget instanceof Element) {
+        toggle_download_menu(event.currentTarget, shown_graph.download_entries);
+    }
+}
+
+// Download a file: its name, and its content.
+function download_file(name: string, content: Blob): void {
+    const url = URL.createObjectURL(content);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
+
+// The text of the SVG which Plotly exports of the figure an element shows, drawn again at a size.
+async function exported_svg(plotly: PlotlyLibrary, element: PlotlyElement, size: PixelSize): Promise<string> {
+    // Plotly draws the figure again to export it, so the draw is announced.
+    announce_draw({ data: element.data });
+    const url = await plotly.toImage(element, { format: "svg", width: size.width, height: size.height });
+    if (!url.startsWith(SVG_DATA_URL_PREFIX)) {
+        throw new Error(`Plotly gave no SVG data URL: ${url.slice(0, 40)}`); // UNTESTED
+    }
+    return decodeURIComponent(url.slice(SVG_DATA_URL_PREFIX.length));
 }
 
 // A copy of a value, with a copy of each object it holds. An array (but not a typed array) is copied too, with its

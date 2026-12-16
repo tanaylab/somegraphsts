@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { buildSync } from "esbuild";
 
 import { FigureConfiguration, FontConfiguration } from "../src/schema/types.ts";
 import { type FacesPaths, harfbuzz_text_width, LATO_FONTS, LATO_PATHS, register_fonts } from "../test/text_measurer.ts";
+import { expect, test } from "./coverage.ts";
 
 // The default font family of a figure.
 const FONT_FAMILY = new FigureConfiguration().font_family;

@@ -5849,14 +5849,17 @@ export declare function fetched_font(font: BundledFont): Promise<Uint8Array<Arra
 export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined, is_replacing_changed_faces?: boolean): Promise<void>;
 /**
  * An SVG which holds the bytes of the files of some fonts, in `@font-face` rules of a `<style>` at the start of its
- * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life.
+ * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life,
+ * unless its bytes are given.
  *
  * @param svg The text of the SVG (e.g. as Plotly exports a figure).
  * @param fonts The fonts which the SVG's texts use. If there are none, the SVG is returned as is.
+ * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
+ * holds). These fonts aren't fetched.
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */
-export declare function svg_with_fonts(svg: string, fonts: readonly BundledFont[]): Promise<string>;
+export declare function svg_with_fonts(svg: string, fonts: readonly BundledFont[], given_bytes?: ReadonlyMap<string, Uint8Array>): Promise<string>;
 /**
  * A PNG of an SVG, drawn at a size through a canvas. The image of the SVG can't use the page's fonts (see
  * {@link svg_with_fonts}).
@@ -6054,6 +6057,23 @@ export interface PlotlyLibrary {
 	 * @param element The element.
 	 */
 	purge(element: HTMLElement): void;
+	/**
+	 * Export the figure which an element shows as an SVG, drawn again at a size.
+	 *
+	 * @param element The element.
+	 * @param options The format (always `svg`) and the size.
+	 * @returns The data URL of the SVG.
+	 */
+	toImage(element: HTMLElement, options: {
+		readonly format: "svg";
+		readonly width: number;
+		readonly height: number;
+	}): Promise<string>;
+	/** Plotly's icons of the buttons of its mode bar. */
+	readonly Icons: {
+		/** The icon of Plotly's download button. */
+		readonly camera: PlotlyObject;
+	};
 	/** Plotly's hover labels. */
 	readonly Fx: {
 		/**
@@ -6091,6 +6111,12 @@ export interface ShowGraphOptions {
 	 * time a resize draws it with other sizes.
 	 */
 	on_sizes?: (sizes: GraphSizes) => void;
+	/**
+	 * The base path of the files which the download button writes: each file's name is its last part, plus the
+	 * extension of the format (e.g. `.png`). A wrapper's show gives the base path of its save, so a download and a save
+	 * of a graph have the same name. By default, the graph kind's default base path (see `DEFAULT_BASE_PATHS`).
+	 */
+	base_path?: string;
 }
 /** A graph which {@link show_graph} shows in an element. */
 export interface ShownGraph {
@@ -6185,6 +6211,12 @@ export interface ShownGraph {
  * hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
+ * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
+ * the formats: "PNG" and "SVG". Choosing one downloads the figure as it is shown, with the user's view, at its size.
+ * The file's name is the last part of the `base_path` option, plus the format's extension. The texts of a PNG are drawn
+ * in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them.
+ * A download which fails shows its error in an alert, and the shown graph stays as it is.
+ *
  * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
  * {@link show_error}, then thrown.
  *
@@ -6228,8 +6260,8 @@ export interface ShownGraph {
  *
  * @param element The element.
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, and the
- * function which gets the sizes of the drawn figure.
+ * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, the
+ * function which gets the sizes of the drawn figure, and the base path of the downloaded files.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
  * @throws {FontLoadError} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).

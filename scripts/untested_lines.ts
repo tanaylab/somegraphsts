@@ -1,11 +1,12 @@
-// Check the lcov coverage of the tests (from c8 for TypeScript, from llvm-cov for C, and from coverage.py for Python).
-// Every line which isn't covered must be marked with an `UNTESTED` comment, and every line marked `UNTESTED` must
-// indeed not be covered. A line marked `ONLY SEEMS TESTED` may be either (coverage tools misreport some lines). So may
-// a line of only closing brackets, or of only a call of `unreachable`. Each lcov file must cover some source. Any
-// record this doesn't understand is an error.
+// Check the lcov coverage of the tests (from c8 and the browser tests for TypeScript, from llvm-cov for C, and from
+// coverage.py for Python). Every line which isn't covered must be marked with an `UNTESTED` comment, and every line
+// marked `UNTESTED` must indeed not be covered. A line marked `ONLY SEEMS TESTED` may be either (coverage tools
+// misreport some lines). So may a line of only closing brackets, or of only a call of `unreachable`. A source in
+// several lcov files (e.g. of the Node tests and of the browser tests) is checked once: a line is covered if any file
+// covers it. Each lcov file must cover some source. Any record this doesn't understand is an error.
 //
 // Usage: node scripts/untested_lines.ts <coverage.lcov> ...
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 
 // The lcov records about functions, branches and totals, which this doesn't need.
 const IGNORED_RECORDS = ["TN", "FN", "FNDA", "FNF", "FNH", "BRDA", "BRF", "BRH", "LF", "LH"];
@@ -24,12 +25,23 @@ const problems: string[] = [];
 let n_tested = 0;
 let n_untested = 0;
 
+// A source which the lcov files cover: its path (as the first file names it), its lines, and whether each line which
+// the files list is covered.
+interface Source {
+    readonly path: string;
+    readonly lines: string[];
+    readonly is_covered_per_line: Map<number, boolean>;
+}
+
+// The sources, by their real paths.
+const sources = new Map<string, Source>();
+
 for (const lcov_path of lcov_paths) {
     const text = readFileSync(lcov_path, "utf8");
     if (!text.endsWith("\n")) {
         throw new Error(`${lcov_path}: no final newline`);
     }
-    let source: { path: string; lines: string[] } | null = null;
+    let source: Source | null = null;
     let n_sources = 0;
     for (const [index, record] of text.slice(0, -1).split("\n").entries()) {
         const where = `${lcov_path}:${String(index + 1)}`;
@@ -47,13 +59,20 @@ for (const lcov_path of lcov_paths) {
         const kind = record.slice(0, colon);
         const content = record.slice(colon + 1);
         switch (kind) {
-            case "SF":
+            case "SF": {
                 if (source !== null) {
                     throw new Error(`${where}: a source without an end_of_record`);
                 }
-                source = { path: content, lines: readFileSync(content, "utf8").split("\n") };
+                const real_path = realpathSync(content);
+                source = sources.get(real_path) ?? {
+                    path: content,
+                    lines: readFileSync(content, "utf8").split("\n"),
+                    is_covered_per_line: new Map(),
+                };
+                sources.set(real_path, source);
                 n_sources += 1;
                 break;
+            }
             case "DA": {
                 if (source === null) {
                     throw new Error(`${where}: a line record without a source`);
@@ -65,7 +84,7 @@ for (const lcov_path of lcov_paths) {
                 if (match === null || line < 1 || source_line === undefined) {
                     throw new Error(`${where}: bad line record for ${source.path}: ${record}`);
                 }
-                check_line(source.path, line, count > 0, source_line);
+                source.is_covered_per_line.set(line, (source.is_covered_per_line.get(line) ?? false) || count > 0);
                 break;
             }
             default:
@@ -79,6 +98,13 @@ for (const lcov_path of lcov_paths) {
     }
     if (n_sources === 0) {
         throw new Error(`${lcov_path}: covers no sources`);
+    }
+}
+
+for (const source of sources.values()) {
+    const lines = [...source.is_covered_per_line.keys()].sort((left, right) => left - right);
+    for (const line of lines) {
+        check_line(source.path, line, source.is_covered_per_line.get(line) ?? false, source.lines[line - 1] ?? "");
     }
 }
 

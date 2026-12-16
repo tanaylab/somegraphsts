@@ -180,6 +180,48 @@ export async function window_size(page: Page): Promise<readonly [number, number]
 }
 
 /**
+ * Record the sources which the page gives its images, as its window's `image_sources`. Call it before the page loads.
+ *
+ * @param page The page.
+ */
+export async function record_image_sources(page: Page): Promise<void> {
+    await page.addInitScript(() => {
+        const sources: string[] = [];
+        (window as unknown as { image_sources: string[] }).image_sources = sources;
+        const descriptor = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+        Object.defineProperty(HTMLImageElement.prototype, "src", {
+            get(this: HTMLImageElement): unknown {
+                return descriptor?.get?.call(this);
+            },
+            set(this: HTMLImageElement, source: string) {
+                sources.push(source);
+                descriptor?.set?.call(this, source);
+            },
+        });
+    });
+}
+
+/**
+ * The fonts which the SVGs of the page's images hold (see {@link record_image_sources}).
+ *
+ * @param page The page.
+ * @returns The MIME type and the bytes in base64 of each font, in the order of the images.
+ */
+export async function image_svg_fonts(page: Page): Promise<string[][]> {
+    const sources = await page.evaluate(() => (window as unknown as { image_sources: string[] }).image_sources);
+    const svg_prefix = "data:image/svg+xml;charset=utf-8,";
+    return sources
+        .filter((source) => source.startsWith(svg_prefix))
+        .flatMap((source) =>
+            [
+                ...decodeURIComponent(source.slice(svg_prefix.length)).matchAll(
+                    /src: url\(data:([^;]+);base64,([^)]*)\)/g,
+                ),
+            ].map(([, type, bytes]) => [type ?? "", bytes ?? ""]),
+        );
+}
+
+/**
  * The font faces of the page.
  *
  * @param page The page.
@@ -461,12 +503,13 @@ export function page_message(wire_case: Parameters<typeof wire_case_message>[0])
 /**
  * Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls. The `edit_input`
  * (if any) changes the wire case of the graph first. If the page `is_measured_by_length`, it measures the width of each
- * text by its length (see {@link length_text_width}), as the tests can in Node.
+ * text by its length (see {@link length_text_width}), as the tests can in Node. The `base_path` (if any) is the option
+ * of `show_graph`.
  *
  * @param page The page.
  * @param name The fixture's name.
  * @param size The size of the element.
- * @param options The edit of the wire case, and whether texts are measured by their lengths.
+ * @param options The edit of the wire case, whether texts are measured by their lengths, and the base path.
  */
 export async function show_fixture(
     page: Page,
@@ -475,6 +518,7 @@ export async function show_fixture(
     options: {
         readonly edit_input?: (input: ReturnType<typeof read_graph_input>) => void;
         readonly is_measured_by_length?: boolean;
+        readonly base_path?: string;
     } = {},
 ): Promise<void> {
     const graph_input = read_graph_input(name);
@@ -482,10 +526,11 @@ export async function show_fixture(
     const graph_message = page_message(graph_input);
     const placement_message = name.startsWith("heatmap") ? page_message(read_placement_input(name)) : null;
     const length_width = (options.is_measured_by_length ?? false) ? LENGTH_WIDTH : null;
+    const base_path = options.base_path ?? null;
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     await page.evaluate(
-        async ({ graph_message, placement_message, size, length_width, element_id }) => {
+        async ({ graph_message, placement_message, size, length_width, base_path, element_id }) => {
             const test_window = window as unknown as TestWindow;
             const { somegraphs, Plotly: plotly } = test_window;
             if (length_width !== null) {
@@ -523,27 +568,43 @@ export async function show_fixture(
                 }
                 is_last_drawn_hidden = is_hidden && call[0] !== "purge";
             };
+            // The JSON text of a figure, without the configuration of the download button which `show_graph` adds.
+            const recorded_json = (figure: object & { readonly config?: object }): string => {
+                const config = Object.entries(figure.config ?? {}).filter(
+                    ([key]) => key !== "modeBarButtonsToRemove" && key !== "modeBarButtonsToAdd",
+                );
+                return JSON.stringify({ ...figure, config: Object.fromEntries(config) });
+            };
             const recording_plotly: somegraphs_module.PlotlyLibrary = {
                 // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
                 newPlot: (plot_element, figure) => {
-                    record(["newPlot", JSON.stringify(figure)], plot_element);
+                    record(["newPlot", recorded_json(figure)], plot_element);
                     return plotly.newPlot(plot_element, figure);
                 },
                 react: (plot_element, figure) => {
-                    record(["react", JSON.stringify(figure)], plot_element);
+                    record(["react", recorded_json(figure)], plot_element);
                     return plotly.react(plot_element, figure);
                 },
                 purge: (plot_element) => {
                     record(["purge", ""], plot_element);
                     plotly.purge(plot_element);
                 },
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+                toImage: (plot_element, image_options) => plotly.toImage(plot_element, image_options),
+                Icons: plotly.Icons,
                 Fx: plotly.Fx,
             };
-            const options = placement === undefined ? {} : { placement };
-            const shown = await somegraphs.show_graph(element, graph, { ...options, plotly: recording_plotly });
+            const options: somegraphs_module.ShowGraphOptions = { plotly: recording_plotly };
+            if (placement !== undefined) {
+                options.placement = placement;
+            }
+            if (base_path !== null) {
+                options.base_path = base_path;
+            }
+            const shown = await somegraphs.show_graph(element, graph, options);
             test_window.test_state = { element, graph, placement, calls, all_calls, plotly: recording_plotly, shown };
         },
-        { graph_message, placement_message, size, length_width, element_id: TEST_ELEMENT_ID },
+        { graph_message, placement_message, size, length_width, base_path, element_id: TEST_ELEMENT_ID },
     );
     await page.waitForFunction(() => {
         const element = (window as unknown as TestWindow).test_state.element;

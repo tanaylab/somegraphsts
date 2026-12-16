@@ -83522,13 +83522,13 @@ function decoded_entity(entity, name) {
 var PNG_DATA_URL_PREFIX = "data:image/png;base64,";
 var SVG_XML_NAMESPACE = "http://www.w3.org/2000/svg";
 var font_bytes_by_url = /* @__PURE__ */ new Map();
-async function svg_with_fonts(svg, fonts) {
+async function svg_with_fonts(svg, fonts, given_bytes) {
   if (fonts.length === 0) {
     return svg;
   }
   const rules = await Promise.all(
     fonts.map(async (font) => {
-      const bytes = await font_bytes(font);
+      const bytes = given_bytes?.get(font.url) ?? await font_bytes(font);
       const font_weight = font.is_bold ? "bold" : "normal";
       const font_style = font.is_italic ? "italic" : "normal";
       return `@font-face { font-family: ${css_string(font.family)}; font-weight: ${font_weight}; font-style: ${font_style}; src: url(data:${font_type(bytes, font)};base64,${base64(bytes)}); }`;
@@ -87968,6 +87968,77 @@ function validate_free_size(free_size) {
   }
 }
 
+// src/render/download_menu.ts
+var shown_menu = null;
+function toggle_download_menu(button, entries) {
+  const was_shown_by_button = shown_menu?.button === button;
+  shown_menu?.close();
+  if (was_shown_by_button) {
+    return;
+  }
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.setAttribute(
+    "style",
+    "position: fixed; z-index: 2147483647; display: flex; flex-direction: column; padding: 4px 0; border: 1px solid GrayText; border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); color-scheme: light dark; background-color: Canvas; color: CanvasText; font: 13px/1.4 system-ui, sans-serif;"
+  );
+  const close = () => {
+    menu.remove();
+    document.removeEventListener("pointerdown", close_outside, true);
+    document.removeEventListener("keydown", close_on_escape, true);
+    shown_menu = null;
+  };
+  const close_outside = (event) => {
+    if (!(event.target instanceof Node) || !menu.contains(event.target) && !button.contains(event.target)) {
+      close();
+    }
+  };
+  const close_on_escape = (event) => {
+    if (event.key === "Escape") {
+      close();
+    }
+  };
+  for (const entry of entries) {
+    menu.append(menu_item(entry, close));
+  }
+  document.body.append(menu);
+  const button_box = button.getBoundingClientRect();
+  menu.style.top = `${String(button_box.bottom + 2)}px`;
+  menu.style.left = `${String(Math.max(0, button_box.right - menu.offsetWidth))}px`;
+  document.addEventListener("pointerdown", close_outside, true);
+  document.addEventListener("keydown", close_on_escape, true);
+  shown_menu = { button, close };
+  menu.firstElementChild?.focus();
+}
+function menu_item(entry, close) {
+  const item = document.createElement("button");
+  item.type = "button";
+  item.setAttribute("role", "menuitem");
+  item.setAttribute(
+    "style",
+    "display: block; width: 100%; padding: 4px 16px; border: none; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; outline: none;"
+  );
+  item.textContent = entry.label;
+  const highlight = (is_highlighted) => {
+    item.style.backgroundColor = is_highlighted ? "Highlight" : "";
+    item.style.color = is_highlighted ? "HighlightText" : "inherit";
+  };
+  item.addEventListener("pointerenter", () => {
+    item.focus();
+  });
+  item.addEventListener("focus", () => {
+    highlight(true);
+  });
+  item.addEventListener("blur", () => {
+    highlight(false);
+  });
+  item.addEventListener("click", () => {
+    close();
+    entry.choose();
+  });
+  return item;
+}
+
 // src/render/error_box.ts
 function error_box(kind, path, message) {
   const monospace = "ui-monospace, Menlo, Consolas, monospace";
@@ -88006,6 +88077,9 @@ var FONT_LOAD_KIND = "A font of the graph can't be loaded.";
 var INTERNAL_KIND = "Internal error.";
 var ERROR_LAYER_STYLE = "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
 var shown_graphs = /* @__PURE__ */ new WeakMap();
+var download_configs = /* @__PURE__ */ new WeakMap();
+var DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml" };
+var SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
 var element_draws = /* @__PURE__ */ new WeakMap();
 function request_draw(element, request) {
   let draws = element_draws.get(element);
@@ -88154,7 +88228,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   const draw_figure = (is_fresh) => {
     const sizes = shown_sizes;
     announce_draw(shown_figure);
-    const drawing = is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure)) : plotly.react(element, plotly_copy(shown_figure));
+    const drawing = is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure, plotly)) : plotly.react(element, plotly_copy(shown_figure, plotly));
     return drawing.then(() => {
       drawn_sizes = sizes;
     });
@@ -88318,13 +88392,39 @@ async function show_graph_placing_labels(element, graph, options, place) {
       });
     }
   };
+  const download = async (format) => {
+    try {
+      const size = (drawn_sizes ?? shown_sizes).figure;
+      const svg = await exported_svg(plotly, plotly_element, size);
+      const content = format === "svg" ? svg : base64_bytes(await svg_to_png(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size));
+      const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
+      const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
+      download_file(`${name}.${format}`, new Blob([content], { type: DOWNLOAD_TYPES[format] }));
+    } catch (error) {
+      alert(`The graph can't be downloaded: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  };
   const element_graph = {
     plotly,
     uirevision,
     replace: () => {
       is_replaced = true;
       stop(false);
-    }
+    },
+    download_entries: [
+      {
+        label: "PNG",
+        choose: () => {
+          void download("png");
+        }
+      },
+      {
+        label: "SVG",
+        choose: () => {
+          void download("svg");
+        }
+      }
+    ]
   };
   shown_graphs.set(element, element_graph);
   const shown_graph = {
@@ -88439,16 +88539,53 @@ function is_trace_shown(trace) {
   }
 }
 var PLOTLY_LAYOUT_DATA_ARRAYS = /* @__PURE__ */ new Set(["tickvals", "ticktext"]);
-function plotly_copy(figure) {
+function plotly_copy(figure, plotly) {
   const layout_entries = Object.entries(figure.layout).map(
     ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)]
   );
   return {
     data: figure.data.map((trace) => copied_objects(trace, false)),
     layout: Object.fromEntries(layout_entries),
-    config: { ...figure.config },
+    config: { ...figure.config, ...download_config(plotly) },
     frames: [...figure.frames]
   };
+}
+function download_config(plotly) {
+  let config = download_configs.get(plotly);
+  if (config === void 0) {
+    config = {
+      modeBarButtonsToRemove: ["toImage"],
+      modeBarButtonsToAdd: [
+        { name: "download", title: "Download plot", icon: plotly.Icons.camera, click: click_download_button }
+      ]
+    };
+    download_configs.set(plotly, config);
+  }
+  return config;
+}
+function click_download_button(element, event) {
+  const shown_graph = shown_graphs.get(element);
+  if (shown_graph !== void 0 && event.currentTarget instanceof Element) {
+    toggle_download_menu(event.currentTarget, shown_graph.download_entries);
+  }
+}
+function download_file(name, content) {
+  const url = URL.createObjectURL(content);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+async function exported_svg(plotly, element, size) {
+  announce_draw({ data: element.data });
+  const url = await plotly.toImage(element, { format: "svg", width: size.width, height: size.height });
+  if (!url.startsWith(SVG_DATA_URL_PREFIX)) {
+    throw new Error(`Plotly gave no SVG data URL: ${url.slice(0, 40)}`);
+  }
+  return decodeURIComponent(url.slice(SVG_DATA_URL_PREFIX.length));
 }
 function copied_objects(value, is_array_copied) {
   if (Array.isArray(value)) {

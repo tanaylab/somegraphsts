@@ -64,6 +64,9 @@ class StubElement extends StubNode {
 // The elements of the stub page, by their ids.
 const elements = new Map<string, StubElement>();
 
+// The icon of the download button of the stub Plotly.
+const STUB_CAMERA_ICON = { name: "camera" };
+
 // A stub Plotly, which records its calls.
 const STUB_PLOTLY: PlotlyLibrary = {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
@@ -73,6 +76,9 @@ const STUB_PLOTLY: PlotlyLibrary = {
     },
     react: () => Promise.resolve(),
     purge: () => undefined,
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    toImage: () => Promise.reject(new Error("the stub Plotly exports no images")),
+    Icons: { camera: STUB_CAMERA_ICON },
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     Fx: { loneHover: () => undefined, loneUnhover: () => undefined },
 };
@@ -144,9 +150,15 @@ function element_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): 
     return graph_to_figure(graph, { ...options, size: new PixelSize({ width: 640, height: 480 }) });
 }
 
-// The event of drawing a graph at the stub element's size.
+// The event of drawing a graph at the stub element's size. `show_graph` replaces Plotly's download button by its own,
+// whose `click` function the JSON text omits.
 function drawn_event(graph: DrawnGraph, options: GraphToFigureOptions = {}): string {
-    return `newPlot ${JSON.stringify(element_figure(graph, options).figure)}`;
+    const figure = element_figure(graph, options).figure;
+    const download_config = {
+        modeBarButtonsToRemove: ["toImage"],
+        modeBarButtonsToAdd: [{ name: "download", title: "Download plot", icon: STUB_CAMERA_ICON }],
+    };
+    return `newPlot ${JSON.stringify({ ...figure, config: { ...figure.config, ...download_config } })}`;
 }
 
 // Expect `show_page` to fail with an error, which the element of the graph shows in an error box. Return the kind of

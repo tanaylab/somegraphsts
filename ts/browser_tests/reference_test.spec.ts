@@ -5,8 +5,7 @@ import "../test/plotly_globals.ts";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { expect, test } from "@playwright/test";
-
+import { expect, test } from "./coverage.ts";
 import { type FontServer, ROOT, started_font_server } from "./page_tools.ts";
 import { type DriverOptions, ExportCallError, ReferenceDriver } from "./reference_driver.ts";
 
@@ -27,6 +26,10 @@ const TEST_GLOBAL = "SomeGraphsExportTest";
 
 // How long a recovery call takes, in seconds: longer than the driver waits for a beat.
 const RECOVERY_SECONDS = 10;
+
+// How long a short recovery call takes, in seconds: shorter than the driver waits for a beat, and long enough for a
+// slow call to beat twice.
+const SHORT_RECOVERY_SECONDS = 0.6;
 
 // The time a recovery test may take, in milliseconds.
 const RECOVERY_TIMEOUT = 60000;
@@ -186,6 +189,18 @@ test.describe("the reference test of the export drivers", () => {
                 }, 500);
             }
         });
+    });
+
+    test("replies to a recovery call which is short", async () => {
+        const driver = await ReferenceDriver.start({ page_url: test_page_url });
+        try {
+            for (const call_name of ["hang", "draw_past_limit", "slow"]) {
+                expect(await driver.call(call_name, [SHORT_RECOVERY_SECONDS], TEST_GLOBAL)).toBeNull();
+            }
+            expect(driver.warnings).toEqual([]);
+        } finally {
+            await driver.close();
+        }
     });
 
     test("fails to start in a browser which lacks a feature, naming the browser and the feature", async () => {

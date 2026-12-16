@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import { cdn_file } from "../../scripts/small_page.ts";
 import type * as somegraphs_module from "../src/index.ts";
@@ -14,6 +14,7 @@ import type { DrawnGraph } from "../src/render/graphs.ts";
 import { graph_to_html, type GraphToHtmlOptions } from "../src/render/pages.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
 import { LATO_FONTS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
+import { expect, save_coverage, start_coverage, test } from "./coverage.ts";
 import {
     drawn_size,
     type ErrorBox,
@@ -157,6 +158,7 @@ function tampered_file(file: ServedFile): ServedFile {
 // a path, in another page of the same browser context.
 async function bundle_error_box_nodes(page: Page): Promise<ErrorBox["nodes"]> {
     const bundle_page = await page.context().newPage();
+    await start_coverage(bundle_page);
     await bundle_page.goto("/ts/browser_tests/page.html");
     await bundle_page.waitForFunction(() => "somegraphs" in window);
     await bundle_page.evaluate(() => {
@@ -167,6 +169,7 @@ async function bundle_error_box_nodes(page: Page): Promise<ErrorBox["nodes"]> {
         somegraphs.show_error(element, new Error("an error"));
     });
     const box = await shown_error_box(bundle_page, "#error-element");
+    await save_coverage(bundle_page);
     await bundle_page.close();
     if (box === null) {
         throw new Error("show_error showed no error box");

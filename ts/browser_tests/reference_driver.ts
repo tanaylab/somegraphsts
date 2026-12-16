@@ -3,7 +3,9 @@
 // makes the page's calls, prints a PDF, and recovers from a tab which crashes or a call which hangs. The reference test
 // runs its cases through it.
 
-import { type Browser, type CDPSession, chromium } from "@playwright/test";
+import { type Browser, type CDPSession, chromium, type Page } from "@playwright/test";
+
+import { save_coverage, start_coverage } from "./coverage.ts";
 
 /** An error of a call: the error which the page replied, or the driver's own, by its kind (see the usage page). */
 export class ExportCallError extends Error {
@@ -69,6 +71,7 @@ class TabFailure extends Error {}
 // A Chrome with one tab of the export page, and the state of the tab's pending call.
 interface Tab {
     readonly browser: Browser;
+    readonly page: Page;
     readonly session: CDPSession;
     // Rejects when the tab crashes.
     readonly crash: Promise<never>;
@@ -140,8 +143,9 @@ export class ReferenceDriver {
         }
     }
 
-    /** Stop the driver's Chrome. */
+    /** Stop the driver's Chrome, saving the coverage of its tab (see `save_coverage`). */
     async close(): Promise<void> {
+        await save_coverage(this.#tab.page);
         await this.#tab.browser.close();
     }
 
@@ -214,6 +218,7 @@ async function started_tab(options: DriverOptions): Promise<Tab> {
 // Open the tab of the page in a Chrome.
 async function opened_tab(browser: Browser, options: DriverOptions): Promise<Tab> {
     const page = await browser.newPage();
+    await start_coverage(page);
     const session = await page.context().newCDPSession(page);
     let reject_crash: (error: Error) => void = () => undefined;
     const crash = new Promise<never>((_resolve, reject) => {
@@ -221,7 +226,15 @@ async function opened_tab(browser: Browser, options: DriverOptions): Promise<Tab
     });
     // A tab may crash while no call is pending.
     void crash.catch(() => undefined);
-    const tab: Tab = { browser, session, crash, last_beat_time: performance.now(), silence_limit: 0, bad_beat: null };
+    const tab: Tab = {
+        browser,
+        page,
+        session,
+        crash,
+        last_beat_time: performance.now(),
+        silence_limit: 0,
+        bad_beat: null,
+    };
     session.on("Inspector.targetCrashed", () => {
         reject_crash(new TabFailure("the tab crashed"));
     });
@@ -244,6 +257,7 @@ async function opened_tab(browser: Browser, options: DriverOptions): Promise<Tab
     }
     const missing = (await evaluated(session, "somegraphs_missing_features")) as string[];
     if (missing.length > 0) {
+        await save_coverage(page);
         throw new ExportCallError(
             "internal",
             `the browser (${browser.version()}) lacks features which the export page needs: ${missing.join(", ")}`,

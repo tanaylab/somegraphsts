@@ -7,7 +7,7 @@ import "../test/plotly_globals.ts";
 
 import { readFileSync } from "node:fs";
 
-import { expect, type Page, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
 import type { PlotlyPointNumber, TraceHover } from "../src/render/common.ts";
@@ -15,6 +15,7 @@ import { graph_to_labeled_figure } from "../src/render/graphs.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
 import { HeatmapGraph, PixelSize, PointsGraph } from "../src/schema/types.ts";
 import { read_graph_input, read_placement_input, wire_case_value } from "../test/parity_fixtures.ts";
+import { expect, test } from "./coverage.ts";
 import {
     click_legend_entry,
     double_click_plot,
@@ -179,7 +180,7 @@ const SETTLE_WAIT = 750;
 
 // The title of each button of the mode bar of a cartesian figure, by its role.
 const BUTTONS = {
-    download: "Download plot as a PNG",
+    download: "Download plot",
     share: "Share chart...",
     zoom: "Zoom",
     pan: "Pan",
@@ -898,11 +899,10 @@ async function reset_view(
 // with, in the zoom mode, and ends so, unless it says otherwise.
 
 // Expect the mode bar to have Plotly's buttons of a cartesian figure, with those of the selections if Plotly can select
-// the graph's points.
+// the graph's points. The download button of `show_graph` replaces Plotly's own, after Plotly's other buttons.
 async function expect_modebar_buttons(page: Page, graph_case: GraphCase): Promise<void> {
     const select_buttons = graph_case.is_selectable ? [BUTTONS.box_select, BUTTONS.lasso_select] : [];
     expect(await modebar_titles(page)).toEqual([
-        BUTTONS.download,
         BUTTONS.zoom,
         BUTTONS.pan,
         ...select_buttons,
@@ -910,6 +910,7 @@ async function expect_modebar_buttons(page: Page, graph_case: GraphCase): Promis
         BUTTONS.zoom_out,
         BUTTONS.autoscale,
         BUTTONS.reset,
+        BUTTONS.download,
         "Produced with Plotly.js (v4.3.1)",
     ]);
 }
@@ -1159,13 +1160,19 @@ async function type_empty_range_end(page: Page, graph_case: GraphCase): Promise<
     await reset_view(page, graph_case, initial);
 }
 
-// Download the figure as a PNG by the mode bar.
+// Download the figure as a PNG by the mode bar's download menu. The file is named by the graph kind's default base
+// path.
 async function download_png(page: Page, graph_case: GraphCase): Promise<void> {
     const before = await draw_counts(page);
     const download = page.waitForEvent("download");
     await click_modebar(page, BUTTONS.download);
+    await page.getByRole("menuitem", { name: "PNG" }).click();
     const downloaded = await download;
-    expect(downloaded.suggestedFilename()).toBe("plot-image.png");
+    const base_path = await page.evaluate(() => {
+        const { somegraphs, test_state } = window as unknown as TestWindow;
+        return somegraphs.DEFAULT_BASE_PATHS[test_state.graph.kind];
+    });
+    expect(downloaded.suggestedFilename()).toBe(`${base_path}.png`);
     const bytes = readFileSync(await downloaded.path());
     expect(bytes.length).toBeGreaterThan(1000);
     expect([...bytes.subarray(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
