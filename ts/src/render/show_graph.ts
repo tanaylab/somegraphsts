@@ -27,7 +27,7 @@ import type {
     TraceHover,
 } from "./common.ts";
 import { type DownloadMenuEntry, toggle_download_menu } from "./download_menu.ts";
-import { svg_to_png, svg_with_fonts } from "./drawings.ts";
+import { print_svg, svg_to_png, svg_with_fonts } from "./drawings.ts";
 import { error_box } from "./error_box.ts";
 import {
     type DrawnGraph,
@@ -489,10 +489,14 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
  * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
- * the formats: "PNG" and "SVG". Choosing one downloads the figure as it is shown, with the user's view, at its size.
- * The file's name is the last part of the `base_path` option, plus the format's extension. The texts of a PNG are drawn
- * in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them.
- * A download which fails shows its error in an alert, and the shown graph stays as it is.
+ * the formats: "PNG", "SVG" and "Print / PDF...". Choosing one downloads the figure as it is shown, with the user's
+ * view, at its size. The file's name is the last part of the `base_path` option, plus the format's extension. The texts
+ * of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but
+ * doesn't hold them. "Print / PDF..." opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure
+ * alone, on a page of its size, with the bundled fonts. The dialog names the PDF by the page's title, so the page's
+ * title is the file's name until the dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's
+ * and Colab's notebooks), the dialog names the PDF by the host's page instead. A download which fails shows its error
+ * in an alert, and the shown graph stays as it is.
  *
  * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
  * {@link show_error}, then thrown.
@@ -856,18 +860,27 @@ export async function show_graph_placing_labels(
             });
         }
     };
-    // Download the figure as it is shown, at its size, as a file of a format. A failure is shown in an alert.
-    const download = async (format: keyof typeof DOWNLOAD_TYPES): Promise<void> => {
+    // Download the figure as it is shown, at its size, as a file of a format, or print it to a PDF through the
+    // browser's print dialog. A failure is shown in an alert.
+    const download = async (format: keyof typeof DOWNLOAD_TYPES | "pdf"): Promise<void> => {
         try {
             const size = (drawn_sizes ?? shown_sizes).figure;
             const svg = await exported_svg(plotly, plotly_element, size);
-            const content =
-                format === "svg"
-                    ? svg
-                    : base64_bytes(await svg_to_png(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size));
             const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
             const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
-            download_file(`${name}.${format}`, new Blob([content], { type: DOWNLOAD_TYPES[format] }));
+            switch (format) {
+                case "svg":
+                    download_file(`${name}.svg`, new Blob([svg], { type: DOWNLOAD_TYPES.svg }));
+                    break;
+                case "png": {
+                    const png = await svg_to_png(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size);
+                    download_file(`${name}.png`, new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }));
+                    break;
+                }
+                case "pdf":
+                    await print_svg(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size, name);
+                    break;
+            }
         } catch (error) {
             alert(`The graph can't be downloaded: ${error instanceof Error ? error.message : String(error)}`);
         }
@@ -890,6 +903,12 @@ export async function show_graph_placing_labels(
                 label: "SVG",
                 choose: () => {
                     void download("svg");
+                },
+            },
+            {
+                label: "Print / PDF...",
+                choose: () => {
+                    void download("pdf");
                 },
             },
         ],

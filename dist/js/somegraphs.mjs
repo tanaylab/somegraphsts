@@ -83563,6 +83563,52 @@ async function svg_to_png(svg, size) {
   }
   return url.slice(PNG_DATA_URL_PREFIX.length);
 }
+async function print_svg(svg, size, title) {
+  const url = svg_data_url(svg);
+  const image = new Image(size.width, size.height);
+  image.src = url;
+  await image.decode();
+  const frame = document.createElement("iframe");
+  frame.style.position = "fixed";
+  frame.style.width = "0";
+  frame.style.height = "0";
+  frame.style.border = "0";
+  frame.style.visibility = "hidden";
+  const loaded = new Promise((resolve) => {
+    frame.addEventListener("load", () => {
+      resolve();
+    });
+  });
+  frame.srcdoc = printed_document(url, size);
+  document.body.append(frame);
+  await loaded;
+  const frame_window = frame.contentWindow;
+  if (frame_window === null) {
+    throw new Error("the frame of the print has no window");
+  }
+  const page_title = document.title;
+  frame_window.addEventListener("afterprint", () => {
+    document.title = page_title;
+    frame.remove();
+  });
+  document.title = title;
+  frame_window.focus();
+  frame_window.print();
+}
+function printed_document(url, size) {
+  const width = String(size.width);
+  const height = String(size.height);
+  return [
+    "<!doctype html>",
+    "<html>",
+    "<head>",
+    '<meta charset="utf-8" />',
+    `<style>@page { size: ${width}px ${height}px; margin: 0; } html, body { margin: 0; padding: 0; } img { display: block; }</style>`,
+    "</head>",
+    `<body><img width="${width}" height="${height}" src="${url}" /></body>`,
+    "</html>"
+  ].join("\n");
+}
 function svg_data_url(svg) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
@@ -88398,10 +88444,21 @@ async function show_graph_placing_labels(element, graph, options, place) {
     try {
       const size = (drawn_sizes ?? shown_sizes).figure;
       const svg = await exported_svg(plotly, plotly_element, size);
-      const content = format === "svg" ? svg : base64_bytes(await svg_to_png(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size));
       const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
       const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
-      download_file(`${name}.${format}`, new Blob([content], { type: DOWNLOAD_TYPES[format] }));
+      switch (format) {
+        case "svg":
+          download_file(`${name}.svg`, new Blob([svg], { type: DOWNLOAD_TYPES.svg }));
+          break;
+        case "png": {
+          const png = await svg_to_png(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size);
+          download_file(`${name}.png`, new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }));
+          break;
+        }
+        case "pdf":
+          await print_svg(await svg_with_fonts(svg, used_fonts(graph), options.fonts), size, name);
+          break;
+      }
     } catch (error) {
       alert(`The graph can't be downloaded: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -88424,6 +88481,12 @@ async function show_graph_placing_labels(element, graph, options, place) {
         label: "SVG",
         choose: () => {
           void download("svg");
+        }
+      },
+      {
+        label: "Print / PDF...",
+        choose: () => {
+          void download("pdf");
         }
       }
     ]

@@ -86,6 +86,72 @@ export async function svg_to_png(
     return url.slice(PNG_DATA_URL_PREFIX.length);
 }
 
+/**
+ * Print an SVG through the browser's print dialog, alone on a printed page of a size, with no margins. The dialog
+ * names a PDF by the page's title, so the page has a given title during the print. The SVG is shown in a hidden
+ * frame, which is removed after the print. The image of the SVG can't use the page's fonts (see
+ * {@link svg_with_fonts}).
+ *
+ * @param svg The text of the SVG.
+ * @param size The size of the printed page, in pixels.
+ * @param title The title of the page during the print.
+ */
+export async function print_svg(
+    svg: string,
+    size: { readonly width: number; readonly height: number },
+    title: string,
+): Promise<void> {
+    const url = svg_data_url(svg);
+    // An SVG which can't be drawn fails here, before the frame is added.
+    const image = new Image(size.width, size.height);
+    image.src = url;
+    await image.decode();
+    const frame = document.createElement("iframe");
+    frame.style.position = "fixed";
+    frame.style.width = "0";
+    frame.style.height = "0";
+    frame.style.border = "0";
+    frame.style.visibility = "hidden";
+    const loaded = new Promise<void>((resolve) => {
+        frame.addEventListener("load", () => {
+            resolve();
+        });
+    });
+    frame.srcdoc = printed_document(url, size);
+    document.body.append(frame);
+    // The frame loads once its image is loaded.
+    await loaded;
+    const frame_window = frame.contentWindow;
+    if (frame_window === null) {
+        throw new Error("the frame of the print has no window"); // UNTESTED
+    }
+    const page_title = document.title;
+    frame_window.addEventListener("afterprint", () => {
+        document.title = page_title;
+        frame.remove();
+    });
+    document.title = title;
+    frame_window.focus();
+    frame_window.print();
+}
+
+// The HTML of a document which shows an image alone, on a printed page of its size, with no margins.
+function printed_document(url: string, size: { readonly width: number; readonly height: number }): string {
+    const width = String(size.width);
+    const height = String(size.height);
+    return [
+        "<!doctype html>",
+        "<html>",
+        "<head>",
+        '<meta charset="utf-8" />',
+        `<style>@page { size: ${width}px ${height}px; margin: 0; } html, body { margin: 0; padding: 0; } ` +
+            "img { display: block; }</style>",
+        "</head>",
+        `<body><img width="${width}" height="${height}" src="${url}" /></body>`,
+        "</html>",
+    ].join("\n");
+}
+
 // The data URL of an SVG.
 function svg_data_url(svg: string): string {
     return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;

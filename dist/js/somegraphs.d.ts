@@ -6219,10 +6219,14 @@ export interface ShownGraph {
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
  * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
- * the formats: "PNG" and "SVG". Choosing one downloads the figure as it is shown, with the user's view, at its size.
- * The file's name is the last part of the `base_path` option, plus the format's extension. The texts of a PNG are drawn
- * in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them.
- * A download which fails shows its error in an alert, and the shown graph stays as it is.
+ * the formats: "PNG", "SVG" and "Print / PDF...". Choosing one downloads the figure as it is shown, with the user's
+ * view, at its size. The file's name is the last part of the `base_path` option, plus the format's extension. The texts
+ * of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but
+ * doesn't hold them. "Print / PDF..." opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure
+ * alone, on a page of its size, with the bundled fonts. The dialog names the PDF by the page's title, so the page's
+ * title is the file's name until the dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's
+ * and Colab's notebooks), the dialog names the PDF by the host's page instead. A download which fails shows its error
+ * in an alert, and the shown graph stays as it is.
  *
  * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
  * {@link show_error}, then thrown.
@@ -6300,8 +6304,8 @@ export declare function show_error(element: HTMLElement, error: unknown): void;
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
  * this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
- * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses, so these fonts are
- * loaded from these bytes. A small page holds none, so they are loaded from their URLs.
+ * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses,
+ * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.
  *
  * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
  * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left
