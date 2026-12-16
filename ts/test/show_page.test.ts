@@ -246,7 +246,7 @@ describe("show_page", () => {
         fill_page(page_message(to_wire(graph)), "null");
         await show_page();
         assert.deepEqual(font_events, [
-            fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string),
+            fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity),
             `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
             "load Lato",
             "add Lato",

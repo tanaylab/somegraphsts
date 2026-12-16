@@ -11,7 +11,16 @@ import { page_message, page_message_wire } from "../src/render/pages.ts";
 import { BundledFont, from_wire, type GraphSizes, to_wire } from "../src/schema/types.ts";
 import { read_graph_figure } from "../test/parity_fixtures.ts";
 import { LATO_PATHS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
-import { fixture_graph, font_faces, invalid_graph, invalid_graph_lines, lato_graph, ROOT } from "./page_tools.ts";
+import {
+    fixture_graph,
+    font_faces,
+    type FontServer,
+    invalid_graph,
+    invalid_graph_lines,
+    lato_graph,
+    ROOT,
+    started_font_server,
+} from "./page_tools.ts";
 
 // The export page of the package, as a driver loads it: over file://, from the package's directory.
 const EXPORT_PAGE_URL = pathToFileURL(join(ROOT, "dist", "js", "somegraphs.export.html")).href;
@@ -83,9 +92,15 @@ function z_rows(trace: HeatmapTrace): number[][] {
     );
 }
 
-// The regular face of Lato, bundled from a file's `file:` URL, with no integrity (as a driver's caller gives it).
-function file_font(path: string): BundledFont {
-    return new BundledFont({ family: "Lato", url: pathToFileURL(path).href });
+// The local server of the fonts of the tests: the regular face of Lato, as a TTF and as a WOFF2.
+let font_server: FontServer | undefined;
+
+// The regular face of Lato, from a file of the font server, as a font of a family.
+function served_font(name: "lato.ttf" | "lato.woff2", family = "Lato"): BundledFont {
+    if (font_server === undefined) {
+        throw new Error("the font server isn't started");
+    }
+    return font_server.font(name, family);
 }
 
 // The parsed page message of a graph, as a driver sends it.
@@ -172,10 +187,18 @@ async function open_export_page(page: Page): Promise<void> {
     await page.waitForFunction(() => "SomeGraphsExport" in window);
 }
 
-// Chrome is launched as a driver launches it, so the page can read the `file:` fonts of a figure.
-test.use({ launchOptions: { args: ["--allow-file-access-from-files"] } });
-
 test.describe("the export page", () => {
+    test.beforeAll(async () => {
+        font_server = await started_font_server({
+            "lato.ttf": LATO_PATHS.regular,
+            "lato.woff2": LATO_WOFF2_PATHS.regular,
+        });
+    });
+
+    test.afterAll(async () => {
+        await font_server?.close();
+    });
+
     test.beforeEach(async ({ page }) => {
         await open_export_page(page);
     });
@@ -304,9 +327,7 @@ test.describe("the export page", () => {
             graph.configuration.figure.fonts = [...fonts];
             return graph_message(graph);
         };
-        const bundled = family_graph([
-            new BundledFont({ family: "SomeGraphs Test", url: pathToFileURL(LATO_PATHS.regular).href }),
-        ]);
+        const bundled = family_graph([served_font("lato.ttf", "SomeGraphs Test")]);
         const render_graph = async (message: unknown, format: string): Promise<string> =>
             succeeded(
                 await page.evaluate(
@@ -345,8 +366,11 @@ test.describe("the export page", () => {
         expect(font_names).toEqual(["Lato-Regular"]);
     });
 
-    test("compiles a graph whose figure lists its file: font, which the page loads by its URL", async ({ page }) => {
-        const message = graph_message(lato_graph(file_font(LATO_PATHS.regular)));
+    test("compiles a graph whose figure lists its bundled font, which the page fetches from its URL", async ({
+        page,
+    }) => {
+        const font = served_font("lato.ttf");
+        const message = graph_message(lato_graph(font));
         const reply = succeeded(
             await page.evaluate(
                 async ([message, size]) => (window as unknown as ExportWindow).SomeGraphsExport.compile(message, size),
@@ -355,19 +379,13 @@ test.describe("the export page", () => {
         );
         const figure = JSON.parse(reply.figure) as { layout: { meta?: Record<string, unknown> } };
         expect(figure.layout.meta?.["some_graphs_fonts"]).toEqual([
-            {
-                family: "Lato",
-                url: pathToFileURL(LATO_PATHS.regular).href,
-                integrity: null,
-                is_bold: false,
-                is_italic: false,
-            },
+            { family: "Lato", url: font.url, integrity: font.integrity, is_bold: false, is_italic: false },
         ]);
         expect(await font_faces(page)).toEqual([["Lato", "loaded"]]);
     });
 
     test("renders a compiled figure in a new page, which loads the figure's fonts", async ({ page, browser }) => {
-        const message = graph_message(lato_graph(file_font(LATO_PATHS.regular)));
+        const message = graph_message(lato_graph(served_font("lato.ttf")));
         const compiled = succeeded(
             await page.evaluate(
                 async ([message, size]) => (window as unknown as ExportWindow).SomeGraphsExport.compile(message, size),
@@ -393,8 +411,8 @@ test.describe("the export page", () => {
     });
 
     test("replaces a face whose font changed", async ({ page }) => {
-        for (const path of [LATO_PATHS.regular, LATO_WOFF2_PATHS.regular]) {
-            const message = graph_message(lato_graph(file_font(path)));
+        for (const name of ["lato.ttf", "lato.woff2"] as const) {
+            const message = graph_message(lato_graph(served_font(name)));
             succeeded(
                 await page.evaluate(
                     async ([message, size]) =>

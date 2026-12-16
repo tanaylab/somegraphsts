@@ -202,8 +202,7 @@ export class ReferenceDriver {
 // Start Chrome, and open a tab of the page. The beat function is defined before the page loads. Fail if the browser
 // lacks features which the page needs.
 async function started_tab(options: DriverOptions): Promise<Tab> {
-    // The page reads the `file:` fonts of a figure.
-    const browser = await chromium.launch({ args: ["--allow-file-access-from-files"] });
+    const browser = await chromium.launch();
     try {
         return await opened_tab(browser, options);
     } catch (error) {

@@ -12,9 +12,9 @@
 <h1>Class BundledFont</h1></div>
 <section class="tsd-panel tsd-comment">
 <div class="tsd-comment tsd-typography"><p>A font face which a figure bundles, so its texts look the same on every machine. The <code>family</code> is the name the
-figure's <code>font_family</code> uses for it. The <code>url</code> is where the font file is: an <code>https:</code> URL, or a <code>file:</code> URL of a local
-font file. The <code>integrity</code> is a Subresource Integrity hash of the file (e.g. <code>sha384-...</code>, with a <code>sha256</code>, <code>sha384</code>
-or <code>sha512</code> digest in base64). It must be given for an <code>https:</code> URL, and may be given for a <code>file:</code> URL.</p>
+figure's <code>font_family</code> uses for it. The <code>url</code> is where the font file is: an <code>http:</code> or an <code>https:</code> URL. The
+<code>integrity</code> is a Subresource Integrity hash of the file (e.g. <code>sha384-...</code>, with a <code>sha256</code>, <code>sha384</code> or <code>sha512</code>
+digest in base64).</p>
 <p>The file holds one face of the family: whether it <code>is_bold</code> and whether it <code>is_italic</code>, as in a <a href="FontConfiguration.html" class="tsd-kind-class">FontConfiguration</a>. A family with several faces is bundled as one font per face, all with the same <code>family</code>. Bundling
 the same face of a family (ignoring the case of its name) from two different URLs is an error. The figure loads only
 the faces its texts use. A text in a face which the figure doesn't bundle is drawn in a face which the browser
@@ -69,7 +69,7 @@ synthesizes from the nearest bundled face.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="integrity"><span>integrity</span><a href="#integrity" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">integrity</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></div>
+<div class="tsd-signature"><span class="tsd-kind-property">integrity</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The Subresource Integrity hash of the font file.</p>
 </div></section>
 <section class="tsd-panel tsd-member">

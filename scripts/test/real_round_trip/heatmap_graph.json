@@ -132,8 +132,8 @@
                 "fonts": [
                     {
                         "family": "Local Sans",
-                        "url": "file:///usr/share/fonts/local-sans-bold-italic.ttf",
-                        "integrity": null,
+                        "url": "https://fonts.example/local-sans-bold-italic.ttf",
+                        "integrity": "sha384-VCFRSXDFRau0iTtQjvYgz/RNKq4MEkomvm25OXwNqSj3yDtEZB21K/r2onMdSXlc",
                         "is_bold": true,
                         "is_italic": true
                     }

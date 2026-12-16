@@ -2029,9 +2029,9 @@ class FontConfiguration(SchemaStruct):
 class BundledFont(SchemaStruct):
     """
     A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the
-    figure's `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a
-    local font file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`,
-    `sha384` or `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+    figure's `font_family` uses for it. The `url` is where the font file is: an `http:` or an `https:` URL. The
+    `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or `sha512`
+    digest in base64).
 
     The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a
     :py:obj:`FontConfiguration`. A family with several faces is bundled as one font per face, all with the same
@@ -2047,7 +2047,7 @@ class BundledFont(SchemaStruct):
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "family": _check_str,
         "url": _check_str,
-        "integrity": _check_maybe_str,
+        "integrity": _check_str,
         "is_bold": _check_bool,
         "is_italic": _check_bool,
     }
@@ -2057,7 +2057,7 @@ class BundledFont(SchemaStruct):
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
         ("family", _write_str, _read_str),
         ("url", _write_str, _read_str),
-        ("integrity", _write_maybe(_write_str), _read_maybe(_read_str)),
+        ("integrity", _write_str, _read_str),
         ("is_bold", _write_bool, _read_bool),
         ("is_italic", _write_bool, _read_bool),
     )
@@ -2072,7 +2072,7 @@ class BundledFont(SchemaStruct):
     The URL of the font file.
     """
 
-    integrity: str | None
+    integrity: str
     """
     The Subresource Integrity hash of the font file.
     """
@@ -2088,7 +2088,7 @@ class BundledFont(SchemaStruct):
     """
 
     def __init__(
-        self, *, family: str, url: str, integrity: str | None = None, is_bold: bool = False, is_italic: bool = False
+        self, *, family: str, url: str, integrity: str, is_bold: bool = False, is_italic: bool = False
     ) -> None:
         setattr(self, "family", family)
         setattr(self, "url", url)

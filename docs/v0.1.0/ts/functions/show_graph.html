@@ -17,10 +17,9 @@
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
 bundles (see <code>FigureConfiguration.fonts</code>) and its texts use (see <code>BundledFont</code>) are loaded into the page: from their
-bytes if the options give them, else from their URLs. An <code>https:</code> font is fetched, and checked against its
-integrity. A <code>file:</code> font is loaded from its file, without a check, since a page can't fetch a <code>file:</code> URL. A heatmap
-graph without a placement in the options is placed by <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>. Then the graph is drawn, measuring its
-texts in these fonts.</p>
+bytes if the options give them. Otherwise, they are fetched from their URLs, and checked against their integrity. A
+heatmap graph without a placement in the options is placed by <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>. Then the graph is drawn,
+measuring its texts in these fonts.</p>
 <p>Each dimension which the graph's configuration leaves free (it gives neither its <code>size</code> nor its <code>data_size</code>) is of
 the element's client size (inside its borders), but never less than the graph needs (see the <code>size</code> of
 <a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives keeps its size. The element may hold

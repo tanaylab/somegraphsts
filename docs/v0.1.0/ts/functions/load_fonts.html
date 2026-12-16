@@ -17,8 +17,7 @@
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Load fonts which a figure bundles, and add them to the page's fonts (<code>document.fonts</code>). Each is added as the face of
 its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
-an <code>https:</code> font is fetched, and its bytes are checked against its integrity. A <code>file:</code> font is loaded from its URL
-(a page can't fetch a <code>file:</code> URL, so its integrity isn't checked).</p>
+it is fetched (see <a href="fetched_font.html" class="tsd-kind-function">fetched_font</a>).</p>
 <p>The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
 failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
 so far are forgotten, as they may be of other fonts. By default, a face can't be loaded from another URL than the

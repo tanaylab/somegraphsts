@@ -169,8 +169,8 @@ const bundled_families = new Map<string, Map<keyof FacesPaths, ShapingFace>>();
 /**
  * Register the fonts which a graph bundles, so their families are measured in them. Each font is the face of its family
  * which it is (bold or not, and italic or not). An `https:` URL must be one whose file is installed (the jsDelivr URL
- * of a face of Lato 2.015), with its integrity. A `file:` URL must be of a TTF or an OTF. A given integrity must be the
- * hash of the file which the URL serves. A face of a family is bundled from one file only.
+ * of a face of Lato 2.015). A `file:` URL, which only the tests of this measurer use, must be of a TTF or an OTF. The
+ * integrity must be the hash of the file which the URL serves. A face of a family is bundled from one file only.
  *
  * @param fonts The fonts.
  * @throws {Error} If a font can't be registered.
@@ -188,16 +188,11 @@ export function register_fonts(fonts: readonly BundledFont[]): void {
             if (served === undefined) {
                 throw new Error(`no local file of the font URL: ${url}`);
             }
-            if (integrity === null) {
-                throw new Error(`no integrity of the font URL: ${url}`);
-            }
             ({ served_path, shaped_path } = served);
         }
-        if (integrity !== null) {
-            const [algorithm = "", digest = ""] = integrity.split("-");
-            if (createHash(algorithm).update(readFileSync(served_path)).digest("base64") !== digest) {
-                throw new Error(`the font of the URL: ${url}\nisn't of the integrity: ${integrity}`);
-            }
+        const [algorithm = "", digest = ""] = integrity.split("-");
+        if (createHash(algorithm).update(readFileSync(served_path)).digest("base64") !== digest) {
+            throw new Error(`the font of the URL: ${url}\nisn't of the integrity: ${integrity}`);
         }
         const key = family.toLowerCase();
         let faces = bundled_families.get(key);

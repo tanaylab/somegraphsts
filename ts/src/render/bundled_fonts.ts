@@ -68,8 +68,8 @@ function add_used_faces(value: unknown, faces: Set<string>): void {
 
 /**
  * The bytes of the file of a font which a figure bundles, fetched from its URL. The fetch checks them against the
- * font's integrity. A page can fetch a `file:` URL only if the browser allows it (e.g. Chrome run with
- * `--allow-file-access-from-files`).
+ * font's integrity. The page can read them only if the server allows the page's origin (e.g. by
+ * `Access-Control-Allow-Origin: *`).
  *
  * @param font The font.
  * @returns The bytes.
@@ -79,7 +79,7 @@ function add_used_faces(value: unknown, faces: Set<string>): void {
 export async function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayBuffer>> {
     let response: Response;
     try {
-        response = await fetch(font.url, { integrity: font.integrity ?? "", mode: "cors" });
+        response = await fetch(font.url, { integrity: font.integrity, mode: "cors" });
     } catch (error) {
         throw new FontLoadError(`can't fetch the font: ${font.url}\n${String(error)}`, { cause: error });
     }
@@ -102,8 +102,7 @@ const page_faces = new Map<string, PageFace>();
 /**
  * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
  * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
- * an `https:` font is fetched, and its bytes are checked against its integrity. A `file:` font is loaded from its URL
- * (a page can't fetch a `file:` URL, so its integrity isn't checked).
+ * it is fetched (see {@link fetched_font}).
  *
  * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
  * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
@@ -180,16 +179,7 @@ async function replaced_face(
 
 // The loaded face of a font, from its bytes if they are given.
 async function loaded_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | undefined): Promise<FontFace> {
-    let source: string | Uint8Array<ArrayBuffer>;
-    if (bytes !== undefined) {
-        source = bytes;
-    } else if (font.url.startsWith("file:")) {
-        // The URL's serialization escapes any quote.
-        source = `url("${new URL(font.url).href}")`;
-    } else {
-        source = await fetched_font(font);
-    }
-    const face = new FontFace(font.family, source, {
+    const face = new FontFace(font.family, bytes ?? (await fetched_font(font)), {
         weight: font.is_bold ? "bold" : "normal",
         style: font.is_italic ? "italic" : "normal",
     });

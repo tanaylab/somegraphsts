@@ -269,6 +269,9 @@ describe("AutomaticColors", () => {
     });
 });
 
+// A valid integrity of a bundled font. The validation doesn't check it against any file.
+const FONT_INTEGRITY = `sha384-${"B".repeat(64)}`;
+
 describe("BundledFont", () => {
     // The bundled font after a round trip through the wire, of a figure configuration.
     function round_trip(font: BundledFont): BundledFont {
@@ -277,7 +280,7 @@ describe("BundledFont", () => {
     }
 
     it("has a face, regular by default, which goes through the wire", () => {
-        const regular = new BundledFont({ family: "A", url: "file:///fonts/a.ttf" });
+        const regular = new BundledFont({ family: "A", url: "https://fonts.example/a.ttf", integrity: FONT_INTEGRITY });
         assert.equal(face_name(regular), "regular");
         assert.deepEqual(round_trip(regular), regular);
         for (const [is_bold, is_italic, name] of [
@@ -285,7 +288,13 @@ describe("BundledFont", () => {
             [false, true, "italic"],
             [true, true, "bold italic"],
         ] as const) {
-            const font = new BundledFont({ family: "A", url: "file:///fonts/a.ttf", is_bold, is_italic });
+            const font = new BundledFont({
+                family: "A",
+                url: "https://fonts.example/a.ttf",
+                integrity: FONT_INTEGRITY,
+                is_bold,
+                is_italic,
+            });
             assert.equal(face_name(font), name);
             assert.deepEqual(round_trip(font), font);
         }
@@ -383,7 +392,7 @@ describe("validate_figure_configuration", () => {
         }
     });
 
-    it("accepts fonts of https: URLs with their integrity, and of file: URLs with or without it", () => {
+    it("accepts fonts of http: and https: URLs, with their integrity", () => {
         validate_figure_configuration(
             WHERE,
             new FigureConfiguration({
@@ -391,8 +400,7 @@ describe("validate_figure_configuration", () => {
                     { family: "A", url: "https://example.com/a.woff2", integrity: `sha256-${"A".repeat(43)}=` },
                     { family: "B", url: "https://example.com/b.woff2", integrity: `sha384-${"B".repeat(64)}` },
                     { family: "C", url: "https://example.com/c.woff2", integrity: `sha512-${"C".repeat(86)}==` },
-                    { family: "D", url: "file:///fonts/d.ttf" },
-                    { family: "E", url: "file:///fonts/e.ttf", integrity: `sha384-${"+/".repeat(32)}` },
+                    { family: "D", url: "http://127.0.0.1:8000/d.ttf", integrity: `sha384-${"+/".repeat(32)}` },
                 ],
             }),
         );
@@ -403,7 +411,9 @@ describe("validate_figure_configuration", () => {
             () => {
                 validate_figure_configuration(
                     WHERE,
-                    new FigureConfiguration({ fonts: [{ family: " ", url: "file:///fonts/a.ttf" }] }),
+                    new FigureConfiguration({
+                        fonts: [{ family: " ", url: "https://fonts.example/a.ttf", integrity: FONT_INTEGRITY }],
+                    }),
                 );
             },
             ".fonts[0].family",
@@ -411,35 +421,19 @@ describe("validate_figure_configuration", () => {
         );
     });
 
-    it("rejects a font whose URL isn't https: or file:", () => {
-        for (const url of ["http://example.com/a.ttf", "fonts/a.ttf", "data:font/ttf;base64,AAAA"]) {
+    it("rejects a font whose URL isn't http: or https:", () => {
+        for (const url of ["file:///fonts/a.ttf", "fonts/a.ttf", "data:font/ttf;base64,AAAA"]) {
             assert_invalid(
                 () => {
-                    validate_figure_configuration(WHERE, new FigureConfiguration({ fonts: [{ family: "A", url }] }));
+                    validate_figure_configuration(
+                        WHERE,
+                        new FigureConfiguration({ fonts: [{ family: "A", url, integrity: FONT_INTEGRITY }] }),
+                    );
                 },
                 ".fonts[0].url",
-                `unsupported ${PART}.fonts[0].url: ${url}\nis not an https: or a file: URL`,
+                `unsupported ${PART}.fonts[0].url: ${url}\nis not an http: or an https: URL`,
             );
         }
-    });
-
-    it("rejects a font of an https: URL without its integrity", () => {
-        const url = "https://example.com/a.woff2";
-        assert_invalid(
-            () => {
-                validate_figure_configuration(
-                    WHERE,
-                    new FigureConfiguration({
-                        fonts: [
-                            { family: "A", url: "file:///a.ttf" },
-                            { family: "B", url },
-                        ],
-                    }),
-                );
-            },
-            ".fonts[1].integrity",
-            `must specify ${PART}.fonts[1].integrity\nfor ${PART}.fonts[1].url: ${url}`,
-        );
     });
 
     it("rejects a font whose integrity isn't a Subresource Integrity hash", () => {
@@ -455,7 +449,9 @@ describe("validate_figure_configuration", () => {
                 () => {
                     validate_figure_configuration(
                         WHERE,
-                        new FigureConfiguration({ fonts: [{ family: "A", url: "file:///a.ttf", integrity }] }),
+                        new FigureConfiguration({
+                            fonts: [{ family: "A", url: "https://fonts.example/a.ttf", integrity }],
+                        }),
                     );
                 },
                 ".fonts[0].integrity",
@@ -470,13 +466,13 @@ describe("validate_figure_configuration", () => {
             WHERE,
             new FigureConfiguration({
                 fonts: [
-                    { family: "A", url: "file:///fonts/a.ttf" },
-                    { family: "A", url: "file:///fonts/a_bold.ttf", is_bold: true },
-                    { family: "A", url: "file:///fonts/a_italic.ttf", is_italic: true },
-                    { family: "A", url: "file:///fonts/a_bold_italic.ttf", is_bold: true, is_italic: true },
-                    { family: "B", url: "file:///fonts/b.ttf" },
-                    { family: "A", url: "file:///fonts/a.ttf" },
-                ],
+                    { family: "A", url: "https://fonts.example/a.ttf" },
+                    { family: "A", url: "https://fonts.example/a_bold.ttf", is_bold: true },
+                    { family: "A", url: "https://fonts.example/a_italic.ttf", is_italic: true },
+                    { family: "A", url: "https://fonts.example/a_bold_italic.ttf", is_bold: true, is_italic: true },
+                    { family: "B", url: "https://fonts.example/b.ttf" },
+                    { family: "A", url: "https://fonts.example/a.ttf" },
+                ].map((font) => ({ ...font, integrity: FONT_INTEGRITY })),
             }),
         );
     });
@@ -488,17 +484,17 @@ describe("validate_figure_configuration", () => {
                     WHERE,
                     new FigureConfiguration({
                         fonts: [
-                            { family: "Lato", url: "file:///fonts/lato_bold.ttf", is_bold: true },
-                            { family: "Lato", url: "file:///fonts/lato.ttf" },
-                            { family: "Lato", url: "file:///fonts/lato_bold.ttf", is_bold: true },
-                            { family: "LATO", url: "file:///fonts/other_bold.ttf", is_bold: true },
-                        ],
+                            { family: "Lato", url: "https://fonts.example/lato_bold.ttf", is_bold: true },
+                            { family: "Lato", url: "https://fonts.example/lato.ttf" },
+                            { family: "Lato", url: "https://fonts.example/lato_bold.ttf", is_bold: true },
+                            { family: "LATO", url: "https://fonts.example/other_bold.ttf", is_bold: true },
+                        ].map((font) => ({ ...font, integrity: FONT_INTEGRITY })),
                     }),
                 );
             },
             ".fonts[3].url",
-            `can't specify both ${PART}.fonts[0].url: file:///fonts/lato_bold.ttf\n` +
-                `and ${PART}.fonts[3].url: file:///fonts/other_bold.ttf\n` +
+            `can't specify both ${PART}.fonts[0].url: https://fonts.example/lato_bold.ttf\n` +
+                `and ${PART}.fonts[3].url: https://fonts.example/other_bold.ttf\n` +
                 "for the bold face of the font family: LATO",
         );
     });

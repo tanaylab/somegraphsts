@@ -1,6 +1,11 @@
 // The code which the browser tests share. The tests of the standalone and the small pages share their fixtures, what a
 // page drew, and the error box it shows (which the tests of `show_graph` also read). The tests of `show_graph` share
-// how a test page shows a graph, and how the mouse acts on the figure, as the user does.
+// how a test page shows a graph, and how the mouse acts on the figure, as the user does. The tests of the export page
+// share the local server of their fonts.
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
@@ -10,7 +15,7 @@ import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
 import { type DrawnGraph, point_labels_annotations, validate_graph } from "../src/render/graphs.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
-import { type BundledFont, type FontConfiguration, PixelSize, type PointsGraph } from "../src/schema/types.ts";
+import { BundledFont, type FontConfiguration, PixelSize, type PointsGraph } from "../src/schema/types.ts";
 import {
     read_graph_input,
     read_invalid_fixture,
@@ -57,6 +62,71 @@ export function lato_graph(font: BundledFont): DrawnGraph {
     graph.configuration.figure.font_family = "Lato, sans-serif";
     graph.configuration.figure.fonts = [font];
     return graph;
+}
+
+/**
+ * A local HTTP server of font files, as a test of an export driver serves them. Its replies allow any origin, so a page
+ * loaded over `file://` can read them. A file which it doesn't serve is missing.
+ */
+export interface FontServer {
+    /**
+     * The URL of a file on the server.
+     *
+     * @param name The file's name.
+     * @returns The URL.
+     */
+    url(name: string): string;
+    /**
+     * The bundled font of a served file, with the integrity of its bytes.
+     *
+     * @param name The file's name.
+     * @param family The font's family.
+     * @returns The font.
+     */
+    font(name: string, family: string): BundledFont;
+    /** Stop the server. */
+    close(): Promise<void>;
+}
+
+/**
+ * Start a local server of font files.
+ *
+ * @param paths The paths of the files to serve, by their names.
+ * @returns The server.
+ */
+export async function started_font_server(paths: Readonly<Record<string, string>>): Promise<FontServer> {
+    const bodies = new Map(Object.entries(paths).map(([name, path]) => [name, readFileSync(path)]));
+    const server = createServer((request, response) => {
+        const body = bodies.get((request.url ?? "").slice(1));
+        response.writeHead(body === undefined ? 404 : 200, { "Access-Control-Allow-Origin": "*" });
+        response.end(body);
+    });
+    await new Promise<void>((resolve) => {
+        server.listen(0, "127.0.0.1", resolve);
+    });
+    const { port } = server.address() as AddressInfo;
+    const url = (name: string): string => `http://127.0.0.1:${String(port)}/${name}`;
+    return {
+        url,
+        font: (name, family) => {
+            const body = bodies.get(name);
+            if (body === undefined) {
+                throw new Error(`the font server doesn't serve: ${name}`);
+            }
+            const integrity = `sha384-${createHash("sha384").update(body).digest("base64")}`;
+            return new BundledFont({ family, url: url(name), integrity });
+        },
+        close: () =>
+            new Promise((resolve, reject) => {
+                server.close((error) => {
+                    if (error === undefined) {
+                        resolve();
+                    } else {
+                        reject(error);
+                    }
+                });
+            }),
+    };
 }
 
 /**

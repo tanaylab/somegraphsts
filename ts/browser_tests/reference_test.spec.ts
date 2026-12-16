@@ -7,11 +7,20 @@ import { pathToFileURL } from "node:url";
 
 import { expect, test } from "@playwright/test";
 
-import { ROOT } from "./page_tools.ts";
+import { type FontServer, ROOT, started_font_server } from "./page_tools.ts";
 import { type DriverOptions, ExportCallError, ReferenceDriver } from "./reference_driver.ts";
 
 // The test page of the reference test, as a driver loads it: over file://, from the package's directory.
-const TEST_PAGE_URL = pathToFileURL(join(ROOT, "dist", "js", "somegraphs.export_test.html")).href;
+const TEST_PAGE_FILE_URL = pathToFileURL(join(ROOT, "dist", "js", "somegraphs.export_test.html")).href;
+
+// The name of the test page's font file, which is beside the test page, and which the test serves.
+const FONT_FILE = "somegraphs.export_test.woff2";
+
+// The local server of the test page's font. It serves only the font.
+let font_server: FontServer | undefined;
+
+// The URL of the test page, whose fragment gives the URL of its font on the server.
+let test_page_url = "";
 
 // The global of the test page's calls.
 const TEST_GLOBAL = "SomeGraphsExportTest";
@@ -58,7 +67,7 @@ async function expect_recovery_failure(
     on_call_start?: DriverOptions["on_call_start"],
 ): Promise<void> {
     const driver = await ReferenceDriver.start({
-        page_url: TEST_PAGE_URL,
+        page_url: test_page_url,
         ...(on_call_start === undefined ? {} : { on_call_start }),
     });
     try {
@@ -75,8 +84,18 @@ async function expect_recovery_failure(
 }
 
 test.describe("the reference test of the export drivers", () => {
+    test.beforeAll(async () => {
+        font_server = await started_font_server({ [FONT_FILE]: join(ROOT, "dist", "js", FONT_FILE) });
+        const fragment = new URLSearchParams({ font_url: font_server.url(FONT_FILE) });
+        test_page_url = `${TEST_PAGE_FILE_URL}#${fragment.toString()}`;
+    });
+
+    test.afterAll(async () => {
+        await font_server?.close();
+    });
+
     test("passes every case through the reference driver", async () => {
-        const driver = await ReferenceDriver.start({ page_url: TEST_PAGE_URL });
+        const driver = await ReferenceDriver.start({ page_url: test_page_url });
         try {
             const cases = await reference_cases(driver);
             expect(cases.map((reference_case) => reference_case.name)).toEqual([
@@ -100,7 +119,7 @@ test.describe("the reference test of the export drivers", () => {
     });
 
     test("finds the problems of wrong replies", async () => {
-        const driver = await ReferenceDriver.start({ page_url: TEST_PAGE_URL });
+        const driver = await ReferenceDriver.start({ page_url: test_page_url });
         try {
             const cases = new Map(
                 (await reference_cases(driver)).map((reference_case) => [reference_case.name, reference_case]),
@@ -151,7 +170,7 @@ test.describe("the reference test of the export drivers", () => {
     });
 
     test("fails to start in a browser which lacks a feature, naming the browser and the feature", async () => {
-        const start = ReferenceDriver.start({ page_url: `${TEST_PAGE_URL}#missing_feature` });
+        const start = ReferenceDriver.start({ page_url: `${test_page_url}&missing_feature` });
         await expect(start).rejects.toMatchObject({
             kind: "internal",
             message: expect.stringMatching(

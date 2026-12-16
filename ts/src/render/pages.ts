@@ -89,8 +89,7 @@ export interface PageAssets {
     readonly somegraphs?: string;
     /**
      * The bytes of the files of some of the fonts which the graph's figure bundles (see `FigureConfiguration.fonts`),
-     * by their URLs. A standalone page requires those of its `file:` fonts, since this can't read files. It fetches
-     * those of its `https:` fonts which aren't given.
+     * by their URLs. A standalone page fetches those which aren't given.
      */
     readonly fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
 }
@@ -120,9 +119,8 @@ export interface GraphToHtmlOptions {
  * page, in the error box of {@link show_error}.
  *
  * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
- * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`). The bytes of a `file:` font must be
- * given. Those of an `https:` font are fetched, unless they are given. The bytes of each font with an integrity are
- * checked against it.
+ * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`). They are fetched, unless they are
+ * given. The bytes of each font are checked against its integrity.
  *
  * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
  * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
@@ -146,8 +144,8 @@ export interface GraphToHtmlOptions {
  * @returns The page's HTML, to be written as UTF-8.
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
  * @throws {FontLoadError} If a font of a standalone page can't be fetched.
- * @throws {Error} If a standalone page lacks an asset (a script, or the bytes of a `file:` font), a script of the
- * assets can't be in an inline script, the template doesn't hold each placeholder of its kind once (and none of the
+ * @throws {Error} If a standalone page lacks a script of its assets, a script of the assets can't be in an inline
+ * script, the template doesn't hold each placeholder of its kind once (and none of the
  * other kind), or the bytes of a font aren't of its integrity. Also if the memory of WebAssembly can't grow to place a
  * heatmap graph.
  */
@@ -214,8 +212,7 @@ function inline_script(name: string, script: string): string {
 }
 
 // The bytes of the fonts of a standalone page, by their URLs: of the bundled fonts which its graph's figure uses, given
-// or fetched from an `https:` URL. Fail if a bundled font is invalid (used or not), the bytes of a `file:` font aren't
-// given, or the bytes of a font aren't of its integrity.
+// or fetched. Fail if a bundled font is invalid (used or not), or the bytes of a font aren't of its integrity.
 async function checked_fonts(
     graph: DrawnGraph,
     given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
@@ -223,24 +220,15 @@ async function checked_fonts(
     validate_bundled_fonts(["configuration", "figure", "fonts"], graph.configuration.figure.fonts);
     const checked = new Map<string, Uint8Array<ArrayBuffer>>();
     for (const font of used_fonts(graph)) {
-        let bytes = given_bytes?.get(font.url) ?? checked.get(font.url);
-        if (bytes === undefined) {
-            if (font.url.startsWith("file:")) {
-                throw new Error(`a standalone page needs the bytes of the font: ${font.url}`);
-            }
-            bytes = await fetched_font(font);
-        }
+        const bytes = given_bytes?.get(font.url) ?? checked.get(font.url) ?? (await fetched_font(font));
         await check_integrity(font, bytes);
         checked.set(font.url, bytes);
     }
     return checked;
 }
 
-// Check that the bytes of a font are of its integrity, if it has one.
+// Check that the bytes of a font are of its integrity.
 async function check_integrity(font: BundledFont, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
-    if (font.integrity === null) {
-        return;
-    }
     // A valid integrity is `sha<bits>-<base64 digest>`, and WebCrypto names its algorithm `SHA-<bits>`.
     const [algorithm = "", digest = ""] = font.integrity.split("-");
     const actual = base64(new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes)));

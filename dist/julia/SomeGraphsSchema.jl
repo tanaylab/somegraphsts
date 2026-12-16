@@ -777,15 +777,14 @@ end
     @kwdef mutable struct BundledFont
         family::String
         url::String
-        integrity::Maybe{String} = nothing
+        integrity::String
         is_bold::Bool = false
         is_italic::Bool = false
     end
 
 A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the figure's
-`font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local font file.
-The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or `sha512`
-digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+`font_family` uses for it. The `url` is where the font file is: an `http:` or an `https:` URL. The `integrity` is a
+Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or `sha512` digest in base64).
 
 The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a
 [`FontConfiguration`](@ref). A family with several faces is bundled as one font per face, all with the same `family`.
@@ -811,7 +810,7 @@ synthesizes from the nearest bundled face.
     """
     The Subresource Integrity hash of the font file.
     """
-    integrity::Maybe{String} = nothing
+    integrity::String
     """
     Whether the face is bold.
     """
@@ -7670,11 +7669,7 @@ function write_struct(value::BundledFont, ::WireWriter, path::AbstractString)::D
     return Dict{String, Any}(
         "family" => write_string(value.family, "$(path).family"),
         "url" => write_string(value.url, "$(path).url"),
-        "integrity" => (
-            let maybe_0 = value.integrity
-                maybe_0 === nothing ? nothing : write_string(maybe_0, "$(path).integrity")
-            end
-        ),
+        "integrity" => write_string(value.integrity, "$(path).integrity"),
         "is_bold" => write_boolean(value.is_bold, "$(path).is_bold"),
         "is_italic" => write_boolean(value.is_italic, "$(path).is_italic"),
     )
@@ -7685,7 +7680,7 @@ function read_struct(::Type{BundledFont}, @nospecialize(json), ::WireReader, pat
     return BundledFont(
         read_string(object["family"], "$(path).family"),
         read_string(object["url"], "$(path).url"),
-        (object["integrity"] === nothing ? nothing : read_string(object["integrity"], "$(path).integrity")),
+        read_string(object["integrity"], "$(path).integrity"),
         read_boolean(object["is_bold"], "$(path).is_bold"),
         read_boolean(object["is_italic"], "$(path).is_italic"),
     )

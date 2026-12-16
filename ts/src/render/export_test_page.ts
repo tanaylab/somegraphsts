@@ -84,13 +84,15 @@ interface CaseDefinition {
 // The size of the free dimensions of the figures of the cases.
 const SIZE: CallSize = { width: 640, height: 480 };
 
-// The test page's font file, beside it: Lato's regular face.
-const FONT_FILE = "somegraphs.export_test.woff2";
+// The parameters of the test page, in its fragment (e.g. `#font_url=http://127.0.0.1:8000/font.woff2`). The
+// `font_url` is the URL of the test page's font, Lato's regular face, which the driver's test serves. The
+// `missing_feature` fakes a missing feature, for a driver's test of an old browser.
+const PAGE_PARAMETERS = new URLSearchParams(window.location.hash.slice(1));
 
 // The name of the test page's font, as a PDF names it.
 const FONT_NAME = "Lato-Regular";
 
-// A font file which doesn't exist.
+// A font file which doesn't exist, beside the test page's font.
 const MISSING_FONT_FILE = "somegraphs.export_test.missing.woff2";
 
 // How long a slow call waits between its beats, in milliseconds.
@@ -101,7 +103,7 @@ const PLOTLY_UID_TOKEN = "PLOTLY-UID";
 
 // The cases, by their names, in the order in which a driver makes them.
 const CASE_DEFINITIONS: ReadonlyMap<string, CaseDefinition> = new Map<string, CaseDefinition>([
-    ["compile", { call: "compile", make_arguments: () => [points_message(), SIZE], error_kind: null }],
+    ["compile", { call: "compile", make_arguments: async () => [await points_message(), SIZE], error_kind: null }],
     ["render_graph_png", render_points_definition("png")],
     ["render_graph_svg", render_points_definition("svg")],
     ["render_graph_pdf", { ...render_points_definition("pdf"), pdf_font_names: [FONT_NAME] }],
@@ -118,7 +120,7 @@ const CASE_DEFINITIONS: ReadonlyMap<string, CaseDefinition> = new Map<string, Ca
         "missing_font",
         {
             call: "render_graph",
-            make_arguments: () => [graph_message(points_graph(page_file_url(MISSING_FONT_FILE))), "png", SIZE],
+            make_arguments: async () => [graph_message(points_graph(await missing_font())), "png", SIZE],
             error_kind: "font_load",
         },
     ],
@@ -266,12 +268,16 @@ async function made_call(
 
 // The definition of a case which renders the points graph in a format.
 function render_points_definition(format: DrawingFormat): CaseDefinition {
-    return { call: "render_graph", make_arguments: () => [points_message(), format, SIZE], error_kind: null };
+    return {
+        call: "render_graph",
+        make_arguments: async () => [await points_message(), format, SIZE],
+        error_kind: null,
+    };
 }
 
 // The arguments of a render of the figure which the page compiles from the points graph.
 async function compiled_figure_arguments(): Promise<unknown[]> {
-    const reply = await SomeGraphsExport.compile(points_message(), SIZE);
+    const reply = await SomeGraphsExport.compile(await points_message(), SIZE);
     if ("error" in reply) {
         throw new Error(`can't compile the points graph: ${reply.error.message}`);
     }
@@ -279,12 +285,46 @@ async function compiled_figure_arguments(): Promise<unknown[]> {
 }
 
 // The parsed page message of the points graph, in the test page's font.
-function points_message(): unknown {
-    return graph_message(points_graph(page_file_url(FONT_FILE)));
+async function points_message(): Promise<unknown> {
+    return graph_message(points_graph(await page_font()));
 }
 
-// A points graph whose texts are in Lato, from a URL.
-function points_graph(font_url: string): SomeGraphsModule.PointsGraph {
+// The test page's font, fetched once in the page's life to compute its integrity.
+let page_font_fetch: Promise<SomeGraphsModule.BundledFont> | undefined;
+
+// The test page's font, from the URL in the page's fragment, with the integrity of its bytes.
+function page_font(): Promise<SomeGraphsModule.BundledFont> {
+    page_font_fetch ??= fetched_page_font();
+    return page_font_fetch;
+}
+
+// Fetch the test page's font, and compute its integrity. Fail if the page's fragment has no `font_url`.
+async function fetched_page_font(): Promise<SomeGraphsModule.BundledFont> {
+    const url = PAGE_PARAMETERS.get("font_url");
+    if (url === null) {
+        throw new Error("the fragment of the test page has no font_url");
+    }
+    const response = await fetch(url, { mode: "cors" });
+    if (!response.ok) {
+        throw new Error(`can't fetch the font of the test page: ${url}\nits status is ${String(response.status)}`);
+    }
+    const digest = await crypto.subtle.digest("SHA-384", await response.arrayBuffer());
+    const integrity = `sha384-${SomeGraphs.base64(new Uint8Array(digest))}`;
+    return new SomeGraphs.BundledFont({ family: "Lato", url, integrity });
+}
+
+// A font whose file doesn't exist, on the server of the test page's font.
+async function missing_font(): Promise<SomeGraphsModule.BundledFont> {
+    const font = await page_font();
+    return new SomeGraphs.BundledFont({
+        family: font.family,
+        url: new URL(MISSING_FONT_FILE, font.url).href,
+        integrity: font.integrity,
+    });
+}
+
+// A points graph whose texts are in a bundled font.
+function points_graph(font: SomeGraphsModule.BundledFont): SomeGraphsModule.PointsGraph {
     const graph = new SomeGraphs.PointsGraph({
         data: {
             figure_title: "Cells",
@@ -293,7 +333,7 @@ function points_graph(font_url: string): SomeGraphsModule.PointsGraph {
         },
     });
     graph.configuration.figure.font_family = "Lato, sans-serif";
-    graph.configuration.figure.fonts = [new SomeGraphs.BundledFont({ family: "Lato", url: font_url })];
+    graph.configuration.figure.fonts = [font];
     return graph;
 }
 
@@ -325,11 +365,6 @@ function invalid_message(): unknown {
 // The parsed page message of a graph, as a driver sends it.
 function graph_message(graph: SomeGraphsModule.Graph): unknown {
     return JSON.parse(SomeGraphs.page_message(SomeGraphs.to_wire(graph, "graph")));
-}
-
-// The URL of a file beside the page.
-function page_file_url(name: string): string {
-    return new URL(name, document.baseURI).href;
 }
 
 // An SVG with Plotly's random id of its figure (in the id of its `defs`, and in about 20 other ids) replaced by one
@@ -376,8 +411,7 @@ async function slow(seconds: number): Promise<null> {
     return null;
 }
 
-// The page loaded as `...#missing_feature` fakes a missing feature, for a driver's test of an old browser.
-if (window.location.hash === "#missing_feature") {
+if (PAGE_PARAMETERS.has("missing_feature")) {
     somegraphs_missing_features.push("a feature which the test page fakes as missing");
 }
 

@@ -822,10 +822,9 @@ export function validate_figure_configuration(where: Where, figure: FigureConfig
 }
 
 /**
- * Validate the fonts which a figure bundles. Each font's `family` isn't empty. Its `url` is an `https:` URL, or a
- * `file:` URL. Its `integrity` must be given for an `https:` URL. If it is given, it is a Subresource Integrity hash of
- * one SHA-256, SHA-384 or SHA-512 digest. A face of a family (whose name is compared ignoring case) is bundled from one
- * URL only, which the fonts may repeat.
+ * Validate the fonts which a figure bundles. Each font's `family` isn't empty. Its `url` is an `http:` or an `https:`
+ * URL. Its `integrity` is a Subresource Integrity hash of one SHA-256, SHA-384 or SHA-512 digest. A face of a family
+ * (whose name is compared ignoring case) is bundled from one URL only, which the fonts may repeat.
  *
  * @param where Where the fonts are.
  * @param fonts The fonts.
@@ -866,22 +865,15 @@ function validate_bundled_font(where: Where, font: BundledFont): void {
 
     const url_where = [...where, "url"];
     const protocol = URL.canParse(font.url) ? new URL(font.url).protocol : null;
-    if (protocol !== "https:" && protocol !== "file:") {
+    if (protocol !== "http:" && protocol !== "https:") {
         throw new InvalidGraphError(
             url_where,
-            `unsupported ${location(url_where)}: ${font.url}\nis not an https: or a file: URL`,
+            `unsupported ${location(url_where)}: ${font.url}\nis not an http: or an https: URL`,
         );
     }
 
     const integrity_where = [...where, "integrity"];
-    if (font.integrity === null) {
-        if (protocol === "https:") {
-            throw new InvalidGraphError(
-                integrity_where,
-                `must specify ${location(integrity_where)}\nfor ${location(url_where)}: ${font.url}`,
-            );
-        }
-    } else if (!INTEGRITY_HASH.test(font.integrity)) {
+    if (!INTEGRITY_HASH.test(font.integrity)) {
         throw new InvalidGraphError(
             integrity_where,
             `invalid ${location(integrity_where)}: ${font.integrity}\n` +

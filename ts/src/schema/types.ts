@@ -509,9 +509,9 @@ export interface FontConfigurationOptions {
 
 /**
  * A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the
- * figure's `font_family` uses for it. The `url` is where the font file is: an `https:` URL, or a `file:` URL of a local
- * font file. The `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384`
- * or `sha512` digest in base64). It must be given for an `https:` URL, and may be given for a `file:` URL.
+ * figure's `font_family` uses for it. The `url` is where the font file is: an `http:` or an `https:` URL. The
+ * `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or `sha512`
+ * digest in base64).
  *
  * The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a {@link
  * FontConfiguration}. A family with several faces is bundled as one font per face, all with the same `family`. Bundling
@@ -527,7 +527,7 @@ export class BundledFont {
     url: string;
 
     /** The Subresource Integrity hash of the font file. */
-    integrity: string | null;
+    integrity: string;
 
     /** Whether the face is bold. */
     is_bold: boolean;
@@ -544,11 +544,7 @@ export class BundledFont {
         check_options(options, "BundledFont", ["family", "url", "integrity", "is_bold", "is_italic"]);
         this.family = check_string(options.family, "BundledFont.family");
         this.url = check_string(options.url, "BundledFont.url");
-        this.integrity = check_maybe(
-            options.integrity === undefined ? null : options.integrity,
-            "BundledFont.integrity",
-            (value_1, path_1) => check_string(value_1, path_1),
-        );
+        this.integrity = check_string(options.integrity, "BundledFont.integrity");
         this.is_bold = check_boolean(options.is_bold === undefined ? false : options.is_bold, "BundledFont.is_bold");
         this.is_italic = check_boolean(
             options.is_italic === undefined ? false : options.is_italic,
@@ -565,7 +561,7 @@ export class BundledFont {
     check(path = "value"): void {
         check_string(this.family, `${path}.family`);
         check_string(this.url, `${path}.url`);
-        check_maybe(this.integrity, `${path}.integrity`, (value_1, path_1) => check_string(value_1, path_1));
+        check_string(this.integrity, `${path}.integrity`);
         check_boolean(this.is_bold, `${path}.is_bold`);
         check_boolean(this.is_italic, `${path}.is_italic`);
     }
@@ -578,7 +574,7 @@ export interface BundledFontOptions {
     /** The URL of the font file. */
     url: string;
     /** The Subresource Integrity hash of the font file. */
-    integrity?: string | null;
+    integrity: string;
     /** Whether the face is bold. */
     is_bold?: boolean;
     /** Whether the face is italic. */
@@ -9936,7 +9932,7 @@ export type FontConfigurationInput =
 /** A {@link BundledFont}, an array of its fields in order, or an object of them. */
 export type BundledFontInput =
     | BundledFont
-    | readonly [family: string, url: string, integrity: string | null, is_bold: boolean, is_italic: boolean]
+    | readonly [family: string, url: string, integrity: string, is_bold: boolean, is_italic: boolean]
     | BundledFontOptions;
 
 /** A {@link FigureConfiguration}, an array of its fields in order, or an object of them. */
@@ -10644,9 +10640,7 @@ function write_bundled_font(value: BundledFont, _writer: WireWriter, path: strin
     return {
         family: check_string(value.family, `${path}.family`),
         url: check_string(value.url, `${path}.url`),
-        integrity: check_maybe(value.integrity, `${path}.integrity`, (value_1, path_1) =>
-            check_string(value_1, path_1),
-        ),
+        integrity: check_string(value.integrity, `${path}.integrity`),
         is_bold: check_boolean(value.is_bold, `${path}.is_bold`),
         is_italic: check_boolean(value.is_italic, `${path}.is_italic`),
     };
@@ -10658,9 +10652,7 @@ function read_bundled_font(json: unknown, _reader: WireReader, path: string): Bu
     return new BundledFont({
         family: check_string(fields.family, `${path}.family`),
         url: check_string(fields.url, `${path}.url`),
-        integrity: check_maybe(fields.integrity, `${path}.integrity`, (value_1, path_1) =>
-            check_string(value_1, path_1),
-        ),
+        integrity: check_string(fields.integrity, `${path}.integrity`),
         is_bold: check_boolean(fields.is_bold, `${path}.is_bold`),
         is_italic: check_boolean(fields.is_italic, `${path}.is_italic`),
     });

@@ -47,12 +47,18 @@ const FACES_FONTS: readonly (readonly [keyof FacesPaths, FontConfiguration])[] =
     ["bold_italic", new FontConfiguration({ size: 12, is_bold: true, is_italic: true })],
 ];
 
+// A bundled font of a local file, by its `file:` URL, with the integrity of the file.
+function local_font(path: string, options: Omit<BundledFontOptions, "url" | "integrity">): BundledFont {
+    const digest = createHash("sha256").update(readFileSync(path)).digest("base64");
+    return new BundledFont({ ...options, url: pathToFileURL(path).href, integrity: `sha256-${digest}` });
+}
+
 // Check that a family is measured in each of the faces of the paths: as a family bundled from the file of the face (and
 // named after it) measures a regular text. The faces' widths of the text differ from the regular face's.
 function assert_faces(font_family: string, paths: FacesPaths): void {
     const [regular_width, ...faces_widths] = FACES_FONTS.map(([face, font]) => {
         const face_family = basename(paths[face], ".ttf");
-        register_fonts([new BundledFont({ family: face_family, url: pathToFileURL(paths[face]).href })]);
+        register_fonts([local_font(paths[face], { family: face_family })]);
         const width = harfbuzz_text_width("Hello World", font, font_family);
         assert.equal(width, harfbuzz_text_width("Hello World", FONT_12, `"${face_family}"`), face);
         return width;
@@ -108,22 +114,16 @@ describe("harfbuzz_text_width", () => {
         assert_faces("Lato", LATO_PATHS);
     });
 
-    it("registers a local font by its file URL, with or without its integrity, as its own face only", () => {
-        const url = pathToFileURL(ARIMO_PATH).href;
-        const digest = createHash("sha256").update(readFileSync(ARIMO_PATH)).digest("base64");
-        register_fonts([
-            new BundledFont({ family: "Local Arimo", url }),
-            new BundledFont({ family: "Hashed Arimo", url, integrity: `sha256-${digest}` }),
-        ]);
+    it("registers a local font by its file URL, as its own face only", () => {
+        register_fonts([local_font(ARIMO_PATH, { family: "Local Arimo" })]);
         const width = harfbuzz_text_width("Hello World", FONT_12, FONT_FAMILY);
         assert.equal(harfbuzz_text_width("Hello World", FONT_12, '"Local Arimo"'), width);
-        assert.equal(harfbuzz_text_width("Hello World", FONT_12, "Hashed Arimo, serif"), width);
+        assert.equal(harfbuzz_text_width("Hello World", FONT_12, "Local Arimo, serif"), width);
         assert.throws(
             () => harfbuzz_text_width("Hello World", BOLD_12, '"Local Arimo"'),
             /^Error: no bold face of the font family: Local Arimo$/,
         );
-        const bold_url = pathToFileURL(ARIMO_PATHS.bold).href;
-        register_fonts([new BundledFont({ family: "Local Arimo", url: bold_url, is_bold: true })]);
+        register_fonts([local_font(ARIMO_PATHS.bold, { family: "Local Arimo", is_bold: true })]);
         assert.equal(
             harfbuzz_text_width("Hello World", BOLD_12, '"Local Arimo"'),
             harfbuzz_text_width("Hello World", BOLD_12, FONT_FAMILY),
@@ -143,15 +143,12 @@ describe("harfbuzz_text_width", () => {
             register({ family: "X", url: "https://example.com/x.ttf", integrity: "sha384-x" });
         }, /^Error: no local file of the font URL: https:\/\/example\.com\/x\.ttf$/);
         assert.throws(() => {
-            register({ family: "X", url: LATO_FONTS.regular.url });
-        }, /^Error: no integrity of the font URL: https:\/\/cdn\.jsdelivr\.net\/.*\.woff2$/);
-        assert.throws(() => {
             register({ family: "X", url: LATO_FONTS.regular.url, integrity: "sha384-AAAA" });
         }, /^Error: the font of the URL: .*\nisn't of the integrity: sha384-AAAA$/);
         register_fonts([LATO_FONTS.regular]);
         assert.throws(
             () => {
-                register({ family: "lato", url: pathToFileURL(ARIMO_PATH).href });
+                register_fonts([local_font(ARIMO_PATH, { family: "lato" })]);
             },
             new RegExp(
                 `^Error: the regular face of the font family: lato\\nis bundled from both: ${LATO_PATH}\\n` +

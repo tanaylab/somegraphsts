@@ -45,7 +45,11 @@ describe("used_fonts", () => {
     });
 
     it("uses the faces in all the families, in the order the figure bundles them", () => {
-        const other_font = new BundledFont({ family: "Other", url: "file:///fonts/other.ttf" });
+        const other_font = new BundledFont({
+            family: "Other",
+            url: "https://fonts.example/other.ttf",
+            integrity: LATO_FONTS.regular.integrity,
+        });
         const graph = fonts_graph([LATO_FONTS.italic, other_font, LATO_FONTS.regular, other_font]);
         assert.deepEqual(used_fonts(graph), [other_font, LATO_FONTS.regular, other_font]);
     });

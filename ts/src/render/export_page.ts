@@ -391,7 +391,7 @@ async function with_font_faces(svg: string, fonts: readonly SomeGraphsModule.Bun
 // The bytes of the file of each font which the page fetched, by its URL. The page fetches a font once in its life.
 const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
 
-// The bytes of the file of a font. A `file:` font is read from its file, so the page must be allowed to read files.
+// The bytes of the file of a font, fetched once.
 function font_bytes(font: SomeGraphsModule.BundledFont): Promise<Uint8Array<ArrayBuffer>> {
     let bytes = font_bytes_by_url.get(font.url);
     if (bytes === undefined) {

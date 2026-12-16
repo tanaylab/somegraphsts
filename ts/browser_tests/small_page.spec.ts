@@ -1,7 +1,7 @@
 import "../test/plotly_globals.ts";
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,7 +12,6 @@ import { cdn_file } from "../../scripts/small_page.ts";
 import type * as somegraphs_module from "../src/index.ts";
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { graph_to_html, type GraphToHtmlOptions } from "../src/render/pages.ts";
-import { BundledFont } from "../src/schema/types.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
 import { LATO_FONTS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
 import {
@@ -103,13 +102,8 @@ async function write_page(name: string, graph: DrawnGraph, options: GraphToHtmlO
 }
 
 // Open a page from its URL. Serve the files of the CDN which are given, with the CORS header of jsDelivr, which makes
-// the browser check their integrity. Let the requests of the given local URLs through. Abort any other request.
-async function open_page(
-    page: Page,
-    url: string,
-    files: readonly ServedFile[],
-    local_urls: readonly string[] = [],
-): Promise<OpenedPage> {
+// the browser check their integrity. Abort any other request.
+async function open_page(page: Page, url: string, files: readonly ServedFile[]): Promise<OpenedPage> {
     const opened: OpenedPage = { requests: [], errors: [], logged_errors: [] };
     page.on("request", (request) => {
         if (request.url() !== url) {
@@ -126,7 +120,7 @@ async function open_page(
     });
     await page.route("**/*", (route) => {
         const request_url = route.request().url();
-        if (request_url === url || local_urls.includes(request_url)) {
+        if (request_url === url) {
             return route.continue();
         }
         const file = files.find((served) => served.url === request_url);
@@ -290,19 +284,4 @@ test("the published template is the one the build writes from the sources, with 
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(output_path, "utf8")).toBe(TEMPLATE);
     expect(TEMPLATE).toContain("function error_box(kind, path, message) {");
-});
-
-test("a small page loads its bundled font of a file: URL from the file, and draws its texts in it", async ({
-    page,
-    browserName: browser_name,
-}) => {
-    // WebKit refuses to load the font from where the package installed it, but not from beside the page.
-    const font_path = join(pages_directory, "Lato-Regular.woff2");
-    copyFileSync(LATO_WOFF2_PATHS.regular, font_path);
-    const font_url = pathToFileURL(font_path).href;
-    const url = await write_page("file_font", lato_graph(new BundledFont({ family: "Lato", url: font_url })));
-    const opened = await open_page(page, url, [...CDN_FILES.values()], [font_url]);
-    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
-    await expect_drawn_in_lato(page, browser_name);
-    expect(opened.errors).toEqual([]);
 });

@@ -51,18 +51,15 @@ const ASSETS = {
     somegraphs: "var SomeGraphs = { show_page() { return 'a $& $1 $$ replacement'; } };",
 } satisfies PageAssets;
 
-// The bytes of a font file, which are checked by their SHA-256 hash.
-const FILE_BYTES = new Uint8Array([1, 2, 3, 4, 5]);
+// The bytes of a font file which the tests give, which are checked by their SHA-256 hash.
+const GIVEN_BYTES = new Uint8Array([1, 2, 3, 4, 5]);
 
-// A font of a file, with the integrity of its bytes.
-const FILE_FONT = new BundledFont({
-    family: "File Font",
-    url: "file:///fonts/file_font.ttf",
-    integrity: `sha256-${createHash("sha256").update(FILE_BYTES).digest("base64")}`,
+// A font whose bytes the tests give, with their integrity.
+const GIVEN_FONT = new BundledFont({
+    family: "Given Font",
+    url: "https://fonts.example/given_font.ttf",
+    integrity: `sha256-${createHash("sha256").update(GIVEN_BYTES).digest("base64")}`,
 });
-
-// A font of another file, without an integrity.
-const UNCHECKED_FONT = new BundledFont({ family: "Unchecked Font", url: "file:///fonts/unchecked_font.ttf" });
 
 beforeEach(install_font_stubs);
 
@@ -221,19 +218,13 @@ describe("graph_to_html", () => {
     });
 
     it("holds the bytes of each font of a standalone page: given, or fetched once with its integrity", async () => {
-        const graph = fonts_graph([LATO_FONTS.regular, FILE_FONT, UNCHECKED_FONT, LATO_FONTS.regular]);
-        const unchecked_bytes = new Uint8Array([6, 7]);
-        const fonts = new Map([
-            [FILE_FONT.url, FILE_BYTES],
-            [UNCHECKED_FONT.url, unchecked_bytes],
-        ]);
-        const page = await graph_to_html(graph, { ...ASSETS, fonts });
+        const graph = fonts_graph([LATO_FONTS.regular, GIVEN_FONT, LATO_FONTS.regular]);
+        const page = await graph_to_html(graph, { ...ASSETS, fonts: new Map([[GIVEN_FONT.url, GIVEN_BYTES]]) });
         assert.deepEqual(held_fonts(page), [
             [LATO_FONTS.regular.url, Array.from(LATO_BYTES)],
-            [FILE_FONT.url, Array.from(FILE_BYTES)],
-            [UNCHECKED_FONT.url, Array.from(unchecked_bytes)],
+            [GIVEN_FONT.url, Array.from(GIVEN_BYTES)],
         ]);
-        assert.deepEqual(font_events, [fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string)]);
+        assert.deepEqual(font_events, [fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity)]);
 
         font_events.length = 0;
         const given_page = await graph_to_html(fonts_graph([LATO_FONTS.regular]), {
@@ -252,8 +243,8 @@ describe("graph_to_html", () => {
             [LATO_FONTS.bold.url, Array.from(LATO_FACES_BYTES.bold)],
         ]);
         assert.deepEqual(font_events, [
-            fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string),
-            fetch_event(LATO_FONTS.bold.url, LATO_FONTS.bold.integrity as string),
+            fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity),
+            fetch_event(LATO_FONTS.bold.url, LATO_FONTS.bold.integrity),
         ]);
 
         graph.configuration.x_axis.ticks_font.is_italic = true;
@@ -270,11 +261,11 @@ describe("graph_to_html", () => {
         const font = LATO_FONTS.regular;
         await assert.rejects(
             graph_to_html(fonts_graph([font]), { ...ASSETS, fonts: new Map([[font.url, tampered]]) }),
-            new Error(`the font of the URL: ${font.url}\nisn't of the integrity: ${String(font.integrity)}`),
+            new Error(`the font of the URL: ${font.url}\nisn't of the integrity: ${font.integrity}`),
         );
         await assert.rejects(
-            graph_to_html(fonts_graph([FILE_FONT]), { ...ASSETS, fonts: new Map([[FILE_FONT.url, LATO_BYTES]]) }),
-            new Error(`the font of the URL: ${FILE_FONT.url}\nisn't of the integrity: ${String(FILE_FONT.integrity)}`),
+            graph_to_html(fonts_graph([GIVEN_FONT]), { ...ASSETS, fonts: new Map([[GIVEN_FONT.url, LATO_BYTES]]) }),
+            new Error(`the font of the URL: ${GIVEN_FONT.url}\nisn't of the integrity: ${GIVEN_FONT.integrity}`),
         );
     });
 
@@ -295,17 +286,11 @@ describe("graph_to_html", () => {
         );
     });
 
-    it("rejects a file: font of a standalone page whose bytes aren't given", async () => {
-        await assert.rejects(
-            graph_to_html(fonts_graph([UNCHECKED_FONT]), ASSETS),
-            new Error(`a standalone page needs the bytes of the font: ${UNCHECKED_FONT.url}`),
-        );
-    });
-
     it("rejects an invalid font of a standalone page, used or not", async () => {
-        const font = new BundledFont({ family: "A", url: "http://fonts.example/a.woff2" });
+        const invalid_options = { family: "A", url: "file:///fonts/a.woff2", integrity: GIVEN_FONT.integrity };
+        const font = new BundledFont(invalid_options);
         await assert.rejects(graph_to_html(fonts_graph([LATO_FONTS.regular, font]), ASSETS), InvalidGraphError);
-        const unused_font = new BundledFont({ family: "A", url: "http://fonts.example/a.woff2", is_italic: true });
+        const unused_font = new BundledFont({ ...invalid_options, is_italic: true });
         await assert.rejects(graph_to_html(fonts_graph([LATO_FONTS.regular, unused_font]), ASSETS), InvalidGraphError);
         const other_font = new BundledFont({
             family: "Lato",
@@ -351,7 +336,7 @@ describe("graph_to_html", () => {
 
     it("holds no fonts in a small page, and fetches none", async () => {
         const page = await graph_to_html(
-            fonts_graph([LATO_FONTS.regular, UNCHECKED_FONT]),
+            fonts_graph([LATO_FONTS.regular, GIVEN_FONT]),
             { template: SMALL_TEMPLATE },
             { is_standalone: false },
         );
@@ -407,15 +392,15 @@ describe("page_message", () => {
 describe("page_fonts", () => {
     it("holds the bytes of each font in base64 by its URL, with each < escaped", () => {
         const fonts = new Map([
-            ["file:///a<b>.ttf", new Uint8Array([1, 2, 3])],
+            ["https://fonts.example/a<b>.ttf", new Uint8Array([1, 2, 3])],
             ["https://fonts.example/c.woff2", new Uint8Array([])],
         ]);
         const text = page_fonts(fonts);
-        assert.equal(text, '{"file:///a\\u003cb>.ttf":"AQID","https://fonts.example/c.woff2":""}');
+        assert.equal(text, '{"https://fonts.example/a\\u003cb>.ttf":"AQID","https://fonts.example/c.woff2":""}');
         assert.deepEqual(
             [...page_fonts_bytes(JSON.parse(text))].map(([url, bytes]) => [url, Array.from(bytes)]),
             [
-                ["file:///a<b>.ttf", [1, 2, 3]],
+                ["https://fonts.example/a<b>.ttf", [1, 2, 3]],
                 ["https://fonts.example/c.woff2", []],
             ],
         );

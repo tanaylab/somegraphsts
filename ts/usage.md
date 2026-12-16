@@ -85,15 +85,15 @@ or small:
   connection; use the standalone HTML export instead." The page logs the errors in the browser's console.
 
 A figure may bundle fonts: the `fonts` of its configuration (see {@link BundledFont}). Each is one face of a family
-(bold or not, and italic or not), and the URL of its file. A family with several faces has a font per face. The URL is
-`https:` with the file's subresource integrity, or `file:` with an optional integrity. Before {@link show_graph} draws
-a graph, it loads the fonts which the figure's texts use into the page. So the texts are drawn and measured in them.
-The texts use the regular face (the hover labels are in it), and the face of each font of the configuration (see
-{@link FontConfiguration}), whether its part is shown or not. A text in a face which the figure doesn't bundle is drawn
-in a face which the browser synthesizes from the nearest bundled face. An `https:` font is fetched, and the browser
-checks it by its integrity. A `file:` font is loaded from its file, without a check, since a page can't fetch a `file:`
-URL. So it loads only on a machine which has the file. A font which doesn't load (e.g. offline, or if its file was
-changed) is an error, which the page shows.
+(bold or not, and italic or not), the URL of its file, and the file's subresource integrity. A family with several faces
+has a font per face. The URL is `http:` or `https:`. A page served over `https:` (e.g. a notebook's) can't fetch an
+`http:` font, so its fonts must be `https:`. Before {@link show_graph} draws a graph, it loads the fonts which
+the figure's texts use into the page. So the texts are drawn and measured in them. The texts use the regular face (the
+hover labels are in it), and the face of each font of the configuration (see {@link FontConfiguration}), whether its
+part is shown or not. A text in a face which the figure doesn't bundle is drawn in a face which the browser synthesizes
+from the nearest bundled face. Each font is fetched, and the browser checks it by its integrity. The server of the font
+must allow the page's origin, e.g. by `Access-Control-Allow-Origin: *`, as jsDelivr does. A font which doesn't load
+(e.g. offline, or if its file was changed) is an error, which the page shows.
 
 A standalone page holds the bytes of each font which its figure uses, so it loads them without a request. A small page
 holds none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's
@@ -152,12 +152,10 @@ and the placement with `from_wire("HeatmapGraphPlacement", ...)`.
 The fonts text is `{"<url>": "<base64>", ...}`. It holds the bytes of the file of each font which the figure bundles and
 uses (see above), in base64, by the font's URL as the figure gives it. It may also hold fonts which the figure doesn't
 use, which the page ignores. A figure without fonts gives `{}`. Then every `<` in the text is written as its JSON
-escape, as in a page message. To get the bytes, a host fetches each `https:` font, and reads each `file:` font from its
-file. It checks the bytes of each font which has an `integrity` against it. The integrity is `sha256-`, `sha384-` or
-`sha512-`, then the base64 of that hash of the bytes. A host fails if it can't get the bytes of a font, or if they
-aren't of the font's integrity. {@link graph_to_html} holds only the used fonts. It fetches the used `https:` fonts
-itself, unless the assets give their bytes. It can't read files, so the assets must give the bytes of each used
-`file:` font (their `fonts`, by URL).
+escape, as in a page message. To get the bytes, a host fetches each font, and checks its bytes against its `integrity`.
+The integrity is `sha256-`, `sha384-` or `sha512-`, then the base64 of that hash of the bytes. A host fails if it can't
+get the bytes of a font, or if they aren't of the font's integrity. {@link graph_to_html} holds only the used fonts. It
+fetches them itself, unless the assets give their bytes (their `fonts`, by URL).
 
 A script is in a standalone page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor
 `<!--` followed by `<script`. The 2 bundles hold neither, and {@link graph_to_html} checks this. A page is written as
@@ -172,11 +170,11 @@ the page, calls the page's functions, and reads their replies. This section is t
 
 The export page is `somegraphs.export.html`. It loads 3 scripts from its own directory: `plotly.min.js` (of the pinned
 `plotly.js-dist-min`), `somegraphs.iife.js`, and the export entry `somegraphs.export.js`. A wrapper ships the 4 files
-in one directory, and the page loads them over `file://`, with no network. The npm package doesn't hold the export page.
+in one directory, and the page loads them over `file://`. The npm package doesn't hold the export page. The page needs
+the network only for the fonts which a figure bundles.
 
 A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits,
-and replaces it only to recover from a crash or a hang (see "Heartbeats" below). The driver launches Chrome with
-`--allow-file-access-from-files`, so the page can read the `file:` fonts of a figure. Before the page loads, the driver
+and replaces it only to recover from a crash or a hang (see "Heartbeats" below). Before the page loads, the driver
 defines the page's global function `somegraphs_beat` (see "Heartbeats" below). For example, the DevTools protocol's
 `Runtime.addBinding` defines it.
 
@@ -226,9 +224,9 @@ error of its kind:
 | `font_load`     | A font which the figure bundles can't be loaded (see {@link FontLoadError}).      |
 | `internal`      | Any other error. The message holds the JavaScript stack.                          |
 
-A call carries only the URLs of a figure's fonts, never their bytes. The page fetches each `https:` font itself,
-checking it by its integrity, and loads each `file:` font from its file. It loads each font once in its life. When the
-font of a face changes (e.g. a later graph bundles the same face from another URL), the page replaces the face.
+A call carries only the URLs of a figure's fonts, never their bytes. The page fetches each font itself, checking it by
+its integrity. It loads each font once in its life. When the font of a face changes (e.g. a later graph bundles the
+same face from another URL), the page replaces the face.
 
 ### Heartbeats
 
@@ -255,9 +253,14 @@ export page: the test page `somegraphs.export_test.html`, its script `somegraphs
 `somegraphs.export_test.woff2`. The test page is the export page with the test script. Its global
 `SomeGraphsExportTest` holds the test's calls. The driver calls them as it calls the export page's calls.
 
+The test serves the font from a local `http:` server, e.g. at `http://127.0.0.1:<port>/somegraphs.export_test.woff2`.
+Each reply of the server carries `Access-Control-Allow-Origin: *`, so the test page can read it. A request of any
+other file gets a 404. The test page fetches its font from the URL in its fragment:
+`somegraphs.export_test.html#font_url=<the font's URL, escaped>`.
+
 A driver's test:
 
-1. Starts the driver on the test page.
+1. Starts the font server, and the driver on the test page.
 2. Gets the cases from `cases()`. Each case has a `name`, a `call` of the export page, and the call's `arguments`.
 3. Makes each case's call. The case's reply is the call's reply. For a PDF, the reply also holds the printed PDF's
    bytes in base64, as its `pdf`. If the driver raises an error, the reply is `{"error": {"kind": ..., "message":
@@ -274,8 +277,8 @@ driver must go on making calls.
 - `slow(seconds)` beats while it waits. The test crashes the tab while it waits, each time (e.g. with the DevTools
   protocol's `Page.crash`).
 
-Last, a driver started on `somegraphs.export_test.html#missing_feature` must fail. Its error names the Chrome version
-and the feature "a feature which the test page fakes as missing".
+Last, a driver started on the test page with `&missing_feature` added to its fragment must fail. Its error names the
+Chrome version and the feature "a feature which the test page fakes as missing".
 
 SomeGraphs.js runs the reference test through its own driver, in TypeScript over the DevTools protocol:
 `ts/browser_tests/reference_driver.ts`.

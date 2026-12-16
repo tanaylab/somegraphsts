@@ -81,15 +81,15 @@ jsDelivr, each at an exact version. The browser checks each file by its subresou
 connection; use the standalone HTML export instead.&quot; The page logs the errors in the browser's console.</li>
 </ul>
 <p>A figure may bundle fonts: the <code>fonts</code> of its configuration (see <a href="../classes/BundledFont.html" class="tsd-kind-class"> BundledFont</a>). Each is one face of a family
-(bold or not, and italic or not), and the URL of its file. A family with several faces has a font per face. The URL is
-<code>https:</code> with the file's subresource integrity, or <code>file:</code> with an optional integrity. Before <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> draws
-a graph, it loads the fonts which the figure's texts use into the page. So the texts are drawn and measured in them.
-The texts use the regular face (the hover labels are in it), and the face of each font of the configuration (see
-<a href="../classes/FontConfiguration.html" class="tsd-kind-class"> FontConfiguration</a>), whether its part is shown or not. A text in a face which the figure doesn't bundle is drawn
-in a face which the browser synthesizes from the nearest bundled face. An <code>https:</code> font is fetched, and the browser
-checks it by its integrity. A <code>file:</code> font is loaded from its file, without a check, since a page can't fetch a <code>file:</code>
-URL. So it loads only on a machine which has the file. A font which doesn't load (e.g. offline, or if its file was
-changed) is an error, which the page shows.</p>
+(bold or not, and italic or not), the URL of its file, and the file's subresource integrity. A family with several faces
+has a font per face. The URL is <code>http:</code> or <code>https:</code>. A page served over <code>https:</code> (e.g. a notebook's) can't fetch an
+<code>http:</code> font, so its fonts must be <code>https:</code>. Before <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> draws a graph, it loads the fonts which
+the figure's texts use into the page. So the texts are drawn and measured in them. The texts use the regular face (the
+hover labels are in it), and the face of each font of the configuration (see <a href="../classes/FontConfiguration.html" class="tsd-kind-class"> FontConfiguration</a>), whether its
+part is shown or not. A text in a face which the figure doesn't bundle is drawn in a face which the browser synthesizes
+from the nearest bundled face. Each font is fetched, and the browser checks it by its integrity. The server of the font
+must allow the page's origin, e.g. by <code>Access-Control-Allow-Origin: *</code>, as jsDelivr does. A font which doesn't load
+(e.g. offline, or if its file was changed) is an error, which the page shows.</p>
 <p>A standalone page holds the bytes of each font which its figure uses, so it loads them without a request. A small page
 holds none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's
 fonts, and the layout measures them in the same fonts.</p>
@@ -161,12 +161,10 @@ and the placement with <code>from_wire(&quot;HeatmapGraphPlacement&quot;, ...)</
 <p>The fonts text is <code>{&quot;&lt;url&gt;&quot;: &quot;&lt;base64&gt;&quot;, ...}</code>. It holds the bytes of the file of each font which the figure bundles and
 uses (see above), in base64, by the font's URL as the figure gives it. It may also hold fonts which the figure doesn't
 use, which the page ignores. A figure without fonts gives <code>{}</code>. Then every <code>&lt;</code> in the text is written as its JSON
-escape, as in a page message. To get the bytes, a host fetches each <code>https:</code> font, and reads each <code>file:</code> font from its
-file. It checks the bytes of each font which has an <code>integrity</code> against it. The integrity is <code>sha256-</code>, <code>sha384-</code> or
-<code>sha512-</code>, then the base64 of that hash of the bytes. A host fails if it can't get the bytes of a font, or if they
-aren't of the font's integrity. <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> holds only the used fonts. It fetches the used <code>https:</code> fonts
-itself, unless the assets give their bytes. It can't read files, so the assets must give the bytes of each used
-<code>file:</code> font (their <code>fonts</code>, by URL).</p>
+escape, as in a page message. To get the bytes, a host fetches each font, and checks its bytes against its <code>integrity</code>.
+The integrity is <code>sha256-</code>, <code>sha384-</code> or <code>sha512-</code>, then the base64 of that hash of the bytes. A host fails if it can't
+get the bytes of a font, or if they aren't of the font's integrity. <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> holds only the used fonts. It
+fetches them itself, unless the assets give their bytes (their <code>fonts</code>, by URL).</p>
 <p>A script is in a standalone page as is, inside a <code>&lt;script&gt;</code> element. So it must not hold <code>&lt;/script</code> (in any case), nor
 <code>&lt;!--</code> followed by <code>&lt;script</code>. The 2 bundles hold neither, and <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> checks this. A page is written as
 UTF-8.</p>
@@ -176,10 +174,10 @@ the page, calls the page's functions, and reads their replies. This section is t
 <h3 id="the-export-page" class="tsd-anchor-link">The export page<a href="#the-export-page" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The export page is <code>somegraphs.export.html</code>. It loads 3 scripts from its own directory: <code>plotly.min.js</code> (of the pinned
 <code>plotly.js-dist-min</code>), <code>somegraphs.iife.js</code>, and the export entry <code>somegraphs.export.js</code>. A wrapper ships the 4 files
-in one directory, and the page loads them over <code>file://</code>, with no network. The npm package doesn't hold the export page.</p>
+in one directory, and the page loads them over <code>file://</code>. The npm package doesn't hold the export page. The page needs
+the network only for the fonts which a figure bundles.</p>
 <p>A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits,
-and replaces it only to recover from a crash or a hang (see &quot;Heartbeats&quot; below). The driver launches Chrome with
-<code>--allow-file-access-from-files</code>, so the page can read the <code>file:</code> fonts of a figure. Before the page loads, the driver
+and replaces it only to recover from a crash or a hang (see &quot;Heartbeats&quot; below). Before the page loads, the driver
 defines the page's global function <code>somegraphs_beat</code> (see &quot;Heartbeats&quot; below). For example, the DevTools protocol's
 <code>Runtime.addBinding</code> defines it.</p>
 <p>The page's first script checks the features which the others need, in code which every browser runs. It sets the
@@ -255,9 +253,9 @@ error of its kind:</p>
 </tr>
 </tbody>
 </table>
-<p>A call carries only the URLs of a figure's fonts, never their bytes. The page fetches each <code>https:</code> font itself,
-checking it by its integrity, and loads each <code>file:</code> font from its file. It loads each font once in its life. When the
-font of a face changes (e.g. a later graph bundles the same face from another URL), the page replaces the face.</p>
+<p>A call carries only the URLs of a figure's fonts, never their bytes. The page fetches each font itself, checking it by
+its integrity. It loads each font once in its life. When the font of a face changes (e.g. a later graph bundles the
+same face from another URL), the page replaces the face.</p>
 <h3 id="heartbeats" class="tsd-anchor-link">Heartbeats<a href="#heartbeats" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The page calls <code>somegraphs_beat</code> with the text of a beat:</p>
 <ul>
@@ -277,9 +275,13 @@ again, the wrapper raises an <code>internal</code> error which names the cause.<
 export page: the test page <code>somegraphs.export_test.html</code>, its script <code>somegraphs.export_test.js</code>, and its font
 <code>somegraphs.export_test.woff2</code>. The test page is the export page with the test script. Its global
 <code>SomeGraphsExportTest</code> holds the test's calls. The driver calls them as it calls the export page's calls.</p>
+<p>The test serves the font from a local <code>http:</code> server, e.g. at <code>http://127.0.0.1:&lt;port&gt;/somegraphs.export_test.woff2</code>.
+Each reply of the server carries <code>Access-Control-Allow-Origin: *</code>, so the test page can read it. A request of any
+other file gets a 404. The test page fetches its font from the URL in its fragment:
+<code>somegraphs.export_test.html#font_url=&lt;the font's URL, escaped&gt;</code>.</p>
 <p>A driver's test:</p>
 <ol>
-<li>Starts the driver on the test page.</li>
+<li>Starts the font server, and the driver on the test page.</li>
 <li>Gets the cases from <code>cases()</code>. Each case has a <code>name</code>, a <code>call</code> of the export page, and the call's <code>arguments</code>.</li>
 <li>Makes each case's call. The case's reply is the call's reply. For a PDF, the reply also holds the printed PDF's
 bytes in base64, as its <code>pdf</code>. If the driver raises an error, the reply is <code>{&quot;error&quot;: {&quot;kind&quot;: ..., &quot;message&quot;: ...}}</code>, from the error.</li>
@@ -295,8 +297,8 @@ driver must go on making calls.</p>
 <li><code>slow(seconds)</code> beats while it waits. The test crashes the tab while it waits, each time (e.g. with the DevTools
 protocol's <code>Page.crash</code>).</li>
 </ul>
-<p>Last, a driver started on <code>somegraphs.export_test.html#missing_feature</code> must fail. Its error names the Chrome version
-and the feature &quot;a feature which the test page fakes as missing&quot;.</p>
+<p>Last, a driver started on the test page with <code>&amp;missing_feature</code> added to its fragment must fail. Its error names the
+Chrome version and the feature &quot;a feature which the test page fakes as missing&quot;.</p>
 <p>SomeGraphs.js runs the reference test through its own driver, in TypeScript over the DevTools protocol:
 <code>ts/browser_tests/reference_driver.ts</code>.</p>
 </div></div>

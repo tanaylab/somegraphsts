@@ -1419,10 +1419,7 @@ describe("show_graph", () => {
     });
 
     describe("of a graph which bundles fonts", () => {
-        // A font of a file, whose URL holds a space and quotes.
-        const FILE_FONT = new BundledFont({ family: "File Font", url: 'file:///fonts/a "b".ttf' });
-
-        // A font of an https: URL, whose bytes the tests give.
+        // A font whose bytes the tests give.
         const GIVEN_FONT = new BundledFont({
             family: "Given Font",
             url: "https://fonts.example/given.woff2",
@@ -1463,9 +1460,9 @@ describe("show_graph", () => {
             assert.ok(!font_events.some((event) => event.startsWith("add ")));
         }
 
-        it("loads the fonts into the page before drawing: from given bytes, fetched, or from a file", async () => {
+        it("loads the fonts into the page before drawing: from given bytes, or fetched", async () => {
             const calls: PlotlyCall[] = [];
-            const graph = fonts_graph([LATO_FONTS.regular, FILE_FONT, GIVEN_FONT]);
+            const graph = fonts_graph([LATO_FONTS.regular, GIVEN_FONT]);
             await show_graph(new StubElement(640, 480).element, graph, {
                 plotly: recording_plotly(calls),
                 fonts: new Map([[GIVEN_FONT.url, new Uint8Array([1, 2, 3])]]),
@@ -1474,18 +1471,16 @@ describe("show_graph", () => {
             assert.deepEqual(
                 font_events.filter((event) => !is_ordered(event)).sort(),
                 [
-                    fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string),
+                    fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity),
                     `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
-                    'face File Font (normal normal) url("file:///fonts/a%20%22b%22.ttf")',
                     "face Given Font (normal normal) of 3 bytes",
                     "load Lato",
-                    "load File Font",
                     "load Given Font",
                 ].sort(),
             );
             // Each face is added once it is loaded, and all of them before the drawing.
             const ordered_events = font_events.filter(is_ordered);
-            assert.deepEqual(ordered_events.slice(0, -1).sort(), ["add File Font", "add Given Font", "add Lato"]);
+            assert.deepEqual(ordered_events.slice(0, -1).sort(), ["add Given Font", "add Lato"]);
             assert.equal(ordered_events.at(-1), "newPlot");
             assert.deepEqual(calls, [["newPlot", element_figure(graph, { width: 640, height: 480 })]]);
         });
@@ -1522,7 +1517,7 @@ describe("show_graph", () => {
             assert.deepEqual(
                 font_events.filter((event) => !event.startsWith("load ")),
                 [
-                    fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity as string),
+                    fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity),
                     `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
                     "add Lato",
                 ],
