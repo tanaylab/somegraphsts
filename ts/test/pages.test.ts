@@ -23,6 +23,7 @@ import {
     PLACEHOLDER_NAMES,
     PLACEMENT_MESSAGE_ID,
     plain_text,
+    PLOTLY_ELEMENT_ID,
 } from "../src/render/pages.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import { BundledFont, from_wire, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
@@ -116,8 +117,8 @@ describe("graph_to_html", () => {
         const page = await graph_to_html(fixture_graph("points"), ASSETS);
         assert.ok(!page.includes("<!--SOMEGRAPHS_"));
         assert.ok(page.startsWith("<!doctype html>\n"));
-        assert.ok(page.includes(`<script>\n            ${ASSETS.plotly}\n        </script>`));
-        assert.ok(page.includes(`<script>\n            ${ASSETS.somegraphs}\n        </script>`));
+        assert.ok(page.includes(`<script id="${PLOTLY_ELEMENT_ID}">${ASSETS.plotly}</script>`));
+        assert.ok(page.includes(`<script data-integrity="{{BUNDLE_INTEGRITY}}">${ASSETS.somegraphs}</script>`));
         assert.ok(!page.includes("@font-face"));
         assert.equal(element_text(page, FONTS_ELEMENT_ID), "{}");
         assert.equal(page_title(page), "SomeGraphs graph");

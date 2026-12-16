@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
     The template of a standalone page, which shows one graph filling the window, offline. Each placeholder is an HTML
-    comment, which `graph_to_html` (and each other host) replaces by its value (see the usage page).
+    comment, which `graph_to_html` (and each other host) replaces by its value (see the usage page). The scripts are
+    inline with no padding, so the bundle reads them as they are. The build writes the integrity of the bundle's file
+    (see scripts/standalone_page.ts), which the bundle can't hold.
 -->
 <html lang="en">
     <head>
@@ -16,12 +18,10 @@
                 margin: 0;
             }
         </style>
-        <script>
-            <!--SOMEGRAPHS_PLOTLY-->
-        </script>
-        <script>
-            <!--SOMEGRAPHS_BUNDLE-->
-        </script>
+        <!-- prettier-ignore -->
+        <script id="somegraphs-plotly"><!--SOMEGRAPHS_PLOTLY--></script>
+        <!-- prettier-ignore -->
+        <script data-integrity="sha384-oojTWxiH04H4IM2D62SgHZIHFUP4sUp6KO9u0oVNRrbxTkJ3XvbeCPk8XeHUlzd6"><!--SOMEGRAPHS_BUNDLE--></script>
     </head>
     <body>
         <div id="somegraphs-graph"></div>

@@ -308,8 +308,10 @@ $(SOURCE_MAPS)/$(notdir $(EXPORT_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/packa
 $(SOURCE_MAPS)/$(notdir $(EXPORT_TEST_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
 	$(NPX) esbuild $(EXPORT_TEST_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
 
-$(STANDALONE_TEMPLATE): $(STANDALONE_TEMPLATE_SOURCE)
-	cp $< $@
+# The standalone page's template holds the integrity of the classic script, which the bundle gives the pages it writes.
+$(STANDALONE_TEMPLATE): $(STANDALONE_TEMPLATE_SOURCE) scripts/standalone_page.ts scripts/small_page.ts \
+    scripts/typescript_tools.ts ts/src/render/error_box.ts $(IIFE) dist/js/package.json
+	$(NODE) scripts/standalone_page.ts $< dist/js $@
 
 $(PLOTLY): $(PLOTLY_PACKAGE)/plotly.min.js ts/package-lock.json
 	cp $< $@

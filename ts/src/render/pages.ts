@@ -25,6 +25,12 @@ export const PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
 export const FONTS_ELEMENT_ID = "somegraphs-fonts";
 
 /**
+ * The id of the script element of a standalone page which holds the text of plotly.js. A small page has no such
+ * element.
+ */
+export const PLOTLY_ELEMENT_ID = "somegraphs-plotly";
+
+/**
  * The id of the element of a page which holds the base path of the files which its download button writes (see
  * `ShowGraphOptions.base_path`), as a JSON string, or `null` for the graph kind's default.
  */

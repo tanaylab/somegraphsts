@@ -150,6 +150,9 @@ The small template holds the URLs and the integrities of its files. The build wr
 is `plotly.min.js` of the pinned `plotly.js-dist-min`, and `somegraphs.iife.js` is that of this package's version. The
 template also holds the code of the error box, which the build writes from the source of {@link show_error}'s box.
 
+The standalone template holds the integrity of this package's `somegraphs.iife.js`, which the build writes. So the
+value of `<!--SOMEGRAPHS_BUNDLE-->` must be that very file.
+
 A page message is `{"message": <wire JSON>, "buffers": ["<base64>", ...]}`. Its `message` is the JSON text of the
 value's wire form (see {@link to_wire}), as is. Its `buffers` are the wire form's binary buffers in order, each in
 base64. Then every `<` in the message's text is written as its JSON escape: a backslash, then `u003c`. A `<` can
