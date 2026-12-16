@@ -40,8 +40,10 @@ SCRIPTS = $(shell git ls-files --cached --others --exclude-standard scripts)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
 SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json
 WASM_TS = ts/src/generated/somegraphs_wasm.ts
+# The small page's template, which the bundle holds for its downloads of a graph as a page.
+SMALL_TEMPLATE_TS = ts/src/generated/small_page_template.ts
 SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
-GENERATED_TS = $(WASM_TS) $(SCHEMA_TS)
+GENERATED_TS = $(WASM_TS) $(SMALL_TEMPLATE_TS) $(SCHEMA_TS)
 WASM = dist/wasm/somegraphs.wasm
 # The npm package's entry is the unminified module, with its bundled declarations. The minified bundle beside them is
 # for direct use in a page and in Kaleido.
@@ -339,6 +341,12 @@ $(EXPORT_TEST_FONT): $(LATO_REGULAR_WOFF2) ts/package-lock.json
 # the same source as the bundle's.
 $(SMALL_TEMPLATE): $(SMALL_TEMPLATE_SOURCE) scripts/small_page.ts scripts/typescript_tools.ts \
     ts/src/render/error_box.ts $(IIFE) dist/js/package.json ts/package-lock.json
+	$(NODE) scripts/small_page.ts $< $(PLOTLY_PACKAGE) dist/js $@
+
+# The same template for the bundle, which keeps the token of the classic script's integrity.
+$(SMALL_TEMPLATE_TS): $(SMALL_TEMPLATE_SOURCE) scripts/small_page.ts scripts/typescript_tools.ts \
+    ts/src/render/error_box.ts dist/js/package.json ts/package-lock.json
+	@mkdir -p $(dir $@)
 	$(NODE) scripts/small_page.ts $< $(PLOTLY_PACKAGE) dist/js $@
 
 # The declarations keep the doc comments, so editors show them. The generator also type-checks what it wrote.
