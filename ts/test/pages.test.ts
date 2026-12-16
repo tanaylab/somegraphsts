@@ -10,6 +10,7 @@ import { FontLoadError } from "../src/render/bundled_fonts.ts";
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import {
+    BASE_PATH_ELEMENT_ID,
     FONTS_ELEMENT_ID,
     GRAPH_MESSAGE_ID,
     graph_to_html,
@@ -42,7 +43,7 @@ const TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "
 const SMALL_TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "small_page.html"), "utf8");
 
 // The placeholders of the small template.
-const SMALL_PLACEHOLDER_NAMES: readonly string[] = ["TITLE", "GRAPH", "PLACEMENT"];
+const SMALL_PLACEHOLDER_NAMES: readonly string[] = ["TITLE", "BASE_PATH", "GRAPH", "PLACEMENT"];
 
 // Assets with the real template, and small stand-ins for the scripts.
 const ASSETS = {
@@ -156,6 +157,15 @@ describe("graph_to_html", () => {
     it("holds null for the placement of a graph without one", async () => {
         const page = await graph_to_html(fixture_graph("points"), ASSETS);
         assert.equal(element_text(page, PLACEMENT_MESSAGE_ID), "null");
+    });
+
+    it("holds the base path of the downloads as a JSON string, with each < escaped, or null by default", async () => {
+        const graph = fixture_graph("points");
+        assert.equal(element_text(await graph_to_html(graph, ASSETS), BASE_PATH_ELEMENT_ID), "null");
+        const page = await graph_to_html(graph, ASSETS, { base_path: 'figures/<the> "umap"' });
+        const base_path = element_text(page, BASE_PATH_ELEMENT_ID);
+        assert.equal(base_path, '"figures/\\u003cthe> \\"umap\\""');
+        assert.equal(JSON.parse(base_path), 'figures/<the> "umap"');
     });
 
     it("escapes the title, and each < in the messages", async () => {

@@ -83363,7 +83363,8 @@ var GRAPH_ELEMENT_ID = "somegraphs-graph";
 var GRAPH_MESSAGE_ID = "somegraphs-graph-message";
 var PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
 var FONTS_ELEMENT_ID = "somegraphs-fonts";
-var PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "GRAPH", "PLACEMENT"];
+var BASE_PATH_ELEMENT_ID = "somegraphs-base-path";
+var PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "BASE_PATH", "GRAPH", "PLACEMENT"];
 var DEFAULT_TITLE = "SomeGraphs graph";
 var BASE64_CHUNK_SIZE = 8192;
 var PLOTLY_TAGS = /* @__PURE__ */ new Set(["br", "sup", "sub", "s", "u", "b", "i", "a", "span", "em"]);
@@ -83388,6 +83389,7 @@ async function graph_to_html(graph, assets, options = {}) {
   const is_standalone = options.is_standalone ?? true;
   const values = {
     TITLE: escaped_html(options.title ?? graph_title(graph)),
+    BASE_PATH: JSON.stringify(options.base_path ?? null).replaceAll("<", "\\u003c"),
     GRAPH: page_message(to_wire(graph, "graph")),
     PLACEMENT: placement === void 0 ? "null" : page_message(to_wire(placement, "placement"))
   };
@@ -88797,6 +88799,12 @@ function read_page_graph() {
   const fonts = held_fonts(used_fonts(graph));
   if (fonts !== null) {
     options.fonts = fonts;
+  }
+  const base_path = JSON.parse(page_element(BASE_PATH_ELEMENT_ID).textContent);
+  if (typeof base_path === "string") {
+    options.base_path = base_path;
+  } else if (base_path !== null) {
+    throw new Error(`the base path of the page isn't a string or null: ${JSON.stringify(base_path)}`);
   }
   return { graph, options };
 }

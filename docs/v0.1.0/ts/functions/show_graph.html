@@ -76,6 +76,11 @@ closest to the mouse is built when it is hovered, and shown in a label which Plo
 for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a
 hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
 hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.</p>
+<p>The mode bar's download button (a camera, with the tooltip &quot;Download plot&quot;) replaces Plotly's own. It shows a menu of
+the formats: &quot;PNG&quot; and &quot;SVG&quot;. Choosing one downloads the figure as it is shown, with the user's view, at its size.
+The file's name is the last part of the <code>base_path</code> option, plus the format's extension. The texts of a PNG are drawn
+in the fonts which the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them.
+A download which fails shows its error in an alert, and the shown graph stays as it is.</p>
 <p>Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
 <a href="show_error.html" class="tsd-kind-function">show_error</a>, then thrown.</p>
 <p>The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
@@ -121,8 +126,8 @@ later call started keeps the figure: the later call replaces it, or shows its er
 <div class="tsd-comment tsd-typography"><p>The graph.</p>
 </div></li>
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/ShowGraphOptions.html" class="tsd-signature-type tsd-kind-interface">ShowGraphOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
-<div class="tsd-comment tsd-typography"><p>The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, and the
-function which gets the sizes of the drawn figure.</p>
+<div class="tsd-comment tsd-typography"><p>The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, the
+function which gets the sizes of the drawn figure, and the base path of the downloaded files.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><span class="tsd-signature-symbol">&gt;</span></h4><p>The shown graph, to close when it is no longer shown.</p>
 

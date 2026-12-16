@@ -25,10 +25,16 @@ export const PLACEMENT_MESSAGE_ID = "somegraphs-placement-message";
 export const FONTS_ELEMENT_ID = "somegraphs-fonts";
 
 /**
- * The names of the placeholders of the page templates, each in a comment `<!--SOMEGRAPHS_<name>-->`. The standalone
- * template holds them all. The small template holds only `TITLE`, `GRAPH` and `PLACEMENT`.
+ * The id of the element of a page which holds the base path of the files which its download button writes (see
+ * `ShowGraphOptions.base_path`), as a JSON string, or `null` for the graph kind's default.
  */
-export const PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "GRAPH", "PLACEMENT"] as const;
+export const BASE_PATH_ELEMENT_ID = "somegraphs-base-path";
+
+/**
+ * The names of the placeholders of the page templates, each in a comment `<!--SOMEGRAPHS_<name>-->`. The standalone
+ * template holds them all. The small template holds only `TITLE`, `BASE_PATH`, `GRAPH` and `PLACEMENT`.
+ */
+export const PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "BASE_PATH", "GRAPH", "PLACEMENT"] as const;
 
 // The name of a placeholder of the page templates.
 type PlaceholderName = (typeof PLACEHOLDER_NAMES)[number];
@@ -111,6 +117,12 @@ export interface GraphToHtmlOptions {
      * with its entities decoded), or "SomeGraphs graph" if it has none.
      */
     title?: string;
+    /**
+     * The base path of the files which the page's download button writes (see `ShowGraphOptions.base_path`). A
+     * wrapper's save gives its own base path, so the downloads of a saved page have the saved file's name. By default,
+     * the graph kind's default base path.
+     */
+    base_path?: string;
 }
 
 /**
@@ -140,7 +152,8 @@ export interface GraphToHtmlOptions {
  *
  * @param graph The graph.
  * @param assets The files of the page. A small page needs only the template.
- * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
+ * @param options The options: the placement of a heatmap graph, whether the page is standalone, its title, and the
+ * base path of its downloads.
  * @returns The page's HTML, to be written as UTF-8.
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
  * @throws {FontLoadError} If a font of a standalone page can't be fetched.
@@ -161,6 +174,7 @@ export async function graph_to_html(
     const is_standalone = options.is_standalone ?? true;
     const values: Partial<Record<PlaceholderName, string>> = {
         TITLE: escaped_html(options.title ?? graph_title(graph)),
+        BASE_PATH: JSON.stringify(options.base_path ?? null).replaceAll("<", "\\u003c"),
         GRAPH: page_message(to_wire(graph, "graph")),
         PLACEMENT: placement === undefined ? "null" : page_message(to_wire(placement, "placement")),
     };

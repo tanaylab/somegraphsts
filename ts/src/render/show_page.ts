@@ -6,6 +6,7 @@ import type { Wire } from "../wire.ts";
 import { used_fonts } from "./bundled_fonts.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import {
+    BASE_PATH_ELEMENT_ID,
     FONTS_ELEMENT_ID,
     GRAPH_ELEMENT_ID,
     GRAPH_MESSAGE_ID,
@@ -15,7 +16,8 @@ import {
 } from "./pages.ts";
 import { show_error, show_graph, type ShowGraphOptions, type ShownGraph } from "./show_graph.ts";
 
-// The graph of a page, and the options to show it with: its placement, and the bytes of its fonts.
+// The graph of a page, and the options to show it with: its placement, the bytes of its fonts, and the base path of
+// its downloads.
 interface PageGraph {
     readonly graph: DrawnGraph;
     readonly options: ShowGraphOptions;
@@ -23,9 +25,9 @@ interface PageGraph {
 
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
- * this when it loads. It reads the graph and its placement from the page, then shows the graph through
- * {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses, so these fonts are
- * loaded from these bytes. A small page holds none, so they are loaded from their URLs.
+ * this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
+ * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses,
+ * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.
  *
  * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
  * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left
@@ -80,6 +82,12 @@ function read_page_graph(): PageGraph {
     const fonts = held_fonts(used_fonts(graph));
     if (fonts !== null) {
         options.fonts = fonts;
+    }
+    const base_path: unknown = JSON.parse(page_element(BASE_PATH_ELEMENT_ID).textContent);
+    if (typeof base_path === "string") {
+        options.base_path = base_path;
+    } else if (base_path !== null) {
+        throw new Error(`the base path of the page isn't a string or null: ${JSON.stringify(base_path)}`);
     }
     return { graph, options };
 }

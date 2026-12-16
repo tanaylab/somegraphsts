@@ -164,12 +164,17 @@ test("a standalone page with a bundled font draws its texts in it, offline", asy
     expect(errors).toEqual([]);
 });
 
-test("a standalone page downloads a PNG of an SVG which holds the bytes of its bundled font, offline", async ({
+test("a standalone page downloads a PNG named by its base path, with the bytes of its bundled font, offline", async ({
     page,
 }) => {
     const lato_bytes = readFileSync(LATO_WOFF2_PATHS.regular);
     const fonts = new Map([[LATO_FONTS.regular.url, new Uint8Array(lato_bytes)]]);
-    const url = await write_page("download_font", lato_graph(LATO_FONTS.regular), {}, { ...ASSETS, fonts });
+    const url = await write_page(
+        "download_font",
+        lato_graph(LATO_FONTS.regular),
+        { base_path: "figures/umap" },
+        { ...ASSETS, fonts },
+    );
     await record_image_sources(page);
     const { requests, errors } = await open_offline(page, url);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
@@ -177,7 +182,7 @@ test("a standalone page downloads a PNG of an SVG which holds the bytes of its b
     await page.locator("#somegraphs-graph").hover();
     await page.locator('#somegraphs-graph .modebar-btn[data-title="Download plot"]').click();
     await page.getByRole("menuitem", { name: "PNG" }).click();
-    expect((await download).suggestedFilename()).toBe("points.png");
+    expect((await download).suggestedFilename()).toBe("umap.png");
     expect(await image_svg_fonts(page)).toEqual([["font/woff2", lato_bytes.toString("base64")]]);
     expect(requests).toEqual([]);
     expect(errors).toEqual([]);

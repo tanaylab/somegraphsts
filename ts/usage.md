@@ -121,7 +121,8 @@ order. (In JavaScript, `replace` and `replaceAll` treat `$` in a replacement str
 instead.)
 
 The standalone template holds all the placeholders below. The small template holds only `<!--SOMEGRAPHS_TITLE-->`,
-`<!--SOMEGRAPHS_GRAPH-->` and `<!--SOMEGRAPHS_PLACEMENT-->`, whose values are the same in both.
+`<!--SOMEGRAPHS_BASE_PATH-->`, `<!--SOMEGRAPHS_GRAPH-->` and `<!--SOMEGRAPHS_PLACEMENT-->`, whose values are the same
+in both.
 
 | Placeholder                   | Value                                                                           |
 | ----------------------------- | ------------------------------------------------------------------------------- |
@@ -129,8 +130,14 @@ The standalone template holds all the placeholders below. The small template hol
 | `<!--SOMEGRAPHS_PLOTLY-->`    | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.    |
 | `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                        |
 | `<!--SOMEGRAPHS_FONTS-->`     | The fonts text of the figure's bundled fonts.                                   |
+| `<!--SOMEGRAPHS_BASE_PATH-->` | The base path of the page's downloads as a JSON string, or `null`.              |
 | `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                  |
 | `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null`.                     |
+
+The base path names the files which the page's download button writes: each file's name is the base path's last
+part, plus the format's extension. A host's save gives its own base path, so the downloads of a saved page have the
+saved file's name. A page whose base path is `null` uses the graph kind's default (see `DEFAULT_BASE_PATHS`). In the
+JSON string, every `<` is written as its JSON escape, as in a page message.
 
 A page whose placement is `null` places its heatmap graph itself when it shows it (see {@link place_heatmap}). A page
 written with the placement shows it without placing the graph again.

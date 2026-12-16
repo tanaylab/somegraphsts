@@ -16,9 +16,9 @@
 <div class="tsd-signature tsd-anchor-link" id="show_page"><span class="tsd-kind-call-signature">show_page</span><span class="tsd-signature-symbol">()</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><span class="tsd-signature-symbol">&gt;</span><a href="#show_page" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Show the graph of a page which <a href="graph_to_html.html" class="tsd-kind-function">graph_to_html</a> wrote, in the element which fills the window. The page calls
-this when it loads. It reads the graph and its placement from the page, then shows the graph through
-<a href="show_graph.html" class="tsd-kind-function">show_graph</a>. A standalone page holds the bytes of each bundled font which the figure uses, so these fonts are
-loaded from these bytes. A small page holds none, so they are loaded from their URLs.</p>
+this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
+the graph through <a href="show_graph.html" class="tsd-kind-function">show_graph</a>. A standalone page holds the bytes of each bundled font which the figure uses,
+so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.</p>
 <p>The page's <code>&lt;body&gt;</code> holds where the graph's data is drawn (the <code>used_data</code> of its sizes, see <a href="../classes/GraphSizes.html" class="tsd-kind-class">GraphSizes</a>) as
 the attributes <code>data-left</code>, <code>data-top</code>, <code>data-width</code> and <code>data-height</code>, in whole pixels from the figure's top-left
 corner. They are set once the figure is first drawn, and again whenever a resize changes them (see the <code>on_sizes</code>

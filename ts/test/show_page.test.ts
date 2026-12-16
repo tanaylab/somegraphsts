@@ -8,6 +8,7 @@ import { FontLoadError } from "../src/render/bundled_fonts.ts";
 import type { GraphFigure } from "../src/render/common.ts";
 import { type DrawnGraph, graph_to_figure, type GraphToFigureOptions } from "../src/render/graphs.ts";
 import {
+    BASE_PATH_ELEMENT_ID,
     FONTS_ELEMENT_ID,
     GRAPH_ELEMENT_ID,
     GRAPH_MESSAGE_ID,
@@ -132,13 +133,20 @@ function lato_graph(): DrawnGraph {
     return graph;
 }
 
-// Fill the stub page with the elements of a page which holds a graph (or `null`) and its placement (or `null`), and the
-// fonts of a standalone page, if given. Return the element of the graph.
-function fill_page(graph_message: string, placement_message: string, fonts_text?: string): StubElement {
+// Fill the stub page with the elements of a page which holds a graph (or `null`) and its placement (or `null`), the
+// fonts of a standalone page, if given, and the base path of its downloads (`null` by default). Return the element of
+// the graph.
+function fill_page(
+    graph_message: string,
+    placement_message: string,
+    fonts_text?: string,
+    base_path_text = "null",
+): StubElement {
     const element = new StubElement();
     elements.set(GRAPH_ELEMENT_ID, element);
     elements.set(GRAPH_MESSAGE_ID, new StubElement(`\n    ${graph_message}\n    `));
     elements.set(PLACEMENT_MESSAGE_ID, new StubElement(placement_message));
+    elements.set(BASE_PATH_ELEMENT_ID, new StubElement(`\n    ${base_path_text}\n    `));
     if (fonts_text !== undefined) {
         elements.set(FONTS_ELEMENT_ID, new StubElement(`\n    ${fonts_text}\n    `));
     }
@@ -307,6 +315,19 @@ describe("show_page", () => {
         await expect_shown_error(
             fill_page(page_message(to_wire(fixture_graph("points"))), "[]"),
             new Error('the placement of the page isn\'t {"message": ..., "buffers": [<base64>, ...]}'),
+        );
+        assert.deepEqual(events, []);
+    });
+
+    it("takes the base path of the page's downloads, and shows the error of one of another type", async () => {
+        const graph_message = page_message(to_wire(fixture_graph("points")));
+        fill_page(graph_message, "null", undefined, '"figures/umap"');
+        await show_page();
+        assert.deepEqual(events, [drawn_event(fixture_graph("points"))]);
+        events.length = 0;
+        await expect_shown_error(
+            fill_page(graph_message, "null", undefined, "7"),
+            new Error("the base path of the page isn't a string or null: 7"),
         );
         assert.deepEqual(events, []);
     });

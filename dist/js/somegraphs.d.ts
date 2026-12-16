@@ -5960,6 +5960,12 @@ export interface GraphToHtmlOptions {
 	 * with its entities decoded), or "SomeGraphs graph" if it has none.
 	 */
 	title?: string;
+	/**
+	 * The base path of the files which the page's download button writes (see `ShowGraphOptions.base_path`). A
+	 * wrapper's save gives its own base path, so the downloads of a saved page have the saved file's name. By default,
+	 * the graph kind's default base path.
+	 */
+	base_path?: string;
 }
 /**
  * Write a graph as an HTML page, which shows it filling the window. When the page loads, it calls {@link show_page},
@@ -5988,7 +5994,8 @@ export interface GraphToHtmlOptions {
  *
  * @param graph The graph.
  * @param assets The files of the page. A small page needs only the template.
- * @param options The options: the placement of a heatmap graph, whether the page is standalone, and its title.
+ * @param options The options: the placement of a heatmap graph, whether the page is standalone, its title, and the
+ * base path of its downloads.
  * @returns The page's HTML, to be written as UTF-8.
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
  * @throws {FontLoadError} If a font of a standalone page can't be fetched.
@@ -6292,8 +6299,8 @@ export declare function show_graph(element: HTMLElement, graph: DrawnGraph, opti
 export declare function show_error(element: HTMLElement, error: unknown): void;
 /**
  * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
- * this when it loads. It reads the graph and its placement from the page, then shows the graph through
- * {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses, so these fonts are
+ * this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
+ * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses, so these fonts are
  * loaded from these bytes. A small page holds none, so they are loaded from their URLs.
  *
  * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
