@@ -1473,7 +1473,7 @@ function Base.convert(::Type{Palette}, value::OrderedDict)::CategoricalPalette
 end
 
 function Base.convert(::Type{Palette}, value::NamedVector)::CategoricalPalette
-    names_of_keys = collect(Base.names(value, 1))
+    names_of_keys = collect(Base.keys(value.dicts[1]))
     return CategoricalPalette(; keys = names_of_keys, colors = collect(value.array))
 end
 
@@ -4077,8 +4077,8 @@ const VALUES = Pair{String, Function}[
 # The case which writes the value that `build_value` builds to the wire, and the case which reads it back from its wire
 # form, written now. Each calls the API through `Core.invokelatest`, as a user's call is a dynamic call. A small API
 # function called directly is inlined into its caller. Then its own compiled code isn't cached, so a user's first call
-# compiles it.
-function value_cases(name::String, build_value::Function)::Vector{CompileCase}
+# compiles it. It runs only while the module precompiles, so the tests never compile it.
+function value_cases(name::String, build_value::Function)::Vector{CompileCase}  # NOT COMPILED
     value = build_value()
     text, buffers = SomeGraphsSchema.to_wire(value)
     value_type = typeof(value)

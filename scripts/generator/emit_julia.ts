@@ -368,9 +368,10 @@ function workloads_module(model: Model): string {
             "The case which writes the value that `build_value` builds to the wire, and the case which reads it " +
                 "back from its wire form, written now. Each calls the API through `Core.invokelatest`, as a user's " +
                 "call is a dynamic call. A small API function called directly is inlined into its caller. Then its " +
-                "own compiled code isn't cached, so a user's first call compiles it.",
+                "own compiled code isn't cached, so a user's first call compiles it. It runs only while the module " +
+                "precompiles, so the tests never compile it.",
         ),
-        "function value_cases(name::String, build_value::Function)::Vector{CompileCase}",
+        "function value_cases(name::String, build_value::Function)::Vector{CompileCase}  # NOT COMPILED",
         `${INDENT}value = build_value()`,
         `${INDENT}text, buffers = ${schema}.to_wire(value)`,
         `${INDENT}value_type = typeof(value)`,
@@ -1374,7 +1375,7 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
         fields: [`${keys.name} = ${keys_value}`, `${values.name} = ${values_value}`],
     });
     if (map !== null) {
-        const names_statement = "names_of_keys = collect(Base.names(value, 1))";
+        const names_statement = "names_of_keys = collect(Base.keys(value.dicts[1]))";
         conversions.push(
             conversion(map, "OrderedDict", [], "collect(Base.keys(value))", "collect(Base.values(value))"),
             conversion(map, "NamedVector", [names_statement], "names_of_keys", "collect(value.array)"),
