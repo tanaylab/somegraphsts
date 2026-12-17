@@ -3,10 +3,15 @@
 // the very file the build has there, so the bundle can give it to the pages it writes. The bundle can't hold its own
 // integrity, and its inline text can't give it either: the HTML parser turns each CR of a script into an LF.
 //
-// Usage: node scripts/standalone_page.ts <source.html> <somegraphs> <output.html>
+// A host inlines the classic-script bundle and plotly.js in the template as they are. So this also fails unless both
+// can be in an inline script element, and a host needn't check them.
+//
+// Usage: node scripts/standalone_page.ts <source.html> <somegraphs> <plotly.min.js> <output.html>
 // The package is the directory of an npm package, with its package.json.
 import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
+import { can_be_inline_script } from "./license_banner.ts";
 import { BUNDLE_INTEGRITY_TOKEN, cdn_file } from "./small_page.ts";
 
 /**
@@ -26,16 +31,32 @@ export function standalone_page(source: string, bundle_integrity: string): strin
     return parts.join(bundle_integrity);
 }
 
+/**
+ * Fail unless a script can be in an inline script element of a standalone page, as it is.
+ *
+ * @param path The path of the script's file.
+ */
+export function check_inline_script(path: string): void {
+    if (!can_be_inline_script(readFileSync(path, "utf8"))) {
+        throw new Error(`the script ${path} can't be in an inline script element`);
+    }
+}
+
 if (import.meta.main) {
-    const [source_path, somegraphs_directory, output_path, ...extra] = process.argv.slice(2);
+    const [source_path, somegraphs_directory, plotly_path, output_path, ...extra] = process.argv.slice(2);
     if (
         source_path === undefined ||
         somegraphs_directory === undefined ||
+        plotly_path === undefined ||
         output_path === undefined ||
         extra.length > 0
     ) {
-        throw new Error("usage: node scripts/standalone_page.ts <source.html> <somegraphs> <output.html>");
+        throw new Error(
+            "usage: node scripts/standalone_page.ts <source.html> <somegraphs> <plotly.min.js> <output.html>",
+        );
     }
+    check_inline_script(join(somegraphs_directory, "somegraphs.iife.js"));
+    check_inline_script(plotly_path);
     const { integrity } = cdn_file(somegraphs_directory, "somegraphs.iife.js");
     writeFileSync(output_path, standalone_page(readFileSync(source_path, "utf8"), integrity));
 }

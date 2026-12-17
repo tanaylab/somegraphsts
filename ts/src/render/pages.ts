@@ -75,11 +75,6 @@ const NAMED_ENTITIES: ReadonlyMap<string, number> = new Map([
 // A line break, which Plotly draws as a space.
 const LINE_BREAK = /\r\n?|\n/g;
 
-// What an inline script mustn't hold: the end of a script element, or the start of an HTML comment followed by the
-// start of a script element, which would change where the element ends.
-const SCRIPT_END = /<\/script/i;
-const SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
-
 /**
  * The files of a page. A standalone page holds them all, so it shows its graph offline, e.g. from a `file://` URL. A
  * small page needs only its template, and ignores the other files: it loads them from jsDelivr.
@@ -92,12 +87,13 @@ export interface PageAssets {
     readonly template: string;
     /**
      * The text of a plotly.js 4.x bundle which defines the global `Plotly`, e.g. `plotly.min.js` of the
-     * `plotly.js-dist-min` package. A standalone page requires it.
+     * `plotly.js-dist-min` package. A standalone page requires it. The page holds it as it is, in a script element (see
+     * the usage page). The build checks that `plotly.min.js` of the pinned version can be there.
      */
     readonly plotly?: string;
     /**
      * The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. A standalone
-     * page requires it.
+     * page requires it. The page holds it as it is, in a script element, and the build checks that it can be there.
      */
     readonly somegraphs?: string;
     /**
@@ -167,9 +163,8 @@ export interface GraphToHtmlOptions {
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
  * @throws {FontLoadError} If a font of a standalone page can't be fetched, or its fetched bytes aren't of its
  * integrity.
- * @throws {Error} If a standalone page lacks a script of its assets, a script of the assets can't be in an inline
- * script, or the template doesn't hold each placeholder of its kind once (and none of the other kind). Also if the
- * memory of WebAssembly can't grow to place a heatmap graph.
+ * @throws {Error} If a standalone page lacks a script of its assets, or the template doesn't hold each placeholder of
+ * its kind once (and none of the other kind). Also if the memory of WebAssembly can't grow to place a heatmap graph.
  */
 export async function graph_to_html(
     graph: DrawnGraph,
@@ -188,8 +183,8 @@ export async function graph_to_html(
         PLACEMENT: placement === undefined ? "null" : page_message(to_wire(placement, "placement")),
     };
     if (is_standalone) {
-        values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
-        values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
+        values.PLOTLY = needed_asset("plotly", assets.plotly);
+        values.BUNDLE = needed_asset("somegraphs", assets.somegraphs);
         values.FONTS = page_fonts(await font_bytes(graph, assets.fonts));
     }
     const kind = is_standalone ? "standalone" : "small";
@@ -224,14 +219,6 @@ function needed_asset(name: string, asset: string | undefined): string {
         throw new Error(`a standalone page needs the ${name} asset`);
     }
     return asset;
-}
-
-// A script of the assets, which must be able to be in an inline script element.
-function inline_script(name: string, script: string): string {
-    if (SCRIPT_END.test(script) || SCRIPT_DOUBLE_ESCAPE.test(script)) {
-        throw new Error(`the ${name} script of the assets can't be in an inline script element`);
-    }
-    return script;
 }
 
 // The bytes of the fonts of a standalone page, by their URLs: of the bundled fonts which its graph's figure uses, given

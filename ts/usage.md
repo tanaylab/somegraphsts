@@ -177,8 +177,8 @@ bytes. {@link graph_to_html} holds only the used fonts. It fetches them itself, 
 (their `fonts`, by URL).
 
 A script is in a standalone page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor
-`<!--` followed by `<script`. The 2 bundles hold neither, and {@link graph_to_html} checks this. A page is written as
-UTF-8.
+`<!--` followed by `<script`. The build checks that `somegraphs.iife.js` and `plotly.min.js` of the pinned version hold
+neither. So a host inlines them as they are, without checking them. A page is written as UTF-8.
 
 ## Static exports
 

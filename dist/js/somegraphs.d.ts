@@ -5942,12 +5942,13 @@ export interface PageAssets {
 	readonly template: string;
 	/**
 	 * The text of a plotly.js 4.x bundle which defines the global `Plotly`, e.g. `plotly.min.js` of the
-	 * `plotly.js-dist-min` package. A standalone page requires it.
+	 * `plotly.js-dist-min` package. A standalone page requires it. The page holds it as it is, in a script element (see
+	 * the usage page). The build checks that `plotly.min.js` of the pinned version can be there.
 	 */
 	readonly plotly?: string;
 	/**
 	 * The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. A standalone
-	 * page requires it.
+	 * page requires it. The page holds it as it is, in a script element, and the build checks that it can be there.
 	 */
 	readonly somegraphs?: string;
 	/**
@@ -6015,9 +6016,8 @@ export interface GraphToHtmlOptions {
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
  * @throws {FontLoadError} If a font of a standalone page can't be fetched, or its fetched bytes aren't of its
  * integrity.
- * @throws {Error} If a standalone page lacks a script of its assets, a script of the assets can't be in an inline
- * script, or the template doesn't hold each placeholder of its kind once (and none of the other kind). Also if the
- * memory of WebAssembly can't grow to place a heatmap graph.
+ * @throws {Error} If a standalone page lacks a script of its assets, or the template doesn't hold each placeholder of
+ * its kind once (and none of the other kind). Also if the memory of WebAssembly can't grow to place a heatmap graph.
  */
 export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): Promise<string>;
 /**

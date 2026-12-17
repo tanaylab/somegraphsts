@@ -83499,8 +83499,6 @@ var NAMED_ENTITIES = /* @__PURE__ */ new Map([
   ["deg", 176]
 ]);
 var LINE_BREAK = /\r\n?|\n/g;
-var SCRIPT_END = /<\/script/i;
-var SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
 async function graph_to_html(graph, assets, options = {}) {
   const placement = graph instanceof HeatmapGraph && options.placement === void 0 ? await place_heatmap(graph) : options.placement;
   const is_standalone = options.is_standalone ?? true;
@@ -83511,8 +83509,8 @@ async function graph_to_html(graph, assets, options = {}) {
     PLACEMENT: placement === void 0 ? "null" : page_message(to_wire(placement, "placement"))
   };
   if (is_standalone) {
-    values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
-    values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
+    values.PLOTLY = needed_asset("plotly", assets.plotly);
+    values.BUNDLE = needed_asset("somegraphs", assets.somegraphs);
     values.FONTS = page_fonts(await font_bytes(graph, assets.fonts));
   }
   const kind = is_standalone ? "standalone" : "small";
@@ -83537,12 +83535,6 @@ function needed_asset(name, asset) {
     throw new Error(`a standalone page needs the ${name} asset`);
   }
   return asset;
-}
-function inline_script(name, script) {
-  if (SCRIPT_END.test(script) || SCRIPT_DOUBLE_ESCAPE.test(script)) {
-    throw new Error(`the ${name} script of the assets can't be in an inline script element`);
-  }
-  return script;
 }
 async function font_bytes(graph, given_bytes) {
   validate_bundled_fonts(["configuration", "figure", "fonts"], graph.configuration.figure.fonts);

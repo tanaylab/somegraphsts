@@ -30,6 +30,17 @@ const PACKAGE_DIRECTORY = /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//;
 const SCRIPT_END = /<\/script/i;
 const SCRIPT_DOUBLE_ESCAPE = /<!--.*<script[\t\n\f\r />]/is;
 
+/**
+ * Whether a text can be in an inline script element as it is: it holds no `</script` (in any case), nor `<!--`
+ * followed by `<script`.
+ *
+ * @param text The text.
+ * @returns Whether it can.
+ */
+export function can_be_inline_script(text: string): boolean {
+    return !SCRIPT_END.test(text) && !SCRIPT_DOUBLE_ESCAPE.test(text);
+}
+
 // The line between the sections of the comment.
 const SEPARATOR = "-".repeat(80);
 
@@ -98,7 +109,7 @@ function checked_text(title: string, text: string): string {
     if (text.includes("*/")) {
         throw new Error(`the license of ${title} holds the end of a comment`);
     }
-    if (SCRIPT_END.test(text) || SCRIPT_DOUBLE_ESCAPE.test(text)) {
+    if (!can_be_inline_script(text)) {
         throw new Error(`the license of ${title} can't be in an inline script element`);
     }
     return text;

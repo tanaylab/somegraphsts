@@ -189,23 +189,6 @@ describe("graph_to_html", () => {
         assert.equal(page_title(await graph_to_html(graph, ASSETS, { title: "A <title>" })), "A &lt;title&gt;");
     });
 
-    it("rejects a script which can't be in an inline script element", async () => {
-        const graph = fixture_graph("points");
-        for (const script of ["a('</script>')", "a('</SCRIPT')", "a('<!--', '<script>')", "a('<!--\n<Script/')"]) {
-            await assert.rejects(
-                graph_to_html(graph, { ...ASSETS, plotly: script }),
-                new Error("the plotly script of the assets can't be in an inline script element"),
-            );
-            await assert.rejects(
-                graph_to_html(graph, { ...ASSETS, somegraphs: script }),
-                new Error("the somegraphs script of the assets can't be in an inline script element"),
-            );
-        }
-        for (const script of ["a('<!--')", "a('<script>')", "a('<!--', '<scripts')", "a('<script>', '<!--')"]) {
-            await graph_to_html(graph, { ...ASSETS, plotly: script });
-        }
-    });
-
     it("rejects a template without each placeholder once", async () => {
         const graph = fixture_graph("points");
         const title = placeholder("TITLE");
