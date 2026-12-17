@@ -58,6 +58,11 @@ in. A figure whose configuration leaves its size free is laid out at Plotly's de
 fractional size fails. {@link show_graph} gives the sizes of the figure it drew, as the shown graph's `sizes`, and to
 its `on_sizes` option when they change.
 
+{@link show_graph} gives each selection which the user makes in a points graph to its `on_selection` option. A
+selection is a box (Plotly's box select) or a polygon (its lasso select). It is a {@link SelectionData} in the units of
+the graph's `x` and `y` data, so it can be the graph's own `selection`. It holds no pixels and no points: the host finds
+the points inside it from its own data. A clear of the selection (e.g. by a double click) gives null.
+
 The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 `font_family` of the figure's configuration (see {@link FigureConfiguration}). Each text also has its own font: its
 size, and whether it is bold and whether it is italic (see {@link FontConfiguration}). In a browser, a canvas measures

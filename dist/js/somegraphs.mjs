@@ -80348,6 +80348,18 @@ function plotly_axis_value(scale, scaled_value, is_plotly_log = true) {
 function plotly_axis_values(scale, scaled_values) {
   return scale.log_base === "Log10Base" ? scaled_values.map((scaled_value) => plotly_axis_value(scale, scaled_value)) : scaled_values;
 }
+function axis_data_value(scale, coordinate) {
+  const factor = scale.percent ? 100 : 1;
+  const offset = scale.log_regularization;
+  switch (scale.log_base) {
+    case "Log10Base":
+      return coordinate / factor - offset;
+    case "Log2Base":
+      return 2 ** coordinate / factor - offset;
+    case null:
+      return (coordinate - offset) / factor;
+  }
+}
 function final_scaled_range(implicit_scaled_range, scale) {
   const { minimum, maximum } = implicit_scaled_range;
   if (minimum === null || maximum === null) {
@@ -88484,6 +88496,26 @@ async function show_graph_placing_labels(element, graph, options, place) {
     }
   };
   handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
+  const on_selection = options.on_selection;
+  if (on_selection !== void 0 && graph instanceof PointsGraph) {
+    let is_cleared = false;
+    const report_selection = (event) => {
+      const selection = event_selection(event, graph);
+      if (!is_closed && !(selection === null && is_cleared)) {
+        is_cleared = selection === null;
+        on_selection(selection);
+      }
+    };
+    handlers.push(
+      ["plotly_selected", report_selection],
+      [
+        "plotly_deselect",
+        () => {
+          report_selection(void 0);
+        }
+      ]
+    );
+  }
   const draw_again = () => request_draw(element, { purge: null, draw: draw_figure, is_fresh: false }).then(async () => {
     free_gestures();
     report_sizes();
@@ -88974,6 +89006,28 @@ function plotly_subplots(element) {
 }
 function is_twin_axis(axis) {
   return typeof axis["overlaying"] === "string" && axis["matches"] === void 0;
+}
+function event_selection(event, graph) {
+  const { range, lassoPoints: lasso_points } = event ?? {};
+  const coordinates = range ?? lasso_points;
+  if (coordinates === void 0) {
+    return null;
+  }
+  const plotly_xs = coordinates["x"];
+  const plotly_ys = coordinates["y"];
+  if (plotly_xs === void 0 || plotly_ys === void 0) {
+    throw new Error(`Plotly selected in other axes than x and y: ${JSON.stringify(event)}`);
+  }
+  const x_scale = graph.configuration.x_axis.scale;
+  const y_scale = graph.configuration.y_axis.scale;
+  const xs = plotly_xs.map((x) => axis_data_value(x_scale, x));
+  const ys = plotly_ys.map((y) => axis_data_value(y_scale, y));
+  if (range !== void 0) {
+    return new SelectionData({
+      box: new Box({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) })
+    });
+  }
+  return new SelectionData({ polygon: xs.map((x, index) => new Point({ x, y: ys[index] })) });
 }
 function hover_layer(element) {
   return plotly_part(element, "g.hoverlayer");

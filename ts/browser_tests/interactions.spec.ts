@@ -2539,3 +2539,96 @@ test("a drag of the middle of the x axis of a graph without tick labels pans it"
     await drag_at_drag_box(page, "ewdrag", -60, 0);
     await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial);
 });
+
+// The number of selections which the `on_selection` of the shown graph got so far.
+async function n_reported_selections(page: Page): Promise<number> {
+    return page.evaluate(() => (window as unknown as TestWindow).test_state.selections.length);
+}
+
+// The latest selection which the `on_selection` of the shown graph got, drawn by the figure of the graph with it as its
+// selection (see `set_layout_selection`), or null if it was a clear. Also the selection which Plotly shows (if any).
+// Each is the numbers of a Plotly selection: the limits of a box, in order, or the coordinates of a path's vertices.
+async function reported_and_shown_selections(
+    page: Page,
+): Promise<{ reported: number[] | null; shown: number[] | null }> {
+    return page.evaluate(() => {
+        interface PlotlySelection {
+            readonly type: string;
+            readonly x0?: number;
+            readonly x1?: number;
+            readonly y0?: number;
+            readonly y1?: number;
+            readonly path?: string;
+        }
+        const { somegraphs, test_state } = window as unknown as TestWindow;
+        const numbers = (selection: PlotlySelection | undefined): number[] | null => {
+            if (selection === undefined) {
+                return null;
+            }
+            if (selection.type === "rect") {
+                const { x0 = 0, x1 = 0, y0 = 0, y1 = 0 } = selection;
+                return [Math.min(x0, x1), Math.max(x0, x1), Math.min(y0, y1), Math.max(y0, y1)];
+            }
+            return (selection.path?.match(/-?[\d.]+(?:e[-+]?\d+)?/g) ?? []).map(Number);
+        };
+        const element = test_state.element as unknown as {
+            readonly layout: { readonly selections?: PlotlySelection[] };
+        };
+        const shown = numbers(element.layout.selections?.[0]);
+        const selection = test_state.selections.at(-1) ?? null;
+        if (selection === null) {
+            return { reported: null, shown };
+        }
+        const graph = test_state.graph as somegraphs_module.PointsGraph;
+        graph.data.selection = selection;
+        const layout = somegraphs.graph_to_figure(graph).figure.layout as { readonly selections?: PlotlySelection[] };
+        return { reported: numbers(layout.selections?.[0]), shown };
+    });
+}
+
+for (const fixture of ["points.labels.categorical", "points.diagonal.percent", "points.log10", "points.log2"]) {
+    test(`show_graph gives the on_selection of ${fixture} each selection in its data's units, and a clear`, async ({
+        page,
+    }) => {
+        await show_fixture(page, fixture, ELEMENT_SIZE, { is_recording_selections: true });
+        for (const [button, is_lasso] of [
+            [BUTTONS.box_select, false],
+            [BUTTONS.lasso_select, true],
+        ] as const) {
+            await click_modebar(page, button);
+            const n_reported = await n_reported_selections(page);
+            await drag_selection(page, [0.2, 0.2], [0.7, 0.7], is_lasso);
+            await expect.poll(async () => n_reported_selections(page)).toBe(n_reported + 1);
+            const { reported, shown } = await reported_and_shown_selections(page);
+            expect(reported?.length).toBe(shown?.length);
+            (reported ?? []).forEach((value, index) => {
+                const shown_value = shown?.[index] ?? Number.NaN;
+                expect(Math.abs(value - shown_value)).toBeLessThanOrEqual(1e-5 * Math.max(1, Math.abs(shown_value)));
+            });
+            await double_click_plot(page);
+            await expect.poll(async () => n_reported_selections(page)).toBe(n_reported + 2);
+            expect((await reported_and_shown_selections(page)).reported).toBeNull();
+            await page.waitForTimeout(SETTLE_WAIT);
+            expect(await n_reported_selections(page)).toBe(n_reported + 2);
+        }
+    });
+}
+
+test("show_graph gives the on_selection the selections after a resize draws the figure again", async ({ page }) => {
+    await show_fixture(page, "points.log10", ELEMENT_SIZE, { is_recording_selections: true });
+    await resize_element(page, { width: 500, height: 400 });
+    await page.waitForTimeout(SETTLE_WAIT);
+    await click_modebar(page, BUTTONS.box_select);
+    await drag_selection(page, [0.2, 0.2], [0.7, 0.7], false);
+    await expect.poll(async () => n_reported_selections(page)).toBe(1);
+    expect((await reported_and_shown_selections(page)).reported).not.toBeNull();
+});
+
+test("show_graph gives the on_selection of a graph which isn't a points graph no selection", async ({ page }) => {
+    await show_fixture(page, "bars.vertical.hovers", ELEMENT_SIZE, { is_recording_selections: true });
+    await listen_to_plotly(page);
+    await click_modebar(page, BUTTONS.box_select);
+    await expect_selection(page, false);
+    await page.waitForTimeout(SETTLE_WAIT);
+    expect(await n_reported_selections(page)).toBe(0);
+});

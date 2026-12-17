@@ -4024,6 +4024,28 @@ export function plotly_axis_values(scale: ScaleConfiguration, scaled_values: rea
 }
 
 /**
+ * Convert a coordinate which Plotly gives (e.g. of a selection) back to a value in the units of the data. This inverts
+ * {@link plotly_axis_value} of {@link scale_axis_value}, without the clamp, for an axis whose `Log10Base` scale is a
+ * Plotly log axis.
+ *
+ * @param scale The configuration of the scale.
+ * @param coordinate The coordinate.
+ * @returns The value.
+ */
+export function axis_data_value(scale: ScaleConfiguration, coordinate: number): number {
+    const factor = scale.percent ? 100 : 1;
+    const offset = scale.log_regularization;
+    switch (scale.log_base) {
+        case "Log10Base":
+            return coordinate / factor - offset;
+        case "Log2Base":
+            return 2 ** coordinate / factor - offset;
+        case null:
+            return (coordinate - offset) / factor;
+    }
+}
+
+/**
  * The final range of scaled values: the explicit `minimum` and `maximum` of the scale (if any), scaled, or else the
  * implicit range computed from the values. The plot spans exactly this range.
  *

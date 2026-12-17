@@ -3,11 +3,13 @@
 // labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
 // pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Drags which start inside
 // the plot area stay there, also over an axis inside it. A drag box of a subplot never takes the drags of another's. A
-// twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn figure. Downloading the graph as a
-// file, from a button which replaces Plotly's own. Also showing why a graph can't be drawn, in a box in the element.
+// twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn figure, and the selections which
+// the user makes in a points graph. Downloading the graph as a file, from a button which replaces Plotly's own. Also
+// showing why a graph can't be drawn, in a box in the element.
 
 import { announce_draw } from "../heartbeats.ts";
 import {
+    Box,
     clone_sharing_data,
     DEFAULT_BASE_PATHS,
     FILE_SUFFIXES,
@@ -15,6 +17,9 @@ import {
     HeatmapGraph,
     type HeatmapGraphPlacement,
     PixelSize,
+    Point,
+    PointsGraph,
+    SelectionData,
     to_wire,
 } from "../schema/types.ts";
 import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
@@ -43,6 +48,7 @@ import { place_heatmap } from "./heatmap_placement.ts";
 import { place_point_labels } from "./label_placement.ts";
 import { base64_bytes, graph_to_html } from "./pages.ts";
 import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
+import { axis_data_value } from "./utilities.ts";
 import { InvalidGraphError } from "./validations.ts";
 
 /**
@@ -137,6 +143,12 @@ export interface ShowGraphOptions {
      */
     on_sizes?: (sizes: GraphSizes) => void;
     /**
+     * Called with the selection which the user made in the drawn figure of a points graph, in the units of its `x` and
+     * `y` data: a box (Plotly's box select) or a polygon (its lasso select). Called with null when the user clears the
+     * selection (e.g. by a double click). Other graphs have no selection.
+     */
+    on_selection?: (selection: SelectionData | null) => void;
+    /**
      * The base path of the files which the download button writes: each file's name is its last part, plus the
      * extension of the format (e.g. `.png`). A wrapper's show gives the base path of its save, so a download and a save
      * of a graph have the same name. By default, the graph kind's default base path (see `DEFAULT_BASE_PATHS`).
@@ -193,6 +205,14 @@ interface PlotlyHoverPoint {
 // A Plotly hover event.
 interface PlotlyHoverEvent {
     readonly points: readonly PlotlyHoverPoint[];
+}
+
+// A Plotly selected event: the `range` of a box select, or the `lassoPoints` of a lasso select, by axis (`x` and `y`),
+// in the axes' coordinates. When the user clears the selection, Plotly gives the event without data, or with neither.
+interface PlotlySelectedEvent {
+    readonly range?: Readonly<Record<string, readonly [number, number]>>;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
+    readonly lassoPoints?: Readonly<Record<string, readonly number[]>>;
 }
 
 // The handler of a Plotly event, whose argument depends on the event.
@@ -740,6 +760,29 @@ export async function show_graph_placing_labels(
         }
     };
     handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
+    // Give the selection which the user made to the `on_selection` (if any), unless the graph is closed. Plotly may
+    // give one clear of a selection as both a selected event and a deselect event. So a clear is given once, not again
+    // right after.
+    const on_selection = options.on_selection;
+    if (on_selection !== undefined && graph instanceof PointsGraph) {
+        let is_cleared = false;
+        const report_selection = (event: PlotlySelectedEvent | undefined): void => {
+            const selection = event_selection(event, graph);
+            if (!is_closed && !(selection === null && is_cleared)) {
+                is_cleared = selection === null;
+                on_selection(selection);
+            }
+        };
+        handlers.push(
+            ["plotly_selected", report_selection],
+            [
+                "plotly_deselect",
+                () => {
+                    report_selection(undefined);
+                },
+            ],
+        );
+    }
     // Draw the shown figure again (e.g. with other annotations or another size), then report its sizes if they changed,
     // and follow what Plotly shows. A label update reacts with the figure as it was built, so Plotly keeps the user's
     // zoom and hidden traces (see `plotly_copy`). The returned promise settles when this draw, and the draws which
@@ -1413,6 +1456,31 @@ function plotly_subplots(element: PlotlyElement): ReadonlyMap<string, PlotlySubp
 // names on the far side of a heatmap) moves with it, so it isn't a twin.
 function is_twin_axis(axis: PlotlyObject): boolean {
     return typeof axis["overlaying"] === "string" && axis["matches"] === undefined;
+}
+
+// The selection of a Plotly selected event in a points graph, in the units of its `x` and `y` data, or null if the
+// user cleared the selection. The limits of a box are in order, also on a reversed axis.
+function event_selection(event: PlotlySelectedEvent | undefined, graph: PointsGraph): SelectionData | null {
+    const { range, lassoPoints: lasso_points } = event ?? {};
+    const coordinates = range ?? lasso_points;
+    if (coordinates === undefined) {
+        return null;
+    }
+    const plotly_xs = coordinates["x"];
+    const plotly_ys = coordinates["y"];
+    if (plotly_xs === undefined || plotly_ys === undefined) {
+        throw new Error(`Plotly selected in other axes than x and y: ${JSON.stringify(event)}`); // UNTESTED
+    }
+    const x_scale = graph.configuration.x_axis.scale;
+    const y_scale = graph.configuration.y_axis.scale;
+    const xs = plotly_xs.map((x) => axis_data_value(x_scale, x));
+    const ys = plotly_ys.map((y) => axis_data_value(y_scale, y));
+    if (range !== undefined) {
+        return new SelectionData({
+            box: new Box({ x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }),
+        });
+    }
+    return new SelectionData({ polygon: xs.map((x, index) => new Point({ x, y: ys[index] as number })) });
 }
 
 // The layer of the hover labels of the figure Plotly drew in an element.

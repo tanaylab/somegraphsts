@@ -457,6 +457,8 @@ export interface TestState {
     readonly plotly: somegraphs_module.PlotlyLibrary;
     /** What `show_graph` returned. */
     readonly shown: somegraphs_module.ShownGraph;
+    /** The selections which the `on_selection` of `show_graph` got so far, if the test records them. */
+    readonly selections: (somegraphs_module.SelectionData | null)[];
 }
 
 /**
@@ -556,12 +558,14 @@ export function page_message(wire_case: Parameters<typeof wire_case_message>[0])
  * Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls. The `edit_input`
  * (if any) changes the wire case of the graph first. If the page `is_measured_by_length`, it measures the width of each
  * text by its length (see {@link length_text_width}), as the tests can in Node. The `base_path` (if any) is the option
- * of `show_graph`.
+ * of `show_graph`. If the page `is_recording_selections`, the `on_selection` of `show_graph` records the selections in
+ * the test's state.
  *
  * @param page The page.
  * @param name The fixture's name.
  * @param size The size of the element.
- * @param options The edit of the wire case, whether texts are measured by their lengths, and the base path.
+ * @param options The edit of the wire case, whether texts are measured by their lengths, the base path, and whether
+ *     the selections are recorded.
  */
 export async function show_fixture(
     page: Page,
@@ -571,6 +575,7 @@ export async function show_fixture(
         readonly edit_input?: (input: ReturnType<typeof read_graph_input>) => void;
         readonly is_measured_by_length?: boolean;
         readonly base_path?: string;
+        readonly is_recording_selections?: boolean;
     } = {},
 ): Promise<void> {
     const graph_input = read_graph_input(name);
@@ -579,10 +584,19 @@ export async function show_fixture(
     const placement_message = name.startsWith("heatmap") ? page_message(read_placement_input(name)) : null;
     const length_width = (options.is_measured_by_length ?? false) ? LENGTH_WIDTH : null;
     const base_path = options.base_path ?? null;
+    const is_recording_selections = options.is_recording_selections ?? false;
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     await page.evaluate(
-        async ({ graph_message, placement_message, size, length_width, base_path, element_id }) => {
+        async ({
+            graph_message,
+            placement_message,
+            size,
+            length_width,
+            base_path,
+            is_recording_selections,
+            element_id,
+        }) => {
             const test_window = window as unknown as TestWindow;
             const { somegraphs, Plotly: plotly } = test_window;
             if (length_width !== null) {
@@ -653,10 +667,33 @@ export async function show_fixture(
             if (base_path !== null) {
                 options.base_path = base_path;
             }
+            const selections: (somegraphs_module.SelectionData | null)[] = [];
+            if (is_recording_selections) {
+                options.on_selection = (selection) => {
+                    selections.push(selection);
+                };
+            }
             const shown = await somegraphs.show_graph(element, graph, options);
-            test_window.test_state = { element, graph, placement, calls, all_calls, plotly: recording_plotly, shown };
+            test_window.test_state = {
+                element,
+                graph,
+                placement,
+                calls,
+                all_calls,
+                plotly: recording_plotly,
+                shown,
+                selections,
+            };
         },
-        { graph_message, placement_message, size, length_width, base_path, element_id: TEST_ELEMENT_ID },
+        {
+            graph_message,
+            placement_message,
+            size,
+            length_width,
+            base_path,
+            is_recording_selections,
+            element_id: TEST_ELEMENT_ID,
+        },
     );
     await page.waitForFunction(() => {
         const element = (window as unknown as TestWindow).test_state.element;

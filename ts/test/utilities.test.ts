@@ -12,6 +12,7 @@ import {
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import {
     add_markers,
+    axis_data_value,
     axis_line_place,
     axis_screen_ticks_angle,
     axis_ticks_prefix,
@@ -41,6 +42,7 @@ import {
     pack_side_panel_parts,
     place_side_panel,
     plotly_axis,
+    plotly_axis_value,
     plotly_axis_values,
     plotly_colors_range,
     plotly_continuous_color,
@@ -2052,6 +2054,29 @@ describe("the scaling of axis values", () => {
     it("gives Plotly the real values of a Log10Base axis", () => {
         assert.deepEqual(plotly_axis_values(new ScaleConfiguration({ log_base: "Log10Base" }), [0, 2]), [1, 100]);
         assert.deepEqual(plotly_axis_values(new ScaleConfiguration({ log_base: "Log2Base" }), [0, 2]), [0, 2]);
+    });
+
+    it("converts Plotly's coordinates back to the data's values, without the clamp", () => {
+        for (const scale of [
+            new ScaleConfiguration({ maximum: 10 }),
+            new ScaleConfiguration({ percent: true }),
+            new ScaleConfiguration({ log_base: "Log10Base", log_regularization: 1 }),
+            new ScaleConfiguration({ log_base: "Log10Base", percent: true, log_regularization: 1 }),
+            new ScaleConfiguration({ log_base: "Log2Base", log_regularization: 1 }),
+            new ScaleConfiguration({ log_base: "Log2Base", percent: true }),
+        ]) {
+            for (const value of [0.25, 3, 40]) {
+                const coordinate = plotly_axis_value(scale, scale_axis_value(scale, value, false));
+                const data_value = axis_data_value(scale, coordinate);
+                assert.ok(Math.abs(data_value - value) < 1e-9 * value, `${String(data_value)} != ${String(value)}`);
+            }
+        }
+        assert.equal(
+            axis_data_value(new ScaleConfiguration({ log_base: "Log10Base", log_regularization: 1 }), 100),
+            99,
+        );
+        assert.equal(axis_data_value(new ScaleConfiguration({ log_base: "Log2Base", percent: true }), 3), 0.08);
+        assert.equal(axis_data_value(new ScaleConfiguration({ percent: true }), 50), 0.5);
     });
 });
 

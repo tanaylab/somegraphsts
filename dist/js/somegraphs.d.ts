@@ -6136,6 +6136,12 @@ export interface ShowGraphOptions {
 	 */
 	on_sizes?: (sizes: GraphSizes) => void;
 	/**
+	 * Called with the selection which the user made in the drawn figure of a points graph, in the units of its `x` and
+	 * `y` data: a box (Plotly's box select) or a polygon (its lasso select). Called with null when the user clears the
+	 * selection (e.g. by a double click). Other graphs have no selection.
+	 */
+	on_selection?: (selection: SelectionData | null) => void;
+	/**
 	 * The base path of the files which the download button writes: each file's name is its last part, plus the
 	 * extension of the format (e.g. `.png`). A wrapper's show gives the base path of its save, so a download and a save
 	 * of a graph have the same name. By default, the graph kind's default base path (see `DEFAULT_BASE_PATHS`).
