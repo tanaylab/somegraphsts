@@ -4,6 +4,8 @@
 // `// {{ERROR_BOX}}` in a script. There the page gets the code of `error_box` (see ts/src/render/error_box.ts), so it
 // shows the error box of `show_error` when the bundle doesn't load.
 //
+// Our package depends on plotly.js-dist-min at the version the page loads. This fails unless its package.json says so.
+//
 // Usage: node scripts/small_page.ts <source.html> <plotly.js-dist-min> <somegraphs> <output.html>
 // Each package is the directory of an npm package, with its package.json.
 import { createHash } from "node:crypto";
@@ -41,12 +43,7 @@ const ERROR_BOX_LINE = "// {{ERROR_BOX}}";
  * @returns The file's URL.
  */
 export function cdn_url(package_directory: string, path: string): string {
-    const manifest_path = join(package_directory, "package.json");
-    const manifest = JSON.parse(readFileSync(manifest_path, "utf8")) as Record<string, unknown>;
-    const { name, version } = manifest;
-    if (typeof name !== "string" || typeof version !== "string") {
-        throw new Error(`no name or version in ${manifest_path}`);
-    }
+    const { name, version } = package_manifest(package_directory);
     const url = `https://cdn.jsdelivr.net/npm/${name}@${version}/${path}`;
     if (!SAFE_URL.test(url)) {
         throw new Error(`the URL ${url} can't be in a page as is`);
@@ -67,6 +64,42 @@ export function cdn_file(package_directory: string, path: string): CdnFile {
         .update(readFileSync(join(package_directory, path)))
         .digest("base64");
     return { url, integrity: `sha384-${digest}` };
+}
+
+/**
+ * Fail unless an npm package depends on another at the other's exact version. So a host which installs the package
+ * gets the very version whose file a small page loads.
+ *
+ * @param package_directory The directory of the package, with its package.json.
+ * @param dependency_directory The directory of the package it depends on, with its package.json.
+ */
+export function check_dependency(package_directory: string, dependency_directory: string): void {
+    const { name, version } = package_manifest(dependency_directory);
+    const { manifest, manifest_path } = package_manifest(package_directory);
+    const dependencies = manifest["dependencies"] as Record<string, unknown> | undefined;
+    const pinned = dependencies?.[name];
+    if (typeof pinned !== "string") {
+        throw new Error(`${manifest_path} doesn't depend on ${name}`);
+    }
+    if (pinned !== version) {
+        throw new Error(`${manifest_path} depends on ${name} at ${pinned}, not at ${version}`);
+    }
+}
+
+// The manifest of an npm package, with its path, name and version. Fail unless it has a name and a version.
+function package_manifest(package_directory: string): {
+    manifest: Record<string, unknown>;
+    manifest_path: string;
+    name: string;
+    version: string;
+} {
+    const manifest_path = join(package_directory, "package.json");
+    const manifest = JSON.parse(readFileSync(manifest_path, "utf8")) as Record<string, unknown>;
+    const { name, version } = manifest;
+    if (typeof name !== "string" || typeof version !== "string") {
+        throw new Error(`no name or version in ${manifest_path}`);
+    }
+    return { manifest, manifest_path, name, version };
 }
 
 /**
@@ -140,6 +173,7 @@ if (import.meta.main) {
             "usage: node scripts/small_page.ts <source.html> <plotly.js-dist-min> <somegraphs> <output.html>",
         );
     }
+    check_dependency(somegraphs_directory, plotly_directory);
     const files = {
         PLOTLY: cdn_file(plotly_directory, "plotly.min.js"),
         BUNDLE: cdn_file(somegraphs_directory, "somegraphs.iife.js"),

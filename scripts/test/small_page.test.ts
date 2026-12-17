@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { Script } from "node:vm";
 
-import { cdn_file, type CdnFile, error_box_code, small_page } from "../small_page.ts";
+import { cdn_file, type CdnFile, check_dependency, error_box_code, small_page } from "../small_page.ts";
 
 const SMALL_PAGE = join(import.meta.dirname, "..", "small_page.ts");
 
@@ -49,7 +49,16 @@ function write_package(directory: string, manifest: object, files: Readonly<Reco
 before(() => {
     root = mkdtempSync(join(tmpdir(), "small-page-"));
     write_package("plotly", { name: "plotly.js-dist-min", version: "4.3.1" }, { "plotly.min.js": "plotly" });
-    write_package("somegraphs", { name: "somegraphs", version: "0.1.0" }, { "somegraphs.iife.js": "somegraphs" });
+    write_package(
+        "somegraphs",
+        { name: "somegraphs", version: "0.1.0", dependencies: { "plotly.js-dist-min": "4.3.1" } },
+        { "somegraphs.iife.js": "somegraphs" },
+    );
+    write_package(
+        "ranged",
+        { name: "ranged", version: "0.1.0", dependencies: { "plotly.js-dist-min": "^4.0.0" } },
+        { "somegraphs.iife.js": "ranged" },
+    );
     write_package("nested", { name: "nested", version: "1.2.3" }, { "lib/file.js": "nested" });
     write_package("unnamed", { version: "1.0.0" }, {});
     write_package("unsafe", { name: "unsafe", version: '1.0.0"' }, { "file.js": "" });
@@ -78,6 +87,24 @@ describe("cdn_file", () => {
         assert.throws(
             () => cdn_file(join(root, "unsafe"), "file.js"),
             new Error("the URL https://cdn.jsdelivr.net/npm/unsafe@1.0.0\"/file.js can't be in a page as is"),
+        );
+    });
+});
+
+describe("check_dependency", () => {
+    it("fails unless the package depends on the other at the other's exact version", () => {
+        check_dependency(join(root, "somegraphs"), join(root, "plotly"));
+        assert.throws(
+            () => {
+                check_dependency(join(root, "ranged"), join(root, "plotly"));
+            },
+            new Error(`${join(root, "ranged", "package.json")} depends on plotly.js-dist-min at ^4.0.0, not at 4.3.1`),
+        );
+        assert.throws(
+            () => {
+                check_dependency(join(root, "nested"), join(root, "plotly"));
+            },
+            new Error(`${join(root, "nested", "package.json")} doesn't depend on plotly.js-dist-min`),
         );
     });
 });
@@ -167,6 +194,18 @@ describe("small_page.ts", () => {
                 "",
             ].join("\n"),
         );
+    });
+
+    it("fails unless our package depends on plotly.js at the version the page loads", () => {
+        const source_path = join(root, "source.html");
+        writeFileSync(source_path, "");
+        const result = spawnSync(
+            process.execPath,
+            [SMALL_PAGE, source_path, join(root, "plotly"), join(root, "ranged"), join(root, "ranged.html")],
+            { encoding: "utf8" },
+        );
+        assert.notEqual(result.status, 0);
+        assert.match(result.stderr, /depends on plotly\.js-dist-min at \^4\.0\.0, not at 4\.3\.1/);
     });
 
     it("fails without its arguments", () => {

@@ -615,13 +615,15 @@ build/.did.pack: $(PACKED)
 	@touch $@
 
 # A consumer project installs the packed package, and imports it by its name. It is type-checked with the bundler and
-# the nodenext resolutions, then run.
+# the nodenext resolutions, then run. npm installs the package with its dependency on plotly.js, offline, from npm's
+# cache, which installing ts/ fills.
 CONSUMER = build/consumer
 build/.did.pack-consumer: $(PACKED) $(TS_CONSUMER)
 	rm -rf $(CONSUMER)
-	mkdir -p $(CONSUMER)/node_modules/somegraphs
-	tar -xzf $(PACKED) --strip-components=1 -C $(CONSUMER)/node_modules/somegraphs
+	mkdir -p $(CONSUMER)
 	cp ts/test/consumer/* $(CONSUMER)/
+	cd $(CONSUMER) && npm install --offline --no-audit --no-fund --silent ../../$(PACKED)
+	test -f $(CONSUMER)/node_modules/plotly.js-dist-min/plotly.min.js
 	$(TS_TOOLS)/tsc --project $(CONSUMER) --module esnext --moduleResolution bundler
 	$(TS_TOOLS)/tsc --project $(CONSUMER) --module nodenext --moduleResolution nodenext
 	$(NODE) $(CONSUMER)/consumer.ts

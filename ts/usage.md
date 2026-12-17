@@ -151,8 +151,10 @@ written with the placement shows it without placing the graph again.
 
 A host which has no title of its own writes `<!--SOMEGRAPHS_TITLE-->` as nothing. Then the page titles itself when it
 opens, by the figure's title as plain text: Plotly's tags are removed (`<br>` becomes a space) and its entities are
-decoded. A figure without a title gives "SomeGraphs graph". The plotly.js bundle may be `plotly.min.js` of the
-`plotly.js-dist-min` package.
+decoded. A figure without a title gives "SomeGraphs graph".
+
+The plotly.js bundle is `plotly.min.js` of the `plotly.js-dist-min` package. This package depends on it, at the exact
+version which the small page loads. So installing this package also installs that file.
 
 The small template holds the URLs and the integrities of its files. The build writes them from the very files: plotly.js
 is `plotly.min.js` of the pinned `plotly.js-dist-min`, and `somegraphs.iife.js` is that of this package's version. The
