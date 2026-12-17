@@ -1,0 +1,7 @@
+{
+    "$schema": "../../../schema/somegraphs.views.schema.json",
+    "version": "1.0",
+    "title": "The views of the fixture schema",
+    "description": "The fixture schema's graph kind has no view.",
+    "views": {}
+}

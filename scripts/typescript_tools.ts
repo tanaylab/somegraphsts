@@ -18,10 +18,19 @@ interface Prettier {
 
 const prettier = require_tool("prettier") as Prettier;
 
+/** The parts of an ajv validation function the scripts use. */
+export interface AjvValidate {
+    (value: unknown): boolean;
+    /** The errors of the last validation, if it failed. */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- ajv's name.
+    readonly errors?: readonly { readonly instancePath: string; readonly message?: string }[] | null;
+}
+
 /** The parts of an ajv instance the scripts use. */
 export interface Ajv {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- ajv's name.
     addSchema(schema: object, key: string): Ajv;
+    compile(schema: object): AjvValidate;
 }
 
 /** Create an ajv instance for JSON Schema 2020-12. */

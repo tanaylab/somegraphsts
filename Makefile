@@ -38,7 +38,8 @@ TS_DOCS = ts/usage.md $(TS_CONSUMER)
 # The tracked scripts and the untracked ones which aren't ignored (so not e.g. the coverage files of the Julia tests).
 SCRIPTS = $(shell git ls-files --cached --others --exclude-standard scripts)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
-SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json
+SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json schema/somegraphs.views.json \
+    schema/somegraphs.views.schema.json
 WASM_TS = ts/src/generated/somegraphs_wasm.ts
 # The page templates, which the bundle holds for its downloads of a graph as a page.
 PAGE_TEMPLATES_TS = ts/src/generated/page_templates.ts

@@ -226,7 +226,93 @@ export const FILE_SUFFIXES: Readonly<Record<string, string>> = {
     standalone_html: ".standalone.html",
 };
 
-/** Both schema files. */
+/** A path of field names, from a graph object or from a part of one (e.g. `["data", "points", "entities"]`). */
+export type ViewPath = readonly string[];
+
+/** A view of values per entity, drawn on an axis, as colors, or as sizes. Its paths start at the graph object. */
+export interface VectorView {
+    readonly view: "axis" | "colors" | "sizes";
+    readonly values: ViewPath;
+    readonly entities: ViewPath;
+    readonly configuration: ViewPath;
+}
+
+/** A view of the entities that several views share. */
+export interface EntitiesView {
+    readonly view: "entities";
+    readonly entities: ViewPath;
+}
+
+/** A view of the arrangement of a heatmap side. */
+export interface ArrangementView {
+    readonly view: "arrangement";
+    readonly arrangement: ViewPath;
+}
+
+/** A view of values per entity, with no configuration of their own. */
+export interface VectorDataView {
+    readonly view: "vector_data";
+    readonly values: ViewPath;
+    readonly entities: ViewPath;
+}
+
+/** A view of values per cell, with the entities of the cells, of the rows and of the columns. */
+export interface MatrixView {
+    readonly view: "matrix";
+    readonly values: ViewPath;
+    readonly entities: ViewPath;
+    readonly rows: ViewPath;
+    readonly columns: ViewPath;
+    readonly configuration: ViewPath;
+}
+
+/** A view of one side of a heatmap: its data and its configuration. Its placement is computed. */
+export interface SideView {
+    readonly view: "side";
+    readonly data: ViewPath;
+    readonly configuration: ViewPath;
+}
+
+/**
+ * A view of a list of annotations, each colors per entity of the entities it annotates. Its `values` and
+ * `configuration` start at an annotation. `add_<part>` appends an annotation.
+ */
+export interface AnnotationsView {
+    readonly view: "annotations";
+    readonly part: string;
+    readonly array: ViewPath;
+    readonly values: ViewPath;
+    readonly entities: ViewPath;
+    readonly configuration: ViewPath;
+}
+
+/** A vector view of a part. Its `values` start at the part, and its `configuration` at the graph object. */
+export interface RoleView {
+    readonly name: string;
+    readonly view: "axis" | "colors" | "sizes";
+    readonly values: ViewPath;
+    readonly configuration: ViewPath;
+    readonly doc: Doc;
+}
+
+/**
+ * A view of a list of parts. Each part holds its own entities in its field named `entities`, and has the role views.
+ * `add_<part>` appends a part.
+ */
+export interface PartsView {
+    readonly view: "parts";
+    readonly part: string;
+    readonly array: ViewPath;
+    readonly entities: string;
+    readonly roles: readonly RoleView[];
+}
+
+/** A view of a graph kind: a named role a data source fills, with its doc. */
+export type View = { readonly name: string; readonly doc: Doc } & (
+    VectorView | EntitiesView | ArrangementView | VectorDataView | MatrixView | SideView | AnnotationsView | PartsView
+);
+
+/** Both schema files, and the views file. */
 export interface Model {
     /**
      * The `major.minor` version of the schema. Every message on the wire is `{"version": ..., "value": ...}`. Readers
@@ -244,4 +330,6 @@ export interface Model {
     readonly tree: TreeDefinition | null;
     /** The graph kinds, in schema order. They are always inputs. */
     readonly graphs: readonly GraphKind[];
+    /** The views of each graph kind, by its name, in the order of the views file. Empty without a views file. */
+    readonly views: ReadonlyMap<string, readonly View[]>;
 }

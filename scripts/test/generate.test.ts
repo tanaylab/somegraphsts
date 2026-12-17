@@ -10,6 +10,8 @@ import type { SchemaFile } from "../generator/load_schema.ts";
 
 const INPUTS_FIXTURE = join(import.meta.dirname, "fixtures", "somegraphs.schema.json");
 const OUTPUTS_FIXTURE = join(import.meta.dirname, "fixtures", "somegraphs.outputs.schema.json");
+const VIEWS_FIXTURE = join(import.meta.dirname, "fixtures", "somegraphs.views.json");
+const VIEWS_SCHEMA = join(import.meta.dirname, "..", "..", "schema", "somegraphs.views.schema.json");
 const GENERATOR = join(import.meta.dirname, "..", "generator", "generate.ts");
 const GOLDEN = join(import.meta.dirname, "golden");
 
@@ -31,6 +33,7 @@ describe("generate", () => {
             const files = await generate(
                 fixture_file(INPUTS_FIXTURE),
                 fixture_file(OUTPUTS_FIXTURE),
+                { views: fixture_file(VIEWS_FIXTURE), schema: fixture_file(VIEWS_SCHEMA) },
                 language,
                 golden_directory,
             );
@@ -40,8 +43,8 @@ describe("generate", () => {
                     content,
                     readFileSync(join(golden_directory, name), "utf8"),
                     `${name} differs from the golden file; if the change is intended, regenerate the goldens with: ` +
-                        `node scripts/generator/generate.ts ${INPUTS_FIXTURE} ${OUTPUTS_FIXTURE} ${language} ` +
-                        golden_directory,
+                        `node scripts/generator/generate.ts ${INPUTS_FIXTURE} ${OUTPUTS_FIXTURE} ${VIEWS_FIXTURE} ` +
+                        `${VIEWS_SCHEMA} ${language} ${golden_directory}`,
                 );
             }
         });
@@ -59,7 +62,14 @@ describe("generate", () => {
     it("writes the files from the command line", () => {
         const directory = mkdtempSync(join(tmpdir(), "generate-"));
         try {
-            const { status, stderr } = run_generator(INPUTS_FIXTURE, OUTPUTS_FIXTURE, "typescript", directory);
+            const { status, stderr } = run_generator(
+                INPUTS_FIXTURE,
+                OUTPUTS_FIXTURE,
+                VIEWS_FIXTURE,
+                VIEWS_SCHEMA,
+                "typescript",
+                directory,
+            );
             assert.equal(status, 0, stderr);
             assert.deepEqual(readdirSync(directory).sort(), readdirSync(join(GOLDEN, "typescript")).sort());
         } finally {
@@ -69,9 +79,10 @@ describe("generate", () => {
 
     for (const parameters of [
         [],
-        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, "cobol", "out"],
-        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, "typescript"],
-        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, "typescript", "a", "b"],
+        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, VIEWS_FIXTURE, VIEWS_SCHEMA, "cobol", "out"],
+        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, VIEWS_FIXTURE, VIEWS_SCHEMA, "typescript"],
+        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, "typescript", "out"],
+        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, VIEWS_FIXTURE, VIEWS_SCHEMA, "typescript", "a", "b"],
     ]) {
         it(`rejects the command line parameters ${JSON.stringify(parameters.map((path) => basename(path)))}`, () => {
             const { status, stderr } = run_generator(...parameters);

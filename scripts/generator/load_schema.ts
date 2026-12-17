@@ -133,7 +133,7 @@ interface Context {
  *
  * @param inputs The inputs schema file.
  * @param outputs The outputs schema file, if any.
- * @returns The model of the schema files.
+ * @returns The model of the schema files, without views (see `with_views` in load_views.ts).
  * @throws {SchemaError} If a schema file breaks any of the conventions.
  */
 export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = null): Model {
@@ -250,7 +250,14 @@ export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = nul
         }
     }
 
-    const model = { version, definitions, index_doc, tree, graphs: graph_kinds(definitions, inputs.name) };
+    const model = {
+        version,
+        definitions,
+        index_doc,
+        tree,
+        graphs: graph_kinds(definitions, inputs.name),
+        views: new Map(),
+    };
     for (const definition of definitions.values()) {
         if (definition.kind === "union") {
             const problem = shorthands_problem(model, definition);
@@ -820,8 +827,16 @@ function is_array_of(type: FieldType, scalar: ScalarName): type is FieldType & {
     );
 }
 
-// Parse a description into its parts, checking its `{Name}` references (outside code spans).
-function parse_doc(text: unknown, path: string, names: ReadonlySet<string>): Doc {
+/**
+ * Parse a description into its parts, checking its `{Name}` references (outside code spans).
+ *
+ * @param text The description.
+ * @param path The file and the JSON path of the description, for errors.
+ * @param names The names of the definitions a reference may name.
+ * @returns The parts of the description.
+ * @throws {SchemaError} If the description is empty, or a reference names no definition.
+ */
+export function parse_doc(text: unknown, path: string, names: ReadonlySet<string>): Doc {
     if (typeof text !== "string" || text.length === 0) {
         throw new SchemaError(path, "expected a description");
     }
