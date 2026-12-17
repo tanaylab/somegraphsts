@@ -16,8 +16,8 @@
 <div class="tsd-signature tsd-anchor-link" id="load_fonts"><span class="tsd-kind-call-signature">load_fonts</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">fonts</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <a href="../classes/BundledFont.html" class="tsd-signature-type tsd-kind-class">BundledFont</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">given_bytes</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">ReadonlyMap</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBuffer</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">undefined</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">is_replacing_changed_faces</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span><a href="#load_fonts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Load fonts which a figure bundles, and add them to the page's fonts (<code>document.fonts</code>). Each is added as the face of
-its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
-it is fetched (see <a href="fetched_font.html" class="tsd-kind-function">fetched_font</a>).</p>
+its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them, if they
+are of its integrity (see <code>is_of_integrity</code>). Otherwise, it is fetched (see <a href="fetched_font.html" class="tsd-kind-function">fetched_font</a>).</p>
 <p>The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
 failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
 so far are forgotten, as they may be of other fonts. By default, a face can't be loaded from another URL than the
@@ -39,8 +39,8 @@ the export page) may instead replace the face: the old face is removed from the 
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">&gt;</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font can't be fetched or loaded, or the page loaded its face from another URL (unless
-it is replacing such faces).</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font can't be fetched or loaded, its given bytes aren't of its integrity, or the page
+loaded its face from another URL (unless it is replacing such faces).</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

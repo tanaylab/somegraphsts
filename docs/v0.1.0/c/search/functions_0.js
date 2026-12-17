@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['do_5fsegments_5fcross_0',['do_segments_cross',['../internal_8h.html#ace0f7ae807b9a47feba5f82fea7464f4',1,'internal.h']]]
+  ['count_5fwork_0',['count_work',['../internal_8h.html#a34b509807724c936886ac7cb09ffce7c',1,'internal.h']]]
 ];

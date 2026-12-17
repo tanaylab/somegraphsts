@@ -40,13 +40,14 @@ by their URLs. A standalone page fetches those which aren't given.</p>
 <h3 class="tsd-anchor-link" id="plotly"><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span>plotly</span><a href="#plotly" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">plotly</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The text of a plotly.js 4.x bundle which defines the global <code>Plotly</code>, e.g. <code>plotly.min.js</code> of the
-<code>plotly.js-dist-min</code> package. A standalone page requires it.</p>
+<code>plotly.js-dist-min</code> package. A standalone page requires it. The page holds it as it is, in a script element (see
+the usage page). The build checks that <code>plotly.min.js</code> of the pinned version can be there.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="somegraphs"><code class="tsd-tag">Optional</code> <code class="tsd-tag">Readonly</code><span>somegraphs</span><a href="#somegraphs" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">somegraphs</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">string</span></div>
 <div class="tsd-comment tsd-typography"><p>The text of <code>somegraphs.iife.js</code>, the bundle of this package which defines the global <code>SomeGraphs</code>. A standalone
-page requires it.</p>
+page requires it. The page holds it as it is, in a script element, and the build checks that it can be there.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="template"><code class="tsd-tag">Readonly</code><span>template</span><a href="#template" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>

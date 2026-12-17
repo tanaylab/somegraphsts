@@ -217,6 +217,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a3eb6aca2a6cfbc0190edc5e8c3e9b3e4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Place the labels of points: choose a place for each label, next to its point, so the labels hide each other and the markers as little as possible.  <br /></td></tr>
 <tr class="memitem:aaa46c49abd23a24dc4d711f495bb4f0e" id="r_aaa46c49abd23a24dc4d711f495bb4f0e"><td class="memItemLeft">uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#aaa46c49abd23a24dc4d711f495bb4f0e">somegraphs_hash64</a> (const void *bytes, unsigned n_bytes)</td></tr>
 <tr class="memdesc:aaa46c49abd23a24dc4d711f495bb4f0e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hash bytes by xxHash64, with the seed 0.  <br /></td></tr>
+<tr class="memitem:a738ac548c164250bd0c37b892b8f1926" id="r_a738ac548c164250bd0c37b892b8f1926"><td class="memItemLeft">unsigned&#160;</td><td class="memItemRight"><a class="el" href="#a738ac548c164250bd0c37b892b8f1926">somegraphs_sha2</a> (const void *bytes, unsigned n_bytes, unsigned n_digest_bits, uint8_t *digest)</td></tr>
+<tr class="memdesc:a738ac548c164250bd0c37b892b8f1926"><td class="mdescLeft">&#160;</td><td class="mdescRight">Digest bytes by SHA-256, SHA-384 or SHA-512 (FIPS 180-4).  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The numeric functions of SomeGraphs.js, compiled to WebAssembly. </p>
@@ -1445,6 +1447,50 @@ Functions</h2></td></tr>
   </table>
   </dd>
 </dl>
+
+</div>
+</div>
+<a id="a738ac548c164250bd0c37b892b8f1926" name="a738ac548c164250bd0c37b892b8f1926"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a738ac548c164250bd0c37b892b8f1926">&#9670;&#160;</a></span>somegraphs_sha2()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">unsigned somegraphs_sha2 </td>
+          <td>(</td>
+          <td class="paramtype">const void *</td>          <td class="paramname"><span class="paramname"><em>bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_bytes</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_digest_bits</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint8_t *</td>          <td class="paramname"><span class="paramname"><em>digest</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Digest bytes by SHA-256, SHA-384 or SHA-512 (FIPS 180-4). </p>
+<p>These are the digests of subresource integrity (e.g. <span class="tt">sha384-&lt;base64 digest&gt;</span>). The bytes need no alignment.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">bytes</td><td>The bytes to digest. </td></tr>
+    <tr><td class="paramname">n_bytes</td><td>The number of bytes. </td></tr>
+    <tr><td class="paramname">n_digest_bits</td><td>The bits of the digest: 256, 384 or 512. </td></tr>
+    <tr><td class="paramname">digest</td><td>Written with the digest: 32, 48 or 64 bytes. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The number of bytes of the digest, or 0 (writing nothing) if the bits of the digest aren't 256, 384 or 512. </dd></dl>
 
 </div>
 </div>

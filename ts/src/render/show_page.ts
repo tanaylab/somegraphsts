@@ -34,7 +34,7 @@ interface PageGraph {
  * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.
  *
  * A page whose writer gave it no title (see `GraphToHtmlOptions.title`) is titled by its figure's title as plain text
- * (see {@link plain_text}). Its title is "SomeGraphs graph" if the figure has none, or if its graph can't be read.
+ * (see `plain_text`). Its title is "SomeGraphs graph" if the figure has none, or if its graph can't be read.
  *
  * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
  * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left

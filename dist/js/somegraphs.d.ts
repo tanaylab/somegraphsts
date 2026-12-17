@@ -5833,7 +5833,7 @@ export declare class FontLoadError extends Error {
 export declare function used_fonts(graph: DrawnGraph): BundledFont[];
 /**
  * The bytes of the file of a font which a figure bundles, fetched from its URL, and checked against the font's
- * integrity (see {@link is_of_integrity}). The page can read them only if the server allows the page's origin (e.g. by
+ * integrity (see `is_of_integrity`). The page can read them only if the server allows the page's origin (e.g. by
  * `Access-Control-Allow-Origin: *`). The page beats (see `beat`) per chunk of the file as it arrives.
  *
  * @param font The font.
@@ -5845,7 +5845,7 @@ export declare function fetched_font(font: BundledFont): Promise<Uint8Array<Arra
 /**
  * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
  * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them, if they
- * are of its integrity (see {@link is_of_integrity}). Otherwise, it is fetched (see {@link fetched_font}).
+ * are of its integrity (see `is_of_integrity`). Otherwise, it is fetched (see {@link fetched_font}).
  *
  * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
  * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
@@ -5974,8 +5974,7 @@ export interface GraphToHtmlOptions {
 	is_standalone?: boolean;
 	/**
 	 * The title of the page, as plain text. By default, the page has none, and titles itself when it opens (see
-	 * {@link show_page}): by the figure's title as plain text (see {@link plain_text}), or "SomeGraphs graph" if it has
-	 * none.
+	 * {@link show_page}): by the figure's title as plain text (see `plain_text`), or "SomeGraphs graph" if it has none.
 	 */
 	title?: string;
 	/**
@@ -6333,7 +6332,7 @@ export declare function show_error(element: HTMLElement, error: unknown): void;
  * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.
  *
  * A page whose writer gave it no title (see `GraphToHtmlOptions.title`) is titled by its figure's title as plain text
- * (see {@link plain_text}). Its title is "SomeGraphs graph" if the figure has none, or if its graph can't be read.
+ * (see `plain_text`). Its title is "SomeGraphs graph" if the figure has none, or if its graph can't be read.
  *
  * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
  * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left

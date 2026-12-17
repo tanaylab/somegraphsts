@@ -17,9 +17,9 @@
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
 bundles (see <code>FigureConfiguration.fonts</code>) and its texts use (see <code>BundledFont</code>) are loaded into the page: from their
-bytes if the options give them. Otherwise, they are fetched from their URLs, and checked against their integrity. A
-heatmap graph without a placement in the options is placed by <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>. Then the graph is drawn,
-measuring its texts in these fonts.</p>
+bytes if the options give them. Otherwise, they are fetched from their URLs. Either way, their bytes are checked
+against their integrity. A heatmap graph without a placement in the options is placed by <a href="place_heatmap.html" class="tsd-kind-function">place_heatmap</a>.
+Then the graph is drawn, measuring its texts in these fonts.</p>
 <p>Each dimension which the graph's configuration leaves free (it gives neither its <code>size</code> nor its <code>data_size</code>) is of
 the element's client size (inside its borders), but never less than the graph needs (see the <code>size</code> of
 <a href="../interfaces/GraphToFigureOptions.html" class="tsd-kind-interface">GraphToFigureOptions</a>). A dimension which the configuration gives keeps its size. The element may hold
@@ -78,12 +78,13 @@ hover shows no label. The labels of the points (their names in boxes) are the on
 hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.</p>
 <p>The mode bar's download button (a camera, with the tooltip &quot;Download plot&quot;) replaces Plotly's own. It shows a menu of
 the formats: &quot;PNG&quot;, &quot;SVG&quot;, &quot;HTML&quot;, &quot;Standalone HTML&quot; and &quot;Print / PDF...&quot;. The file's name is the last part of the
-<code>base_path</code> option, plus the format's extension. A PNG, an SVG and a PDF hold the figure as it is shown, with the
-user's view, at its size. The texts of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG
-lacks. An SVG names these fonts, but doesn't hold them. &quot;Print / PDF...&quot; opens the browser's print dialog, where
-&quot;Save as PDF&quot; saves a PDF of the figure alone, on a page of its size, with the bundled fonts. The dialog names the
-PDF by the page's title, so the page's title is the file's name until the dialog closes. Where the graph is shown in
-a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog names the PDF by the host's page instead.</p>
+<code>base_path</code> option, plus the format's suffix in <code>FILE_SUFFIXES</code> (e.g. <code>.standalone.html</code>). A PNG, an SVG and a PDF
+hold the figure as it is shown, with the user's view, at its size. The texts of a PNG are drawn in the fonts which
+the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them. &quot;Print / PDF...&quot;
+opens the browser's print dialog, where &quot;Save as PDF&quot; saves a PDF of the figure alone, on a page of its size, with
+the bundled fonts. The dialog names the PDF by the page's title, so the page's title is the file's name until the
+dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
+names the PDF by the host's page instead.</p>
 <p>&quot;HTML&quot; and &quot;Standalone HTML&quot; write the graph as a small page or a standalone page (see <a href="graph_to_html.html" class="tsd-kind-function">graph_to_html</a>), with
 its placement and the <code>base_path</code> option. The page shows the graph afresh, without the user's view. Only a page which
 loads the classic-script bundle <code>somegraphs.iife.js</code> by a script element can write them: by its <code>src</code> with its

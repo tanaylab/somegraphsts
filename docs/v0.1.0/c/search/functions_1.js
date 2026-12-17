@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['entries_5fdistance_0',['entries_distance',['../internal_8h.html#a08010735c591a98352ea58f4b44e8896',1,'internal.h']]]
+  ['do_5fsegments_5fcross_0',['do_segments_cross',['../internal_8h.html#ace0f7ae807b9a47feba5f82fea7464f4',1,'internal.h']]]
 ];

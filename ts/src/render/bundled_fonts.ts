@@ -70,7 +70,7 @@ function add_used_faces(value: unknown, faces: Set<string>): void {
 
 /**
  * The bytes of the file of a font which a figure bundles, fetched from its URL, and checked against the font's
- * integrity (see {@link is_of_integrity}). The page can read them only if the server allows the page's origin (e.g. by
+ * integrity (see `is_of_integrity`). The page can read them only if the server allows the page's origin (e.g. by
  * `Access-Control-Allow-Origin: *`). The page beats (see `beat`) per chunk of the file as it arrives.
  *
  * @param font The font.
@@ -146,7 +146,7 @@ const page_faces = new Map<string, PageFace>();
 /**
  * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
  * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them, if they
- * are of its integrity (see {@link is_of_integrity}). Otherwise, it is fetched (see {@link fetched_font}).
+ * are of its integrity (see `is_of_integrity`). Otherwise, it is fetched (see {@link fetched_font}).
  *
  * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
  * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured

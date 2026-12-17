@@ -61,6 +61,7 @@ var somegraphs_8h =
     [ "somegraphs_point_labels_workspace_size", "somegraphs_8h.html#a4588f80a9c6311edb531a81ed13e50af", null ],
     [ "somegraphs_positions_order", "somegraphs_8h.html#a5f5bfb77ef9ff9b31fd651edd87f6e78", null ],
     [ "somegraphs_r_compatible_order_f32", "somegraphs_8h.html#a752b82806a81a209ece5d8b090b8ac16", null ],
+    [ "somegraphs_sha2", "somegraphs_8h.html#a738ac548c164250bd0c37b892b8f1926", null ],
     [ "somegraphs_slant_f32", "somegraphs_8h.html#a938f53c78ffc5a6e0ffb98624f6a6677", null ],
     [ "somegraphs_sum_f32", "somegraphs_8h.html#a1bdade8a91f6b4aa2f936f09766d4673", null ]
 ];

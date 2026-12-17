@@ -20,7 +20,8 @@ which shows the graph through <a href="show_graph.html" class="tsd-kind-function
 page, in the error box of <a href="show_error.html" class="tsd-kind-function">show_error</a>.</p>
 <p>A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
 bundles (see <code>FigureConfiguration.fonts</code>) and its texts use (see <code>BundledFont</code>). They are fetched, unless they are
-given. The bytes of each font are checked against its integrity.</p>
+given. Fetched bytes are checked against the font's integrity, and given ones aren't. The page checks the bytes of
+each font against its integrity when it loads them (see <a href="show_graph.html" class="tsd-kind-function">show_graph</a>).</p>
 <p>A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
 pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
 for the standalone page instead. The box looks as that of <a href="show_error.html" class="tsd-kind-function">show_error</a>, since the template holds a copy of its
@@ -54,13 +55,12 @@ base path of its downloads.</p>
 <h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.</p>
 </div>
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font of a standalone page can't be fetched.</p>
+<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a font of a standalone page can't be fetched, or its fetched bytes aren't of its
+integrity.</p>
 </div>
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-2">Throws<a href="#throws-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a standalone page lacks a script of its assets, a script of the assets can't be in an inline
-script, the template doesn't hold each placeholder of its kind once (and none of the
-other kind), or the bytes of a font aren't of its integrity. Also if the memory of WebAssembly can't grow to place a
-heatmap graph.</p>
+<h4 class="tsd-anchor-link" id="throws-2">Throws<a href="#throws-2" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a standalone page lacks a script of its assets, or the template doesn't hold each placeholder of
+its kind once (and none of the other kind). Also if the memory of WebAssembly can't grow to place a heatmap graph.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

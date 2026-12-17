@@ -117,8 +117,7 @@ export interface GraphToHtmlOptions {
     is_standalone?: boolean;
     /**
      * The title of the page, as plain text. By default, the page has none, and titles itself when it opens (see
-     * {@link show_page}): by the figure's title as plain text (see {@link plain_text}), or "SomeGraphs graph" if it has
-     * none.
+     * {@link show_page}): by the figure's title as plain text (see `plain_text`), or "SomeGraphs graph" if it has none.
      */
     title?: string;
     /**

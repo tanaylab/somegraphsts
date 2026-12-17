@@ -1,4 +1,4 @@
 var searchData=
 [
-  ['is_5fsegment_5fover_5fcircle_0',['is_segment_over_circle',['../internal_8h.html#a5c4c5bd633d8acc74723f7f9f126d7b5',1,'internal.h']]]
+  ['entries_5fdistance_0',['entries_distance',['../internal_8h.html#a08010735c591a98352ea58f4b44e8896',1,'internal.h']]]
 ];

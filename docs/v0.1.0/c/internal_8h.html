@@ -124,6 +124,10 @@ Data Structures</h2></td></tr>
 <tr class="memitem:arena" id="r_arena"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="structarena.html">arena</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A bump allocator of a workspace.  <a href="structarena.html#details">More...</a><br /></td></tr>
 </table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-define-members" class="groupheader"><a id="define-members" name="define-members"></a>
+Macros</h2></td></tr>
+<tr class="memitem:ac94bc897b54e14293b5040639417a9ce" id="r_ac94bc897b54e14293b5040639417a9ce"><td class="memItemLeft">#define&#160;</td><td class="memItemRight"><a class="el" href="#ac94bc897b54e14293b5040639417a9ce">UNITS_PER_BEAT</a>&#160;&#160;&#160;150000000U</td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-typedef-members" class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
 <tr class="memitem:a0b0f29f517f9d8fa025e95a0df86216b" id="r_a0b0f29f517f9d8fa025e95a0df86216b"><td class="memItemLeft">typedef bool(*)&#160;</td><td class="memItemRight"><a class="el" href="#a0b0f29f517f9d8fa025e95a0df86216b">is_before_function</a>(const void *context, unsigned item, unsigned other_item)</td></tr>
@@ -142,10 +146,32 @@ Functions</h2></td></tr>
 <tr class="memdesc:a5c4c5bd633d8acc74723f7f9f126d7b5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a segment passes over a circle (touching doesn't count).  <br /></td></tr>
 <tr class="memitem:ace0f7ae807b9a47feba5f82fea7464f4" id="r_ace0f7ae807b9a47feba5f82fea7464f4"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#ace0f7ae807b9a47feba5f82fea7464f4">do_segments_cross</a> (double first_start_x, double first_start_y, double first_end_x, double first_end_y, double second_start_x, double second_start_y, double second_end_x, double second_end_y)</td></tr>
 <tr class="memdesc:ace0f7ae807b9a47feba5f82fea7464f4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether two segments cross (touching doesn't count).  <br /></td></tr>
+<tr class="memitem:a34b509807724c936886ac7cb09ffce7c" id="r_a34b509807724c936886ac7cb09ffce7c"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a34b509807724c936886ac7cb09ffce7c">count_work</a> (uint64_t n_units)</td></tr>
+<tr class="memdesc:a34b509807724c936886ac7cb09ffce7c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Count units of work, and beat once the counted units reach <span class="tt"><a class="el" href="#ac94bc897b54e14293b5040639417a9ce">UNITS_PER_BEAT</a></span>.  <br /></td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a0450ae867bc7cbb1040d92b22253dd5b" id="r_a0450ae867bc7cbb1040d92b22253dd5b"><td class="memItemLeft">unsigned&#160;</td><td class="memItemRight"><a class="el" href="#a0450ae867bc7cbb1040d92b22253dd5b">n_native_beats</a></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>The functions which the C sources share. They aren't exported from the WebAssembly module. </p>
-</div><a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
+</div><a name="doc-define-members" id="doc-define-members"></a><h2 id="header-doc-define-members" class="groupheader">Macro Definition Documentation</h2>
+<a id="ac94bc897b54e14293b5040639417a9ce" name="ac94bc897b54e14293b5040639417a9ce"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac94bc897b54e14293b5040639417a9ce">&#9670;&#160;</a></span>UNITS_PER_BEAT</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">#define UNITS_PER_BEAT&#160;&#160;&#160;150000000U</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The units of work between 2 beats (see <span class="tt"><a class="el" href="#a34b509807724c936886ac7cb09ffce7c" title="Count units of work, and beat once the counted units reach UNITS_PER_BEAT.">count_work</a></span>): about 0.03 s of distance terms on n106. A unit is the time of a distance term, so a kernel whose work takes longer counts more units for each. </p>
+
+</div>
+</div>
+<a name="doc-typedef-members" id="doc-typedef-members"></a><h2 id="header-doc-typedef-members" class="groupheader">Typedef Documentation</h2>
 <a id="a0b0f29f517f9d8fa025e95a0df86216b" name="a0b0f29f517f9d8fa025e95a0df86216b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0b0f29f517f9d8fa025e95a0df86216b">&#9670;&#160;</a></span>is_before_function</h2>
 
@@ -162,6 +188,32 @@ Functions</h2></td></tr>
 </div>
 </div>
 <a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Function Documentation</h2>
+<a id="a34b509807724c936886ac7cb09ffce7c" name="a34b509807724c936886ac7cb09ffce7c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a34b509807724c936886ac7cb09ffce7c">&#9670;&#160;</a></span>count_work()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void count_work </td>
+          <td>(</td>
+          <td class="paramtype">uint64_t</td>          <td class="paramname"><span class="paramname"><em>n_units</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Count units of work, and beat once the counted units reach <span class="tt"><a class="el" href="#ac94bc897b54e14293b5040639417a9ce">UNITS_PER_BEAT</a></span>. </p>
+<p>WebAssembly has no clock, so the long kernels count their work instead. A beat calls the module's import <span class="tt">env.beat</span>, which sends a heartbeat if the page listens for them. A count of many units beats only once.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n_units</td><td>The number of units of work (e.g. distance terms) done since the last count. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
 <a id="ace0f7ae807b9a47feba5f82fea7464f4" name="ace0f7ae807b9a47feba5f82fea7464f4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ace0f7ae807b9a47feba5f82fea7464f4">&#9670;&#160;</a></span>do_segments_cross()</h2>
 
@@ -485,6 +537,30 @@ Functions</h2></td></tr>
   </dd>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The room, or <span class="tt">NULL</span> if the arena has no base. </dd></dl>
+
+</div>
+</div>
+<a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
+<a id="a0450ae867bc7cbb1040d92b22253dd5b" name="a0450ae867bc7cbb1040d92b22253dd5b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0450ae867bc7cbb1040d92b22253dd5b">&#9670;&#160;</a></span>n_native_beats</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">unsigned n_native_beats</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel extern">extern</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>The number of beats so far. Natively (for the tests), a beat only counts itself. </p>
 
 </div>
 </div>

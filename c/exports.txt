@@ -12,6 +12,7 @@ function somegraphs_place_point_labels
 function somegraphs_point_labels_workspace_size
 function somegraphs_positions_order
 function somegraphs_r_compatible_order_f32
+function somegraphs_sha2
 function somegraphs_slant_f32
 function somegraphs_sum_f32
 memory memory
