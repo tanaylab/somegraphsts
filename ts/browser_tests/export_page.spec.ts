@@ -1,5 +1,6 @@
 import "../test/plotly_globals.ts";
 
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { crc32 } from "node:zlib";
@@ -93,11 +94,29 @@ function z_rows(trace: HeatmapTrace): number[][] {
     );
 }
 
-// The local server of the fonts of the tests: the regular face of Lato, as a TTF and as a WOFF2.
+// The files of the local server of the fonts of the tests: the regular face of Lato, as a TTF, a WOFF2 and a WOFF.
+const SERVED_FONT_PATHS = {
+    "lato.ttf": LATO_PATHS.regular,
+    "lato.woff2": LATO_WOFF2_PATHS.regular,
+    "lato.woff": LATO_PATHS.regular.replace(/\.ttf$/, ".woff"),
+} as const;
+
+// The name of a file of the font server.
+type ServedFontName = keyof typeof SERVED_FONT_PATHS;
+
+// The local server of the fonts of the tests.
 let font_server: FontServer | undefined;
 
+// The data URL of a font in an SVG, with its MIME type and its bytes in base64.
+const FONT_DATA_URL = /data:(font\/\w+);base64,([A-Za-z0-9+/=]+)/;
+
+// The bytes of a file of the font server.
+function served_bytes(name: ServedFontName): Buffer {
+    return readFileSync(SERVED_FONT_PATHS[name]);
+}
+
 // The regular face of Lato, from a file of the font server, as a font of a family.
-function served_font(name: "lato.ttf" | "lato.woff2", family = "Lato"): BundledFont {
+function served_font(name: ServedFontName, family = "Lato"): BundledFont {
     if (font_server === undefined) {
         throw new Error("the font server isn't started");
     }
@@ -204,10 +223,7 @@ async function open_export_page(page: Page): Promise<void> {
 
 test.describe("the export page", () => {
     test.beforeAll(async () => {
-        font_server = await started_font_server({
-            "lato.ttf": LATO_PATHS.regular,
-            "lato.woff2": LATO_WOFF2_PATHS.regular,
-        });
+        font_server = await started_font_server(SERVED_FONT_PATHS);
     });
 
     test.afterAll(async () => {
@@ -379,6 +395,61 @@ test.describe("the export page", () => {
             ([, name]) => name,
         );
         expect(font_names).toEqual(["Lato-Regular"]);
+    });
+
+    test("embeds in an SVG the subset of each bundled font for its texts, which draws as the whole font", async ({
+        page,
+    }) => {
+        // The SVG of a graph whose texts are drawn only in a bundled font.
+        const render_svg = async (name: ServedFontName): Promise<string> => {
+            const graph = fixture_graph("points");
+            graph.configuration.figure.font_family = "SomeGraphs Test, sans-serif";
+            graph.configuration.figure.fonts = [served_font(name, "SomeGraphs Test")];
+            return succeeded(
+                await page.evaluate(
+                    async ([message, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "svg", size),
+                    [graph_message(graph), SIZE] as const,
+                ),
+            ).content;
+        };
+        // The PNG data URL of an SVG, drawn by the page.
+        const drawn = (svg: string): Promise<string> =>
+            page.evaluate(
+                async ([svg, size]) => {
+                    const image = new Image(size.width, size.height);
+                    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+                    await image.decode();
+                    const canvas = document.createElement("canvas");
+                    canvas.width = size.width;
+                    canvas.height = size.height;
+                    canvas.getContext("2d")?.drawImage(image, 0, 0);
+                    return canvas.toDataURL("image/png");
+                },
+                [svg, SIZE] as const,
+            );
+
+        for (const [name, type] of [
+            ["lato.ttf", "font/ttf"],
+            ["lato.woff2", "font/woff2"],
+        ] as const) {
+            const svg = await render_svg(name);
+            const [subset_url = "", subset_type, subset_base64 = ""] = FONT_DATA_URL.exec(svg) ?? [];
+            expect(subset_type).toBe("font/ttf");
+            const whole = served_bytes(name);
+            expect(Buffer.from(subset_base64, "base64").length).toBeLessThan(whole.length / 10);
+            const whole_svg = svg.replace(subset_url, `data:${type};base64,${whole.toString("base64")}`);
+            const unused_svg = svg.replace('font-family: "SomeGraphs Test"', 'font-family: "Unused"');
+            const subset_png = await drawn(svg);
+            expect(subset_png).toEqual(await drawn(whole_svg));
+            expect(subset_png).not.toEqual(await drawn(unused_svg));
+        }
+
+        // HarfBuzz can't subset a WOFF font, so the SVG holds it whole.
+        const svg = await render_svg("lato.woff");
+        const [, type, base64 = ""] = FONT_DATA_URL.exec(svg) ?? [];
+        expect(type).toBe("font/woff");
+        expect(Buffer.from(base64, "base64")).toEqual(served_bytes("lato.woff"));
     });
 
     test("compiles a graph whose figure lists its bundled font, which the page fetches from its URL", async ({

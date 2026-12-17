@@ -23,6 +23,9 @@ const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
  * @param fonts The fonts which the SVG's texts use. If there are none, the SVG is returned as is.
  * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
  * holds). These fonts aren't fetched.
+ * @param subset_font Makes the subset of a font which holds only the glyphs of the characters of a text. If given, the
+ * SVG holds the subset of each font for the characters of its texts, rather than the whole font. The export page
+ * gives it.
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */
@@ -30,26 +33,32 @@ export async function svg_with_fonts(
     svg: string,
     fonts: readonly BundledFont[],
     given_bytes?: ReadonlyMap<string, Uint8Array>,
+    subset_font?: (bytes: Uint8Array, text: string) => Promise<Uint8Array>,
 ): Promise<string> {
     if (fonts.length === 0) {
         return svg;
     }
+    const svg_document = new DOMParser().parseFromString(svg, "image/svg+xml");
+    if (svg_document.documentElement.localName !== "svg") {
+        throw new Error(`an SVG which can't be parsed: ${svg.slice(0, 40)}`); // UNTESTED
+    }
+    const texts = [...svg_document.getElementsByTagNameNS(SVG_XML_NAMESPACE, "text")];
+    const text = texts.map((element) => element.textContent).join("");
     const rules = await Promise.all(
         fonts.map(async (font) => {
             const bytes = given_bytes?.get(font.url) ?? (await font_bytes(font));
+            // Fail if the file isn't of a font, before making its subset.
+            font_type(bytes, font);
+            const file = subset_font === undefined ? bytes : await subset_font(bytes, text);
             const font_weight = font.is_bold ? "bold" : "normal";
             const font_style = font.is_italic ? "italic" : "normal";
             return (
                 `@font-face { font-family: ${css_string(font.family)};` +
                 ` font-weight: ${font_weight}; font-style: ${font_style};` +
-                ` src: url(data:${font_type(bytes, font)};base64,${base64(bytes)}); }`
+                ` src: url(data:${font_type(file, font)};base64,${base64(file)}); }`
             );
         }),
     );
-    const svg_document = new DOMParser().parseFromString(svg, "image/svg+xml");
-    if (svg_document.documentElement.localName !== "svg") {
-        throw new Error(`an SVG which can't be parsed: ${svg.slice(0, 40)}`); // UNTESTED
-    }
     const style = svg_document.createElementNS(SVG_XML_NAMESPACE, "style");
     style.textContent = rules.join("\n");
     svg_document.documentElement.prepend(style);

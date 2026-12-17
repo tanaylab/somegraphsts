@@ -231,6 +231,11 @@ attributes `sg:data-left`, `sg:data-top`, `sg:data-width` and `sg:data-height` o
 `xmlns:sg="https://github.com/tanaylab/SomeGraphs.jl"`. A PNG holds them as text (`tEXt`) chunks with the same
 keywords, right after its header. SomeGraphs.jl's images hold them the same way.
 
+An image draws its texts in the fonts which its figure bundles and uses. An SVG holds each such font in a `<style>`
+element, as a `@font-face` rule whose source is a data URL. The data URL holds a subset of the font. The subset has
+only the glyphs of the SVG's texts. The subset of a WOFF2 font is a TrueType or an OpenType font, without the WOFF2
+compression. A WOFF font is the exception: the SVG holds its whole file.
+
 The content of a PDF is empty. The call shows the drawing alone in the page, on a printed page of the figure's size.
 Then the driver prints the page to a PDF: page 1, the CSS page size, the backgrounds, and no margins. With the DevTools
 protocol, this is `Page.printToPDF` with `preferCSSPageSize`, `printBackground`, `pageRanges: "1"` and margins of 0.

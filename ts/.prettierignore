@@ -1,3 +1,5 @@
 # The outputs of the browser tests, which they write while the format check may run.
 test-results/
 playwright-report/
+# wawoff2's WOFF2 decoder, as it ships.
+src/generated/woff2_decoder.cjs

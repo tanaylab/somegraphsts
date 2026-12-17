@@ -116,6 +116,39 @@ describe("license_banner", () => {
         );
     });
 
+    it("holds each other notice after the packages' licenses", () => {
+        const separator = "-".repeat(80);
+        assert.equal(
+            license_banner(
+                "Our license.\n",
+                [],
+                [{ title: "Zeta, which alpha holds (MIT)", text: "zeta's license\n" }],
+            ),
+            [
+                "/*!",
+                "SomeGraphs.js",
+                "",
+                "Our license.",
+                "",
+                separator,
+                "",
+                "SomeGraphs.js holds these packages, each under its own license.",
+                "",
+                separator,
+                "",
+                "Zeta, which alpha holds (MIT)",
+                "",
+                "zeta's license",
+                "*/",
+                "",
+            ].join("\n"),
+        );
+        assert.throws(
+            () => license_banner("", [], [{ title: "Zeta", text: "a </script> b" }]),
+            new Error("the license of Zeta can't be in an inline script element"),
+        );
+    });
+
     it("fails on a license which can't be in the comment, or in an inline script", () => {
         const text_package = (text: string): BundledPackage => ({ ...(PACKAGES[1] as BundledPackage), texts: [text] });
         assert.throws(
@@ -156,9 +189,32 @@ describe("license_banner.ts", () => {
         assert.equal(readFileSync(output_path, "utf8"), license_banner("Our license.\n", PACKAGES));
     });
 
-    it("fails without its arguments", () => {
-        const result = spawnSync(process.execPath, [LICENSE_BANNER], { encoding: "utf8" });
-        assert.notEqual(result.status, 0);
-        assert.match(result.stderr, /usage: node scripts\/license_banner\.ts/);
+    it("adds the given packages and notices", () => {
+        const metafile_path = join(root, "empty_metafile.json");
+        const own_license_path = join(root, "LICENSE.md");
+        const notice_path = join(root, "zeta.txt");
+        const output_path = join(root, "extra_banner.js");
+        writeFileSync(metafile_path, JSON.stringify({ inputs: { "src/index.ts": {} } }));
+        writeFileSync(own_license_path, "Our license.\n");
+        writeFileSync(notice_path, "zeta's license\n");
+        const script_arguments = [metafile_path, root, own_license_path, output_path, join(root, "node_modules/alpha")];
+        const result = spawnSync(
+            process.execPath,
+            [LICENSE_BANNER, ...script_arguments, "--notice", "Zeta (MIT)", notice_path],
+            { encoding: "utf8" },
+        );
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(
+            readFileSync(output_path, "utf8"),
+            license_banner("Our license.\n", PACKAGES.slice(1, 2), [{ title: "Zeta (MIT)", text: "zeta's license\n" }]),
+        );
+    });
+
+    it("fails without its arguments, or with a notice without its title and file", () => {
+        for (const script_arguments of [[], ["metafile.json", "root", "LICENSE.md", "banner.js", "--notice", "Zeta"]]) {
+            const result = spawnSync(process.execPath, [LICENSE_BANNER, ...script_arguments], { encoding: "utf8" });
+            assert.notEqual(result.status, 0);
+            assert.match(result.stderr, /usage: node scripts\/license_banner\.ts/);
+        }
     });
 });

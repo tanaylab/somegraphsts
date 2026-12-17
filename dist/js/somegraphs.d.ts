@@ -5869,10 +5869,13 @@ export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: R
  * @param fonts The fonts which the SVG's texts use. If there are none, the SVG is returned as is.
  * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
  * holds). These fonts aren't fetched.
+ * @param subset_font Makes the subset of a font which holds only the glyphs of the characters of a text. If given, the
+ * SVG holds the subset of each font for the characters of its texts, rather than the whole font. The export page
+ * gives it.
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */
-export declare function svg_with_fonts(svg: string, fonts: readonly BundledFont[], given_bytes?: ReadonlyMap<string, Uint8Array>): Promise<string>;
+export declare function svg_with_fonts(svg: string, fonts: readonly BundledFont[], given_bytes?: ReadonlyMap<string, Uint8Array>, subset_font?: (bytes: Uint8Array, text: string) => Promise<Uint8Array>): Promise<string>;
 /**
  * A PNG of an SVG, drawn at a size through a canvas. The image of the SVG can't use the page's fonts (see
  * {@link svg_with_fonts}).

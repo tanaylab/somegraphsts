@@ -2,7 +2,11 @@
 // which the bundle holds, as the inputs of esbuild's metafile of the bundle list them. The comment is `/*! ... */`,
 // which esbuild keeps as it is, also when minifying. It can be in a page's inline script.
 //
+// A bundle may also hold code which the metafile doesn't list as a package's: a package whose code the build copied
+// (given by its directory), or code which another package holds without its notice (given by a title and a file).
+//
 // Usage: node scripts/license_banner.ts <metafile.json> <root of the metafile's paths> <LICENSE.md> <output.js>
+//     [<package directory>...] [--notice <title> <license file>]...
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -85,14 +89,28 @@ function bundled_package(directory: string): BundledPackage {
     };
 }
 
+/** The notice of third-party code which a bundle holds, which no package's license covers. */
+export interface LicenseNotice {
+    /** The title of the code. */
+    readonly title: string;
+    /** The text of its license. */
+    readonly text: string;
+}
+
 /**
- * The license comment of a bundle: our own license, then the license of each third-party package it holds.
+ * The license comment of a bundle: our own license, then the license of each third-party package it holds, then each
+ * other notice.
  *
  * @param own_license The text of our own license.
  * @param packages The third-party packages.
+ * @param notices The other notices.
  * @returns The comment, which starts with `/*!`, with a final newline.
  */
-export function license_banner(own_license: string, packages: readonly BundledPackage[]): string {
+export function license_banner(
+    own_license: string,
+    packages: readonly BundledPackage[],
+    notices: readonly LicenseNotice[] = [],
+): string {
     const sections = [
         checked_text("SomeGraphs.js", `SomeGraphs.js\n\n${own_license.trim()}`),
         "SomeGraphs.js holds these packages, each under its own license.",
@@ -100,6 +118,7 @@ export function license_banner(own_license: string, packages: readonly BundledPa
             const title = `${bundled.name} ${bundled.version}`;
             return checked_text(title, [`${title} (${bundled.license})`, ...bundled.texts].join("\n\n"));
         }),
+        ...notices.map((notice) => checked_text(notice.title, `${notice.title}\n\n${notice.text.trim()}`)),
     ];
     return `/*!\n${sections.join(`\n\n${SEPARATOR}\n\n`)}\n*/\n`;
 }
@@ -115,18 +134,41 @@ function checked_text(title: string, text: string): string {
     return text;
 }
 
+// The usage of the script.
+const USAGE =
+    "usage: node scripts/license_banner.ts <metafile.json> <root> <LICENSE.md> <output.js> [<package directory>...] " +
+    "[--notice <title> <license file>]...";
+
 if (import.meta.main) {
     const [metafile_path, root, own_license_path, output_path, ...extra] = process.argv.slice(2);
     if (
         metafile_path === undefined ||
         root === undefined ||
         own_license_path === undefined ||
-        output_path === undefined ||
-        extra.length > 0
+        output_path === undefined
     ) {
-        throw new Error("usage: node scripts/license_banner.ts <metafile.json> <root> <LICENSE.md> <output.js>");
+        throw new Error(USAGE);
+    }
+    const package_directories: string[] = [];
+    const notices: LicenseNotice[] = [];
+    for (let index = 0; index < extra.length; index += 1) {
+        const argument = extra[index] as string;
+        if (argument === "--notice") {
+            const title = extra[index + 1];
+            const license_path = extra[index + 2];
+            if (title === undefined || license_path === undefined) {
+                throw new Error(USAGE);
+            }
+            notices.push({ title, text: readFileSync(license_path, "utf8") });
+            index += 2;
+        } else {
+            package_directories.push(argument);
+        }
     }
     const metafile = JSON.parse(readFileSync(metafile_path, "utf8")) as { inputs: Record<string, unknown> };
-    const packages = bundled_packages(Object.keys(metafile.inputs), root);
-    writeFileSync(output_path, license_banner(readFileSync(own_license_path, "utf8"), packages));
+    const packages = [
+        ...bundled_packages(Object.keys(metafile.inputs), root),
+        ...package_directories.map((directory) => bundled_package(directory)),
+    ];
+    writeFileSync(output_path, license_banner(readFileSync(own_license_path, "utf8"), packages, notices));
 }

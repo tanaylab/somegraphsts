@@ -5,6 +5,7 @@
 
 import type * as SomeGraphsModule from "../index.ts";
 import type { PlotlyFigure } from "./common.ts";
+import { subset_font } from "./font_subsets.ts";
 
 declare global {
     // The bundle, which the page loads before this.
@@ -313,24 +314,22 @@ function svg_data_url(svg: string): string {
 }
 
 // The content of a drawing, from the SVG which Plotly made for it: an SVG or a PNG with where the data is drawn, or
-// nothing for a PDF, whose SVG the page then shows alone. An image can't use the page's fonts, so the SVG of a PNG or a
-// PDF holds its fonts.
+// nothing for a PDF, whose SVG the page then shows alone. The SVG holds the subset of each font for its texts. An image
+// can't use the page's fonts, so the SVG of a PNG or a PDF needs them too.
 async function drawing_content(
     svg: string,
     format: DrawingFormat,
     sizes: SomeGraphsModule.GraphSizes,
     fonts: readonly SomeGraphsModule.BundledFont[],
 ): Promise<string> {
+    const svg_with_fonts = await SomeGraphs.svg_with_fonts(svg, fonts, undefined, subset_font);
     switch (format) {
         case "svg":
-            return with_svg_data_area(svg, sizes.used_data);
+            return with_svg_data_area(svg_with_fonts, sizes.used_data);
         case "png":
-            return with_png_data_area(
-                await SomeGraphs.svg_to_png(await SomeGraphs.svg_with_fonts(svg, fonts), sizes.figure),
-                sizes.used_data,
-            );
+            return with_png_data_area(await SomeGraphs.svg_to_png(svg_with_fonts, sizes.figure), sizes.used_data);
         case "pdf":
-            await show_drawing_alone(await SomeGraphs.svg_with_fonts(svg, fonts), sizes.figure);
+            await show_drawing_alone(svg_with_fonts, sizes.figure);
             return "";
     }
 }

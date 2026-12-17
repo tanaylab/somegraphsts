@@ -83629,22 +83629,26 @@ function decoded_entity(entity, name) {
 var PNG_DATA_URL_PREFIX = "data:image/png;base64,";
 var SVG_XML_NAMESPACE = "http://www.w3.org/2000/svg";
 var font_bytes_by_url = /* @__PURE__ */ new Map();
-async function svg_with_fonts(svg, fonts, given_bytes) {
+async function svg_with_fonts(svg, fonts, given_bytes, subset_font) {
   if (fonts.length === 0) {
     return svg;
   }
-  const rules = await Promise.all(
-    fonts.map(async (font) => {
-      const bytes = given_bytes?.get(font.url) ?? await font_bytes2(font);
-      const font_weight = font.is_bold ? "bold" : "normal";
-      const font_style = font.is_italic ? "italic" : "normal";
-      return `@font-face { font-family: ${css_string(font.family)}; font-weight: ${font_weight}; font-style: ${font_style}; src: url(data:${font_type(bytes, font)};base64,${base64(bytes)}); }`;
-    })
-  );
   const svg_document = new DOMParser().parseFromString(svg, "image/svg+xml");
   if (svg_document.documentElement.localName !== "svg") {
     throw new Error(`an SVG which can't be parsed: ${svg.slice(0, 40)}`);
   }
+  const texts = [...svg_document.getElementsByTagNameNS(SVG_XML_NAMESPACE, "text")];
+  const text = texts.map((element) => element.textContent).join("");
+  const rules = await Promise.all(
+    fonts.map(async (font) => {
+      const bytes = given_bytes?.get(font.url) ?? await font_bytes2(font);
+      font_type(bytes, font);
+      const file = subset_font === void 0 ? bytes : await subset_font(bytes, text);
+      const font_weight = font.is_bold ? "bold" : "normal";
+      const font_style = font.is_italic ? "italic" : "normal";
+      return `@font-face { font-family: ${css_string(font.family)}; font-weight: ${font_weight}; font-style: ${font_style}; src: url(data:${font_type(file, font)};base64,${base64(file)}); }`;
+    })
+  );
   const style = svg_document.createElementNS(SVG_XML_NAMESPACE, "style");
   style.textContent = rules.join("\n");
   svg_document.documentElement.prepend(style);

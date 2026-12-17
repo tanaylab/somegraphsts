@@ -43,7 +43,9 @@ WASM_TS = ts/src/generated/somegraphs_wasm.ts
 # The page templates, which the bundle holds for its downloads of a graph as a page.
 PAGE_TEMPLATES_TS = ts/src/generated/page_templates.ts
 SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
-GENERATED_TS = $(WASM_TS) $(PAGE_TEMPLATES_TS) $(SCHEMA_TS)
+# wawoff2's WOFF2 decoder, which the export entry bundles (see scripts/woff2_decoder.ts).
+WOFF2_DECODER = ts/src/generated/woff2_decoder.cjs
+GENERATED_TS = $(WASM_TS) $(PAGE_TEMPLATES_TS) $(SCHEMA_TS) $(WOFF2_DECODER)
 WASM = dist/wasm/somegraphs.wasm
 # The npm package's entry is the unminified module, with its bundled declarations. The minified bundle beside them is
 # for direct use in a page and in Kaleido.
@@ -237,6 +239,10 @@ $(WASM_TS): $(WASM) scripts/embed_wasm.ts scripts/typescript_tools.ts
 	@mkdir -p $(dir $@)
 	$(NODE) scripts/embed_wasm.ts $< $@
 
+$(WOFF2_DECODER): ts/node_modules/wawoff2/build/decompress_binding.js scripts/woff2_decoder.ts ts/package-lock.json
+	@mkdir -p $(dir $@)
+	$(NODE) scripts/woff2_decoder.ts $< $@
+
 # The TypeScript code of the schema is committed, like the docs.
 $(SCHEMA_TS) &: $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) typescript ts/src/schema
@@ -264,6 +270,9 @@ ESBUILD = $(NPX) esbuild src/index.ts --bundle --platform=neutral --main-fields=
 BUNDLE_METAFILE = build/bundle/metafile.json
 LICENSE_BANNER = build/bundle/license_banner.js
 BANNER = --banner:js="$$(cat ../$(LICENSE_BANNER))"
+# The export entry holds other code, so it has its own metafile and license comment (see below).
+EXPORT_METAFILE = build/bundle/export_metafile.json
+EXPORT_LICENSE_BANNER = build/bundle/export_license_banner.js
 
 $(BUNDLE_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json | build
 	@mkdir -p $(dir $@)
@@ -302,7 +311,8 @@ $(SOURCE_MAPS)/$(notdir $(MODULE)): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANN
 $(SOURCE_MAPS)/$(notdir $(IIFE)): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
 	$(ESBUILD) $(IIFE_OPTIONS) $(SOURCE_MAP) --outfile=../$@
 
-$(SOURCE_MAPS)/$(notdir $(EXPORT_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
+$(SOURCE_MAPS)/$(notdir $(EXPORT_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json \
+    $(EXPORT_LICENSE_BANNER)
 	$(NPX) esbuild $(EXPORT_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
 
 $(SOURCE_MAPS)/$(notdir $(EXPORT_TEST_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
@@ -321,9 +331,25 @@ $(PLOTLY): $(PLOTLY_PACKAGE)/plotly.min.js ts/package-lock.json
 $(EXPORT_PAGE): $(EXPORT_PAGE_SOURCE)
 	cp $< $@
 
-# The export entry imports only the types of the bundle, so it holds only its own code.
-EXPORT_ENTRY_OPTIONS = src/render/export_page.ts --bundle --format=iife --minify
-$(EXPORT_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
+# The export entry imports only the types of the bundle, so it holds only its own code, and the font subsetter (see
+# ts/src/render/font_subsets.ts): HarfBuzz's WebAssembly as its bytes, and wawoff2's decoder. The decoder requires
+# Node's modules only under Node.
+#
+# The entry starts with its own license comment. Its metafile lists HarfBuzz. The build copies wawoff2's decoder, which
+# holds Brotli's decoder without Brotli's notice. So the comment names both explicitly.
+EXPORT_ENTRY_OPTIONS = src/render/export_page.ts --bundle --format=iife --minify --loader:.wasm=binary \
+    --external:fs --external:path --banner:js="$$(cat ../$(EXPORT_LICENSE_BANNER))"
+
+$(EXPORT_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json | build
+	@mkdir -p $(dir $@)
+	$(NPX) esbuild src/render/export_page.ts --bundle --format=iife --loader:.wasm=binary --external:fs \
+	    --external:path --metafile=../$@ --outfile=../$(dir $@)export.js
+
+$(EXPORT_LICENSE_BANNER): $(EXPORT_METAFILE) LICENSE.md licenses/brotli.txt scripts/license_banner.ts
+	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/wawoff2 \
+	    --notice "Brotli, which wawoff2 holds (MIT)" licenses/brotli.txt
+
+$(EXPORT_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json $(EXPORT_LICENSE_BANNER)
 	$(NPX) esbuild $(EXPORT_ENTRY_OPTIONS) --outfile=../$@
 
 # The test page is the export page with the test script right after the feature check, before the other scripts.
