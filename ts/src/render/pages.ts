@@ -2,6 +2,7 @@
 // placeholders, the messages which hold the graph and its placement, the bytes of the bundled fonts which its figure
 // uses, and the page's title.
 
+import { count_work } from "../heartbeats.ts";
 import { type BundledFont, HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
 import { fetched_font, used_fonts } from "./bundled_fonts.ts";
@@ -48,8 +49,11 @@ type PlaceholderName = (typeof PLACEHOLDER_NAMES)[number];
 // The title of a page whose figure has no title.
 const DEFAULT_TITLE = "SomeGraphs graph";
 
-// The number of bytes converted to a string at once, when encoding base64.
-const BASE64_CHUNK_SIZE = 0x2000;
+// The number of bytes encoded at once, when encoding base64 (a multiple of 3, so the texts of the chunks join).
+const BASE64_CHUNK_SIZE = 0x3000;
+
+// The number of base64 characters decoded at once (a multiple of 4).
+const BASE64_TEXT_CHUNK_SIZE = 0x100000;
 
 // The tags of Plotly's texts (`<br>` and its styles), which it draws as line breaks and styles, rather than as text.
 const PLOTLY_TAGS: ReadonlySet<string> = new Set(["br", "sup", "sub", "s", "u", "b", "i", "a", "span", "em"]);
@@ -326,11 +330,6 @@ function is_page_message(message: unknown): message is { readonly message: unkno
     return Array.isArray(buffers) && buffers.every((buffer) => typeof buffer === "string");
 }
 
-// The code of the first (only) character of a string.
-function char_code(character: string): number {
-    return character.charCodeAt(0);
-}
-
 /**
  * The bytes of a base64 text.
  *
@@ -338,7 +337,18 @@ function char_code(character: string): number {
  * @returns Its bytes.
  */
 export function base64_bytes(text: string): Uint8Array<ArrayBuffer> {
-    return Uint8Array.from(atob(text), char_code);
+    const n_padding = text.endsWith("==") ? 2 : text.endsWith("=") ? 1 : 0;
+    const bytes = new Uint8Array(Math.floor((text.length * 3) / 4) - n_padding);
+    let offset = 0;
+    for (let start = 0; start < text.length; start += BASE64_TEXT_CHUNK_SIZE) {
+        const binary = atob(text.slice(start, start + BASE64_TEXT_CHUNK_SIZE));
+        for (let index = 0; index < binary.length; index += 1) {
+            bytes[offset + index] = binary.charCodeAt(index);
+        }
+        offset += binary.length;
+        count_work(binary.length);
+    }
+    return bytes;
 }
 
 /**
@@ -348,11 +358,13 @@ export function base64_bytes(text: string): Uint8Array<ArrayBuffer> {
  * @returns Their base64.
  */
 export function base64(bytes: Uint8Array): string {
-    let binary = "";
+    let text = "";
     for (let start = 0; start < bytes.length; start += BASE64_CHUNK_SIZE) {
-        binary += String.fromCharCode(...bytes.subarray(start, start + BASE64_CHUNK_SIZE));
+        const chunk = bytes.subarray(start, start + BASE64_CHUNK_SIZE);
+        text += btoa(String.fromCharCode(...chunk));
+        count_work(chunk.length);
     }
-    return btoa(binary);
+    return text;
 }
 
 // A text in HTML: with `&`, `<` and `>` escaped.

@@ -1,7 +1,7 @@
 // Bindings of the numeric functions of the SomeGraphs WebAssembly module (built from the C sources in ../../c).
 
 import { SOMEGRAPHS_WASM_BASE64 } from "./generated/somegraphs_wasm.ts";
-import { beat } from "./heartbeats.ts";
+import { beat, count_work } from "./heartbeats.ts";
 import type { HeatmapLinkage, HeatmapMetric, OrderSource, TreeSource } from "./schema/types.ts";
 import type { Matrix, NumberArray, TreeArrays } from "./schema_support.ts";
 
@@ -1778,6 +1778,7 @@ export function hash_strings(strings: readonly string[]): bigint {
             units[slot + index] = text.charCodeAt(index);
         }
         slot += text.length;
+        count_work(1 + text.length);
     }
     return hashed(module, offset, n_units * Uint16Array.BYTES_PER_ELEMENT);
 }
@@ -1791,5 +1792,7 @@ function write_count(units: Uint16Array, slot: number, count: number): number {
 
 // The hash of some bytes of the memory of the module, as an unsigned 64-bit integer.
 function hashed(module: SomeGraphsModule, offset: number, n_bytes: number): bigint {
-    return BigInt.asUintN(64, module.exports.somegraphs_hash64(offset, n_bytes));
+    const hash = BigInt.asUintN(64, module.exports.somegraphs_hash64(offset, n_bytes));
+    count_work(n_bytes);
+    return hash;
 }

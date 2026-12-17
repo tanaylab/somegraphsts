@@ -10,6 +10,31 @@ const BEAT_INTERVAL = 1000;
 // The time of the last beat which the page sent, in milliseconds (see `performance.now`).
 let last_beat_time = Number.NEGATIVE_INFINITY;
 
+// The units of work (see `count_work`) between 2 checks of the clock. The slowest unit takes about 0.4 microseconds,
+// so the clock is checked every few milliseconds.
+const UNITS_PER_CHECK = 10_000;
+
+// The units of work counted since the last check of the clock.
+let n_units_since_check = 0;
+
+/** The number of values which a long loop processes between 2 counts of its work (see {@link count_work}). */
+export const WORK_CHUNK_SIZE = 10_000;
+
+/**
+ * Count units of the page's own work, and try to beat (see `beat`) once per 10,000 units. A unit is a value (a number,
+ * a character of a string, a byte) which the work processed. A count is the size of the work which a step did, so the
+ * clock is checked often enough whatever the sizes of the steps.
+ *
+ * @param n_units The number of units of work done since the last count.
+ */
+export function count_work(n_units: number): void {
+    n_units_since_check += n_units;
+    if (n_units_since_check >= UNITS_PER_CHECK) {
+        n_units_since_check = 0;
+        beat();
+    }
+}
+
 /** Send a beat of work (`{"kind": "work"}`), unless the page sent a beat in the last second. */
 export function beat(): void {
     const send = beat_sender();

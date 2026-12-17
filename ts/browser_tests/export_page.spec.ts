@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { page_message, page_message_wire } from "../src/render/pages.ts";
-import { BundledFont, from_wire, type GraphSizes, HeatmapGraph, to_wire } from "../src/schema/types.ts";
+import { BundledFont, from_wire, type GraphSizes, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import { read_graph_figure } from "../test/parity_fixtures.ts";
 import { LATO_PATHS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
 import { expect, save_coverage, start_coverage, test } from "./coverage.ts";
@@ -485,6 +485,31 @@ test.describe("the export page", () => {
             await start_coverage(page);
             await open_export_page(page);
             const message = graph_message(clustered_heatmap(4000, 10));
+            succeeded(
+                await page.evaluate(
+                    async ([message, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                    [message, SIZE] as const,
+                ),
+            );
+            const kinds = beats.map((text) => (JSON.parse(text) as { kind: string }).kind);
+            expect(kinds.indexOf("work")).toBeGreaterThanOrEqual(0);
+            expect(kinds.indexOf("work")).toBeLessThan(kinds.indexOf("draw"));
+        } finally {
+            await save_coverage(page);
+            await page.close();
+        }
+    });
+
+    test("beats while it reads and draws a graph of many points, before it draws", async ({ browser }) => {
+        const page = await browser.newPage();
+        try {
+            const beats: string[] = [];
+            await page.exposeFunction("somegraphs_beat", (text: string) => beats.push(text));
+            await start_coverage(page);
+            await open_export_page(page);
+            const values = Float32Array.from({ length: 20_000 }, (_value, index) => index);
+            const message = graph_message(new PointsGraph({ data: { x: { vector: values }, y: { vector: values } } }));
             succeeded(
                 await page.evaluate(
                     async ([message, size]) =>

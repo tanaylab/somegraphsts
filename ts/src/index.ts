@@ -13,7 +13,7 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- they are ambient declarations.
 /// <reference path="./render/plotly.d.ts" />
 
-export { announce_draw, beat } from "./heartbeats.ts";
+export { announce_draw, beat, count_work } from "./heartbeats.ts";
 export { sum_float32 } from "./numerics.ts";
 export { fetched_font, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
 export { type GraphFigure, is_specified_field, type PlotlyFigure, type PlotlyObject } from "./render/common.ts";

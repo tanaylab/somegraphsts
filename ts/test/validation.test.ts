@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { check_points_graph } from "../../scripts/test/golden/typescript/check_schema.js";
 import { SCHEMA_VERSION } from "../../scripts/test/golden/typescript/types.ts";
 import { type Buffers, type SchemaCheck, validate_message } from "../src/validation.ts";
+import { work_beats } from "./work_beats.ts";
 
 type Json = Record<string, unknown>;
 
@@ -566,6 +567,23 @@ describe("validate_message", () => {
             problems_of(graph_with({ mask, names }), [...BUFFERS, bytes_buffer("bool", 2, [0, 1]), strings]),
             [],
         );
+    });
+
+    it("beats while it checks large buffers of numbers, bools and strings", async () => {
+        const n_values = 20_000;
+        const numbers = { dtype: "float32", length: n_values, bytes: new Float32Array(n_values) };
+        const bools = bytes_buffer("bool", n_values, new Array<number>(n_values).fill(0));
+        const strings = { dtype: "string", length: n_values, bytes: new TextEncoder().encode("a\0".repeat(n_values)) };
+        const cases: [Json, readonly DescribedBuffer[]][] = [
+            [{}, [numbers]],
+            [{ mask: { $buffer: 1 } }, [...BUFFERS, bools]],
+            [{ names: { $buffer: 1 } }, [...BUFFERS, strings]],
+        ];
+        for (const [data, buffers] of cases) {
+            let problems: string[] = [];
+            assert.ok((await work_beats(() => (problems = problems_of(graph_with(data), buffers)))) >= 1);
+            assert.deepEqual(problems, []);
+        }
     });
 
     it("rejects a bool byte which isn't 0 or 1", () => {

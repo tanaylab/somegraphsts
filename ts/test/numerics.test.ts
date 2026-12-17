@@ -31,6 +31,7 @@ import type { HeatmapLinkage, HeatmapMetric, OrderSource, TreeSource } from "../
 import { check_tree, Matrix } from "../src/schema_support.ts";
 import { determinism_inputs } from "./determinism.ts";
 import { label_placement_case_inputs } from "./label_placement_cases.ts";
+import { work_beats } from "./work_beats.ts";
 
 // The most a distance may differ from its expected value, relative to it.
 const RELATIVE_TOLERANCE = 1e-6;
@@ -68,29 +69,6 @@ function upper_triangle(distances: Float32Array, n_entries: number): number[] {
         }
     }
     return triangle;
-}
-
-// The time of the stub clock of `work_beats`, in milliseconds. It only grows, so no beat is too soon after the last.
-let stub_now = 0;
-
-// The number of beats of work which a call of the module sends to the driver's beat function. The stub clock moves a
-// second on each read, so every beat of the module reaches the driver.
-async function work_beats(call: () => unknown): Promise<number> {
-    const page_globals = globalThis as unknown as Record<string, unknown>;
-    const real_performance = globalThis.performance;
-    let n_beats = 0;
-    page_globals["performance"] = { now: () => (stub_now += 1000) };
-    page_globals["somegraphs_beat"] = (text: string) => {
-        assert.equal(text, JSON.stringify({ kind: "work" }));
-        n_beats += 1;
-    };
-    try {
-        await call();
-    } finally {
-        page_globals["performance"] = real_performance;
-        delete page_globals["somegraphs_beat"];
-    }
-    return n_beats;
 }
 
 describe("sum_float32", () => {
@@ -1117,6 +1095,10 @@ describe("hash_bytes", () => {
         hash_bytes(new Uint8Array(1_000_000).fill(7));
         assert.equal(hash_bytes(small), hash);
     });
+
+    it("beats while it hashes many bytes", async () => {
+        assert.ok((await work_beats(() => hash_bytes(new Uint8Array(20_000)))) >= 1);
+    });
 });
 
 describe("hash_strings", () => {
@@ -1161,6 +1143,11 @@ describe("hash_strings", () => {
             ...new Array<number>(70_000).fill(0x78),
         ]);
         assert.equal(hash_strings([long_text]), hash_bytes(units));
+    });
+
+    it("beats while it writes many strings", async () => {
+        const texts = Array.from({ length: 20_000 }, (_value, index) => String(index));
+        assert.ok((await work_beats(() => hash_strings(texts))) >= 1);
     });
 });
 

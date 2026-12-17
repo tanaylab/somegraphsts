@@ -116,6 +116,7 @@ import {
 import { Matrix } from "../src/schema_support.ts";
 import { first_difference } from "./figure_comparison.ts";
 import { harfbuzz_text_width } from "./text_measurer.ts";
+import { work_beats } from "./work_beats.ts";
 
 // The default font family of a figure.
 const FONT_FAMILY = new FigureConfiguration().font_family;
@@ -2569,5 +2570,26 @@ describe("plotly_figure", () => {
         assert.deepEqual(figure.layout["annotations"], [{ text: "a" }, {}]);
         assert.deepEqual(annotations, [{ text: "a", font: { color: null } }, { text: null }]);
         assert.equal(Object.hasOwn(figure.layout, "shapes"), false);
+    });
+});
+
+describe("the work on many values", () => {
+    // The number of values of each test, more than the units of work between 2 attempts to beat.
+    const N_VALUES = 20_000;
+
+    it("beats while it scales, masks and purges the values, and adds the markers", async () => {
+        const values = new Array<number>(N_VALUES).fill(0.5);
+        const log_scale = new ScaleConfiguration({ log_base: "Log10Base" });
+        assert.ok((await work_beats(() => scale_axis_values(log_scale, values))) >= 1);
+        assert.ok((await work_beats(() => masked_values(values, null, null))) >= 1);
+        const margin = { l: 1, r: 2, t: 3, b: 4, autoexpand: false } as const;
+        assert.ok((await work_beats(() => plotly_figure([{ x: values }], { margin }))) >= 1);
+        const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
+        const markers = { x_fractions: values, y_fractions: values, radii: new Array<number>(N_VALUES).fill(1) };
+        assert.ok(
+            (await work_beats(() => {
+                add_markers(sides_content, markers);
+            })) >= 1,
+        );
     });
 });

@@ -4,6 +4,7 @@
 
 import plotly_color from "plotly.js/src/components/color/index.js";
 
+import { count_work } from "../heartbeats.ts";
 import {
     type AnnotationData,
     type AnnotationSize,
@@ -2141,6 +2142,7 @@ export function add_markers(
             y_fraction === null ? radius : radius - (1 - y_fraction) * least_height,
         );
     });
+    count_work(radii.length);
 }
 
 /** The default order in a column of the side panel of a categorical legend (see {@link LegendConfiguration}). */
@@ -2929,15 +2931,16 @@ function purged_nulls(object: Readonly<PlotlyObject>): PlotlyObject {
 function purged_value_of(value: unknown): unknown {
     if (Array.isArray(value)) {
         const items = value as readonly unknown[];
+        let purged_items: readonly unknown[] | null = items;
         if (items.every((item) => item === null)) {
-            return null;
-        }
-        if (items.some((item) => item === MISSING_VALUE || is_plotly_object(item))) {
-            return items.map((item) =>
+            purged_items = null;
+        } else if (items.some((item) => item === MISSING_VALUE || is_plotly_object(item))) {
+            purged_items = items.map((item) =>
                 item === MISSING_VALUE ? null : is_plotly_object(item) ? purged_nulls(item) : item,
             );
         }
-        return items;
+        count_work(items.length);
+        return purged_items;
     }
     if (is_plotly_object(value)) {
         const purged = purged_nulls(value);
@@ -3985,10 +3988,12 @@ export function scale_axis_value(scale: ScaleConfiguration, value: number, is_cl
  * @returns The scaled values.
  */
 export function scale_axis_values(scale: ScaleConfiguration, values: ArrayLike<number>, is_clamped = true): number[] {
-    if (!scale.percent && scale.log_base === null && scale.minimum === null && scale.maximum === null) {
-        return Array.from(values);
-    }
-    return Array.from(values, (value) => scale_axis_value(scale, value, is_clamped));
+    const scaled_values =
+        !scale.percent && scale.log_base === null && scale.minimum === null && scale.maximum === null
+            ? Array.from(values)
+            : Array.from(values, (value) => scale_axis_value(scale, value, is_clamped));
+    count_work(values.length);
+    return scaled_values;
 }
 
 /**
@@ -4560,7 +4565,9 @@ export function masked_values<T>(
         return null;
     }
     const indices = order === null ? Array.from(values, (_value, index) => index) : Array.from(order);
-    return indices.filter((index) => mask?.[index] ?? true).map((index) => values[index] as T);
+    const shown_values = indices.filter((index) => mask?.[index] ?? true).map((index) => values[index] as T);
+    count_work(indices.length);
+    return shown_values;
 }
 
 /**

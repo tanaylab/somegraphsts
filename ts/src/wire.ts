@@ -7,6 +7,7 @@
 // "layout": ...}` for a matrix. A reference to a buffer is `{"$buffer": index}`. A reference of indices may add their
 // `"base"` (0 or 1) when it is read. Values are little-endian. Indices are written 0-based.
 
+import { count_work } from "./heartbeats.ts";
 import {
     check_array,
     check_number,
@@ -417,10 +418,23 @@ export class WireReader {
 // dtype: a view of the bytes if they are aligned for it, and otherwise a copy.
 function decoded(bytes: Uint8Array, dtype: string, n_values: number): MatrixValues {
     switch (dtype) {
-        case "string":
-            return UTF8_DECODER.decode(bytes).split("\0").slice(0, -1);
-        case "bool":
-            return Array.from(bytes, (byte) => byte === 1);
+        case "string": {
+            const text = UTF8_DECODER.decode(bytes);
+            count_work(bytes.length);
+            const texts: string[] = [];
+            for (let start = 0; start < text.length;) {
+                const end = text.indexOf("\0", start);
+                texts.push(text.slice(start, end));
+                count_work(1 + end - start);
+                start = end + 1;
+            }
+            return texts;
+        }
+        case "bool": {
+            const flags = Array.from(bytes, (byte) => byte === 1);
+            count_work(bytes.length);
+            return flags;
+        }
         default: {
             const entry = NUMBER_DTYPES.find(([name]) => name === dtype);
             if (entry === undefined) {

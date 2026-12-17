@@ -8,6 +8,10 @@
 // The most features whose terms are summed in Float32 before their sum is added in Float64.
 #define FLOAT32_BLOCK 32
 
+// The units of work (see `count_work`) of each pair of entries, besides the terms of its features. A pair takes about
+// the time of 17 distance terms more than its terms.
+#define PAIR_WORK_UNITS 17U
+
 // The sum of the 2 lanes of a Float64 vector.
 static inline double lanes_sum(v128_t sums) {
     return wasm_f64x2_extract_lane(sums, 0) + wasm_f64x2_extract_lane(sums, 1);
@@ -88,7 +92,7 @@ static void difference_distances(const float *values, unsigned n_entries, unsign
             distances[((size_t)row * n_entries) + column] = distance;
             distances[((size_t)column * n_entries) + row] = distance;
         }
-        count_work((uint64_t)(n_entries - row - 1) * n_features);
+        count_work((uint64_t)(n_entries - row - 1) * (n_features + PAIR_WORK_UNITS));
     }
 }
 
@@ -200,7 +204,7 @@ static void cosine_distances(const double *norms, const double *centred, unsigne
             distances[((size_t)row * n_entries) + column] = distance;
             distances[((size_t)column * n_entries) + row] = distance;
         }
-        count_work((uint64_t)(n_entries - row - 1) * n_features);
+        count_work((uint64_t)(n_entries - row - 1) * (n_features + PAIR_WORK_UNITS));
     }
 }
 

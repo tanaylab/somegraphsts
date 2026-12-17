@@ -429,6 +429,7 @@ function global_plotly(): PlotlyExporter {
 // as Plotly's `{"dtype": ..., "bdata": ..., "shape": ...}`. Fail if the figure holds another typed array.
 function figure_json(figure: PlotlyFigure): string {
     return JSON.stringify(figure, (_key, value: unknown) => {
+        SomeGraphs.count_work(typeof value === "string" ? 1 + value.length : 1);
         if (ArrayBuffer.isView(value)) {
             throw new Error("a figure holds a typed array which isn't a row of a matrix"); // UNTESTED
         }

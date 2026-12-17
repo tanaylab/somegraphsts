@@ -12,6 +12,7 @@ import {
 } from "../../scripts/test/golden/typescript/types.ts";
 import { Matrix } from "../src/schema_support.ts";
 import { unknown_kind, WireReader, WireWriter } from "../src/wire.ts";
+import { work_beats } from "./work_beats.ts";
 
 // A tree of 3 leaves: leaves 0 and 1 merge first, then leaf 2 and their merge.
 function three_leaves(): Tree {
@@ -160,6 +161,24 @@ describe("to_wire and from_wire", () => {
         assert.deepEqual(reader.indices([0], "value.order"), [0]);
         const below = new WireReader(descriptions, [new Uint8Array([1, 0])]);
         assert_fails_at(() => below.indices(reference, "value.order"), RangeError, "value.order[1]");
+    });
+
+    it("beat while they read large buffers of strings and bools", async () => {
+        const n_values = 20_000;
+        const descriptions = [
+            { dtype: "string", length: n_values },
+            { dtype: "bool", length: n_values },
+        ];
+        const reader = new WireReader(descriptions, [
+            new TextEncoder().encode("ab\0".repeat(n_values)),
+            new Uint8Array(n_values).fill(1),
+        ]);
+        let texts: unknown = null;
+        assert.ok((await work_beats(() => (texts = reader.vector({ $buffer: 0 })))) >= 1);
+        assert.deepEqual(texts, new Array<string>(n_values).fill("ab"));
+        let flags: unknown = null;
+        assert.ok((await work_beats(() => (flags = reader.vector({ $buffer: 1 })))) >= 1);
+        assert.deepEqual(flags, new Array<boolean>(n_values).fill(true));
     });
 
     it("write a matrix of integers as int32", () => {

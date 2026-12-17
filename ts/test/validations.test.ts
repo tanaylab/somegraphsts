@@ -31,6 +31,7 @@ import {
     type Where,
 } from "../src/render/validations.ts";
 import { Matrix, type MatrixLayout, type TreeArrays } from "../src/schema_support.ts";
+import { work_beats } from "./work_beats.ts";
 
 // Where the values of the tests are.
 const WHERE: Where = ["data", "lines", 1, "x"];
@@ -525,5 +526,69 @@ describe("the matrices", () => {
                 "non-finite graph.data.entries.matrix[0, 2]: NaN",
             );
         }
+    });
+});
+
+describe("the validations of many entries", () => {
+    // The number of entries of each test, more than the units of work between 2 attempts to beat.
+    const N_ENTRIES = 20_000;
+
+    it("beat while they validate the entries of a vector", async () => {
+        const vector = new Float32Array(N_ENTRIES);
+        assert.ok(
+            (await work_beats(() => {
+                validate_vector_entries(WHERE, vector, null, () => undefined);
+            })) >= 1,
+        );
+        assert.ok(
+            (await work_beats(() => {
+                validate_vector_is_finite(WHERE, vector);
+            })) >= 1,
+        );
+    });
+
+    it("beat while they validate an order", async () => {
+        const order = Int32Array.from({ length: N_ENTRIES }, (_value, index) => index);
+        assert.ok(
+            (await work_beats(() => {
+                validate_order_is_permutation(WHERE, order);
+            })) >= 1,
+        );
+    });
+
+    it("beat while they validate the merges of a tree", async () => {
+        // Each merge joins the next leaf to the merge before it.
+        const n_merges = N_ENTRIES - 1;
+        const tree: TreeArrays = {
+            lefts: Int32Array.from({ length: n_merges }, (_value, merge) => (merge === 0 ? 0 : N_ENTRIES + merge - 1)),
+            rights: Int32Array.from({ length: n_merges }, (_value, merge) => merge + 1),
+            heights: Float32Array.from({ length: n_merges }, (_value, merge) => merge),
+            sizes: Int32Array.from({ length: n_merges }, (_value, merge) => merge + 2),
+            order: Int32Array.from({ length: N_ENTRIES }, (_value, index) => index),
+        };
+        assert.ok(
+            (await work_beats(() => {
+                validate_tree(WHERE, tree);
+            })) >= 1,
+        );
+    });
+
+    it("beat while they validate the entries of a matrix", async () => {
+        const matrix = new Matrix({
+            values: new Float32Array(N_ENTRIES),
+            rows: 200,
+            columns: 100,
+            layout: "row_major",
+        });
+        assert.ok(
+            (await work_beats(() => {
+                validate_matrix_entries(MATRIX_WHERE, matrix, () => undefined);
+            })) >= 1,
+        );
+        assert.ok(
+            (await work_beats(() => {
+                validate_matrix_is_finite(MATRIX_WHERE, matrix);
+            })) >= 1,
+        );
     });
 });

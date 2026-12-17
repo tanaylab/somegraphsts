@@ -1,6 +1,8 @@
 // Validation of a value received on the wire (e.g. a graph): its shape, by a check which ajv generated from the schema,
 // then its references to the binary buffers sent with it.
 
+import { count_work, WORK_CHUNK_SIZE } from "./heartbeats.ts";
+
 /** The base of the indices in error paths: 1 for Julia and R callers, 0 for Python and JavaScript callers. */
 export type IndexBase = 0 | 1;
 
@@ -614,21 +616,32 @@ function check_buffer_reference(
         });
     };
     if (dtype === "bool") {
-        const bad = bytes.findIndex((byte) => byte > 1);
-        if (bad >= 0) {
-            element_problem(bad, `expected a bool byte (0 or 1): ${String(bytes[bad])}`);
+        for (let start = 0; start < length; start += WORK_CHUNK_SIZE) {
+            const end = Math.min(start + WORK_CHUNK_SIZE, length);
+            for (let position = start; position < end; position += 1) {
+                const byte = bytes[position] as number;
+                if (byte > 1) {
+                    element_problem(position, `expected a bool byte (0 or 1): ${String(byte)}`);
+                    return;
+                }
+            }
+            count_work(end - start);
         }
     } else if (dtype === "float32" || dtype === "float64") {
         const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-        for (let position = 0; position < length; position += 1) {
-            const number =
-                dtype === "float32"
-                    ? view.getFloat32(position * element_bytes, true)
-                    : view.getFloat64(position * element_bytes, true);
-            if (!Number.isFinite(number)) {
-                element_problem(position, `is not finite: ${non_finite_text(number)}`);
-                return;
+        for (let start = 0; start < length; start += WORK_CHUNK_SIZE) {
+            const end = Math.min(start + WORK_CHUNK_SIZE, length);
+            for (let position = start; position < end; position += 1) {
+                const number =
+                    dtype === "float32"
+                        ? view.getFloat32(position * element_bytes, true)
+                        : view.getFloat64(position * element_bytes, true);
+                if (!Number.isFinite(number)) {
+                    element_problem(position, `is not finite: ${non_finite_text(number)}`);
+                    return;
+                }
             }
+            count_work(end - start);
         }
     }
 }
@@ -647,7 +660,16 @@ function check_string_bytes(bytes: Uint8Array, length: number, problem: (message
         problem("doesn't end with a NUL");
         return;
     }
-    const n_strings = bytes.reduce((count, byte) => count + (byte === 0 ? 1 : 0), 0);
+    let n_strings = 0;
+    for (let start = 0; start < bytes.length; start += WORK_CHUNK_SIZE) {
+        const end = Math.min(start + WORK_CHUNK_SIZE, bytes.length);
+        for (let position = start; position < end; position += 1) {
+            if (bytes[position] === 0) {
+                n_strings += 1;
+            }
+        }
+        count_work(end - start);
+    }
     if (n_strings !== length) {
         problem(`has ${String(n_strings)} strings, but the length is ${String(length)}`);
         return;
@@ -657,4 +679,5 @@ function check_string_bytes(bytes: Uint8Array, length: number, problem: (message
     } catch {
         problem("isn't UTF-8");
     }
+    count_work(bytes.length);
 }

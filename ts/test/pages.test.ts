@@ -11,6 +11,8 @@ import type { DrawnGraph } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import {
     BASE_PATH_ELEMENT_ID,
+    base64,
+    base64_bytes,
     FONTS_ELEMENT_ID,
     GRAPH_MESSAGE_ID,
     graph_to_html,
@@ -38,6 +40,7 @@ import {
 } from "./font_stubs.ts";
 import { read_graph_input, read_graph_placement, wire_case_value } from "./parity_fixtures.ts";
 import { LATO_FONTS } from "./text_measurer.ts";
+import { work_beats } from "./work_beats.ts";
 
 // The sources of the page templates. The small one's URLs and integrities are tokens, which don't matter here.
 const TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "standalone_page.html"), "utf8");
@@ -397,6 +400,29 @@ describe("page_message", () => {
                 new Error('the graph of the page isn\'t {"message": ..., "buffers": [<base64>, ...]}'),
             );
         }
+    });
+});
+
+describe("base64", () => {
+    // Bytes which differ from their neighbours.
+    function varied_bytes(n_bytes: number): Uint8Array {
+        return Uint8Array.from({ length: n_bytes }, (_value, index) => (index * 7919) % 256);
+    }
+
+    it("encodes and decodes any number of bytes, as Node's base64 does", () => {
+        for (const n_bytes of [0, 1, 2, 3, 4, 0x3000 - 1, 0x3000, 0x3000 + 1, 1_000_003]) {
+            const bytes = varied_bytes(n_bytes);
+            const text = base64(bytes);
+            assert.equal(text, Buffer.from(bytes).toString("base64"), String(n_bytes));
+            assert.deepEqual(base64_bytes(text), bytes, String(n_bytes));
+        }
+    });
+
+    it("beats while it encodes and decodes many bytes", async () => {
+        const bytes = varied_bytes(20_000);
+        const text = base64(bytes);
+        assert.ok((await work_beats(() => base64(bytes))) >= 1);
+        assert.ok((await work_beats(() => base64_bytes(text))) >= 1);
     });
 });
 

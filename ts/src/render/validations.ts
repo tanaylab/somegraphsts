@@ -5,6 +5,7 @@
 
 import plotly_color from "plotly.js/src/components/color/index.js";
 
+import { count_work } from "../heartbeats.ts";
 import {
     check_tree,
     type Matrix,
@@ -350,6 +351,7 @@ export function validate_order_is_permutation(where: Where, order: ArrayLike<num
             );
         }
         position_per_index.set(index, position);
+        count_work(1);
     }
 }
 
@@ -396,6 +398,7 @@ export function validate_vector_entries<Entry>(
             if (mask === null || mask[index] === true) {
                 validation(entry, [...where, index], index);
             }
+            count_work(1);
         });
     }
 }
@@ -410,6 +413,7 @@ export function validate_vector_entries<Entry>(
 export function validate_vector_is_finite(where: Where, vector: ArrayLike<number> | readonly string[] | null): void {
     if (vector !== null && !is_string_vector(vector)) {
         const index = Array.from(vector).findIndex((value) => !Number.isFinite(value));
+        count_work(vector.length);
         if (index >= 0) {
             validate_is_finite([...where, index], vector[index] ?? null, vector_number_type(vector));
         }
@@ -475,6 +479,7 @@ export function validate_tree(where: Where, tree: TreeArrays | null): void {
                 );
             }
         }
+        count_work(1);
     }
 }
 
@@ -569,6 +574,7 @@ export function validate_matrix_entries<Values extends MatrixValues>(
             for (let column = 0; column < matrix.columns; column += 1) {
                 validation(matrix_entry(matrix, row, column), [...where, row, column], row, column);
             }
+            count_work(matrix.columns);
         }
     }
 }
@@ -589,6 +595,7 @@ export function validate_matrix_is_finite(where: Where, matrix: Matrix<NumberArr
                     validate_is_finite([...where, row, column], value, vector_number_type(matrix.values));
                 }
             }
+            count_work(matrix.columns);
         }
     }
 }

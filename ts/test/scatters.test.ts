@@ -39,6 +39,7 @@ import {
 } from "../src/schema/types.ts";
 import { first_difference, json_sizes, without_revisions } from "./figure_comparison.ts";
 import { read_graph_input, wire_case_value } from "./parity_fixtures.ts";
+import { work_beats } from "./work_beats.ts";
 
 // A valid points graph: 11 points, on a parabola.
 function points_graph(): PointsGraph {
@@ -509,6 +510,12 @@ const EMPTY_COLOR_CASES = [
 ] as const;
 
 describe("graph_to_figure of a points graph", () => {
+    it("beats while it draws many points", async () => {
+        const values = Float32Array.from({ length: 20_000 }, (_value, index) => index);
+        const graph = new PointsGraph({ data: { x: { vector: values }, y: { vector: values } } });
+        assert.ok((await work_beats(() => graph_to_figure(graph))) >= 1);
+    });
+
     it("puts every edge of a category and its outline in the category's legend group", () => {
         // The groups of the edges of each fixture, the first of which has several edges.
         for (const [name, groups] of [

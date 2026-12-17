@@ -1,3 +1,11 @@
+/**
+ * Count units of the page's own work, and try to beat (see `beat`) once per 10,000 units. A unit is a value (a number,
+ * a character of a string, a byte) which the work processed. A count is the size of the work which a step did, so the
+ * clock is checked often enough whatever the sizes of the steps.
+ *
+ * @param n_units The number of units of work done since the last count.
+ */
+export declare function count_work(n_units: number): void;
 /** Send a beat of work (`{"kind": "work"}`), unless the page sent a beat in the last second. */
 export declare function beat(): void;
 /**

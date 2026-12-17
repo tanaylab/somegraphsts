@@ -1,6 +1,7 @@
 // The scatter graphs: the points graph (a scatter of points, maybe with edges between them), the line graph and the
 // lines graph (maybe stacked). This validates them, then draws them as Plotly figures.
 
+import { count_work } from "../heartbeats.ts";
 import {
     type AxisConfiguration,
     type Edge,
@@ -1387,6 +1388,7 @@ function scaled_data(
             return "NotClamped";
         }
     });
+    count_work(values.length);
     return {
         scale_configuration: scale,
         values: scaled_values,
@@ -1560,6 +1562,7 @@ function points_markers(options: {
             radii.push(point_marker_radius(configured_points, configured_borders, index));
         }
     });
+    count_work(scaled_points_xs.values.length);
     return { xs, ys, radii };
 }
 
@@ -2556,7 +2559,9 @@ function scatters_layout(
 // range may be reversed (see `PointLabels`). Every value is in the middle of an empty range.
 function range_fractions(values: readonly number[], range: Range): number[] {
     const span = range.maximum - range.minimum;
-    return values.map((value) => (span !== 0 ? (value - range.minimum) / span : 0.5));
+    const fractions = values.map((value) => (span !== 0 ? (value - range.minimum) / span : 0.5));
+    count_work(values.length);
+    return fractions;
 }
 
 // The (scaled) ranges which the x and y axes of a scatter graph show. The line of an axis at a `ZeroPosition` is at the

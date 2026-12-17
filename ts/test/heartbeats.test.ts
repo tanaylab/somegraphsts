@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
-import { announce_draw, beat } from "../src/heartbeats.ts";
+import { announce_draw, beat, count_work } from "../src/heartbeats.ts";
 
 // The globals which the tests replace: the driver's beat function, and the page's clock.
 const page_globals = globalThis as unknown as Record<string, unknown>;
@@ -33,6 +33,25 @@ describe("heartbeats", () => {
         now += 1;
         beat();
         assert.deepEqual(beats, [JSON.stringify({ kind: "work" }), JSON.stringify({ kind: "work" })]);
+    });
+
+    it("tries to beat once the counts of work reach 10,000 units", () => {
+        // A full count ends whatever an earlier test counted, with a beat.
+        count_work(10_000);
+        now += 1000;
+        count_work(9_999);
+        assert.equal(beats.length, 1);
+        count_work(1);
+        assert.deepEqual(beats, [JSON.stringify({ kind: "work" }), JSON.stringify({ kind: "work" })]);
+    });
+
+    it("tries to beat once for a count of many units", () => {
+        count_work(10_000);
+        now += 1000;
+        count_work(50_000);
+        now += 1000;
+        count_work(9_999);
+        assert.equal(beats.length, 2);
     });
 
     it("announces every draw, which counts as a beat", () => {
