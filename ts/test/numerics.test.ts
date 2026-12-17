@@ -154,6 +154,19 @@ describe("pairwise_distances", () => {
         assert.deepEqual(upper_triangle(small_distances, 3), KNOWN_DISTANCES.ManhattanMetric);
         assert.deepEqual(await pairwise_distances(large, 300, 40, "CosineMetric"), large_distances);
     });
+
+    it("beats through the module's import while it computes enough distances", async () => {
+        // 179,700 pairs of 1,000 features: more terms than the module counts between 2 beats.
+        const page_globals = globalThis as unknown as Record<string, unknown>;
+        const beats: string[] = [];
+        page_globals["somegraphs_beat"] = (text: string) => beats.push(text);
+        try {
+            await pairwise_distances(determinism_inputs(600 * 1000), 600, 1000, "EuclideanMetric");
+        } finally {
+            delete page_globals["somegraphs_beat"];
+        }
+        assert.deepEqual(beats, [JSON.stringify({ kind: "work" })]);
+    });
 });
 
 // The distances between 4 entries: 0 is nearest to 2, and 1 to 3. Within the pairs {0, 1} and {2, 3} the distance is 2,

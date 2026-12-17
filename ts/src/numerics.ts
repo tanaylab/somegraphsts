@@ -1,6 +1,7 @@
 // Bindings of the numeric functions of the SomeGraphs WebAssembly module (built from the C sources in ../../c).
 
 import { SOMEGRAPHS_WASM_BASE64 } from "./generated/somegraphs_wasm.ts";
+import { beat } from "./heartbeats.ts";
 import type { HeatmapLinkage, HeatmapMetric, OrderSource, TreeSource } from "./schema/types.ts";
 import type { Matrix, NumberArray, TreeArrays } from "./schema_support.ts";
 
@@ -217,7 +218,7 @@ interface SomeGraphsModule {
 let compiled: SomeGraphsModule | null = null;
 
 // The module, compiling and instantiating it synchronously on its first use, so every function shares one instance,
-// and the synchronous ones need no setup.
+// and the synchronous ones need no setup. Its long kernels beat through its one import, `env.beat`.
 function compiled_module(): SomeGraphsModule {
     if (compiled === null) {
         const text = atob(SOMEGRAPHS_WASM_BASE64);
@@ -225,7 +226,7 @@ function compiled_module(): SomeGraphsModule {
         for (let index = 0; index < text.length; index += 1) {
             bytes[index] = text.charCodeAt(index);
         }
-        const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes));
+        const instance = new WebAssembly.Instance(new WebAssembly.Module(bytes), { env: { beat } });
         const exports = instance.exports as unknown as SomeGraphsExports;
         compiled = { exports, scratch_offset: exports.memory.buffer.byteLength };
     }

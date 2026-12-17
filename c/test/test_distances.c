@@ -1,12 +1,13 @@
-// The native tests of somegraphs_pairwise_distances_f32. With --print, also print the bit pattern of the distances of
-// each metric for each size of the fixed determinism inputs (see determinism_inputs.h), for comparing with the
-// WebAssembly build.
+// The native tests of somegraphs_pairwise_distances_f32, and of the count of the work which it beats by. With --print,
+// also print the bit pattern of the distances of each metric for each size of the fixed determinism inputs (see
+// determinism_inputs.h), for comparing with the WebAssembly build.
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
+#include "../src/internal.h"
 #include "../src/somegraphs.h"
 #include "determinism_inputs.h"
 
@@ -239,6 +240,48 @@ static void test_parallel_entries(void) {
     }
 }
 
+// The size of the matrix whose distances beat: 179,700 pairs of 1,000 features, more than `UNITS_PER_BEAT` terms.
+#define BEATING_ENTRIES 600
+#define BEATING_FEATURES 1000
+
+static float beating_values[BEATING_ENTRIES * BEATING_FEATURES];
+static float beating_distances[BEATING_ENTRIES * BEATING_ENTRIES];
+
+// Fail unless the number of beats grew by the expected number since the given one.
+static void expect_beats(const char *name, unsigned n_beats_before, unsigned n_new_beats) {
+    if (n_native_beats - n_beats_before != n_new_beats) {
+        fprintf(stderr, "FAIL %s: expected %u new beats, got %u\n", name, n_new_beats, n_native_beats - n_beats_before);
+        n_failures += 1;
+    }
+}
+
+// A count of the work beats once it reaches UNITS_PER_BEAT, with what was counted before it, and once only, however
+// much work it counts.
+static void test_count_work(void) {
+    unsigned n_beats = n_native_beats;
+    count_work(0);
+    expect_beats("no work", n_beats, 0);
+    count_work(UNITS_PER_BEAT);
+    expect_beats("the work of a beat", n_beats, 1);
+    count_work(3ULL * UNITS_PER_BEAT);
+    expect_beats("the work of 3 beats", n_beats, 2);
+}
+
+// The distances count a term per feature of each pair, so enough of them beat.
+static void test_distances_beat(void) {
+    for (unsigned index = 0; index < BEATING_ENTRIES * BEATING_FEATURES; index += 1) {
+        beating_values[index] = (float)(index % 7U);
+    }
+    unsigned n_beats = n_native_beats;
+    somegraphs_pairwise_distances_f32(beating_values, BEATING_ENTRIES, BEATING_FEATURES, SOMEGRAPHS_EUCLIDEAN_METRIC,
+                                      NULL, beating_distances);
+    if (n_native_beats == n_beats) {
+        fprintf(stderr, "FAIL the distances of %u entries of %u features didn't beat\n", BEATING_ENTRIES,
+                BEATING_FEATURES);
+        n_failures += 1;
+    }
+}
+
 // Print the bit pattern of the distances of each metric for each size of the determinism inputs.
 static void print_determinism(void) {
     for (unsigned metric_index = 0; metric_index < N_METRICS; metric_index += 1) {
@@ -265,6 +308,8 @@ int main(int argc, char **argv) {
     test_sizes();
     test_flat_entries();
     test_parallel_entries();
+    test_count_work();
+    test_distances_beat();
 
     if (argc > 1 && strcmp(argv[1], "--print") == 0) {
         print_determinism();

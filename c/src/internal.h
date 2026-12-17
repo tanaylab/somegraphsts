@@ -114,4 +114,22 @@ bool is_segment_over_circle(double start_x, double start_y, double end_x, double
 bool do_segments_cross(double first_start_x, double first_start_y, double first_end_x, double first_end_y,
                        double second_start_x, double second_start_y, double second_end_x, double second_end_y);
 
+/** The units of work between 2 beats (see `count_work`): about 0.1 s of distance terms on n106. */
+#define UNITS_PER_BEAT 150000000U
+
+/**
+ * @brief Count units of work, and beat once the counted units reach `UNITS_PER_BEAT`.
+ *
+ * WebAssembly has no clock, so the long kernels count their work instead. A beat calls the module's import
+ * `env.beat`, which sends a heartbeat if the page listens for them. A count of many units beats only once.
+ *
+ * @param n_units The number of units of work (e.g. distance terms) done since the last count.
+ */
+void count_work(uint64_t n_units);
+
+#ifndef __wasm__
+/** The number of beats so far. Natively (for the tests), a beat only counts itself. */
+extern unsigned n_native_beats;
+#endif
+
 #endif

@@ -88,6 +88,7 @@ static void difference_distances(const float *values, unsigned n_entries, unsign
             distances[((size_t)row * n_entries) + column] = distance;
             distances[((size_t)column * n_entries) + row] = distance;
         }
+        count_work((uint64_t)(n_entries - row - 1) * n_features);
     }
 }
 
@@ -199,6 +200,7 @@ static void cosine_distances(const double *norms, const double *centred, unsigne
             distances[((size_t)row * n_entries) + column] = distance;
             distances[((size_t)column * n_entries) + row] = distance;
         }
+        count_work((uint64_t)(n_entries - row - 1) * n_features);
     }
 }
 
