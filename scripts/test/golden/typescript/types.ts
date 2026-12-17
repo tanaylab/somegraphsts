@@ -62,6 +62,18 @@ export const DEFAULT_BASE_PATHS: Readonly<Record<"PointsGraph", string>> = {
     PointsGraph: "points",
 };
 
+/**
+ * The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small page (`html`) or
+ * a standalone page (`standalone_html`).
+ */
+export const FILE_SUFFIXES: Readonly<Record<"png" | "svg" | "pdf" | "html" | "standalone_html", string>> = {
+    png: ".png",
+    svg: ".svg",
+    pdf: ".pdf",
+    html: ".html",
+    standalone_html: ".standalone.html",
+};
+
 /** A 0-based index. */
 export type Index = number;
 

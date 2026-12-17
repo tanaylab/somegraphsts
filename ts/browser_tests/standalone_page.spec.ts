@@ -216,7 +216,7 @@ test("a standalone page downloads itself as a standalone page and as a small pag
         fonts,
     };
     expect(await downloaded_text(page, "Standalone HTML")).toEqual({
-        name: "umap.html",
+        name: "umap.standalone.html",
         text: await graph_to_html(graph, standalone_assets, options),
     });
     // The small template which the build published holds the integrity of the same bundle.

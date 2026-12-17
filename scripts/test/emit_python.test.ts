@@ -84,7 +84,7 @@ describe("python_module emits", () => {
         assert.match(python, /^SCHEMA_VERSION = "1\.0"$/m);
     });
 
-    it("the exported default base path of each graph kind, if the schema has graph kinds", () => {
+    it("the exported default base path of each graph kind and file suffixes, if the schema has graph kinds", () => {
         const graphs = python_of({
             ...graph_kind("Points"),
             ...graph_kind("SeriesBars"),
@@ -95,6 +95,11 @@ describe("python_module emits", () => {
         assert.ok(graphs.includes(`\nDEFAULT_BASE_PATHS: dict[str, str] = ${table}\n`));
         assert.match(graphs, /^ {4}"DEFAULT_BASE_PATHS",$/m);
         assert.doesNotMatch(python_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /DEFAULT_BASE_PATHS/);
+        const suffixes =
+            '{"png": ".png", "svg": ".svg", "pdf": ".pdf", "html": ".html", "standalone_html": ".standalone.html"}';
+        assert.ok(graphs.includes(`\nFILE_SUFFIXES: dict[str, str] = ${suffixes}\n`));
+        assert.match(graphs, /^ {4}"FILE_SUFFIXES",$/m);
+        assert.doesNotMatch(python_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /FILE_SUFFIXES/);
     });
 
     it("the range checks of the fields which hold a single number or index", () => {

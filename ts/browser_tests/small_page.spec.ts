@@ -257,7 +257,7 @@ test("a small page downloads itself as a small page and as a standalone page, fe
         somegraphs: cdn_named_file("somegraphs").body.toString("utf8"),
     };
     expect(await downloaded_text(page, "Standalone HTML")).toEqual({
-        name: "umap.html",
+        name: "umap.standalone.html",
         text: await graph_to_html(graph, standalone_assets, options),
     });
     expect(new Set(opened.requests)).toEqual(new Set([...CDN_FILES.values()].map((file) => file.url)));

@@ -82,6 +82,18 @@ export const DEFAULT_BASE_PATHS: Readonly<
 };
 
 /**
+ * The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small page (`html`) or
+ * a standalone page (`standalone_html`).
+ */
+export const FILE_SUFFIXES: Readonly<Record<"png" | "svg" | "pdf" | "html" | "standalone_html", string>> = {
+    png: ".png",
+    svg: ".svg",
+    pdf: ".pdf",
+    html: ".html",
+    standalone_html: ".standalone.html",
+};
+
+/**
  * An index of an entry (e.g. of a point, or of a row of a heatmap). On the wire, indices are 0-based. The Julia and R
  * wrappers convert them to and from 1-based.
  */

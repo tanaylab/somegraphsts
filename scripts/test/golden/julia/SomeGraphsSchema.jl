@@ -22,6 +22,7 @@ export DashLine
 export DistributionStyle
 export Drawn
 export Edge
+export FILE_SUFFIXES
 export Failed
 export Graph
 export HoverFormat
@@ -87,6 +88,18 @@ The default base path of the files of a graph, by the name of its graph kind: th
 without its `Graph` (e.g. `heatmap` for `HeatmapGraph`).
 """
 const DEFAULT_BASE_PATHS = Dict{String, String}("PointsGraph" => "points")
+
+"""
+The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small
+page (`html`) or a standalone page (`standalone_html`).
+"""
+const FILE_SUFFIXES = Dict{String, String}(
+    "png" => ".png",
+    "svg" => ".svg",
+    "pdf" => ".pdf",
+    "html" => ".html",
+    "standalone_html" => ".standalone.html",
+)
 
 """
     abstract type Shape end

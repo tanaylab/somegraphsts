@@ -10,6 +10,7 @@ import { announce_draw } from "../heartbeats.ts";
 import {
     clone_sharing_data,
     DEFAULT_BASE_PATHS,
+    FILE_SUFFIXES,
     type GraphSizes,
     HeatmapGraph,
     type HeatmapGraphPlacement,
@@ -252,8 +253,9 @@ const download_configs = new WeakMap<PlotlyLibrary, DownloadConfig>();
 // The formats which the download button writes at once, with the MIME types of their files.
 const DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml", html: "text/html" } as const;
 
-// The formats of the download menu. A small page and a standalone page are both HTML, and a PDF is printed.
-type DownloadFormat = "png" | "svg" | "html" | "standalone_html" | "pdf";
+// The formats of the download menu: those of a drawing's file. A small page and a standalone page are both HTML, and a
+// PDF is printed.
+type DownloadFormat = keyof typeof FILE_SUFFIXES;
 
 // The start of the data URL of an SVG which Plotly's `toImage` gives.
 const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
@@ -494,12 +496,13 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  *
  * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
  * the formats: "PNG", "SVG", "HTML", "Standalone HTML" and "Print / PDF...". The file's name is the last part of the
- * `base_path` option, plus the format's extension. A PNG, an SVG and a PDF hold the figure as it is shown, with the
- * user's view, at its size. The texts of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG
- * lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..." opens the browser's print dialog, where
- * "Save as PDF" saves a PDF of the figure alone, on a page of its size, with the bundled fonts. The dialog names the
- * PDF by the page's title, so the page's title is the file's name until the dialog closes. Where the graph is shown in
- * a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog names the PDF by the host's page instead.
+ * `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g. `.standalone.html`). A PNG, an SVG and a PDF
+ * hold the figure as it is shown, with the user's view, at its size. The texts of a PNG are drawn in the fonts which
+ * the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..."
+ * opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure alone, on a page of its size, with
+ * the bundled fonts. The dialog names the PDF by the page's title, so the page's title is the file's name until the
+ * dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
+ * names the PDF by the host's page instead.
  *
  * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (see {@link graph_to_html}), with
  * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which
@@ -880,12 +883,18 @@ export async function show_graph_placing_labels(
             const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
             switch (format) {
                 case "svg":
-                    download_file(`${name}.svg`, new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg }));
+                    download_file(
+                        `${name}${FILE_SUFFIXES.svg}`,
+                        new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg }),
+                    );
                     break;
                 case "png": {
                     const svg = await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts);
                     const png = await svg_to_png(svg, size);
-                    download_file(`${name}.png`, new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }));
+                    download_file(
+                        `${name}${FILE_SUFFIXES.png}`,
+                        new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }),
+                    );
                     break;
                 }
                 case "html":
@@ -898,7 +907,7 @@ export async function show_graph_placing_labels(
                         assets,
                         placement === undefined ? page_options : { ...page_options, placement },
                     );
-                    download_file(`${name}.html`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
+                    download_file(`${name}${FILE_SUFFIXES[format]}`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
                     break;
                 }
                 case "pdf":

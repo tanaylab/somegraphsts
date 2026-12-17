@@ -17,6 +17,7 @@ import {
     type EnumDefinition,
     type Field,
     type FieldType,
+    FILE_SUFFIXES,
     INDEX_NAME,
     type JsonValue,
     type Model,
@@ -67,6 +68,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "SchemaStruct",
     "schema_version",
     "default_base_paths",
+    "file_suffixes",
     "to_wire",
     "from_wire",
 ]);
@@ -161,6 +163,18 @@ export function r_module(model: Model): string {
                 "#'",
                 "#' @export",
                 `default_base_paths <- c(\n${entries.join(",\n")}\n)`,
+            ].join("\n"),
+        );
+        const suffixes = Object.entries(FILE_SUFFIXES).map(
+            ([format, suffix]) => `${INDENT}${format} = ${JSON.stringify(suffix)}`,
+        );
+        blocks.push(
+            [
+                "#' The suffix of the file of a drawing, by its format: a static image (\\code{png}, \\code{svg} or",
+                "#' \\code{pdf}), a small page (\\code{html}) or a standalone page (\\code{standalone_html}).",
+                "#'",
+                "#' @export",
+                `file_suffixes <- c(\n${suffixes.join(",\n")}\n)`,
             ].join("\n"),
         );
     }

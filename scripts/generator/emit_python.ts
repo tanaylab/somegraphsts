@@ -28,6 +28,7 @@ import {
     type EnumDefinition,
     type Field,
     type FieldType,
+    FILE_SUFFIXES,
     INDEX_NAME,
     type JsonValue,
     type Model,
@@ -124,6 +125,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "from_wire",
     "SCHEMA_VERSION",
     "DEFAULT_BASE_PATHS",
+    "FILE_SUFFIXES",
 ]);
 // The scalar types of a single value. A number or string is only the element of an array sent as a buffer.
 type SingleScalar = Exclude<ScalarName, "number_or_string">;
@@ -231,6 +233,15 @@ export function python_module(model: Model): string {
                       '"""',
                       "The default base path of the files of a graph, by the name of its graph kind: the name in snake",
                       "case, without its ``Graph`` (e.g. ``heatmap`` for ``HeatmapGraph``).",
+                      '"""',
+                  ].join("\n"),
+                  [
+                      `FILE_SUFFIXES: dict[str, str] = {${Object.entries(FILE_SUFFIXES)
+                          .map(([format, suffix]) => `${JSON.stringify(format)}: ${JSON.stringify(suffix)}`)
+                          .join(", ")}}`,
+                      '"""',
+                      "The suffix of the file of a drawing, by its format: a static image (``png``, ``svg`` or",
+                      "``pdf``), a small page (``html``) or a standalone page (``standalone_html``).",
                       '"""',
                   ].join("\n"),
               ]),
@@ -344,7 +355,7 @@ function exported_names(model: Model): string[] {
         names.push(TREE_NAME);
     }
     if (model.graphs.length > 0) {
-        names.push(GRAPH, "DEFAULT_BASE_PATHS");
+        names.push(GRAPH, "DEFAULT_BASE_PATHS", "FILE_SUFFIXES");
     }
     for (const definition of model.definitions.values()) {
         switch (definition.kind) {

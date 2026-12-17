@@ -1461,6 +1461,18 @@ default_base_paths <- c(
     PointsGraph = "points"
 )
 
+#' The suffix of the file of a drawing, by its format: a static image (\code{png}, \code{svg} or
+#' \code{pdf}), a small page (\code{html}) or a standalone page (\code{standalone_html}).
+#'
+#' @export
+file_suffixes <- c(
+    png = ".png",
+    svg = ".svg",
+    pdf = ".pdf",
+    html = ".html",
+    standalone_html = ".standalone.html"
+)
+
 #' How to draw the points.
 #'
 #' Its value is one of \code{"fast"}, \code{"slow"}.

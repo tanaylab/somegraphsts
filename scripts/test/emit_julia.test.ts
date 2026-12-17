@@ -194,7 +194,7 @@ describe("julia_module emits", () => {
         assert.match(julia, /^const SCHEMA_VERSION = "1\.0"$/m);
     });
 
-    it("defines and exports the default base path of each graph kind, if the schema has graph kinds", () => {
+    it("defines and exports the default base paths and the file suffixes, if the schema has graph kinds", () => {
         const graphs = julia_of({
             ...graph_kind("Points"),
             ...graph_kind("SeriesBars"),
@@ -205,6 +205,12 @@ describe("julia_module emits", () => {
         assert.ok(graphs.includes(`\nconst DEFAULT_BASE_PATHS = ${table}\n`));
         assert.match(graphs, /^export DEFAULT_BASE_PATHS$/m);
         assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /DEFAULT_BASE_PATHS/);
+        const suffixes =
+            'Dict{String, String}("png" => ".png", "svg" => ".svg", "pdf" => ".pdf", "html" => ".html", ' +
+            '"standalone_html" => ".standalone.html")';
+        assert.ok(graphs.includes(`\nconst FILE_SUFFIXES = ${suffixes}\n`));
+        assert.match(graphs, /^export FILE_SUFFIXES$/m);
+        assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /FILE_SUFFIXES/);
     });
 
     it("writes the elements of a vector of enum values as strings", () => {

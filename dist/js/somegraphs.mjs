@@ -64461,6 +64461,13 @@ var DEFAULT_BASE_PATHS = {
   DistributionsGraph: "distributions",
   HeatmapGraph: "heatmap"
 };
+var FILE_SUFFIXES = {
+  png: ".png",
+  svg: ".svg",
+  pdf: ".pdf",
+  html: ".html",
+  standalone_html: ".standalone.html"
+};
 var Tree = class {
   #lefts;
   #rights;
@@ -88488,12 +88495,18 @@ async function show_graph_placing_labels(element, graph, options, place) {
       const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
       switch (format) {
         case "svg":
-          download_file(`${name}.svg`, new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg }));
+          download_file(
+            `${name}${FILE_SUFFIXES.svg}`,
+            new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg })
+          );
           break;
         case "png": {
           const svg = await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts);
           const png = await svg_to_png(svg, size);
-          download_file(`${name}.png`, new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }));
+          download_file(
+            `${name}${FILE_SUFFIXES.png}`,
+            new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png })
+          );
           break;
         }
         case "html":
@@ -88506,7 +88519,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
             assets,
             placement === void 0 ? page_options : { ...page_options, placement }
           );
-          download_file(`${name}.html`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
+          download_file(`${name}${FILE_SUFFIXES[format]}`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
           break;
         }
         case "pdf":
@@ -88999,6 +89012,7 @@ export {
   Edge,
   EdgesData,
   EntriesConfiguration,
+  FILE_SUFFIXES,
   FigureConfiguration,
   FontConfiguration,
   FontLoadError,

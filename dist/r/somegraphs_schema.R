@@ -1468,6 +1468,18 @@ default_base_paths <- c(
     HeatmapGraph = "heatmap"
 )
 
+#' The suffix of the file of a drawing, by its format: a static image (\code{png}, \code{svg} or
+#' \code{pdf}), a small page (\code{html}) or a standalone page (\code{standalone_html}).
+#'
+#' @export
+file_suffixes <- c(
+    png = ".png",
+    svg = ".svg",
+    pdf = ".pdf",
+    html = ".html",
+    standalone_html = ".standalone.html"
+)
+
 #' A configuration of a \link{Graph} specifies how to display the data while being (as much as possible) independent of
 #' the data itself. That is, it should be possible to apply the same configuration to multiple sets of data to generate
 #' multiple similar graphs. In some cases (e.g., colors) you can specify a default in the configuration and override it

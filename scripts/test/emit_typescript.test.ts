@@ -65,7 +65,7 @@ describe("typescript_types and typescript_keys emit", () => {
     const typescript = typescript_of(definitions);
     const keys = keys_of(definitions);
 
-    it("the default base path of each graph kind, if the schema has graph kinds", () => {
+    it("the default base path of each graph kind and the file suffixes, if the schema has graph kinds", () => {
         const graphs = typescript_of({
             ...graph_kind("Points"),
             ...graph_kind("SeriesBars"),
@@ -76,6 +76,16 @@ describe("typescript_types and typescript_keys emit", () => {
         const entries = '    PointsGraph: "points",\n    SeriesBarsGraph: "series_bars",';
         assert.ok(graphs.includes(`\nexport const DEFAULT_BASE_PATHS: ${type} = {\n${entries}\n};\n`));
         assert.doesNotMatch(typescript, /DEFAULT_BASE_PATHS/);
+        const suffixes_type = 'Readonly<Record<"png" | "svg" | "pdf" | "html" | "standalone_html", string>>';
+        const suffixes = [
+            '    png: ".png",',
+            '    svg: ".svg",',
+            '    pdf: ".pdf",',
+            '    html: ".html",',
+            '    standalone_html: ".standalone.html",',
+        ].join("\n");
+        assert.ok(graphs.includes(`\nexport const FILE_SUFFIXES: ${suffixes_type} = {\n${suffixes}\n};\n`));
+        assert.doesNotMatch(typescript, /FILE_SUFFIXES/);
     });
 
     it("matrices of integers and of booleans", () => {

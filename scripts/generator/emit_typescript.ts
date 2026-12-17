@@ -37,6 +37,7 @@ import {
     element_dtypes,
     type Field,
     type FieldType,
+    FILE_SUFFIXES,
     INDEX_NAME,
     type JsonValue,
     type Model,
@@ -230,6 +231,19 @@ export function typescript_types(model: Model, support_module: string, wire_modu
                 ],
                 "",
             ) + `export const DEFAULT_BASE_PATHS: Readonly<Record<${kinds}, string>> = {\n${entries.join("\n")}\n};`,
+        );
+        const formats = Object.keys(FILE_SUFFIXES).map(quoted).join(" | ");
+        const suffixes = Object.entries(FILE_SUFFIXES).map(
+            ([format, suffix]) => `${INDENT}${format}: ${quoted(suffix)},`,
+        );
+        blocks.push(
+            tsdoc(
+                [
+                    "The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a " +
+                        "small page (`html`) or a standalone page (`standalone_html`).",
+                ],
+                "",
+            ) + `export const FILE_SUFFIXES: Readonly<Record<${formats}, string>> = {\n${suffixes.join("\n")}\n};`,
         );
     }
     if (model.index_doc !== null) {

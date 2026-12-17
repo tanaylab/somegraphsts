@@ -18,6 +18,7 @@ import {
     type EnumDefinition,
     type Field,
     type FieldType,
+    FILE_SUFFIXES,
     type GraphKind,
     INDEX_NAME,
     type JsonValue,
@@ -93,6 +94,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "Workloads",
     "SCHEMA_VERSION",
     "DEFAULT_BASE_PATHS",
+    "FILE_SUFFIXES",
     "DTYPE_TYPES",
     "INTEGER_DTYPES",
     "ELEMENT_DTYPES",
@@ -220,6 +222,18 @@ export function julia_module(model: Model): string {
                 "without its `Graph` (e.g. `heatmap` for `HeatmapGraph`).",
                 '"""',
                 `const DEFAULT_BASE_PATHS = Dict{String, String}(${entries.join(", ")})`,
+            ].join("\n"),
+        );
+        const suffixes = Object.entries(FILE_SUFFIXES).map(
+            ([format, suffix]) => `${JSON.stringify(format)} => ${JSON.stringify(suffix)}`,
+        );
+        blocks.push(
+            [
+                '"""',
+                "The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small",
+                "page (`html`) or a standalone page (`standalone_html`).",
+                '"""',
+                `const FILE_SUFFIXES = Dict{String, String}(${suffixes.join(", ")})`,
             ].join("\n"),
         );
     }
@@ -570,7 +584,7 @@ function exported_names(model: Model, layout: GraphLayout | null): string[] {
         names.push(GRAPH);
     }
     if (model.graphs.length > 0) {
-        names.push("DEFAULT_BASE_PATHS");
+        names.push("DEFAULT_BASE_PATHS", "FILE_SUFFIXES");
     }
     names.push("SCHEMA_VERSION", "from_wire", "precompile_wire", "to_wire");
     return [...new Set(names)].sort();

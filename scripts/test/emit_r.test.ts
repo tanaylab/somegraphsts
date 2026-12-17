@@ -161,7 +161,7 @@ describe("r_module emits", () => {
         assert.match(r, /^schema_version <- "1\.0"$/m);
     });
 
-    it("the exported default base path of each graph kind, if the schema has graph kinds", () => {
+    it("the exported default base path of each graph kind and file suffixes, if the schema has graph kinds", () => {
         const graphs = r_of({
             ...graph_kind("Points"),
             ...graph_kind("SeriesBars"),
@@ -171,6 +171,17 @@ describe("r_module emits", () => {
         const table = 'c(\n    PointsGraph = "points",\n    SeriesBarsGraph = "series_bars"\n)';
         assert.ok(graphs.includes(`\n#' @export\ndefault_base_paths <- ${table}\n`));
         assert.doesNotMatch(r_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /default_base_paths/);
+        const suffixes = [
+            "c(",
+            '    png = ".png",',
+            '    svg = ".svg",',
+            '    pdf = ".pdf",',
+            '    html = ".html",',
+            '    standalone_html = ".standalone.html"',
+            ")",
+        ].join("\n");
+        assert.ok(graphs.includes(`\n#' @export\nfile_suffixes <- ${suffixes}\n`));
+        assert.doesNotMatch(r_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /file_suffixes/);
     });
 });
 

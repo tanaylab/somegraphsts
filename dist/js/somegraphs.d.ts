@@ -118,6 +118,11 @@ export declare const SCHEMA_VERSION = "1.0";
  */
 export declare const DEFAULT_BASE_PATHS: Readonly<Record<"PointsGraph" | "LineGraph" | "LinesGraph" | "BarsGraph" | "SeriesBarsGraph" | "DistributionGraph" | "DistributionsGraph" | "HeatmapGraph", string>>;
 /**
+ * The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small page (`html`) or
+ * a standalone page (`standalone_html`).
+ */
+export declare const FILE_SUFFIXES: Readonly<Record<"png" | "svg" | "pdf" | "html" | "standalone_html", string>>;
+/**
  * An index of an entry (e.g. of a point, or of a row of a heatmap). On the wire, indices are 0-based. The Julia and R
  * wrappers convert them to and from 1-based.
  */
@@ -6220,12 +6225,13 @@ export interface ShownGraph {
  *
  * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
  * the formats: "PNG", "SVG", "HTML", "Standalone HTML" and "Print / PDF...". The file's name is the last part of the
- * `base_path` option, plus the format's extension. A PNG, an SVG and a PDF hold the figure as it is shown, with the
- * user's view, at its size. The texts of a PNG are drawn in the fonts which the figure bundles, which Plotly's own PNG
- * lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..." opens the browser's print dialog, where
- * "Save as PDF" saves a PDF of the figure alone, on a page of its size, with the bundled fonts. The dialog names the
- * PDF by the page's title, so the page's title is the file's name until the dialog closes. Where the graph is shown in
- * a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog names the PDF by the host's page instead.
+ * `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g. `.standalone.html`). A PNG, an SVG and a PDF
+ * hold the figure as it is shown, with the user's view, at its size. The texts of a PNG are drawn in the fonts which
+ * the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..."
+ * opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure alone, on a page of its size, with
+ * the bundled fonts. The dialog names the PDF by the page's title, so the page's title is the file's name until the
+ * dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
+ * names the PDF by the host's page instead.
  *
  * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (see {@link graph_to_html}), with
  * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which

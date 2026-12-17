@@ -40,6 +40,7 @@ __all__ = [
     "DistributionStyle",
     "Drawn",
     "Edge",
+    "FILE_SUFFIXES",
     "Failed",
     "Graph",
     "HoverFormat",
@@ -88,6 +89,19 @@ DEFAULT_BASE_PATHS: dict[str, str] = {"PointsGraph": "points"}
 """
 The default base path of the files of a graph, by the name of its graph kind: the name in snake
 case, without its ``Graph`` (e.g. ``heatmap`` for ``HeatmapGraph``).
+"""
+
+
+FILE_SUFFIXES: dict[str, str] = {
+    "png": ".png",
+    "svg": ".svg",
+    "pdf": ".pdf",
+    "html": ".html",
+    "standalone_html": ".standalone.html",
+}
+"""
+The suffix of the file of a drawing, by its format: a static image (``png``, ``svg`` or
+``pdf``), a small page (``html``) or a standalone page (``standalone_html``).
 """
 
 
