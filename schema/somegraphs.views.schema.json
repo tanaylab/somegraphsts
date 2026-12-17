@@ -1,0 +1,170 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "version": "1.0",
+    "title": "SomeGraphs views file",
+    "description": "The format of `somegraphs.views.json`. A path is field names joined by dots. A view's paths start at the graph object, except where a field's description says they start at a part.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["$schema", "version", "title", "description", "views"],
+    "properties": {
+        "$schema": { "type": "string" },
+        "version": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "views": {
+            "description": "The views of each graph kind, by the kind's name in the inputs schema, then by the view's name.",
+            "type": "object",
+            "additionalProperties": {
+                "type": "object",
+                "additionalProperties": { "$ref": "#/$defs/View" }
+            }
+        }
+    },
+    "$defs": {
+        "Path": {
+            "description": "Field names joined by dots, e.g. `data.points.entities`.",
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*([.][a-z][a-z0-9_]*)*$"
+        },
+        "Doc": {
+            "description": "The doc of the view, in Markdown, as each language's accessor shows it.",
+            "type": "string",
+            "minLength": 1
+        },
+        "View": {
+            "oneOf": [
+                { "$ref": "#/$defs/VectorView" },
+                { "$ref": "#/$defs/EntitiesView" },
+                { "$ref": "#/$defs/ArrangementView" },
+                { "$ref": "#/$defs/VectorDataView" },
+                { "$ref": "#/$defs/MatrixView" },
+                { "$ref": "#/$defs/SideView" },
+                { "$ref": "#/$defs/AnnotationsView" },
+                { "$ref": "#/$defs/PartsView" }
+            ]
+        },
+        "VectorView": {
+            "description": "Values per entity, drawn on an axis, as colors, or as sizes.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "values", "entities", "configuration", "doc"],
+            "properties": {
+                "view": { "enum": ["axis", "colors", "sizes"] },
+                "values": { "$ref": "#/$defs/Path" },
+                "entities": { "$ref": "#/$defs/Path" },
+                "configuration": { "$ref": "#/$defs/Path" },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        },
+        "EntitiesView": {
+            "description": "The entities that several views share.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "entities", "doc"],
+            "properties": {
+                "view": { "const": "entities" },
+                "entities": { "$ref": "#/$defs/Path" },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        },
+        "ArrangementView": {
+            "description": "The arrangement of a heatmap side.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "arrangement", "doc"],
+            "properties": {
+                "view": { "const": "arrangement" },
+                "arrangement": { "$ref": "#/$defs/Path" },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        },
+        "VectorDataView": {
+            "description": "Values per entity, with no configuration of their own.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "values", "entities", "doc"],
+            "properties": {
+                "view": { "const": "vector_data" },
+                "values": { "$ref": "#/$defs/Path" },
+                "entities": { "$ref": "#/$defs/Path" },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        },
+        "MatrixView": {
+            "description": "Values per cell, with the entities of the cells, of the rows and of the columns.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "values", "entities", "rows", "columns", "configuration", "doc"],
+            "properties": {
+                "view": { "const": "matrix" },
+                "values": { "$ref": "#/$defs/Path" },
+                "entities": { "$ref": "#/$defs/Path" },
+                "rows": { "$ref": "#/$defs/Path" },
+                "columns": { "$ref": "#/$defs/Path" },
+                "configuration": { "$ref": "#/$defs/Path" },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        },
+        "SideView": {
+            "description": "One side of a heatmap: its data and its configuration. Its placement is computed.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "data", "configuration", "doc"],
+            "properties": {
+                "view": { "const": "side" },
+                "data": { "$ref": "#/$defs/Path" },
+                "configuration": { "$ref": "#/$defs/Path" },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        },
+        "AnnotationsView": {
+            "description": "A list of annotations, each colors per entity of the entities it annotates. One view is one annotation, given its index. `add_<part>` appends one.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "part", "array", "values", "entities", "configuration", "doc"],
+            "properties": {
+                "view": { "const": "annotations" },
+                "part": { "description": "The name of one annotation, as in `add_<part>`.", "$ref": "#/$defs/Path" },
+                "array": { "$ref": "#/$defs/Path" },
+                "values": { "description": "The path of the values, starting at an annotation.", "$ref": "#/$defs/Path" },
+                "entities": { "$ref": "#/$defs/Path" },
+                "configuration": {
+                    "description": "The path of the colors configuration, starting at an annotation.",
+                    "$ref": "#/$defs/Path"
+                },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        },
+        "PartsView": {
+            "description": "A list of parts, each with its own entities and its role views. One view is one part, given its index. `add_<part>` appends one.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "part", "array", "entities", "roles", "doc"],
+            "properties": {
+                "view": { "const": "parts" },
+                "part": { "description": "The name of one part, as in `add_<part>`.", "$ref": "#/$defs/Path" },
+                "array": { "$ref": "#/$defs/Path" },
+                "entities": { "description": "The field of a part that holds its entities.", "$ref": "#/$defs/Path" },
+                "roles": {
+                    "description": "The role views of a part, by name.",
+                    "type": "object",
+                    "minProperties": 1,
+                    "additionalProperties": { "$ref": "#/$defs/RoleView" }
+                },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        },
+        "RoleView": {
+            "description": "A vector view of a part. Its values start at the part, and its configuration at the graph object. It shares the part's entities.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["view", "values", "configuration", "doc"],
+            "properties": {
+                "view": { "enum": ["axis", "colors", "sizes"] },
+                "values": { "$ref": "#/$defs/Path" },
+                "configuration": { "$ref": "#/$defs/Path" },
+                "doc": { "$ref": "#/$defs/Doc" }
+            }
+        }
+    }
+}
