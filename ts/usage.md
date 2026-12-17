@@ -252,7 +252,8 @@ The page calls `somegraphs_beat` with the text of a beat:
 - `{"kind": "draw", "n_entries": ...}` before each time Plotly draws a figure, which sends nothing while it draws. Its
   `n_entries` is the number of the figure's data entries: of each trace, the most values of its `x`, `y` or `z`.
 
-Placing a heatmap and fetching a font send no beats.
+The page beats while it works in WebAssembly (e.g. while it places a heatmap). It also beats as each chunk of a font's
+file arrives.
 
 The driver catches a hang by silence. It allows 3 s with no beat. After a draw's beat, it allows 3 s plus 2 s per 10^4
 of its entries. This rate is a setting of each wrapper's defaults. The driver catches a crash at once: with the

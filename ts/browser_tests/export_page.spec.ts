@@ -526,6 +526,40 @@ test.describe("the export page", () => {
         }
     });
 
+    test("checks the bytes of a font itself when it beats, and fails for bytes which aren't of the integrity", async ({
+        browser,
+    }) => {
+        const page = await browser.newPage();
+        try {
+            await page.exposeFunction("somegraphs_beat", () => undefined);
+            await start_coverage(page);
+            await open_export_page(page);
+            const font = served_font("lato.ttf");
+            const wrong_font = new BundledFont({
+                family: "Lato",
+                url: font.url,
+                integrity: served_font("lato.woff2").integrity,
+            });
+            const render = async (font: BundledFont): Promise<RenderGraphReply | ErrorReply> =>
+                await page.evaluate(
+                    async ([message, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                    [graph_message(lato_graph(font)), SIZE] as const,
+                );
+            expect(failed(await render(wrong_font))).toEqual({
+                kind: "font_load",
+                message:
+                    `can't fetch the font: ${font.url}\n` +
+                    `its bytes aren't of the integrity: ${wrong_font.integrity}`,
+            });
+            succeeded(await render(font));
+            expect(await font_faces(page)).toEqual([["Lato", "loaded"]]);
+        } finally {
+            await save_coverage(page);
+            await page.close();
+        }
+    });
+
     test("replies an invalid graph's error", async ({ page }) => {
         const graph = invalid_graph();
         const message = graph_message(graph);

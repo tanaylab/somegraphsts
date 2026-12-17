@@ -5,7 +5,7 @@
 import { count_work } from "../heartbeats.ts";
 import { type BundledFont, HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
-import { fetched_font, used_fonts } from "./bundled_fonts.ts";
+import { fetched_font, is_of_integrity, used_fonts } from "./bundled_fonts.ts";
 import { validate_bundled_fonts } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
@@ -253,10 +253,7 @@ async function checked_fonts(
 
 // Check that the bytes of a font are of its integrity.
 async function check_integrity(font: BundledFont, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
-    // A valid integrity is `sha<bits>-<base64 digest>`, and WebCrypto names its algorithm `SHA-<bits>`.
-    const [algorithm = "", digest = ""] = font.integrity.split("-");
-    const actual = base64(new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes)));
-    if (actual !== digest) {
+    if (!(await is_of_integrity(font, bytes))) {
         throw new Error(`the font of the URL: ${font.url}\nisn't of the integrity: ${font.integrity}`);
     }
 }

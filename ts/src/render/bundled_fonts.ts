@@ -2,6 +2,7 @@
 // the page measures and draws the figure's texts in them. A font which can't be fetched or loaded is a
 // `FontLoadError`.
 
+import { beat, is_beating } from "../heartbeats.ts";
 import { type BundledFont, FontConfiguration } from "../schema/types.ts";
 import { face_name } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
@@ -67,26 +68,77 @@ function add_used_faces(value: unknown, faces: Set<string>): void {
 }
 
 /**
- * The bytes of the file of a font which a figure bundles, fetched from its URL. The fetch checks them against the
- * font's integrity. The page can read them only if the server allows the page's origin (e.g. by
+ * The bytes of the file of a font which a figure bundles, fetched from its URL, and checked against the font's
+ * integrity. The page can read them only if the server allows the page's origin (e.g. by
  * `Access-Control-Allow-Origin: *`).
+ *
+ * A page which beats (see `is_beating`) beats per chunk of the file as it arrives, and then checks the bytes itself.
+ * Any other page has the fetch check them.
  *
  * @param font The font.
  * @returns The bytes.
- * @throws {FontLoadError} If the fetch fails (e.g. offline, or the bytes aren't of the integrity), or its status isn't
- *     OK.
+ * @throws {FontLoadError} If the fetch fails (e.g. offline), the bytes aren't of the integrity, or the fetch's status
+ *     isn't OK.
  */
 export async function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayBuffer>> {
+    const is_checking_bytes = is_beating();
     let response: Response;
     try {
-        response = await fetch(font.url, { integrity: font.integrity, mode: "cors" });
+        response = await fetch(
+            font.url,
+            is_checking_bytes ? { mode: "cors" } : { integrity: font.integrity, mode: "cors" },
+        );
     } catch (error) {
         throw new FontLoadError(`can't fetch the font: ${font.url}\n${String(error)}`, { cause: error });
     }
     if (!response.ok) {
         throw new FontLoadError(`can't fetch the font: ${font.url}\nits status is ${String(response.status)}`);
     }
-    return new Uint8Array(await response.arrayBuffer());
+    if (!is_checking_bytes) {
+        return new Uint8Array(await response.arrayBuffer());
+    }
+    const bytes = await beating_body(response);
+    if (!(await is_of_integrity(font, bytes))) {
+        throw new FontLoadError(
+            `can't fetch the font: ${font.url}\nits bytes aren't of the integrity: ${font.integrity}`,
+        );
+    }
+    return bytes;
+}
+
+// The bytes of the body of a response, with a beat (see `beat`) after each chunk of them which arrives.
+async function beating_body(response: Response): Promise<Uint8Array<ArrayBuffer>> {
+    const chunks: Uint8Array[] = [];
+    let n_bytes = 0;
+    if (response.body !== null) {
+        const reader = response.body.getReader();
+        for (let read = await reader.read(); !read.done; read = await reader.read()) {
+            chunks.push(read.value);
+            n_bytes += read.value.length;
+            beat();
+        }
+    }
+    const bytes = new Uint8Array(n_bytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.length;
+    }
+    return bytes;
+}
+
+/**
+ * Whether the bytes of a font are of its integrity.
+ *
+ * @param font The font, whose integrity is valid (see `validate_bundled_fonts`).
+ * @param bytes The bytes.
+ * @returns Whether the digest of the bytes is the integrity's.
+ */
+export async function is_of_integrity(font: BundledFont, bytes: Uint8Array<ArrayBuffer>): Promise<boolean> {
+    // A valid integrity is `sha<bits>-<base64 digest>`, and WebCrypto names its algorithm `SHA-<bits>`.
+    const [algorithm = "", digest = ""] = font.integrity.split("-");
+    const actual = new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes));
+    return btoa(String.fromCharCode(...actual)) === digest;
 }
 
 // A face of a family which the page holds or is loading: the URL of its font, and its loading, which adds it to the

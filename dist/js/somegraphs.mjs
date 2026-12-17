@@ -6060,6 +6060,9 @@ function count_work(n_units) {
     beat();
   }
 }
+function is_beating() {
+  return beat_sender() !== void 0;
+}
 function beat() {
   const send = beat_sender();
   const now = performance.now();
@@ -77788,9 +77791,13 @@ function add_used_faces(value, faces) {
   }
 }
 async function fetched_font(font) {
+  const is_checking_bytes = is_beating();
   let response;
   try {
-    response = await fetch(font.url, { integrity: font.integrity, mode: "cors" });
+    response = await fetch(
+      font.url,
+      is_checking_bytes ? { mode: "cors" } : { integrity: font.integrity, mode: "cors" }
+    );
   } catch (error) {
     throw new FontLoadError(`can't fetch the font: ${font.url}
 ${String(error)}`, { cause: error });
@@ -77799,7 +77806,41 @@ ${String(error)}`, { cause: error });
     throw new FontLoadError(`can't fetch the font: ${font.url}
 its status is ${String(response.status)}`);
   }
-  return new Uint8Array(await response.arrayBuffer());
+  if (!is_checking_bytes) {
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  const bytes = await beating_body(response);
+  if (!await is_of_integrity(font, bytes)) {
+    throw new FontLoadError(
+      `can't fetch the font: ${font.url}
+its bytes aren't of the integrity: ${font.integrity}`
+    );
+  }
+  return bytes;
+}
+async function beating_body(response) {
+  const chunks = [];
+  let n_bytes = 0;
+  if (response.body !== null) {
+    const reader = response.body.getReader();
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      chunks.push(read.value);
+      n_bytes += read.value.length;
+      beat();
+    }
+  }
+  const bytes = new Uint8Array(n_bytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
+async function is_of_integrity(font, bytes) {
+  const [algorithm = "", digest = ""] = font.integrity.split("-");
+  const actual = new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes));
+  return btoa(String.fromCharCode(...actual)) === digest;
 }
 var page_faces = /* @__PURE__ */ new Map();
 async function load_fonts(fonts, given_bytes, is_replacing_changed_faces = false) {
@@ -83503,9 +83544,7 @@ async function checked_fonts(graph, given_bytes) {
   return checked;
 }
 async function check_integrity(font, bytes) {
-  const [algorithm = "", digest = ""] = font.integrity.split("-");
-  const actual = base64(new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes)));
-  if (actual !== digest) {
+  if (!await is_of_integrity(font, bytes)) {
     throw new Error(`the font of the URL: ${font.url}
 isn't of the integrity: ${font.integrity}`);
   }

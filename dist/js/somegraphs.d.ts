@@ -5832,14 +5832,17 @@ export declare class FontLoadError extends Error {
  */
 export declare function used_fonts(graph: DrawnGraph): BundledFont[];
 /**
- * The bytes of the file of a font which a figure bundles, fetched from its URL. The fetch checks them against the
- * font's integrity. The page can read them only if the server allows the page's origin (e.g. by
+ * The bytes of the file of a font which a figure bundles, fetched from its URL, and checked against the font's
+ * integrity. The page can read them only if the server allows the page's origin (e.g. by
  * `Access-Control-Allow-Origin: *`).
+ *
+ * A page which beats (see `is_beating`) beats per chunk of the file as it arrives, and then checks the bytes itself.
+ * Any other page has the fetch check them.
  *
  * @param font The font.
  * @returns The bytes.
- * @throws {FontLoadError} If the fetch fails (e.g. offline, or the bytes aren't of the integrity), or its status isn't
- *     OK.
+ * @throws {FontLoadError} If the fetch fails (e.g. offline), the bytes aren't of the integrity, or the fetch's status
+ *     isn't OK.
  */
 export declare function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayBuffer>>;
 /**
