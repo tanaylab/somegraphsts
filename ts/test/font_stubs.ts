@@ -89,12 +89,11 @@ export function remove_font_stubs(): void {
 }
 
 /**
- * The event of fetching a font with its integrity, as the stub `fetch` records it.
+ * The event of fetching a font, as the stub `fetch` records it.
  *
  * @param url The font's URL.
- * @param integrity The font's integrity.
  * @returns The event.
  */
-export function fetch_event(url: string, integrity: string): string {
-    return `fetch ${url} ${JSON.stringify({ integrity, mode: "cors" })}`;
+export function fetch_event(url: string): string {
+    return `fetch ${url} ${JSON.stringify({ mode: "cors" })}`;
 }

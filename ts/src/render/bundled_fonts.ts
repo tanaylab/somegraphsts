@@ -2,7 +2,8 @@
 // the page measures and draws the figure's texts in them. A font which can't be fetched or loaded is a
 // `FontLoadError`.
 
-import { beat, is_beating } from "../heartbeats.ts";
+import { beat } from "../heartbeats.ts";
+import { sha2_digest } from "../numerics.ts";
 import { type BundledFont, FontConfiguration } from "../schema/types.ts";
 import { face_name } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
@@ -69,11 +70,8 @@ function add_used_faces(value: unknown, faces: Set<string>): void {
 
 /**
  * The bytes of the file of a font which a figure bundles, fetched from its URL, and checked against the font's
- * integrity. The page can read them only if the server allows the page's origin (e.g. by
- * `Access-Control-Allow-Origin: *`).
- *
- * A page which beats (see `is_beating`) beats per chunk of the file as it arrives, and then checks the bytes itself.
- * Any other page has the fetch check them.
+ * integrity (see {@link is_of_integrity}). The page can read them only if the server allows the page's origin (e.g. by
+ * `Access-Control-Allow-Origin: *`). The page beats (see `beat`) per chunk of the file as it arrives.
  *
  * @param font The font.
  * @returns The bytes.
@@ -81,24 +79,17 @@ function add_used_faces(value: unknown, faces: Set<string>): void {
  *     isn't OK.
  */
 export async function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayBuffer>> {
-    const is_checking_bytes = is_beating();
     let response: Response;
     try {
-        response = await fetch(
-            font.url,
-            is_checking_bytes ? { mode: "cors" } : { integrity: font.integrity, mode: "cors" },
-        );
+        response = await fetch(font.url, { mode: "cors" });
     } catch (error) {
         throw new FontLoadError(`can't fetch the font: ${font.url}\n${String(error)}`, { cause: error });
     }
     if (!response.ok) {
         throw new FontLoadError(`can't fetch the font: ${font.url}\nits status is ${String(response.status)}`);
     }
-    if (!is_checking_bytes) {
-        return new Uint8Array(await response.arrayBuffer());
-    }
     const bytes = await beating_body(response);
-    if (!(await is_of_integrity(font, bytes))) {
+    if (!is_of_integrity(font, bytes)) {
         throw new FontLoadError(
             `can't fetch the font: ${font.url}\nits bytes aren't of the integrity: ${font.integrity}`,
         );
@@ -128,16 +119,17 @@ async function beating_body(response: Response): Promise<Uint8Array<ArrayBuffer>
 }
 
 /**
- * Whether the bytes of a font are of its integrity.
+ * Whether the bytes of a font are of its integrity. The digest is computed in WebAssembly (see `sha2_digest`), so this
+ * works in any page, including one which isn't a secure context (e.g. served over `http` from another host).
  *
  * @param font The font, whose integrity is valid (see `validate_bundled_fonts`).
  * @param bytes The bytes.
  * @returns Whether the digest of the bytes is the integrity's.
  */
-export async function is_of_integrity(font: BundledFont, bytes: Uint8Array<ArrayBuffer>): Promise<boolean> {
-    // A valid integrity is `sha<bits>-<base64 digest>`, and WebCrypto names its algorithm `SHA-<bits>`.
+export function is_of_integrity(font: BundledFont, bytes: Uint8Array): boolean {
+    // A valid integrity is `sha<bits>-<base64 digest>`.
     const [algorithm = "", digest = ""] = font.integrity.split("-");
-    const actual = new Uint8Array(await crypto.subtle.digest(`SHA-${algorithm.slice(3)}`, bytes));
+    const actual = sha2_digest(bytes, Number(algorithm.slice(3)));
     return btoa(String.fromCharCode(...actual)) === digest;
 }
 
@@ -153,8 +145,8 @@ const page_faces = new Map<string, PageFace>();
 
 /**
  * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
- * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
- * it is fetched (see {@link fetched_font}).
+ * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them, if they
+ * are of its integrity (see {@link is_of_integrity}). Otherwise, it is fetched (see {@link fetched_font}).
  *
  * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
  * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
@@ -165,8 +157,8 @@ const page_faces = new Map<string, PageFace>();
  * @param fonts The fonts.
  * @param given_bytes The bytes of some of the fonts, by their URLs.
  * @param is_replacing_changed_faces Whether to replace a face which the page loaded from another URL.
- * @throws {FontLoadError} If a font can't be fetched or loaded, or the page loaded its face from another URL (unless
- *     it is replacing such faces).
+ * @throws {FontLoadError} If a font can't be fetched or loaded, its given bytes aren't of its integrity, or the page
+ *     loaded its face from another URL (unless it is replacing such faces).
  */
 export async function load_fonts(
     fonts: readonly BundledFont[],
@@ -229,8 +221,13 @@ async function replaced_face(
     return face;
 }
 
-// The loaded face of a font, from its bytes if they are given.
+// The loaded face of a font, from its bytes if they are given. Given bytes are checked against the font's integrity.
 async function loaded_face(font: BundledFont, bytes: Uint8Array<ArrayBuffer> | undefined): Promise<FontFace> {
+    if (bytes !== undefined && !is_of_integrity(font, bytes)) {
+        throw new FontLoadError(
+            `can't load the font: ${font.url}\nits bytes aren't of the integrity: ${font.integrity}`,
+        );
+    }
     const face = new FontFace(font.family, bytes ?? (await fetched_font(font)), {
         weight: font.is_bold ? "bold" : "normal",
         style: font.is_italic ? "italic" : "normal",

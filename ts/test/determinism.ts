@@ -16,6 +16,7 @@ import {
     place_point_labels_arrays,
     positions_order,
     r_compatible_order,
+    sha2_digest,
     type SidePlacementArrays,
     slant,
     type SlantAxes,
@@ -525,6 +526,19 @@ function print_hashes(): void {
     }
 }
 
+// Print the digests of SHA-256, SHA-384 and SHA-512 of the first bytes of the inputs, for each number of bytes, as
+// `test_sha2 --print` does.
+function print_digests(): void {
+    const values = determinism_inputs(DETERMINISM_MAX_VALUES);
+    for (let n_bytes = 0; n_bytes <= DETERMINISM_MAX_VALUES; n_bytes += DETERMINISM_STEP) {
+        for (const n_bits of [256, 384, 512]) {
+            const digest = sha2_digest(new Uint8Array(values.buffer, 0, n_bytes), n_bits);
+            const text = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+            console.log(`${String(n_bytes)} ${String(n_bits)} ${text}`);
+        }
+    }
+}
+
 if (import.meta.main) {
     const [test_name, ...extra] = process.argv.slice(2);
     if (test_name === "test_sum" && extra.length === 0) {
@@ -543,11 +557,13 @@ if (import.meta.main) {
         print_label_placements();
     } else if (test_name === "test_hash" && extra.length === 0) {
         print_hashes();
+    } else if (test_name === "test_sha2" && extra.length === 0) {
+        print_digests();
     } else {
         throw new Error(
             "usage: node ts/test/determinism.ts " +
                 "test_sum|test_distances|test_clustering|test_orders|test_slanting|test_placement|" +
-                "test_label_placement|test_hash",
+                "test_label_placement|test_hash|test_sha2",
         );
     }
 }

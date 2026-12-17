@@ -1,9 +1,10 @@
 import "./plotly_globals.ts";
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { afterEach, describe, it } from "node:test";
 
-import { fetched_font, FontLoadError, used_fonts } from "../src/render/bundled_fonts.ts";
+import { fetched_font, FontLoadError, is_of_integrity, used_fonts } from "../src/render/bundled_fonts.ts";
 import { BundledFont, HeatmapGraph, PointsGraph } from "../src/schema/types.ts";
 import { LATO_BYTES } from "./font_stubs.ts";
 import { LATO_FONTS } from "./text_measurer.ts";
@@ -87,33 +88,48 @@ describe("fetched_font", () => {
         globalThis.fetch = real_fetch;
     });
 
-    it("fetches a font with its integrity in a page which doesn't beat", async () => {
+    it("fetches a font, checks its bytes itself, and beats per chunk and while it checks them", async () => {
         serve_in_chunks(LATO_BYTES);
         assert.deepEqual(await fetched_font(LATO_FONTS.regular), LATO_BYTES);
-        assert.deepEqual(fetch_options, [{ integrity: LATO_FONTS.regular.integrity, mode: "cors" }]);
-    });
-
-    it("fetches a font without its integrity in a page which beats, and beats per chunk", async () => {
-        serve_in_chunks(LATO_BYTES);
-        let bytes: Uint8Array | null = null;
-        assert.equal(await work_beats(async () => (bytes = await fetched_font(LATO_FONTS.regular))), 3);
-        assert.deepEqual(bytes, LATO_BYTES);
         assert.deepEqual(fetch_options, [{ mode: "cors" }]);
+        let bytes: Uint8Array | null = null;
+        // A beat per chunk of the 3, and one of digesting the bytes.
+        assert.equal(await work_beats(async () => (bytes = await fetched_font(LATO_FONTS.regular))), 4);
+        assert.deepEqual(bytes, LATO_BYTES);
     });
 
-    it("fails in a page which beats if the bytes aren't of the integrity", async () => {
+    it("fails if the bytes aren't of the integrity", async () => {
         const font = LATO_FONTS.regular;
         const problem = new FontLoadError(
             `can't fetch the font: ${font.url}\nits bytes aren't of the integrity: ${font.integrity}`,
         );
-        const wrong_bytes = LATO_BYTES.slice();
-        wrong_bytes[0] = (wrong_bytes[0] ?? 0) ^ 1;
-        for (const bytes of [wrong_bytes, null]) {
+        for (const bytes of [changed_bytes(LATO_BYTES), null]) {
             serve_in_chunks(bytes);
-            await assert.rejects(
-                work_beats(() => fetched_font(font)),
-                problem,
-            );
+            await assert.rejects(fetched_font(font), problem);
         }
     });
 });
+
+describe("is_of_integrity", () => {
+    it("checks bytes against an integrity of SHA-256, SHA-384 or SHA-512", () => {
+        for (const n_bits of [256, 384, 512]) {
+            const algorithm = `sha${String(n_bits)}`;
+            const digest = createHash(algorithm).update(LATO_BYTES).digest("base64");
+            const font = new BundledFont({
+                family: "Lato",
+                url: LATO_FONTS.regular.url,
+                integrity: `${algorithm}-${digest}`,
+            });
+            assert.equal(is_of_integrity(font, LATO_BYTES), true);
+            assert.equal(is_of_integrity(font, changed_bytes(LATO_BYTES)), false);
+            assert.equal(is_of_integrity(font, new Uint8Array(0)), false);
+        }
+    });
+});
+
+// A copy of some bytes, with the lowest bit of the first one flipped.
+function changed_bytes(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
+    const changed = bytes.slice();
+    changed[0] = (changed[0] ?? 0) ^ 1;
+    return changed;
+}

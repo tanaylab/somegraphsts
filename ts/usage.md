@@ -91,13 +91,14 @@ has a font per face. The URL is `http:` or `https:`. A page served over `https:`
 the figure's texts use into the page. So the texts are drawn and measured in them. The texts use the regular face (the
 hover labels are in it), and the face of each font of the configuration (see {@link FontConfiguration}), whether its
 part is shown or not. A text in a face which the figure doesn't bundle is drawn in a face which the browser synthesizes
-from the nearest bundled face. Each font is fetched, and the browser checks it by its integrity. The server of the font
-must allow the page's origin, e.g. by `Access-Control-Allow-Origin: *`, as jsDelivr does. A font which doesn't load
-(e.g. offline, or if its file was changed) is an error, which the page shows.
+from the nearest bundled face. Each font is fetched, and the page checks its bytes against its integrity. The page
+computes the hash itself, so this works in any page, even one served over plain `http:`. The server of the font must
+allow the page's origin, e.g. by `Access-Control-Allow-Origin: *`, as jsDelivr does. A font which doesn't load (e.g.
+offline, or if its file was changed) is an error, which the page shows.
 
-A standalone page holds the bytes of each font which its figure uses, so it loads them without a request. A small page
-holds none, so it loads them from their URLs. Without bundled fonts, the browser draws the texts with the machine's
-fonts, and the layout measures them in the same fonts.
+A standalone page holds the bytes of each font which its figure uses, so it loads them without a request. It checks
+them against their integrity as it loads them. A small page holds none, so it loads them from their URLs. Without
+bundled fonts, the browser draws the texts with the machine's fonts, and the layout measures them in the same fonts.
 
 The download button of {@link show_graph} also writes the shown graph as a small page or a standalone page. The bundle
 holds both templates for this. It takes its own integrity from the script element which loaded it: the `integrity` of
@@ -169,10 +170,11 @@ and the placement with `from_wire("HeatmapGraphPlacement", ...)`.
 The fonts text is `{"<url>": "<base64>", ...}`. It holds the bytes of the file of each font which the figure bundles and
 uses (see above), in base64, by the font's URL as the figure gives it. It may also hold fonts which the figure doesn't
 use, which the page ignores. A figure without fonts gives `{}`. Then every `<` in the text is written as its JSON
-escape, as in a page message. To get the bytes, a host fetches each font, and checks its bytes against its `integrity`.
-The integrity is `sha256-`, `sha384-` or `sha512-`, then the base64 of that hash of the bytes. A host fails if it can't
-get the bytes of a font, or if they aren't of the font's integrity. {@link graph_to_html} holds only the used fonts. It
-fetches them itself, unless the assets give their bytes (their `fonts`, by URL).
+escape, as in a page message. To get the bytes, a host fetches each font. A host fails if it can't get the bytes of a
+font. It needn't check them. The page checks the bytes of each font against its `integrity` when it opens, and shows
+an error if they aren't of it. The integrity is `sha256-`, `sha384-` or `sha512-`, then the base64 of that hash of the
+bytes. {@link graph_to_html} holds only the used fonts. It fetches them itself, unless the assets give their bytes
+(their `fonts`, by URL).
 
 A script is in a standalone page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor
 `<!--` followed by `<script`. The 2 bundles hold neither, and {@link graph_to_html} checks this. A page is written as

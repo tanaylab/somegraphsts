@@ -727,4 +727,17 @@ void somegraphs_place_point_labels(unsigned n_labels, const double *x_per_label,
  */
 uint64_t somegraphs_hash64(const void *bytes, unsigned n_bytes);
 
+/**
+ * @brief Digest bytes by SHA-256, SHA-384 or SHA-512 (FIPS 180-4).
+ *
+ * These are the digests of subresource integrity (e.g. `sha384-<base64 digest>`). The bytes need no alignment.
+ *
+ * @param bytes The bytes to digest.
+ * @param n_bytes The number of bytes.
+ * @param n_digest_bits The bits of the digest: 256, 384 or 512.
+ * @param digest Written with the digest: 32, 48 or 64 bytes.
+ * @return The number of bytes of the digest, or 0 (writing nothing) if the bits of the digest aren't 256, 384 or 512.
+ */
+unsigned somegraphs_sha2(const void *bytes, unsigned n_bytes, unsigned n_digest_bits, uint8_t *digest);
+
 #endif

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { describe, it } from "node:test";
 
 import {
@@ -21,6 +22,7 @@ import {
     type PointLabelsArrays,
     positions_order,
     r_compatible_order,
+    sha2_digest,
     slant,
     type SlantOrders,
     sum_float32,
@@ -1098,6 +1100,49 @@ describe("hash_bytes", () => {
 
     it("beats while it hashes many bytes", async () => {
         assert.ok((await work_beats(() => hash_bytes(new Uint8Array(20_000)))) >= 1);
+    });
+});
+
+describe("sha2_digest", () => {
+    // Bytes which differ from their neighbours.
+    function varied_bytes(n_bytes: number): Uint8Array {
+        return Uint8Array.from({ length: n_bytes }, (_value, index) => (index * 7919) % 256);
+    }
+
+    it("gives the digests of Node's crypto, for every length up to 2 blocks and more", () => {
+        for (const n_bits of [256, 384, 512]) {
+            for (let n_bytes = 0; n_bytes <= 300; n_bytes += 1) {
+                const bytes = varied_bytes(n_bytes);
+                const expected = createHash(`sha${String(n_bits)}`)
+                    .update(bytes)
+                    .digest();
+                assert.deepEqual(
+                    sha2_digest(bytes, n_bits),
+                    new Uint8Array(expected),
+                    `${String(n_bits)} ${String(n_bytes)}`,
+                );
+            }
+        }
+    });
+
+    it("digests the bytes of a view of any type, wherever it starts", () => {
+        const values = determinism_inputs(100);
+        const bytes = new Uint8Array(values.buffer).slice();
+        assert.deepEqual(sha2_digest(values, 384), sha2_digest(bytes, 384));
+        assert.deepEqual(sha2_digest(new DataView(values.buffer, 5, 77), 256), sha2_digest(bytes.slice(5, 82), 256));
+    });
+
+    it("rejects the bits of a digest which isn't of SHA-256, SHA-384 or SHA-512", () => {
+        for (const n_bits of [0, 128, 224, 1024]) {
+            assert.throws(
+                () => sha2_digest(new Uint8Array(1), n_bits),
+                new Error(`no SHA-2 digest has ${String(n_bits)} bits`),
+            );
+        }
+    });
+
+    it("beats while it digests many bytes", async () => {
+        assert.ok((await work_beats(() => sha2_digest(new Uint8Array(20_000), 512))) >= 1);
     });
 });
 

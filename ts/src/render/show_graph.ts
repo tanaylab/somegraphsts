@@ -421,9 +421,9 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
 /**
  * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
  * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`) are loaded into the page: from their
- * bytes if the options give them. Otherwise, they are fetched from their URLs, and checked against their integrity. A
- * heatmap graph without a placement in the options is placed by {@link place_heatmap}. Then the graph is drawn,
- * measuring its texts in these fonts.
+ * bytes if the options give them. Otherwise, they are fetched from their URLs. Either way, their bytes are checked
+ * against their integrity. A heatmap graph without a placement in the options is placed by {@link place_heatmap}.
+ * Then the graph is drawn, measuring its texts in these fonts.
  *
  * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
  * the element's client size (inside its borders), but never less than the graph needs (see the `size` of

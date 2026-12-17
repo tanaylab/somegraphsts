@@ -3,9 +3,9 @@
 // uses, and the page's title.
 
 import { count_work } from "../heartbeats.ts";
-import { type BundledFont, HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
+import { HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
 import type { Wire } from "../wire.ts";
-import { fetched_font, is_of_integrity, used_fonts } from "./bundled_fonts.ts";
+import { fetched_font, used_fonts } from "./bundled_fonts.ts";
 import { validate_bundled_fonts } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
@@ -140,7 +140,8 @@ export interface GraphToHtmlOptions {
  *
  * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
  * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`). They are fetched, unless they are
- * given. The bytes of each font are checked against its integrity.
+ * given. Fetched bytes are checked against the font's integrity, and given ones aren't. The page checks the bytes of
+ * each font against its integrity when it loads them (see {@link show_graph}).
  *
  * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
  * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
@@ -164,11 +165,11 @@ export interface GraphToHtmlOptions {
  * base path of its downloads.
  * @returns The page's HTML, to be written as UTF-8.
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
- * @throws {FontLoadError} If a font of a standalone page can't be fetched.
+ * @throws {FontLoadError} If a font of a standalone page can't be fetched, or its fetched bytes aren't of its
+ * integrity.
  * @throws {Error} If a standalone page lacks a script of its assets, a script of the assets can't be in an inline
- * script, the template doesn't hold each placeholder of its kind once (and none of the
- * other kind), or the bytes of a font aren't of its integrity. Also if the memory of WebAssembly can't grow to place a
- * heatmap graph.
+ * script, or the template doesn't hold each placeholder of its kind once (and none of the other kind). Also if the
+ * memory of WebAssembly can't grow to place a heatmap graph.
  */
 export async function graph_to_html(
     graph: DrawnGraph,
@@ -189,7 +190,7 @@ export async function graph_to_html(
     if (is_standalone) {
         values.PLOTLY = inline_script("plotly", needed_asset("plotly", assets.plotly));
         values.BUNDLE = inline_script("somegraphs", needed_asset("somegraphs", assets.somegraphs));
-        values.FONTS = page_fonts(await checked_fonts(graph, assets.fonts));
+        values.FONTS = page_fonts(await font_bytes(graph, assets.fonts));
     }
     const kind = is_standalone ? "standalone" : "small";
     let page = assets.template;
@@ -234,26 +235,18 @@ function inline_script(name: string, script: string): string {
 }
 
 // The bytes of the fonts of a standalone page, by their URLs: of the bundled fonts which its graph's figure uses, given
-// or fetched. Fail if a bundled font is invalid (used or not), or the bytes of a font aren't of its integrity.
-async function checked_fonts(
+// or fetched. Fail if a bundled font is invalid (used or not).
+async function font_bytes(
     graph: DrawnGraph,
     given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined,
 ): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
     validate_bundled_fonts(["configuration", "figure", "fonts"], graph.configuration.figure.fonts);
-    const checked = new Map<string, Uint8Array<ArrayBuffer>>();
+    const bytes_per_url = new Map<string, Uint8Array<ArrayBuffer>>();
     for (const font of used_fonts(graph)) {
-        const bytes = given_bytes?.get(font.url) ?? checked.get(font.url) ?? (await fetched_font(font));
-        await check_integrity(font, bytes);
-        checked.set(font.url, bytes);
+        const bytes = given_bytes?.get(font.url) ?? bytes_per_url.get(font.url) ?? (await fetched_font(font));
+        bytes_per_url.set(font.url, bytes);
     }
-    return checked;
-}
-
-// Check that the bytes of a font are of its integrity.
-async function check_integrity(font: BundledFont, bytes: Uint8Array<ArrayBuffer>): Promise<void> {
-    if (!(await is_of_integrity(font, bytes))) {
-        throw new Error(`the font of the URL: ${font.url}\nisn't of the integrity: ${font.integrity}`);
-    }
+    return bytes_per_url;
 }
 
 /**

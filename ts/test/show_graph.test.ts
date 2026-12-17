@@ -2,6 +2,7 @@ import "./plotly_globals.ts";
 import "./text_measurer.ts";
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { isDeepStrictEqual } from "node:util";
 
@@ -1451,11 +1452,14 @@ describe("show_graph", () => {
     });
 
     describe("of a graph which bundles fonts", () => {
-        // A font whose bytes the tests give.
+        // The bytes of a font which the tests give.
+        const GIVEN_BYTES = new Uint8Array([1, 2, 3]);
+
+        // A font whose bytes the tests give, with their integrity.
         const GIVEN_FONT = new BundledFont({
             family: "Given Font",
             url: "https://fonts.example/given.woff2",
-            integrity: LATO_FONTS.regular.integrity,
+            integrity: `sha256-${createHash("sha256").update(GIVEN_BYTES).digest("base64")}`,
         });
 
         // A points graph which bundles fonts.
@@ -1497,13 +1501,13 @@ describe("show_graph", () => {
             const graph = fonts_graph([LATO_FONTS.regular, GIVEN_FONT]);
             await show_graph(new StubElement(640, 480).element, graph, {
                 plotly: recording_plotly(calls),
-                fonts: new Map([[GIVEN_FONT.url, new Uint8Array([1, 2, 3])]]),
+                fonts: new Map([[GIVEN_FONT.url, GIVEN_BYTES]]),
             });
             const is_ordered = (event: string): boolean => event.startsWith("add ") || event === "newPlot";
             assert.deepEqual(
                 font_events.filter((event) => !is_ordered(event)).sort(),
                 [
-                    fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity),
+                    fetch_event(LATO_FONTS.regular.url),
                     `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
                     "face Given Font (normal normal) of 3 bytes",
                     "load Lato",
@@ -1549,7 +1553,7 @@ describe("show_graph", () => {
             assert.deepEqual(
                 font_events.filter((event) => !event.startsWith("load ")),
                 [
-                    fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity),
+                    fetch_event(LATO_FONTS.regular.url),
                     `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
                     "add Lato",
                 ],
@@ -1582,7 +1586,7 @@ describe("show_graph", () => {
             await assert.rejects(
                 show_graph(element.element, fonts_graph([other_font]), {
                     plotly: stub_plotly(calls),
-                    fonts: new Map([[other_font.url, new Uint8Array([1, 2, 3])]]),
+                    fonts: new Map([[other_font.url, GIVEN_BYTES]]),
                 }),
                 new FontLoadError(
                     `can't load the font: ${other_font.url}\n` +
@@ -1604,7 +1608,7 @@ describe("show_graph", () => {
                 integrity: GIVEN_FONT.integrity,
             });
             font_events.length = 0;
-            await load_fonts([other_font], new Map([[other_font.url, new Uint8Array([1, 2, 3])]]), true);
+            await load_fonts([other_font], new Map([[other_font.url, GIVEN_BYTES]]), true);
             assert.deepEqual(font_events, [
                 "delete Lato",
                 "face lato (normal normal) of 3 bytes",
@@ -1616,7 +1620,7 @@ describe("show_graph", () => {
             assert.deepEqual(font_events, []);
         });
 
-        it("fails, drawing nothing, if a font can't be fetched or loaded", async () => {
+        it("fails, drawing nothing, if a font can't be fetched or loaded, or its given bytes are wrong", async () => {
             const missing_font = new BundledFont({
                 family: "Missing Font",
                 url: "https://fonts.example/missing.woff2",
@@ -1634,7 +1638,15 @@ describe("show_graph", () => {
             await expect_font_error(
                 broken_font,
                 new FontLoadError(`can't load the font: ${broken_font.url}\nSyntaxError: not a font`),
-                new Map([[broken_font.url, new Uint8Array([1])]]),
+                new Map([[broken_font.url, GIVEN_BYTES]]),
+            );
+            await expect_font_error(
+                GIVEN_FONT,
+                new FontLoadError(
+                    `can't load the font: ${GIVEN_FONT.url}\n` +
+                        `its bytes aren't of the integrity: ${GIVEN_FONT.integrity}`,
+                ),
+                new Map([[GIVEN_FONT.url, new Uint8Array([1])]]),
             );
             globalThis.fetch = () => Promise.resolve(new Response("not found", { status: 404 }));
             await expect_font_error(

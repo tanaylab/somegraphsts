@@ -267,7 +267,7 @@ describe("show_page", () => {
         fill_page(page_message(to_wire(graph)), "null");
         await show_page();
         assert.deepEqual(font_events, [
-            fetch_event(LATO_FONTS.regular.url, LATO_FONTS.regular.integrity),
+            fetch_event(LATO_FONTS.regular.url),
             `face Lato (normal normal) of ${String(LATO_BYTES.length)} bytes`,
             "load Lato",
             "add Lato",
@@ -285,6 +285,28 @@ describe("show_page", () => {
             ),
             "A font of the graph can't be loaded.",
         );
+        assert.deepEqual(events, []);
+    });
+
+    it("shows the error of a standalone page whose bytes of a font aren't of its integrity", async () => {
+        const tampered = Uint8Array.from(LATO_BYTES);
+        tampered[0] = (tampered[0] as number) ^ 1;
+        const font = LATO_FONTS.regular;
+        const element = fill_page(
+            page_message(to_wire(lato_graph())),
+            "null",
+            page_fonts(new Map([[font.url, tampered]])),
+        );
+        assert.equal(
+            await expect_shown_error(
+                element,
+                new FontLoadError(
+                    `can't load the font: ${font.url}\nits bytes aren't of the integrity: ${font.integrity}`,
+                ),
+            ),
+            "A font of the graph can't be loaded.",
+        );
+        assert.deepEqual(font_events, []);
         assert.deepEqual(events, []);
     });
 

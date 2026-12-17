@@ -186,6 +186,29 @@ test("a standalone page with a bundled font draws its texts in it, offline", asy
     expect(errors).toEqual([]);
 });
 
+test("a standalone page whose bytes of a font aren't of its integrity shows the error in an error box", async ({
+    page,
+}) => {
+    const font = LATO_FONTS.regular;
+    const bytes = new Uint8Array(readFileSync(LATO_WOFF2_PATHS.regular));
+    bytes[0] = (bytes[0] as number) ^ 1;
+    const url = await write_page(
+        "tampered_font",
+        lato_graph(font),
+        {},
+        { ...ASSETS, fonts: new Map([[font.url, bytes]]) },
+    );
+    const { requests, errors } = await open_offline(page, url);
+    await expect.poll(() => errors.length).toBe(1);
+    const message = `can't load the font: ${font.url}\nits bytes aren't of the integrity: ${font.integrity}`;
+    expect((errors[0] as Error).message).toBe(message);
+    const box = await shown_error_box(page);
+    expect(box?.lines).toEqual(["This graph can't be drawn", "A font of the graph can't be loaded.", message]);
+    expect(await drawn_size(page)).toBeNull();
+    expect(await font_faces(page)).toEqual([]);
+    expect(requests).toEqual([]);
+});
+
 test("a standalone page downloads a PNG named by its base path, with the bytes of its bundled font, offline", async ({
     page,
 }) => {

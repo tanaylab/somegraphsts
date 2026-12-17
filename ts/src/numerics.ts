@@ -166,6 +166,7 @@ interface SomeGraphsExports {
         ay_per_label: number,
     ): void;
     somegraphs_hash64(bytes: number, n_bytes: number): bigint;
+    somegraphs_sha2(bytes: number, n_bytes: number, n_digest_bits: number, digest: number): number;
 }
 
 // The values of the C `enum somegraphs_metric`, by the names of the metrics.
@@ -1795,4 +1796,35 @@ function hashed(module: SomeGraphsModule, offset: number, n_bytes: number): bigi
     const hash = BigInt.asUintN(64, module.exports.somegraphs_hash64(offset, n_bytes));
     count_work(n_bytes);
     return hash;
+}
+
+// The most bytes of a SHA-2 digest (of SHA-512).
+const MAX_DIGEST_BYTES = 64;
+
+/**
+ * Digest the bytes of a typed array (or of any other view of memory) by SHA-256, SHA-384 or SHA-512 in the SomeGraphs
+ * WebAssembly module (see `somegraphs_sha2` in the C API). These are the digests of subresource integrity. The module
+ * is compiled on its first use, so this needs no setup.
+ *
+ * The bytes are copied into the memory of the module, which grows only when it is too small.
+ *
+ * @param bytes The view of the bytes.
+ * @param n_digest_bits The bits of the digest: 256, 384 or 512.
+ * @returns The digest.
+ * @throws If the bits of the digest aren't 256, 384 or 512, or the memory can't grow to hold the bytes.
+ */
+export function sha2_digest(bytes: ArrayBufferView, n_digest_bits: number): Uint8Array<ArrayBuffer> {
+    const module = compiled_module();
+    const offset = module.scratch_offset;
+    const digest_offset = offset + bytes.byteLength;
+    grow_memory(module, digest_offset + MAX_DIGEST_BYTES);
+    new Uint8Array(module.exports.memory.buffer, offset, bytes.byteLength).set(
+        new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength),
+    );
+    const n_digest_bytes = module.exports.somegraphs_sha2(offset, bytes.byteLength, n_digest_bits, digest_offset);
+    if (n_digest_bytes === 0) {
+        throw new Error(`no SHA-2 digest has ${String(n_digest_bits)} bits`);
+    }
+    count_work(bytes.byteLength);
+    return new Uint8Array(module.exports.memory.buffer, digest_offset, n_digest_bytes).slice();
 }

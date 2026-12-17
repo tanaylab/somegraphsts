@@ -5833,11 +5833,8 @@ export declare class FontLoadError extends Error {
 export declare function used_fonts(graph: DrawnGraph): BundledFont[];
 /**
  * The bytes of the file of a font which a figure bundles, fetched from its URL, and checked against the font's
- * integrity. The page can read them only if the server allows the page's origin (e.g. by
- * `Access-Control-Allow-Origin: *`).
- *
- * A page which beats (see `is_beating`) beats per chunk of the file as it arrives, and then checks the bytes itself.
- * Any other page has the fetch check them.
+ * integrity (see {@link is_of_integrity}). The page can read them only if the server allows the page's origin (e.g. by
+ * `Access-Control-Allow-Origin: *`). The page beats (see `beat`) per chunk of the file as it arrives.
  *
  * @param font The font.
  * @returns The bytes.
@@ -5847,8 +5844,8 @@ export declare function used_fonts(graph: DrawnGraph): BundledFont[];
 export declare function fetched_font(font: BundledFont): Promise<Uint8Array<ArrayBuffer>>;
 /**
  * Load fonts which a figure bundles, and add them to the page's fonts (`document.fonts`). Each is added as the face of
- * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them. Otherwise,
- * it is fetched (see {@link fetched_font}).
+ * its family which it is: bold or not, and italic or not. A font whose bytes are given is loaded from them, if they
+ * are of its integrity (see {@link is_of_integrity}). Otherwise, it is fetched (see {@link fetched_font}).
  *
  * The page loads each face once. A face which the page holds or is loading isn't loaded again, and a face which
  * failed to load is loaded again by a later call. Each face is added once it is loaded, and then the widths measured
@@ -5859,8 +5856,8 @@ export declare function fetched_font(font: BundledFont): Promise<Uint8Array<Arra
  * @param fonts The fonts.
  * @param given_bytes The bytes of some of the fonts, by their URLs.
  * @param is_replacing_changed_faces Whether to replace a face which the page loaded from another URL.
- * @throws {FontLoadError} If a font can't be fetched or loaded, or the page loaded its face from another URL (unless
- *     it is replacing such faces).
+ * @throws {FontLoadError} If a font can't be fetched or loaded, its given bytes aren't of its integrity, or the page
+ *     loaded its face from another URL (unless it is replacing such faces).
  */
 export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined, is_replacing_changed_faces?: boolean): Promise<void>;
 /**
@@ -5991,7 +5988,8 @@ export interface GraphToHtmlOptions {
  *
  * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
  * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`). They are fetched, unless they are
- * given. The bytes of each font are checked against its integrity.
+ * given. Fetched bytes are checked against the font's integrity, and given ones aren't. The page checks the bytes of
+ * each font against its integrity when it loads them (see {@link show_graph}).
  *
  * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
  * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
@@ -6015,11 +6013,11 @@ export interface GraphToHtmlOptions {
  * base path of its downloads.
  * @returns The page's HTML, to be written as UTF-8.
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
- * @throws {FontLoadError} If a font of a standalone page can't be fetched.
+ * @throws {FontLoadError} If a font of a standalone page can't be fetched, or its fetched bytes aren't of its
+ * integrity.
  * @throws {Error} If a standalone page lacks a script of its assets, a script of the assets can't be in an inline
- * script, the template doesn't hold each placeholder of its kind once (and none of the
- * other kind), or the bytes of a font aren't of its integrity. Also if the memory of WebAssembly can't grow to place a
- * heatmap graph.
+ * script, or the template doesn't hold each placeholder of its kind once (and none of the other kind). Also if the
+ * memory of WebAssembly can't grow to place a heatmap graph.
  */
 export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): Promise<string>;
 /**
@@ -6162,9 +6160,9 @@ export interface ShownGraph {
 /**
  * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
  * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`) are loaded into the page: from their
- * bytes if the options give them. Otherwise, they are fetched from their URLs, and checked against their integrity. A
- * heatmap graph without a placement in the options is placed by {@link place_heatmap}. Then the graph is drawn,
- * measuring its texts in these fonts.
+ * bytes if the options give them. Otherwise, they are fetched from their URLs. Either way, their bytes are checked
+ * against their integrity. A heatmap graph without a placement in the options is placed by {@link place_heatmap}.
+ * Then the graph is drawn, measuring its texts in these fonts.
  *
  * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
  * the element's client size (inside its borders), but never less than the graph needs (see the `size` of

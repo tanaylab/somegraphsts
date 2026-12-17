@@ -328,10 +328,10 @@ test("a small page whose bundled font is tampered with shows the error in an err
     await expect
         .poll(async () => (await shown_error_box(page))?.lines.slice(0, 2))
         .toEqual(["This graph can't be drawn", "A font of the graph can't be loaded."]);
-    const message = (await shown_error_box(page))?.lines[2] ?? "";
-    expect(message.startsWith(`can't fetch the font: ${LATO_FONTS.regular.url}\n`)).toBe(true);
-    // The page throws the error it shows. WebKit also reports the failed fetch as an error of the page, and it
-    // prefixes the message of the thrown error with its name.
+    const font = LATO_FONTS.regular;
+    const message = `can't fetch the font: ${font.url}\nits bytes aren't of the integrity: ${font.integrity}`;
+    expect((await shown_error_box(page))?.lines[2]).toBe(message);
+    // The page throws the error it shows. WebKit prefixes the message of the thrown error with its name.
     await expect.poll(() => opened.errors.some((error) => error.message.endsWith(message))).toBe(true);
     expect(await drawn_size(page)).toBeNull();
     expect(await font_faces(page)).toEqual([]);

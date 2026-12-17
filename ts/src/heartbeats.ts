@@ -35,15 +35,6 @@ export function count_work(n_units: number): void {
     }
 }
 
-/**
- * Whether the page beats, that is, whether the driver defined the global function `somegraphs_beat`.
- *
- * @returns Whether the page beats.
- */
-export function is_beating(): boolean {
-    return beat_sender() !== undefined;
-}
-
 /** Send a beat of work (`{"kind": "work"}`), unless the page sent a beat in the last second. */
 export function beat(): void {
     const send = beat_sender();
