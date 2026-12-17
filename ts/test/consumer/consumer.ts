@@ -11,7 +11,7 @@ import {
     PointsGraphData,
     set_text_measurer,
     to_wire,
-} from "somegraphs";
+} from "somegraphsts";
 // #endregion import
 
 // Fail unless a condition holds.

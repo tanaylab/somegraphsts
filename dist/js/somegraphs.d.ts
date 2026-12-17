@@ -6365,7 +6365,7 @@ export type TextMeasurer = (text: string, font: FontConfiguration, font_family: 
  * @param measurer The measurer, or `null` for the default one.
  */
 export declare function set_text_measurer(measurer: TextMeasurer | null): void;
-/** The version of the SomeGraphs.js package. */
+/** The version of the somegraphsts package. */
 export declare const VERSION = "0.1.0";
 
 export {};

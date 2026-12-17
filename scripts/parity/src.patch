@@ -25,7 +25,7 @@
  end
 
 +# Called with a graph which failed, the exception, and the name of the function which threw it (`validate` or
-+# `graph_to_figure`), before the exception is rethrown. The parity capture of SomeGraphs.js sets it.
++# `graph_to_figure`), before the exception is rethrown. The parity capture of somegraphsts sets it.
 +const INVALID_GRAPH_HOOK = Ref{Function}((_graph, _exception, _thrower) -> nothing)
 +
  function Validations.validate(context::ValidationContext, graph::Graph)::Nothing

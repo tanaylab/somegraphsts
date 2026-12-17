@@ -1,7 +1,7 @@
 {
     "entryPoints": ["src/index.ts"],
     "out": "../docs/v0.1.0/ts",
-    "name": "SomeGraphs.js",
+    "name": "somegraphsts",
     "treatWarningsAsErrors": true,
     "validation": {
         "notExported": true,

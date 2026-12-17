@@ -1,4 +1,4 @@
-# The development gate of SomeGraphs.js: the TypeScript and C equivalents of the Julia (JuliaPackageTools) and Python
+# The development gate of somegraphsts: the TypeScript and C equivalents of the Julia (JuliaPackageTools) and Python
 # gates. `make -j ci` checks everything; `make reformat` reformats the sources; `make pc` also checks all is staged.
 
 # Every recipe fails on the first failing command, including inside pipelines, and on unset variables.
@@ -627,13 +627,13 @@ pack: build/.did.pack build/.did.pack-consumer
 
 # The npm package is dist/js: the module, its declarations, the minified bundle and the classic script (each with the
 # WebAssembly module embedded), the templates of the standalone and the small pages, and its package.json.
-PACKED = build/pack/somegraphs.tgz
+PACKED = build/pack/somegraphsts.tgz
 $(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) dist/js/package.json \
     | build
 	rm -rf $(dir $@)
 	mkdir -p $(dir $@)
 	cd dist/js && npm pack --quiet --pack-destination ../../$(dir $@) > /dev/null
-	mv $(dir $@)somegraphs-*.tgz $@
+	mv $(dir $@)somegraphsts-*.tgz $@
 
 build/.did.pack: $(PACKED)
 	tar -tzf $(PACKED) | sort | diff - <(printf 'package/%s\n' package.json somegraphs.d.ts somegraphs.iife.js \

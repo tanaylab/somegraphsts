@@ -112,8 +112,8 @@ export function license_banner(
     notices: readonly LicenseNotice[] = [],
 ): string {
     const sections = [
-        checked_text("SomeGraphs.js", `SomeGraphs.js\n\n${own_license.trim()}`),
-        "SomeGraphs.js holds these packages, each under its own license.",
+        checked_text("somegraphsts", `somegraphsts\n\n${own_license.trim()}`),
+        "somegraphsts holds these packages, each under its own license.",
         ...packages.map((bundled) => {
             const title = `${bundled.name} ${bundled.version}`;
             return checked_text(title, [`${title} (${bundled.license})`, ...bundled.texts].join("\n\n"));

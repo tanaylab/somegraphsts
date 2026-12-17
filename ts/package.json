@@ -2,7 +2,7 @@
     "name": "somegraphs-development",
     "version": "0.1.0",
     "private": true,
-    "description": "The development environment of SomeGraphs.js. The published package is built into ../dist.",
+    "description": "The development environment of somegraphsts. The published package is built into ../dist.",
     "type": "module",
     "license": "MIT",
     "devDependencies": {

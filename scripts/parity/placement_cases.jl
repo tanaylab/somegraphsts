@@ -1,4 +1,4 @@
-# The placement cases of SomeGraphs.js: heatmaps with the placement options and the sizes which the tests of
+# The placement cases of somegraphsts: heatmaps with the placement options and the sizes which the tests of
 # SomeGraphs.jl don't cover, on seeded random data. Each case writes `placement.<name>.input.json` and
 # `placement.<name>.placement.json` into the directory given as the only argument (see `capture_placements.sh`).
 

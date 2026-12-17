@@ -1,6 +1,6 @@
 {
-    "name": "somegraphs-consumer",
+    "name": "somegraphsts-consumer",
     "private": true,
-    "description": "A consumer of the packed somegraphs package, which the gate type-checks and runs.",
+    "description": "A consumer of the packed somegraphsts package, which the gate type-checks and runs.",
     "type": "module"
 }

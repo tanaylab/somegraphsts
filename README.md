@@ -1,4 +1,4 @@
-# SomeGraphs.js - Language-agnostic graphs
+# somegraphsts - Language-agnostic graphs
 
 ## Status
 

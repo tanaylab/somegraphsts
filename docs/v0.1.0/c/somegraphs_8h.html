@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=11"/>
 <meta name="generator" content="Doxygen 1.18.0"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
-<title>SomeGraphs.js C: c/src/somegraphs.h File Reference</title>
+<title>somegraphsts C: c/src/somegraphs.h File Reference</title>
 <link href="tabs.css" rel="stylesheet" type="text/css"/>
 <script type="text/javascript" src="codefolding.js"></script>
 <script type="text/javascript" src="clipboard.js"></script>
@@ -25,7 +25,7 @@
  <tbody>
  <tr id="projectrow">
   <td id="projectalign">
-   <div id="projectname">SomeGraphs.js C<span id="projectnumber">&#160;0.1.0</span>
+   <div id="projectname">somegraphsts C<span id="projectnumber">&#160;0.1.0</span>
    </div>
   </td>
  </tr>
@@ -112,7 +112,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('somegraphs_8h.
 </div><!--header-->
 <div class="contents">
 
-<p>The numeric functions of SomeGraphs.js, compiled to WebAssembly.  
+<p>The numeric functions of somegraphsts, compiled to WebAssembly.  
 <a href="#details">More...</a></p>
 <div class="textblock"><code>#include &lt;stdbool.h&gt;</code><br />
 <code>#include &lt;stdint.h&gt;</code><br />
@@ -221,7 +221,7 @@ Functions</h2></td></tr>
 <tr class="memdesc:a738ac548c164250bd0c37b892b8f1926"><td class="mdescLeft">&#160;</td><td class="mdescRight">Digest bytes by SHA-256, SHA-384 or SHA-512 (FIPS 180-4).  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>The numeric functions of SomeGraphs.js, compiled to WebAssembly. </p>
+<div class="textblock"><p>The numeric functions of somegraphsts, compiled to WebAssembly. </p>
 <p>All functions are single-threaded and allocate no memory. The caller owns every buffer. Under WebAssembly, pointers are byte offsets into the module's linear memory. </p>
 </div><a name="doc-enum-members" id="doc-enum-members"></a><h2 id="header-doc-enum-members" class="groupheader">Enumeration Type Documentation</h2>
 <a id="a574a56715044de6e40e668d786f71dd7" name="a574a56715044de6e40e668d786f71dd7"></a>
@@ -1231,7 +1231,7 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Place the labels of points: choose a place for each label, next to its point, so the labels hide each other and the markers as little as possible. </p>
-<p>This is the placement of SomeGraphs.js's <span class="tt">place_point_labels</span>, which validates the inputs and computes the shapes. Everything is in pixels from the top left of the plot area.</p>
+<p>This is the placement of somegraphsts's <span class="tt">place_point_labels</span>, which validates the inputs and computes the shapes. Everything is in pixels from the top left of the plot area.</p>
 <p>Each label has the candidate places of its shape. The shape of a label is its direction, its turn cost, its box and its standoff (the distance from its point at which its line starts). A place is the offset of the center of its box from its point, in whole pixels (<span class="tt">ax</span>, <span class="tt">ay</span>, as Plotly takes them), with its own cost of turning away from the label's direction and of lengthening its line. Plotly draws the line from the point towards the box's center, up to the box's edge.</p>
 <p>A place also costs 1 for each pixel of its box over another label's box or over a marker, and 2 for each pixel outside the plot area. A marker counts as its bounding square times pi / 4. A place costs 100 for each thing its line crosses (another label's line or box, or a marker), and for each line which crosses its box. A label's own marker, whose center is at its point (to a thousandth of a pixel), doesn't count.</p>
 <p>The labels with the fewest places clear of the markers and of the edges are placed first, each in its cheapest place. Then each round moves each label to its cheapest place. It also moves each pair of labels which interact together to their cheapest pair of places, among their current places and their 30 cheapest places by their own costs. This stops when a round changes nothing, or after 20 rounds. Ties go to the earlier label and the earlier place. The costs are added in a fixed order, so the result is the same on every platform.</p>

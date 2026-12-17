@@ -1,4 +1,4 @@
-# Capture a graph of SomeGraphs.jl's tests as the parity fixtures of SomeGraphs.js: the graph as the wire JSON of the
+# Capture a graph of SomeGraphs.jl's tests as the parity fixtures of somegraphsts: the graph as the wire JSON of the
 # schema's structs, its Plotly figure as JSON, and the sizes of the figure and a heatmap's placement as wire JSON. The
 # tests' `test_html` calls `capture_graph` (see `test_html_hook.jl`). A graph which fails to validate or to draw is
 # captured with its error by `capture_invalid_graph`, which the patched SomeGraphs.jl calls (see `src.patch`). The

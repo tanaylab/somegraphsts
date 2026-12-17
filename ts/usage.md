@@ -312,5 +312,5 @@ driver must go on making calls.
 Last, a driver started on the test page with `&missing_feature` added to its fragment must fail. Its error names the
 Chrome version and the feature "a feature which the test page fakes as missing".
 
-SomeGraphs.js runs the reference test through its own driver, in TypeScript over the DevTools protocol:
+somegraphsts runs the reference test through its own driver, in TypeScript over the DevTools protocol:
 `ts/browser_tests/reference_driver.ts`.

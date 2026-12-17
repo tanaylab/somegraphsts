@@ -1,5 +1,5 @@
 /**
- * SomeGraphs.js: language-agnostic graphs.
+ * somegraphsts: language-agnostic graphs.
  *
  * The graph structs are described by a single schema, the graphs are rendered (using Plotly) by this package, and the
  * heavy numeric work runs in WebAssembly compiled from C. Thin wrappers make this usable from Julia, Python and R.
@@ -51,5 +51,5 @@ export {
 } from "./schema_support.ts";
 export { type Wire } from "./wire.ts";
 
-/** The version of the SomeGraphs.js package. */
+/** The version of the somegraphsts package. */
 export const VERSION = "0.1.0";

@@ -20,7 +20,7 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | SomeGraphs.jl | Julia | graph object API, puts and copies, editor extension | 0.2.0 (bd66e508) |
 | somegraphsr | R | graph object API, puts and copies | new |
 
-- `somegraphsts` is this repository, to be renamed from SomeGraphs.js. `somegraphsts/editor` is a bundle of it.
+- `somegraphsts` is this repository. `somegraphsts/editor` is a bundle of it.
 - The puts and copies are a TS template in `somegraphsts`. Python, Julia and R port it.
 - An analysis package is one package, in one language, built on these. It defines kinds and analysis graphs, with
   their data access. `metacellsgraphsts` and `MetacellsGraphs.jl` are analysis packages.
@@ -41,6 +41,7 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | Data | Kind | A type of data source | fixed; the metacells kinds |
 | Data | Data source | One data object of a kind | a daf file |
 | Data | Property | A quantity a kind puts into a view | size 6 (fixed) |
+| Data | Bucket | How one kind of quantity is shown | size, fold, category |
 | Analysis | Analysis graph | A graph about the data, on one graph kind | gene-gene (on points) |
 | Analysis | Slot | An analysis graph parameter that fills a view | gene-gene's colors |
 | Analysis | Recipe | Parameters, slots and defaults, as data | gene-gene: `x_gene`, colors |
@@ -50,6 +51,8 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | Editing | Editor | Widgets for one recipe's ingredients, plus the drawing | gene-gene editor |
 | Editing | Host | Holds the data source, serves the editor | Jupyter kernel, a page's worker |
 
+- Every bucket has a configuration put and a values put, the same for all kinds. Each property is in one bucket. Its
+  fill ends with its bucket's values put.
 - One recipe has many possible sets of ingredients. An ingredient is one argument value (`x_gene = Foxa1`).
 - A drawing is interactive (in a browser page, or saved in an HTML file) or static (a PNG, an SVG or a PDF file).
   "Drawing" alone means either.
@@ -99,7 +102,7 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 
 | Operation | Takes | Effect | Result | Description |
 | --- | --- | --- | --- | --- |
-| get | a data source | returns | data in hand | Reads a data source |
+| get | a data source | returns | data in hand | Reads or computes from a data source |
 | put | data in hand | writes | a graph object's view | Writes data into a view |
 | fill | a data source | writes | a graph object's view | get, then put |
 | copy | a graph object's view | writes | another graph object's view | Copies a view |
@@ -115,6 +118,17 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | show | a drawing | shows | - | In a notebook or a browser |
 | save | a drawing | writes | a file | Writes the drawing's content |
 
+- Every computation on the data is a get. A constructor and an analysis graph builder compute nothing. For example,
+  picking the genes whose fold is significant is a get.
+- A put takes its quantity in its natural units, such as folds, Booleans or counts. It writes the quantity in the form
+  the graph object draws it in. A fold is written as its ratio (2 to the power of the fold), on a log2 scale. A Boolean
+  is written as the string `"true"` or `"false"`, so a categorical palette colors it. So data in hand needs no
+  conversion before a put.
+- A put takes the entities' names as optional. Given names must match the names the entities already have, or the put
+  fails. Without names, the entities keep their names.
+- A user adds their own kinds, properties and analysis graphs by registering them in the host's language. The
+  availability answer reports them, so the editor offers them. A JS-only page, such as McLuffy's, offers only what is
+  registered in TS.
 - Render is the way to get a drawing. Compile is for whoever needs the plotly figure itself.
 - A graph object's show and save render it first. Its render of HTML never compiles in the host: the page compiles
   the graph object at each size. So HTML renders only from a graph object, and a plotly figure renders only to PNG,
@@ -133,7 +147,7 @@ and lookup.
 | put, copy | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 | constructor | TS analysis package | analysis package | analysis package | analysis package | analysis package |
 | build | somegraphsts | a page's worker | somegraphspy | SomeGraphs.jl | TBD |
-| print | TBD | TBD | TBD | TBD | TBD |
+| print | somegraphsts | somegraphsts/editor | - | - | - |
 | render | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 | compile | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
 | show, save | somegraphsts | somegraphsts | somegraphspy | SomeGraphs.jl | somegraphsr |
@@ -141,6 +155,8 @@ and lookup.
 - The fixed kind's per-kind operations are in the somegraphs packages.
 - Put, copy and the constructors are TS templates with fixtures. Python, Julia and R port them.
 - Build's protocol is defined in `somegraphsts/editor`. Each host implements it.
+- Print runs only in `somegraphsts/editor`, for every language. A host gives it only the names its session uses, and
+  where the call sits in the cell.
 - Python, Julia and R render by sending the graph object to the renderer. Only the drawing comes back. Their compile
   brings the plotly figure back to them, and their render of a plotly figure sends it to the renderer again. So
   rendering a graph object directly is the cheaper way.

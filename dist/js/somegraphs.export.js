@@ -1,5 +1,5 @@
 /*!
-SomeGraphs.js
+somegraphsts
 
 # The MIT License (MIT)
 
@@ -20,7 +20,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 
 --------------------------------------------------------------------------------
 
-SomeGraphs.js holds these packages, each under its own license.
+somegraphsts holds these packages, each under its own license.
 
 --------------------------------------------------------------------------------
 

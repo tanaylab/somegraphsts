@@ -24,7 +24,7 @@
 */
 var NAVTREE =
 [
-  [ "SomeGraphs.js C", "index.html", [
+  [ "somegraphsts C", "index.html", [
     [ "Data Structures", "annotated.html", [
       [ "Data Structures", "annotated.html", "annotated_dup" ],
       [ "Data Structure Index", "classes.html", null ],

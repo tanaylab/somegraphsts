@@ -97,13 +97,13 @@ describe("license_banner", () => {
             license_banner("Our license.\n", PACKAGES.slice(1, 2)),
             [
                 "/*!",
-                "SomeGraphs.js",
+                "somegraphsts",
                 "",
                 "Our license.",
                 "",
                 separator,
                 "",
-                "SomeGraphs.js holds these packages, each under its own license.",
+                "somegraphsts holds these packages, each under its own license.",
                 "",
                 separator,
                 "",
@@ -126,13 +126,13 @@ describe("license_banner", () => {
             ),
             [
                 "/*!",
-                "SomeGraphs.js",
+                "somegraphsts",
                 "",
                 "Our license.",
                 "",
                 separator,
                 "",
-                "SomeGraphs.js holds these packages, each under its own license.",
+                "somegraphsts holds these packages, each under its own license.",
                 "",
                 separator,
                 "",
@@ -163,7 +163,7 @@ describe("license_banner", () => {
         }
         assert.throws(
             () => license_banner("*/", []),
-            new Error("the license of SomeGraphs.js holds the end of a comment"),
+            new Error("the license of somegraphsts holds the end of a comment"),
         );
     });
 });

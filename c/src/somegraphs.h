@@ -1,6 +1,6 @@
 /**
  * @file somegraphs.h
- * @brief The numeric functions of SomeGraphs.js, compiled to WebAssembly.
+ * @brief The numeric functions of somegraphsts, compiled to WebAssembly.
  *
  * All functions are single-threaded and allocate no memory. The caller owns every buffer. Under WebAssembly, pointers
  * are byte offsets into the module's linear memory.
@@ -662,7 +662,7 @@ uint64_t somegraphs_point_labels_workspace_size(unsigned n_labels, unsigned n_pl
  * @brief Place the labels of points: choose a place for each label, next to its point, so the labels hide each other
  * and the markers as little as possible.
  *
- * This is the placement of SomeGraphs.js's `place_point_labels`, which validates the inputs and computes the shapes.
+ * This is the placement of somegraphsts's `place_point_labels`, which validates the inputs and computes the shapes.
  * Everything is in pixels from the top left of the plot area.
  *
  * Each label has the candidate places of its shape. The shape of a label is its direction, its turn cost, its box and

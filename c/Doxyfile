@@ -1,6 +1,6 @@
 # The C API documentation site. Paths are relative to the repository root (the Makefile runs doxygen from there). Every
 # warning (including an undocumented exported function) fails the gate.
-PROJECT_NAME           = "SomeGraphs.js C"
+PROJECT_NAME           = "somegraphsts C"
 PROJECT_NUMBER         = 0.1.0
 INPUT                  = c/src
 FILE_PATTERNS          = *.h
