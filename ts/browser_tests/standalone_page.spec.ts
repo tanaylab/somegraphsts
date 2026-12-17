@@ -21,6 +21,8 @@ import { harfbuzz_text_width, LATO_FONTS, LATO_WOFF2_PATHS, register_fonts } fro
 import { expect, test } from "./coverage.ts";
 import {
     body_data_area,
+    choose_download_entry,
+    downloaded_text,
     drawn_plot_area,
     drawn_postscript_names,
     drawn_size,
@@ -32,6 +34,7 @@ import {
     invalid_graph_lines,
     KIND_FIXTURES,
     lato_graph,
+    parsed_script_text,
     record_image_sources,
     ROOT,
     shown_error_box,
@@ -44,6 +47,9 @@ const ASSETS = {
     plotly: readFileSync(join(ROOT, "ts", "node_modules", "plotly.js-dist-min", "plotly.min.js"), "utf8"),
     somegraphs: readFileSync(join(ROOT, "dist", "js", "somegraphs.iife.js"), "utf8"),
 } satisfies PageAssets;
+
+// The template of the small pages, as published.
+const SMALL_TEMPLATE = readFileSync(join(ROOT, "dist", "js", "somegraphs.small.html"), "utf8");
 
 // The most a width which HarfBuzz gives may differ from Chromium's, in pixels, at a font size of 2000 pixels.
 const WIDTH_TOLERANCE = 1e-3;
@@ -97,6 +103,13 @@ test("the published bundle holds no placeholder of the page template, and no cod
         expect(ASSETS.somegraphs.includes(placeholder(name))).toBe(false);
     }
     expect(ASSETS.somegraphs).not.toContain("harfbuzz");
+});
+
+test("the published standalone template holds the integrity of the bundle which the small template loads", () => {
+    const data_integrity = /<script data-integrity="([^"]+)">/.exec(ASSETS.template)?.[1];
+    const small_integrity = /\/somegraphs\.iife\.js"\s+integrity="([^"]+)"/.exec(SMALL_TEMPLATE)?.[1];
+    expect(data_integrity).toBeDefined();
+    expect(data_integrity).toBe(small_integrity);
 });
 
 for (const [kind, name] of KIND_FIXTURES) {
@@ -179,13 +192,55 @@ test("a standalone page downloads a PNG named by its base path, with the bytes o
     const { requests, errors } = await open_offline(page, url);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
     const download = page.waitForEvent("download");
-    await page.locator("#somegraphs-graph").hover();
-    await page.locator('#somegraphs-graph .modebar-btn[data-title="Download plot"]').click();
-    await page.getByRole("menuitem", { name: "PNG" }).click();
+    await choose_download_entry(page, "PNG");
     expect((await download).suggestedFilename()).toBe("umap.png");
     expect(await image_svg_fonts(page)).toEqual([["font/woff2", lato_bytes.toString("base64")]]);
     expect(requests).toEqual([]);
     expect(errors).toEqual([]);
+});
+
+test("a standalone page downloads itself as a standalone page and as a small page, offline", async ({ page }) => {
+    const lato_bytes = readFileSync(LATO_WOFF2_PATHS.regular);
+    const fonts = new Map([[LATO_FONTS.regular.url, new Uint8Array(lato_bytes)]]);
+    const graph = lato_graph(LATO_FONTS.regular);
+    const options = { base_path: "figures/umap" };
+    const url = await write_page("download_pages", graph, options, { ...ASSETS, fonts });
+    const { requests, errors } = await open_offline(page, url);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+
+    // The page holds the scripts as the HTML parser reads them.
+    const standalone_assets = {
+        ...ASSETS,
+        plotly: parsed_script_text(ASSETS.plotly),
+        somegraphs: parsed_script_text(ASSETS.somegraphs),
+        fonts,
+    };
+    expect(await downloaded_text(page, "Standalone HTML")).toEqual({
+        name: "umap.html",
+        text: await graph_to_html(graph, standalone_assets, options),
+    });
+    // The small template which the build published holds the integrity of the same bundle.
+    expect(await downloaded_text(page, "HTML")).toEqual({
+        name: "umap.html",
+        text: await graph_to_html(graph, { template: SMALL_TEMPLATE }, { ...options, is_standalone: false }),
+    });
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
+test("a page downloaded from a standalone page shows its graph, offline", async ({ page }) => {
+    const url = await write_page("download_source", fixture_graph("points"));
+    await open_offline(page, url);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const path = join(pages_directory, "downloaded.html");
+    writeFileSync(path, (await downloaded_text(page, "Standalone HTML")).text);
+
+    const downloaded_page = await page.context().newPage();
+    const { requests, errors } = await open_offline(downloaded_page, pathToFileURL(path).href);
+    await expect.poll(() => drawn_size(downloaded_page)).toEqual(await window_size(downloaded_page));
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+    await downloaded_page.close();
 });
 
 test("a standalone page bundling Lato's regular and bold faces draws its bold title in the bold face", async ({

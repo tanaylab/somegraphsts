@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { Page } from "@playwright/test";
 
@@ -16,6 +16,8 @@ import { read_graph_placement } from "../test/parity_fixtures.ts";
 import { LATO_FONTS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
 import { expect, save_coverage, start_coverage, test } from "./coverage.ts";
 import {
+    choose_download_entry,
+    downloaded_text,
     drawn_size,
     type ErrorBox,
     expect_drawn_in_lato,
@@ -24,6 +26,7 @@ import {
     invalid_graph,
     invalid_graph_lines,
     lato_graph,
+    recorded_alerts,
     ROOT,
     shown_error_box,
     window_size,
@@ -31,6 +34,9 @@ import {
 
 // The template of the pages, as published.
 const TEMPLATE = readFileSync(join(ROOT, "dist", "js", "somegraphs.small.html"), "utf8");
+
+// The template of the standalone pages, as published.
+const STANDALONE_TEMPLATE = readFileSync(join(ROOT, "dist", "js", "somegraphs.standalone.html"), "utf8");
 
 // The message which a page shows without a file of the CDN.
 const OFFLINE_MESSAGE = "This graph needs an internet connection; use the standalone HTML export instead.";
@@ -231,6 +237,75 @@ for (const name of CDN_FILES.keys()) {
         await expect_offline(page, opened, logged);
     });
 }
+
+test("a small page downloads itself as a small page and as a standalone page, fetching the scripts it loaded", async ({
+    page,
+}) => {
+    const graph = fixture_graph("points");
+    const options = { base_path: "figures/umap" };
+    const url = await write_page("download_pages", graph, options);
+    const opened = await open_page(page, url, [...CDN_FILES.values()]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+
+    expect(await downloaded_text(page, "HTML")).toEqual({
+        name: "umap.html",
+        text: readFileSync(join(pages_directory, "download_pages.html"), "utf8"),
+    });
+    const standalone_assets = {
+        template: STANDALONE_TEMPLATE,
+        plotly: cdn_named_file("plotly").body.toString("utf8"),
+        somegraphs: cdn_named_file("somegraphs").body.toString("utf8"),
+    };
+    expect(await downloaded_text(page, "Standalone HTML")).toEqual({
+        name: "umap.html",
+        text: await graph_to_html(graph, standalone_assets, options),
+    });
+    expect(new Set(opened.requests)).toEqual(new Set([...CDN_FILES.values()].map((file) => file.url)));
+    expect(opened.errors).toEqual([]);
+    expect(opened.logged_errors).toEqual([]);
+});
+
+test("a small page whose bundle has no integrity shows an alert when it downloads a page", async ({ page }) => {
+    const url = await write_page("no_integrity", fixture_graph("points"));
+    const path = fileURLToPath(url);
+    const bundle_integrity = cdn_file(join(ROOT, "dist", "js"), "somegraphs.iife.js").integrity;
+    const html = readFileSync(path, "utf8");
+    const page_without_integrity = html.replace(`integrity="${bundle_integrity}"`, "");
+    expect(page_without_integrity).not.toEqual(html);
+    writeFileSync(path, page_without_integrity);
+    const opened = await open_page(page, url, [...CDN_FILES.values()]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+
+    const alerts = recorded_alerts(page);
+    for (const label of ["HTML", "Standalone HTML"]) {
+        await choose_download_entry(page, label);
+    }
+    const message =
+        "The graph can't be downloaded: the script element which loaded SomeGraphs has no integrity, so it can't " +
+        "write a page";
+    await expect
+        .poll(() => alerts)
+        .toEqual([
+            ["alert", message],
+            ["alert", message],
+        ]);
+    expect(opened.errors).toEqual([]);
+});
+
+test("a small page whose bundle can't be fetched again shows an alert when it downloads a standalone page", async ({
+    page,
+}) => {
+    const opened = await open_page(page, await write_page("refetch", fixture_graph("points")), [...CDN_FILES.values()]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    // The latest route of a URL handles its requests. The body of the 404 isn't of the bundle's integrity.
+    await page.route(cdn_named_file("somegraphs").url, (route) =>
+        route.fulfill({ status: 404, body: "not found", headers: { "Access-Control-Allow-Origin": "*" } }),
+    );
+    const alerts = recorded_alerts(page);
+    await choose_download_entry(page, "Standalone HTML");
+    await expect.poll(() => alerts).toEqual([["alert", "The graph can't be downloaded: Failed to fetch"]]);
+    expect(opened.errors).toEqual([]);
+});
 
 test("a small page fetches its bundled font, checking its integrity, and draws its texts in it", async ({
     page,

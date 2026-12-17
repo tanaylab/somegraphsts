@@ -54,6 +54,7 @@ import {
     plotly_calls,
     type PlotlyTraceGroup,
     record_image_sources,
+    recorded_alerts,
     resize_element,
     scaled_range,
     show_again,
@@ -1988,16 +1989,31 @@ test("show_graph shows a download which fails in an alert, and keeps the graph",
             toImage: () => Promise.reject(new Error("no image")),
         });
     });
-    // The alert blocks the page until it is accepted, so it is accepted as it opens.
-    const alerts: (readonly [string, string])[] = [];
-    page.once("dialog", (dialog) => {
-        alerts.push([dialog.type(), dialog.message()]);
-        void dialog.accept();
-    });
+    const alerts = recorded_alerts(page);
     await click_download_button(page);
     await page.getByRole("menuitem", { name: "PNG" }).click();
     await expect.poll(() => alerts).toEqual([["alert", "The graph can't be downloaded: no image"]]);
     expect(await shown_error_box(page, `#${TEST_ELEMENT_ID}`)).toBeNull();
+    expect(await drawn_size(page)).toEqual([640, 480]);
+});
+
+test("show_graph in a page which loaded the bundle as a module shows an alert when it downloads a page", async ({
+    page,
+}) => {
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    const alerts = recorded_alerts(page);
+    for (const label of ["HTML", "Standalone HTML"]) {
+        await click_download_button(page);
+        await page.getByRole("menuitem", { name: label, exact: true }).click();
+    }
+    const message =
+        "The graph can't be downloaded: SomeGraphs wasn't loaded by a classic script element, so it can't write a page";
+    await expect
+        .poll(() => alerts)
+        .toEqual([
+            ["alert", message],
+            ["alert", message],
+        ]);
     expect(await drawn_size(page)).toEqual([640, 480]);
 });
 

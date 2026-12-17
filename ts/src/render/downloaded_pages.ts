@@ -60,7 +60,7 @@ export async function downloaded_page_assets(
 async function fetched_text(url: string, integrity: string): Promise<string> {
     const response = await fetch(url, { integrity, mode: "cors" });
     if (!response.ok) {
-        throw new Error(`can't fetch the script: ${url}\nits status is ${String(response.status)}`);
+        throw new Error(`can't fetch the script: ${url}\nits status is ${String(response.status)}`); // UNTESTED
     }
     return response.text();
 }

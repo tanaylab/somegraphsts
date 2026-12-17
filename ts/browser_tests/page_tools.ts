@@ -222,6 +222,58 @@ export async function image_svg_fonts(page: Page): Promise<string[][]> {
 }
 
 /**
+ * Choose an entry of the download menu of the graph of a standalone or a small page.
+ *
+ * @param page The page.
+ * @param label The entry's label.
+ */
+export async function choose_download_entry(page: Page, label: string): Promise<void> {
+    await page.locator("#somegraphs-graph").hover();
+    await page.locator('#somegraphs-graph .modebar-btn[data-title="Download plot"]').click();
+    await page.getByRole("menuitem", { name: label, exact: true }).click();
+}
+
+/**
+ * Download a file by an entry of the download menu of the graph of a standalone or a small page.
+ *
+ * @param page The page.
+ * @param label The entry's label.
+ * @returns The file's name and its text.
+ */
+export async function downloaded_text(page: Page, label: string): Promise<{ name: string; text: string }> {
+    const download = page.waitForEvent("download");
+    await choose_download_entry(page, label);
+    const downloaded = await download;
+    return { name: downloaded.suggestedFilename(), text: readFileSync(await downloaded.path(), "utf8") };
+}
+
+/**
+ * The alerts which the page shows from now on, as it shows them. Each is accepted as it opens, since it blocks the page
+ * until then.
+ *
+ * @param page The page.
+ * @returns The type and the message of each alert.
+ */
+export function recorded_alerts(page: Page): (readonly [string, string])[] {
+    const alerts: (readonly [string, string])[] = [];
+    page.on("dialog", (dialog) => {
+        alerts.push([dialog.type(), dialog.message()]);
+        void dialog.accept();
+    });
+    return alerts;
+}
+
+/**
+ * Normalize the newlines of a script's text as the HTML parser does: each CR LF and each other CR becomes an LF.
+ *
+ * @param text The text.
+ * @returns The text as an inline script element holds it.
+ */
+export function parsed_script_text(text: string): string {
+    return text.replaceAll(/\r\n?/g, "\n");
+}
+
+/**
  * The font faces of the page.
  *
  * @param page The page.
