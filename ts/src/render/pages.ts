@@ -46,9 +46,6 @@ export const PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "BASE_PA
 // The name of a placeholder of the page templates.
 type PlaceholderName = (typeof PLACEHOLDER_NAMES)[number];
 
-// The title of a page whose figure has no title.
-const DEFAULT_TITLE = "SomeGraphs graph";
-
 // The number of bytes encoded at once, when encoding base64 (a multiple of 3, so the texts of the chunks join).
 const BASE64_CHUNK_SIZE = 0x3000;
 
@@ -123,8 +120,9 @@ export interface GraphToHtmlOptions {
      */
     is_standalone?: boolean;
     /**
-     * The title of the page, as plain text. By default, the figure's title as plain text (without Plotly's tags, and
-     * with its entities decoded), or "SomeGraphs graph" if it has none.
+     * The title of the page, as plain text. By default, the page has none, and titles itself when it opens (see
+     * {@link show_page}): by the figure's title as plain text (see {@link plain_text}), or "SomeGraphs graph" if it has
+     * none.
      */
     title?: string;
     /**
@@ -183,7 +181,7 @@ export async function graph_to_html(
             : options.placement;
     const is_standalone = options.is_standalone ?? true;
     const values: Partial<Record<PlaceholderName, string>> = {
-        TITLE: escaped_html(options.title ?? graph_title(graph)),
+        TITLE: options.title === undefined ? "" : escaped_html(options.title),
         BASE_PATH: JSON.stringify(options.base_path ?? null).replaceAll("<", "\\u003c"),
         GRAPH: page_message(to_wire(graph, "graph")),
         PLACEMENT: placement === undefined ? "null" : page_message(to_wire(placement, "placement")),
@@ -367,13 +365,6 @@ export function base64(bytes: Uint8Array): string {
 // A text in HTML: with `&`, `<` and `>` escaped.
 function escaped_html(text: string): string {
     return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-
-// The title of a graph's page: the plain text of its figure's title, unless it has none.
-function graph_title(graph: DrawnGraph): string {
-    const title = graph.data.figure_title;
-    const text = title === null ? "" : plain_text(title).trim();
-    return text === "" ? DEFAULT_TITLE : text;
 }
 
 /**

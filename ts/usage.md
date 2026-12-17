@@ -130,15 +130,15 @@ The standalone template holds all the placeholders below. The small template hol
 `<!--SOMEGRAPHS_BASE_PATH-->`, `<!--SOMEGRAPHS_GRAPH-->` and `<!--SOMEGRAPHS_PLACEMENT-->`, whose values are the same
 in both.
 
-| Placeholder                   | Value                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------- |
-| `<!--SOMEGRAPHS_TITLE-->`     | The title as plain text, with `&`, `<`, `>` written as `&amp;`, `&lt;`, `&gt;`. |
-| `<!--SOMEGRAPHS_PLOTLY-->`    | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.    |
-| `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                        |
-| `<!--SOMEGRAPHS_FONTS-->`     | The fonts text of the figure's bundled fonts.                                   |
-| `<!--SOMEGRAPHS_BASE_PATH-->` | The base path of the page's downloads as a JSON string, or `null`.              |
-| `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                  |
-| `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null`.                     |
+| Placeholder                   | Value                                                                               |
+| ----------------------------- | ----------------------------------------------------------------------------------- |
+| `<!--SOMEGRAPHS_TITLE-->`     | The title as plain text, with `&`, `<`, `>` as `&amp;`, `&lt;`, `&gt;`; or nothing. |
+| `<!--SOMEGRAPHS_PLOTLY-->`    | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.        |
+| `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                            |
+| `<!--SOMEGRAPHS_FONTS-->`     | The fonts text of the figure's bundled fonts.                                       |
+| `<!--SOMEGRAPHS_BASE_PATH-->` | The base path of the page's downloads as a JSON string, or `null`.                  |
+| `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                      |
+| `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null`.                         |
 
 The base path names the files which the page's download button writes: each file's name is the base path's last
 part, plus the format's extension. A host's save gives its own base path, so the downloads of a saved page have the
@@ -148,9 +148,10 @@ JSON string, every `<` is written as its JSON escape, as in a page message.
 A page whose placement is `null` places its heatmap graph itself when it shows it (see {@link place_heatmap}). A page
 written with the placement shows it without placing the graph again.
 
-The default title is the figure's title as plain text: Plotly's tags are removed (`<br>` becomes a space) and its
-entities are decoded. A figure without a title gives "SomeGraphs graph". The plotly.js bundle may be `plotly.min.js` of
-the `plotly.js-dist-min` package.
+A host which has no title of its own writes `<!--SOMEGRAPHS_TITLE-->` as nothing. Then the page titles itself when it
+opens, by the figure's title as plain text: Plotly's tags are removed (`<br>` becomes a space) and its entities are
+decoded. A figure without a title gives "SomeGraphs graph". The plotly.js bundle may be `plotly.min.js` of the
+`plotly.js-dist-min` package.
 
 The small template holds the URLs and the integrities of its files. The build writes them from the very files: plotly.js
 is `plotly.min.js` of the pinned `plotly.js-dist-min`, and `somegraphs.iife.js` is that of this package's version. The

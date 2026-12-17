@@ -124,7 +124,7 @@ describe("graph_to_html", () => {
         assert.ok(page.includes(`<script data-integrity="{{BUNDLE_INTEGRITY}}">${ASSETS.somegraphs}</script>`));
         assert.ok(!page.includes("@font-face"));
         assert.equal(element_text(page, FONTS_ELEMENT_ID), "{}");
-        assert.equal(page_title(page), "SomeGraphs graph");
+        assert.equal(page_title(page), "");
     });
 
     it("holds the messages of the graph and its placement", async () => {
@@ -174,7 +174,7 @@ describe("graph_to_html", () => {
 
     it("escapes the title, and each < in the messages", async () => {
         const graph = titled_graph("</script><!--a & b-->");
-        const page = await graph_to_html(graph, ASSETS);
+        const page = await graph_to_html(graph, ASSETS, { title: "</script><!--a & b-->" });
         assert.equal(page_title(page), "&lt;/script&gt;&lt;!--a &amp; b--&gt;");
         const message = element_text(page, GRAPH_MESSAGE_ID);
         assert.ok(!message.includes("<"));
@@ -183,12 +183,10 @@ describe("graph_to_html", () => {
         assert.equal(from_wire("PointsGraph", wire.json, wire.buffers).data.figure_title, "</script><!--a & b-->");
     });
 
-    it("titles the page by the figure's title as plain text, or by the given title", async () => {
+    it("titles the page only by the given title, so the page titles itself by default", async () => {
         const graph = titled_graph("<b>Cells</b> &amp; genes<br>(UMAP)");
-        assert.equal(page_title(await graph_to_html(graph, ASSETS)), "Cells &amp; genes (UMAP)");
+        assert.equal(page_title(await graph_to_html(graph, ASSETS)), "");
         assert.equal(page_title(await graph_to_html(graph, ASSETS, { title: "A <title>" })), "A &lt;title&gt;");
-        graph.data.figure_title = " <br> ";
-        assert.equal(page_title(await graph_to_html(graph, ASSETS)), "SomeGraphs graph");
     });
 
     it("rejects a script which can't be in an inline script element", async () => {
@@ -335,7 +333,7 @@ describe("graph_to_html", () => {
         const page = await graph_to_html(graph, { template: SMALL_TEMPLATE }, { placement, is_standalone: false });
         assert.ok(!page.includes("<!--SOMEGRAPHS_"));
         assert.ok(page.startsWith("<!doctype html>\n"));
-        assert.equal(page_title(page), "SomeGraphs graph");
+        assert.equal(page_title(page), "");
         const graph_wire = page_message_wire(JSON.parse(element_text(page, GRAPH_MESSAGE_ID)), "graph");
         assert.deepEqual(wire_contents(graph_wire), wire_contents(to_wire(graph, "graph")));
         const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), "placement");
@@ -363,7 +361,8 @@ describe("graph_to_html", () => {
 
     it("escapes the title of a small page, and each < in its messages", async () => {
         const graph = titled_graph("</script><!--a & b-->");
-        const page = await graph_to_html(graph, { template: SMALL_TEMPLATE }, { is_standalone: false });
+        const options = { is_standalone: false, title: "</script><!--a & b-->" };
+        const page = await graph_to_html(graph, { template: SMALL_TEMPLATE }, options);
         assert.equal(page_title(page), "&lt;/script&gt;&lt;!--a &amp; b--&gt;");
         assert.equal(element_text(page, PLACEMENT_MESSAGE_ID), "null");
         assert.ok(!element_text(page, GRAPH_MESSAGE_ID).includes("<"));

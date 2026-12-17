@@ -102,6 +102,7 @@ beforeEach(() => {
     elements.clear();
     body_dataset = {};
     page_globals["document"] = {
+        title: "",
         // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
         getElementById: (id: string) => elements.get(id) ?? null,
         fonts: STUB_FONT_SET,
@@ -330,6 +331,29 @@ describe("show_page", () => {
             new Error("the base path of the page isn't a string or null: 7"),
         );
         assert.deepEqual(events, []);
+    });
+
+    it("titles a page without a title by its figure's title as plain text, or else by default", async () => {
+        const page_document = page_globals["document"] as { title: string };
+        const titles: string[] = [];
+        for (const figure_title of ["<b>Cells</b> &amp; genes<br>(UMAP)", null, " <br> "]) {
+            const graph = fixture_graph("points");
+            graph.data.figure_title = figure_title;
+            fill_page(page_message(to_wire(graph)), "null");
+            page_document.title = "";
+            await show_page();
+            titles.push(page_document.title);
+        }
+        assert.deepEqual(titles, ["Cells & genes (UMAP)", "SomeGraphs graph", "SomeGraphs graph"]);
+
+        fill_page(page_message(to_wire(fixture_graph("points"))), "null");
+        page_document.title = "Given";
+        await show_page();
+        assert.equal(page_document.title, "Given");
+
+        page_document.title = "";
+        await expect_shown_error(fill_page("null", "null"), new Error("the page has no graph"));
+        assert.equal(page_document.title, "SomeGraphs graph");
     });
 
     it("fails without the element of the graph", async () => {

@@ -83470,7 +83470,6 @@ var FONTS_ELEMENT_ID = "somegraphs-fonts";
 var PLOTLY_ELEMENT_ID = "somegraphs-plotly";
 var BASE_PATH_ELEMENT_ID = "somegraphs-base-path";
 var PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "BASE_PATH", "GRAPH", "PLACEMENT"];
-var DEFAULT_TITLE = "SomeGraphs graph";
 var BASE64_CHUNK_SIZE = 12288;
 var BASE64_TEXT_CHUNK_SIZE = 1048576;
 var PLOTLY_TAGS = /* @__PURE__ */ new Set(["br", "sup", "sub", "s", "u", "b", "i", "a", "span", "em"]);
@@ -83494,7 +83493,7 @@ async function graph_to_html(graph, assets, options = {}) {
   const placement = graph instanceof HeatmapGraph && options.placement === void 0 ? await place_heatmap(graph) : options.placement;
   const is_standalone = options.is_standalone ?? true;
   const values = {
-    TITLE: escaped_html(options.title ?? graph_title(graph)),
+    TITLE: options.title === void 0 ? "" : escaped_html(options.title),
     BASE_PATH: JSON.stringify(options.base_path ?? null).replaceAll("<", "\\u003c"),
     GRAPH: page_message(to_wire(graph, "graph")),
     PLACEMENT: placement === void 0 ? "null" : page_message(to_wire(placement, "placement"))
@@ -83604,11 +83603,6 @@ function base64(bytes) {
 }
 function escaped_html(text) {
   return text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-}
-function graph_title(graph) {
-  const title = graph.data.figure_title;
-  const text = title === null ? "" : plain_text(title).trim();
-  return text === "" ? DEFAULT_TITLE : text;
 }
 function plain_text(text) {
   return text.replace(LINE_BREAK, " ").split(TEXT_PARTS).map((part) => {
@@ -89017,16 +89011,26 @@ function show_hover_label(plotly, element, point, hover) {
 }
 
 // src/render/show_page.ts
+var DEFAULT_TITLE = "SomeGraphs graph";
 async function show_page() {
   const element = page_element(GRAPH_ELEMENT_ID);
   let page_graph;
   try {
     page_graph = read_page_graph();
   } catch (error) {
+    set_default_title(null);
     show_error(element, error);
     throw error;
   }
+  set_default_title(page_graph.graph);
   return show_graph(element, page_graph.graph, { ...page_graph.options, on_sizes: set_body_data_area });
+}
+function set_default_title(graph) {
+  if (document.title === "") {
+    const title = graph?.data.figure_title ?? null;
+    const text = title === null ? "" : plain_text(title).trim();
+    document.title = text === "" ? DEFAULT_TITLE : text;
+  }
 }
 function set_body_data_area(sizes) {
   const used_data = sizes.used_data;

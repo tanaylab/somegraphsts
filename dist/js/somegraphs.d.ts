@@ -5972,8 +5972,9 @@ export interface GraphToHtmlOptions {
 	 */
 	is_standalone?: boolean;
 	/**
-	 * The title of the page, as plain text. By default, the figure's title as plain text (without Plotly's tags, and
-	 * with its entities decoded), or "SomeGraphs graph" if it has none.
+	 * The title of the page, as plain text. By default, the page has none, and titles itself when it opens (see
+	 * {@link show_page}): by the figure's title as plain text (see {@link plain_text}), or "SomeGraphs graph" if it has
+	 * none.
 	 */
 	title?: string;
 	/**
@@ -6329,6 +6330,9 @@ export declare function show_error(element: HTMLElement, error: unknown): void;
  * this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
  * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses,
  * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.
+ *
+ * A page whose writer gave it no title (see `GraphToHtmlOptions.title`) is titled by its figure's title as plain text
+ * (see {@link plain_text}). Its title is "SomeGraphs graph" if the figure has none, or if its graph can't be read.
  *
  * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
  * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left

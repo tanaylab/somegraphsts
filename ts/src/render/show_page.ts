@@ -13,8 +13,12 @@ import {
     page_fonts_bytes,
     page_message_wire,
     PLACEMENT_MESSAGE_ID,
+    plain_text,
 } from "./pages.ts";
 import { show_error, show_graph, type ShowGraphOptions, type ShownGraph } from "./show_graph.ts";
+
+// The title of a page whose writer gave none, and whose graph has no figure title.
+const DEFAULT_TITLE = "SomeGraphs graph";
 
 // The graph of a page, and the options to show it with: its placement, the bytes of its fonts, and the base path of
 // its downloads.
@@ -28,6 +32,9 @@ interface PageGraph {
  * this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
  * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses,
  * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.
+ *
+ * A page whose writer gave it no title (see `GraphToHtmlOptions.title`) is titled by its figure's title as plain text
+ * (see {@link plain_text}). Its title is "SomeGraphs graph" if the figure has none, or if its graph can't be read.
  *
  * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
  * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left
@@ -46,10 +53,22 @@ export async function show_page(): Promise<ShownGraph> {
     try {
         page_graph = read_page_graph();
     } catch (error) {
+        set_default_title(null);
         show_error(element, error);
         throw error;
     }
+    set_default_title(page_graph.graph);
     return show_graph(element, page_graph.graph, { ...page_graph.options, on_sizes: set_body_data_area });
+}
+
+// Title the page, unless its writer did. The title is the plain text of the graph's figure title (see `plain_text`).
+// It is "SomeGraphs graph" if the figure has no title, or if the page's graph can't be read.
+function set_default_title(graph: DrawnGraph | null): void {
+    if (document.title === "") {
+        const title = graph?.data.figure_title ?? null;
+        const text = title === null ? "" : plain_text(title).trim();
+        document.title = text === "" ? DEFAULT_TITLE : text;
+    }
 }
 
 // Set the `data-*` attributes of the page's `<body>` to where the graph's data is drawn: the `used_data` of its sizes.

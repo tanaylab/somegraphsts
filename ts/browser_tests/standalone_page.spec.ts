@@ -112,6 +112,15 @@ test("the published standalone template holds the integrity of the bundle which 
     expect(data_integrity).toBe(small_integrity);
 });
 
+test("a standalone page without a title titles itself by its figure's title as plain text", async ({ page }) => {
+    const graph = fixture_graph("points");
+    graph.data.figure_title = "<b>Cells</b> &amp; genes<br>(UMAP)";
+    const { requests, errors } = await open_offline(page, await write_page("untitled", graph));
+    await expect.poll(() => page.title()).toBe("Cells & genes (UMAP)");
+    expect(requests).toEqual([]);
+    expect(errors).toEqual([]);
+});
+
 for (const [kind, name] of KIND_FIXTURES) {
     test(`a standalone page of ${kind} draws offline at the window's size, and again when resized`, async ({
         page,
