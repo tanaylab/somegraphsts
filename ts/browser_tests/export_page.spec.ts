@@ -8,7 +8,7 @@ import type { Page } from "@playwright/test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { page_message, page_message_wire } from "../src/render/pages.ts";
-import { BundledFont, from_wire, type GraphSizes, to_wire } from "../src/schema/types.ts";
+import { BundledFont, from_wire, type GraphSizes, HeatmapGraph, to_wire } from "../src/schema/types.ts";
 import { read_graph_figure } from "../test/parity_fixtures.ts";
 import { LATO_PATHS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
 import { expect, save_coverage, start_coverage, test } from "./coverage.ts";
@@ -102,6 +102,20 @@ function served_font(name: "lato.ttf" | "lato.woff2", family = "Lato"): BundledF
         throw new Error("the font server isn't started");
     }
     return font_server.font(name, family);
+}
+
+// A heatmap whose rows the page clusters by Ward's linkage, with values in [0, 1) which vary along both axes. Its rows
+// have no ticks, and may be drawn many to a pixel.
+function clustered_heatmap(n_rows: number, n_columns: number): HeatmapGraph {
+    const matrix = Array.from({ length: n_rows }, (_, row) =>
+        Array.from({ length: n_columns }, (_, column) => ((row * 7919 + column * 104729) % 1000) / 1000),
+    );
+    const graph = new HeatmapGraph({ data: { entries: { matrix } } });
+    graph.configuration.rows.tree_source = "ClusteredTree";
+    graph.configuration.rows.linkage = "WardLinkage";
+    graph.configuration.rows.show_ticks = false;
+    graph.configuration.rows.max_entries_per_pixel = n_rows;
+    return graph;
 }
 
 // The parsed page message of a graph, as a driver sends it.
@@ -457,6 +471,30 @@ test.describe("the export page", () => {
             const n_entries = draws[0]?.n_entries ?? 0;
             expect(n_entries).toBeGreaterThanOrEqual(4 * 3);
             expect(draws.map((draw) => draw.n_entries)).toEqual([n_entries, n_entries, n_entries]);
+        } finally {
+            await save_coverage(page);
+            await page.close();
+        }
+    });
+
+    test("beats while it clusters the rows of a large heatmap, before it draws", async ({ browser }) => {
+        const page = await browser.newPage();
+        try {
+            const beats: string[] = [];
+            await page.exposeFunction("somegraphs_beat", (text: string) => beats.push(text));
+            await start_coverage(page);
+            await open_export_page(page);
+            const message = graph_message(clustered_heatmap(4000, 10));
+            succeeded(
+                await page.evaluate(
+                    async ([message, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                    [message, SIZE] as const,
+                ),
+            );
+            const kinds = beats.map((text) => (JSON.parse(text) as { kind: string }).kind);
+            expect(kinds.indexOf("work")).toBeGreaterThanOrEqual(0);
+            expect(kinds.indexOf("work")).toBeLessThan(kinds.indexOf("draw"));
         } finally {
             await save_coverage(page);
             await page.close();

@@ -114,7 +114,10 @@ bool is_segment_over_circle(double start_x, double start_y, double end_x, double
 bool do_segments_cross(double first_start_x, double first_start_y, double first_end_x, double first_end_y,
                        double second_start_x, double second_start_y, double second_end_x, double second_end_y);
 
-/** The units of work between 2 beats (see `count_work`): about 0.1 s of distance terms on n106. */
+/**
+ * The units of work between 2 beats (see `count_work`): about 0.03 s of distance terms on n106. A unit is the time of a
+ * distance term, so a kernel whose work takes longer counts more units for each.
+ */
 #define UNITS_PER_BEAT 150000000U
 
 /**

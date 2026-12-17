@@ -11,6 +11,10 @@
 // The fewest slots which are compacted (see `compact_slots`).
 #define MIN_COMPACTED_SLOTS 64
 
+// The units of work (see `count_work`) of each slot which the clustering scans, updates or moves. A slot takes about
+// the time of 4 distance terms.
+#define SLOT_WORK_UNITS 4U
+
 // The state of a clustering by the Lance-Williams distances.
 //
 // Each tree lives in a slot, which is a row and a column of the distances. A merged tree lives in the lower of its 2
@@ -99,6 +103,7 @@ static inline unsigned least_lane(v128_t values, v128_t indices, float *least_va
 // Each lane keeps its least value and its lowest index, since a later index replaces it only if its value is less.
 __attribute__((always_inline)) static inline unsigned least_index(const float *values, const float *exclusions,
                                                                   unsigned n_values, float *least_value) {
+    count_work((uint64_t)n_values * SLOT_WORK_UNITS);
     v128_t least_values = wasm_f32x4_splat(EXCLUDED);
     v128_t least_indices = wasm_i32x4_splat(0);
     v128_t indices = wasm_i32x4_make(0, 1, 2, 3);
@@ -235,6 +240,7 @@ static void update_distances(struct clustering *state, unsigned low_slot, unsign
         unsigned slot = state->live_slots[rank];
         state->distances[((size_t)slot * n_slots) + low_slot] = low_row[slot];
     }
+    count_work(((uint64_t)n_slots + state->n_live_slots) * SLOT_WORK_UNITS);
 }
 
 // The height of a merge, raised to the height of a node it joins. A leaf's height is 0, which a Ward distance rounded
@@ -293,6 +299,7 @@ static void compact_slots(struct clustering *state) {
             target_row[column] = source_row[live_slots[column]];
         }
     }
+    count_work((uint64_t)n_live_slots * n_live_slots * SLOT_WORK_UNITS);
     for (unsigned rank = 0; rank < n_live_slots; rank += 1) {
         unsigned slot = live_slots[rank];
         state->sizes[rank] = state->sizes[slot];
@@ -425,6 +432,7 @@ static void cluster_scopes(struct clustering *state, const int *groups, const in
                 n_trees += 1;
             }
         }
+        count_work((uint64_t)state->n_live_slots * SLOT_WORK_UNITS);
         if (n_trees > 1) {
             if (ordering_codes == NULL) {
                 cluster_freely(state, n_trees);
@@ -470,6 +478,7 @@ static unsigned relax_distances(const float *added_distances, const float *exclu
             *least_distance = tree_distances[entry];
         }
     }
+    count_work((uint64_t)n_entries * SLOT_WORK_UNITS);
     return least;
 }
 
@@ -554,6 +563,7 @@ static void square_values(float *values, size_t n_values) {
     for (; index < n_values; index += 1) {
         values[index] *= values[index];
     }
+    count_work(n_values * SLOT_WORK_UNITS);
 }
 
 // The groups are clustered in phases: first the entries of each subgroup (or group), then the subgroups of each group

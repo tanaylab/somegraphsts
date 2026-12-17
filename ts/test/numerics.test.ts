@@ -26,9 +26,11 @@ import {
     sum_float32,
     type TreeMerges,
 } from "../src/numerics.ts";
+import { place_point_labels } from "../src/render/label_placement.ts";
 import type { HeatmapLinkage, HeatmapMetric, OrderSource, TreeSource } from "../src/schema/types.ts";
 import { check_tree, Matrix } from "../src/schema_support.ts";
 import { determinism_inputs } from "./determinism.ts";
+import { label_placement_case_inputs } from "./label_placement_cases.ts";
 
 // The most a distance may differ from its expected value, relative to it.
 const RELATIVE_TOLERANCE = 1e-6;
@@ -66,6 +68,29 @@ function upper_triangle(distances: Float32Array, n_entries: number): number[] {
         }
     }
     return triangle;
+}
+
+// The time of the stub clock of `work_beats`, in milliseconds. It only grows, so no beat is too soon after the last.
+let stub_now = 0;
+
+// The number of beats of work which a call of the module sends to the driver's beat function. The stub clock moves a
+// second on each read, so every beat of the module reaches the driver.
+async function work_beats(call: () => unknown): Promise<number> {
+    const page_globals = globalThis as unknown as Record<string, unknown>;
+    const real_performance = globalThis.performance;
+    let n_beats = 0;
+    page_globals["performance"] = { now: () => (stub_now += 1000) };
+    page_globals["somegraphs_beat"] = (text: string) => {
+        assert.equal(text, JSON.stringify({ kind: "work" }));
+        n_beats += 1;
+    };
+    try {
+        await call();
+    } finally {
+        page_globals["performance"] = real_performance;
+        delete page_globals["somegraphs_beat"];
+    }
+    return n_beats;
 }
 
 describe("sum_float32", () => {
@@ -157,15 +182,8 @@ describe("pairwise_distances", () => {
 
     it("beats through the module's import while it computes enough distances", async () => {
         // 179,700 pairs of 1,000 features: more terms than the module counts between 2 beats.
-        const page_globals = globalThis as unknown as Record<string, unknown>;
-        const beats: string[] = [];
-        page_globals["somegraphs_beat"] = (text: string) => beats.push(text);
-        try {
-            await pairwise_distances(determinism_inputs(600 * 1000), 600, 1000, "EuclideanMetric");
-        } finally {
-            delete page_globals["somegraphs_beat"];
-        }
-        assert.deepEqual(beats, [JSON.stringify({ kind: "work" })]);
+        const values = determinism_inputs(600 * 1000);
+        assert.ok((await work_beats(() => pairwise_distances(values, 600, 1000, "EuclideanMetric"))) >= 1);
     });
 });
 
@@ -283,6 +301,12 @@ describe("cluster", () => {
             },
         );
     });
+
+    it("beats through the module's import while it clusters enough entries", async () => {
+        // 4,000 entries: more slots scanned and updated than the module counts between 2 beats.
+        const distances = await pairwise_distances(determinism_inputs(4000 * 10), 4000, 10, "EuclideanMetric");
+        assert.ok((await work_beats(() => cluster(distances, 4000, "WardLinkage"))) >= 1);
+    });
 });
 
 // The matrix of the slant fixtures of SomeGraphs.jl, row-major: 3 rows by 4 columns. Its first 3 columns are the
@@ -391,6 +415,12 @@ describe("slant", () => {
         const large_orders = plain_orders(await slant(large, 200, 30, "rows_and_columns", false));
         assert.deepEqual(plain_orders(await slant(SAME_SLANTED_VALUES, 3, 3, "same", false)).rows, [1, 0, 2]);
         assert.deepEqual(plain_orders(await slant(large, 200, 30, "rows_and_columns", false)), large_orders);
+    });
+
+    it("beats through the module's import while it slants enough entries", async () => {
+        // 1,000 by 1,000 entries: more cells summed than the module counts between 2 beats.
+        const values = determinism_inputs(1000 * 1000);
+        assert.ok((await work_beats(() => slant(values, 1000, 1000, "rows_and_columns", false))) >= 1);
     });
 });
 
@@ -629,6 +659,21 @@ describe("banded_anti_robinson_order", () => {
         await assert.rejects(
             banded_anti_robinson_order(LEAF_RIGHT_MERGES, 3, order, new Float32Array(5), 2, "CosineMetric"),
             { message: "can't order a tree of 3 entries by 2 features given 5 values" },
+        );
+    });
+
+    it("beats through the module's import while it orders enough leaves", async () => {
+        // 1,600 leaves: more pairs weighed and distances moved than the module counts between 2 beats.
+        const values = determinism_inputs(1600 * 10);
+        const merges = await cluster(
+            await pairwise_distances(values, 1600, 10, "EuclideanMetric"),
+            1600,
+            "AverageLinkage",
+        );
+        const order = await left_first_order(merges, 1600);
+        assert.ok(
+            (await work_beats(() => banded_anti_robinson_order(merges, 1600, order, values, 10, "EuclideanMetric"))) >=
+                1,
         );
     });
 });
@@ -1021,6 +1066,12 @@ describe("place_point_labels_arrays", () => {
             () => place_point_labels_arrays({ ...labels_at_point(50_000), places_per_shape: [many_places] }),
             { message: /^can't place 50000 labels: they need \d+ bytes of WebAssembly memory, more than 4294967296$/ },
         );
+    });
+
+    it("beats through the module's import while it places enough labels", async () => {
+        // 80 crowded labels: more pairs of places weighed than the module counts between 2 beats.
+        const inputs = label_placement_case_inputs({ seed: 7, n_labels: 80, layout: "crowd" });
+        assert.ok((await work_beats(() => place_point_labels(inputs))) >= 1);
     });
 });
 

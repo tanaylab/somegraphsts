@@ -27,6 +27,10 @@
 // The index of a place which is after every place, so no place loses a tie to it.
 #define AFTER_ALL_PLACES INT32_MAX
 
+// The units of work (see `count_work`) of each pair of a place with another label's place or with a marker, and of
+// each step of collecting neighbours. One takes about the time of 25 distance terms.
+#define PAIR_WORK_UNITS 25U
+
 // A box, as its left, top, right and bottom, in pixels from the top left of the plot area.
 struct box {
     double left;
@@ -533,6 +537,7 @@ static void set_place_cells(const struct labels_placement *placement, const stru
 // over each. A marker at the point is the label's own, and doesn't count.
 static double run_markers_cost(const struct labels_placement *placement, const struct marker_run *run,
                                const struct place *place, double point_x, double point_y, double cost) {
+    count_work((uint64_t)(run->end - run->start) * PAIR_WORK_UNITS);
     for (unsigned marker_index = run->start; marker_index < run->end; marker_index += 1) {
         const struct marker *marker = &placement->markers[marker_index];
         if (__builtin_fabs(marker->x - point_x) < OWN_MARKER_DISTANCE &&
@@ -715,6 +720,7 @@ static unsigned collect_neighbours(const struct labels_placement *placement, uns
     }
     unsigned n_neighbours = 0;
     unsigned last_label_index = UINT32_MAX;
+    uint64_t n_merged_entries = 0;
     for (;;) {
         unsigned least_cell = n_cells;
         for (unsigned cell = 0; cell < n_cells; cell += 1) {
@@ -724,10 +730,12 @@ static unsigned collect_neighbours(const struct labels_placement *placement, uns
             }
         }
         if (least_cell == n_cells) {
+            count_work((n_merged_entries + 1) * n_cells * PAIR_WORK_UNITS);
             return n_neighbours;
         }
         unsigned other_label_index = grid->label_per_entry[heads[least_cell]];
         heads[least_cell] += 1;
+        n_merged_entries += 1;
         if (other_label_index != last_label_index && other_label_index != label_index &&
             do_boxes_overlap(&placement->labels[other_label_index].envelope, &label->envelope)) {
             neighbours[n_neighbours] = other_label_index;
@@ -766,7 +774,8 @@ static double label_place_cost(const struct labels_placement *placement, unsigne
     const struct place *place = label_place(placement, label_index, place_index);
     bool is_tie_lost = (int)place_index > best_place_index;
     double cost = place->cost;
-    for (unsigned near_index = 0; near_index < n_near_labels; near_index += 1) {
+    unsigned near_index = 0;
+    for (; near_index < n_near_labels; near_index += 1) {
         if (cost > best_cost || (is_tie_lost && cost == best_cost)) {
             break;
         }
@@ -775,6 +784,7 @@ static double label_place_cost(const struct labels_placement *placement, unsigne
             cost += labels_pair_cost(place, other_place);
         }
     }
+    count_work((uint64_t)(near_index + 1) * PAIR_WORK_UNITS);
     return cost;
 }
 
@@ -922,6 +932,7 @@ static void tried_places_costs(struct labels_placement *placement, unsigned labe
                                  n_near_labels, __builtin_inf(), AFTER_ALL_PLACES);
         }
     }
+    count_work((uint64_t)placement->n_tried_places * PAIR_WORK_UNITS);
     for (unsigned tried_index = 0; tried_index < placement->n_tried_places; tried_index += 1) {
         const struct place *place =
             label_place(placement, label_index, tried_place(placement, label_index, tried_index));
@@ -952,6 +963,7 @@ static void cheapest_pair(const struct labels_placement *placement, unsigned fir
         }
         const struct place *first_place =
             label_place(placement, first_label_index, tried_place(placement, first_label_index, first_tried_index));
+        count_work((uint64_t)n_tried_places * PAIR_WORK_UNITS);
         for (unsigned second_tried_index = 0; second_tried_index < n_tried_places; second_tried_index += 1) {
             double cost = first_cost + second_costs[second_tried_index];
             if (cost < best_cost) {
@@ -976,6 +988,7 @@ static double label_place_cost_without(struct labels_placement *placement, unsig
                                        unsigned other_label_index) {
     const struct place *place = label_place(placement, label_index, place_index);
     unsigned n_near_labels = collect_near_labels(placement, label_index, &place->envelope);
+    count_work((uint64_t)n_near_labels * PAIR_WORK_UNITS);
     double cost = place->cost;
     for (unsigned near_index = 0; near_index < n_near_labels; near_index += 1) {
         unsigned near_label_index = placement->near_labels[near_index];

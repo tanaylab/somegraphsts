@@ -163,6 +163,7 @@ struct entries {
 
 // The distance between 2 leaves.
 static inline float leaves_distance(const struct entries *entries, unsigned leaf, unsigned other_leaf) {
+    count_work(entries->n_features);
     return entries_distance(entries->values, entries->n_entries, entries->n_features, entries->metric,
                             entries->workspace, leaf, other_leaf);
 }
@@ -386,6 +387,10 @@ void somegraphs_gruvaeus_wainer_order_f32(const float *values, unsigned n_entrie
 #define BAR_MAX_PASSES 10U
 #define BAR_MIN_PASS_GAIN 1e-3
 
+// The units of work (see `count_work`) of each pair which the banded anti-Robinson search weighs, and of each distance
+// it moves. One takes about the time of 2 distance terms.
+#define BAR_WORK_UNITS 2U
+
 // The moves of a merge with few leaves, as whether they reverse its first node, its second node, and then the whole
 // merge, in the order of R's `DendSer`. Of equally good moves, the first wins.
 #define REVERSE_MERGE 8U
@@ -451,6 +456,7 @@ static double bar_cost(const struct bar *bar) {
             cost += bar_weight(bar, column - row) * bar_distance(bar, row, column);
         }
     }
+    count_work((uint64_t)bar->n_entries * bar->band * BAR_WORK_UNITS);
     return cost;
 }
 
@@ -458,8 +464,10 @@ static double bar_cost(const struct bar *bar) {
 // which cross the edges of the range change.
 static double mirror_change(const struct bar *bar, unsigned start, unsigned stop) {
     double change = 0.0;
+    uint64_t n_pairs = 0;
     for (unsigned other = band_low(bar, start); other < start; other += 1) {
         unsigned last = other + bar->band < stop ? other + bar->band : stop;
+        n_pairs += last - start + 1;
         double other_change = 0.0;
         for (unsigned position = start; position <= last; position += 1) {
             other_change += bar_weight(bar, position - other) *
@@ -469,6 +477,7 @@ static double mirror_change(const struct bar *bar, unsigned start, unsigned stop
     }
     for (unsigned other = stop + 1; other <= band_high(bar, stop); other += 1) {
         unsigned first = band_low(bar, other) > start ? band_low(bar, other) : start;
+        n_pairs += stop - first + 1;
         double other_change = 0.0;
         for (unsigned position = first; position <= stop; position += 1) {
             other_change += bar_weight(bar, other - position) *
@@ -476,12 +485,16 @@ static double mirror_change(const struct bar *bar, unsigned start, unsigned stop
         }
         change += other_change;
     }
+    count_work(n_pairs * BAR_WORK_UNITS);
     return change;
 }
 
 // The weighted sum of the distances of the leaves at the positions `first` to `last` (none if `last` is lower) from the
 // leaf at `other`, if they were moved by `shift`. All the moved leaves must be within the band of `other`.
 static double weighted_sum(const struct bar *bar, int64_t first, int64_t last, int64_t other, int64_t shift) {
+    if (last >= first) {
+        count_work((uint64_t)(last - first + 1) * BAR_WORK_UNITS);
+    }
     double total = 0.0;
     for (int64_t position = first; position <= last; position += 1) {
         int64_t offset = position + shift - other;
@@ -539,9 +552,11 @@ static double swapped_change(const struct bar *bar, int64_t start, int64_t split
 // which at least one is in the range.
 static double moved_change(const struct bar *bar, unsigned start, unsigned stop, const unsigned *sources) {
     double change = 0.0;
+    uint64_t n_pairs = 0;
     for (unsigned position = start; position <= stop; position += 1) {
         unsigned source = sources[position - start];
         unsigned last = position + bar->band < stop ? position + bar->band : stop;
+        n_pairs += last - position;
         for (unsigned other = position + 1; other <= last; other += 1) {
             change += bar_weight(bar, other - position) *
                       (bar_distance(bar, source, sources[other - start]) - bar_distance(bar, position, other));
@@ -549,6 +564,7 @@ static double moved_change(const struct bar *bar, unsigned start, unsigned stop,
     }
     for (unsigned other = band_low(bar, start); other < start; other += 1) {
         unsigned last = other + bar->band < stop ? other + bar->band : stop;
+        n_pairs += last - start + 1;
         for (unsigned position = start; position <= last; position += 1) {
             change += bar_weight(bar, position - other) *
                       (bar_distance(bar, sources[position - start], other) - bar_distance(bar, position, other));
@@ -556,11 +572,13 @@ static double moved_change(const struct bar *bar, unsigned start, unsigned stop,
     }
     for (unsigned other = stop + 1; other <= band_high(bar, stop); other += 1) {
         unsigned first = band_low(bar, other) > start ? band_low(bar, other) : start;
+        n_pairs += stop - first + 1;
         for (unsigned position = first; position <= stop; position += 1) {
             change += bar_weight(bar, other - position) *
                       (bar_distance(bar, sources[position - start], other) - bar_distance(bar, position, other));
         }
     }
+    count_work(n_pairs * BAR_WORK_UNITS);
     return change;
 }
 
@@ -568,6 +586,7 @@ static double moved_change(const struct bar *bar, unsigned start, unsigned stop,
 static void reverse_positions(struct bar *bar, unsigned start, unsigned stop) {
     size_t n_entries = bar->n_entries;
     float *distances = bar->distances;
+    count_work((uint64_t)(stop - start + 1) * n_entries * 2 * BAR_WORK_UNITS);
     for (unsigned low = start, high = stop; low < high; low += 1, high -= 1) {
         unsigned leaf = bar->order[low];
         bar->order[low] = bar->order[high];
@@ -617,6 +636,7 @@ static void move_cycle(struct bar *bar, unsigned start, unsigned cycle_end, unsi
 // cycles of the move. This marks each entry of `sources` as moved, with `n_entries`.
 static void move_positions(struct bar *bar, unsigned start, unsigned n_moved, unsigned *sources) {
     unsigned n_entries = bar->n_entries;
+    count_work((uint64_t)n_moved * n_entries * 2 * BAR_WORK_UNITS);
     for (size_t column = 0; column < n_entries; column += 1) {
         float *values = bar->distances + (column * n_entries);
         for (unsigned index = 0; index < n_moved; index += 1) {

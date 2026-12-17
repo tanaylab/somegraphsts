@@ -2,6 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "internal.h"
 #include "simd.h"
 #include "somegraphs.h"
 
@@ -140,6 +141,7 @@ __attribute__((always_inline)) static inline void fill_column_sums(const struct 
 
 // Fill the dot product of the weights of each row with the column positions.
 static void row_dots(const struct slanting *state, const double *column_positions, double *dots) {
+    count_work((uint64_t)state->n_rows * state->n_columns);
     switch (state->kind) {
     case SQUARED_VALUES:
         fill_row_dots(state, SQUARED_VALUES, column_positions, dots);
@@ -155,6 +157,7 @@ static void row_dots(const struct slanting *state, const double *column_position
 
 // Fill the sum of the weights of each column, each scaled by the position of its row.
 static void column_sums(const struct slanting *state, const double *row_positions, double *sums) {
+    count_work((uint64_t)state->n_rows * state->n_columns);
     switch (state->kind) {
     case SQUARED_VALUES:
         fill_column_sums(state, SQUARED_VALUES, row_positions, sums);
@@ -386,6 +389,7 @@ static void restore_best_order(unsigned *order, const unsigned *best_order, unsi
 // faster than squaring the Float32 values each time. A one-sided slant reads them once, so it doesn't write them.
 static void materialize_weights(struct slanting *state) {
     size_t n_values = (size_t)state->n_rows * state->n_columns;
+    count_work(n_values);
     if (state->kind == SQUARED_VALUES) {
         for (size_t index = 0; index < n_values; index += 1) {
             state->weights[index] = entry_weight(state, SQUARED_VALUES, index);
@@ -405,6 +409,7 @@ static void discount_weights(struct slanting *state) {
     unsigned n_columns = state->n_columns;
     double rows_per_column = (double)state->n_rows / (double)n_columns;
     double columns_per_row = (double)n_columns / (double)state->n_rows;
+    count_work((uint64_t)state->n_rows * n_columns);
     for (unsigned row = 0; row < state->n_rows; row += 1) {
         size_t row_offset = (size_t)row * n_columns;
         double row_position = state->row_positions[row];
