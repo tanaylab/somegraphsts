@@ -71,6 +71,13 @@ describe("with_views", () => {
         {
             name: "a list of parts which isn't an array of structs",
             views: real_views_with((views) => {
+                (views.LinesGraph?.lines as Json).array = "data";
+            }),
+            path: `${VIEWS}#/views/LinesGraph/lines/array`,
+        },
+        {
+            name: "a list of parts whose path goes through an array",
+            views: real_views_with((views) => {
                 (views.LinesGraph?.lines as Json).array = "data.lines.points";
             }),
             path: `${VIEWS}#/views/LinesGraph/lines/array`,

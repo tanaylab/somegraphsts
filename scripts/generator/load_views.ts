@@ -184,6 +184,49 @@ function element_struct(model: Model, start: string, path: ViewPath, json_path: 
 }
 
 /**
+ * The names of the methods of a view in a graph class, which are the same in every language whose views are methods.
+ *
+ * @param view The view.
+ * @returns The method which returns the view, and the method which appends a part, if any.
+ */
+export function view_method_names(view: View): { readonly get: string; readonly add: string | null } {
+    switch (view.view) {
+        case "axis":
+        case "colors":
+        case "sizes":
+            return { get: `${view.name}_vector_fields`, add: null };
+        case "entities":
+            return { get: `${view.name}_entities`, add: null };
+        case "arrangement":
+        case "side":
+            return { get: view.name, add: null };
+        case "vector_data":
+            return { get: `${view.name}_vector_data_fields`, add: null };
+        case "matrix":
+            return { get: `${view.name}_matrix_fields`, add: null };
+        case "annotations":
+            return { get: `${view.name}_colors_vector_fields`, add: `add_${view.part}` };
+        case "parts":
+            return { get: `${view.part}_part_fields`, add: `add_${view.part}` };
+        default:
+            return unreachable(view);
+    }
+}
+
+/**
+ * The name of the class of the views of the parts of a view of a list of parts.
+ *
+ * @param part The name of one part (e.g. `line`).
+ * @returns The name of the class (e.g. `LinePartFields`).
+ */
+export function part_fields_name(part: string): string {
+    return `${part
+        .split("_")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join("")}PartFields`;
+}
+
+/**
  * The type of the field a path leads to, from a struct, without its nullability.
  *
  * @param model The model of the schema files.

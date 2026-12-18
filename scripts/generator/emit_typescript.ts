@@ -34,7 +34,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Ajv2020, standalone_code } from "../typescript_tools.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import type { SchemaFile } from "./load_schema.ts";
-import { resolved_type } from "./load_views.ts";
+import { part_fields_name, resolved_type, view_method_names } from "./load_views.ts";
 import {
     default_base_path,
     type Doc,
@@ -532,31 +532,6 @@ function check_text(definition: StructDefinition, context: Context, is_tree: boo
 // The roles a part may play in a graph (`PartRole` in views.ts).
 const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
 
-// The names of the methods of a view: the method which returns it, and the method which appends a part, if any.
-function view_method_names(view: View): { readonly get: string; readonly add: string | null } {
-    switch (view.view) {
-        case "axis":
-        case "colors":
-        case "sizes":
-            return { get: `${view.name}_vector_fields`, add: null };
-        case "entities":
-            return { get: `${view.name}_entities`, add: null };
-        case "arrangement":
-        case "side":
-            return { get: view.name, add: null };
-        case "vector_data":
-            return { get: `${view.name}_vector_data_fields`, add: null };
-        case "matrix":
-            return { get: `${view.name}_matrix_fields`, add: null };
-        case "annotations":
-            return { get: `${view.name}_colors_vector_fields`, add: `add_${view.part}` };
-        case "parts":
-            return { get: `${view.part}_part_fields`, add: `add_${view.part}` };
-        default:
-            return unreachable(view);
-    }
-}
-
 // The methods of a graph class for one of its views.
 function view_methods(graph_name: string, view: View, context: Context): string[] {
     const { get, add } = view_method_names(view);
@@ -736,11 +711,6 @@ function part_shape(
 
 // The members of a part view (`PartFields` in views.ts), which the fields of its part don't override.
 const PART_FIELDS_MEMBERS: ReadonlySet<string> = new Set(["graph", "index", "data", "entities", ...PART_ROLES]);
-
-// The name of the class of the views of the parts of a view (e.g. `LinePartFields` for the part `line`).
-function part_fields_name(part: string): string {
-    return `${part.split("_").map(capitalized).join("")}PartFields`;
-}
 
 // The class of the views of the parts of a view of a list of parts, as a block of the module. Returns its name. Each
 // field of the part is also a field of the view, unless it is a member of `PartFields`.

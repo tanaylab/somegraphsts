@@ -111,6 +111,172 @@ export declare class Matrix<Values extends MatrixValues = MatrixValues> {
 	 */
 	static from_columns(columns: readonly (readonly boolean[])[]): Matrix<boolean[]>;
 }
+/**
+ * The data half of a view (see {@link VectorFields}): the values of one role of a graph (the X coordinates of its
+ * points, their colors, ...) and the entities these values belong to. Several roles of the same entities (say, the X,
+ * Y, colors and sizes of points) share one `entities`, so hovers added through any of them are seen by all.
+ *
+ * A source which only writes values, a title and hovers takes a `VectorDataFields`. The data half of every
+ * {@link VectorFields} is one, and so is a view of a role which has no configuration (the groups of the rows of a
+ * heatmap), so such a source applies to all of them alike.
+ */
+export interface VectorDataFields {
+	/** The values of the role. */
+	readonly values: VectorValuesData;
+	/** The entities the values belong to, shared with the other roles of the same entities. */
+	readonly entities: VectorEntitiesData;
+}
+/**
+ * The data half of a {@link MatrixFields}: the entries of a heatmap, its cells, and the entities of each of its two
+ * axes.
+ */
+export interface MatrixDataFields {
+	/** The values of the entries. */
+	readonly values: MatrixValuesData;
+	/** The cells the values belong to. */
+	readonly entities: MatrixEntitiesData;
+	/** The rows the values are indexed by, shared with the other roles of the rows. */
+	readonly rows_entities: VectorEntitiesData;
+	/** The columns the values are indexed by, shared with the other roles of the columns. */
+	readonly columns_entities: VectorEntitiesData;
+}
+/** The configuration half of an {@link AxisVectorFields}. */
+export interface AxisConfigurationFields {
+	/** The axis the values are shown along. */
+	readonly axis: AxisConfiguration;
+}
+/** The configuration half of a {@link ColorsVectorFields}. */
+export interface ColorsConfigurationFields {
+	/** The scale of the colors configuration, which scales the values. */
+	readonly scale: ScaleConfiguration;
+	/** How the values are colored. */
+	readonly colors: ColorsConfiguration;
+}
+/** The configuration half of a {@link SizesVectorFields}. */
+export interface SizesConfigurationFields {
+	/** The scale of the sizes configuration, which scales the values. */
+	readonly scale: ScaleConfiguration;
+	/** How the values are sized. */
+	readonly sizes: SizesConfiguration;
+}
+/** The configuration half of a {@link MatrixFields}. */
+export interface MatrixConfigurationFields {
+	/** The scale of the colors configuration, which scales the entries. */
+	readonly scale: ScaleConfiguration;
+	/** How the entries are colored. */
+	readonly colors: ColorsConfiguration;
+}
+/** The configuration half of a {@link VectorFields}, which says what kind of view it is. */
+export type VectorConfigurationFields = AxisConfigurationFields | ColorsConfigurationFields | SizesConfigurationFields;
+/**
+ * A view of one role of a graph whose entities are a vector: the `data` and the `configuration`. A function writing
+ * into such a view fills the role from some source of data. It works the same on the X coordinates of points, the
+ * values of bars, the colors of either, and so on.
+ */
+export interface VectorFields<Configuration extends VectorConfigurationFields> {
+	/** The values of the role and the entities they belong to. */
+	readonly data: VectorDataFields;
+	/** How the values are shown. */
+	readonly configuration: Configuration;
+}
+/** A {@link VectorFields} of values shown along an axis. */
+export type AxisVectorFields = VectorFields<AxisConfigurationFields>;
+/** A {@link VectorFields} of values shown as colors. */
+export type ColorsVectorFields = VectorFields<ColorsConfigurationFields>;
+/** A {@link VectorFields} of values shown as sizes. */
+export type SizesVectorFields = VectorFields<SizesConfigurationFields>;
+/**
+ * A view of the entries of a graph whose entities are arranged in rows and columns (the entries of a heatmap), shown
+ * as colors.
+ */
+export interface MatrixFields {
+	/** The values of the entries, the cells they belong to, and the entities of the rows and of the columns. */
+	readonly data: MatrixDataFields;
+	/** How the entries are colored. */
+	readonly configuration: MatrixConfigurationFields;
+}
+/**
+ * The roles a part may play in a graph. A part has either one `values` role (a series of bars, a distribution) or an
+ * `x` and a `y` role (a line), never both.
+ */
+export type PartRole = "x" | "y" | "values";
+/** How a {@link PartFields} reaches the entities and the roles of its part. The generated graph classes give it. */
+export interface PartShape<Graph, Part> {
+	/** The name of the kind of part (e.g. `LineData`), for errors. */
+	readonly name: string;
+	/** The entities of a part, whatever the part calls them. */
+	readonly entities: (part: Part) => VectorEntitiesData;
+	/** The view of each role the part has. */
+	readonly roles: Readonly<Partial<Record<PartRole, (graph: Graph, part: Part) => AxisVectorFields>>>;
+}
+/**
+ * The view of one part of a graph built from several such parts (a series of bars, a line, a distribution),
+ * identified by its (0-based) `index` in the `graph`. The roles of the part are {@link AxisVectorFields} along the
+ * matching axis of the graph: the `values` of a series of bars or of a distribution, and the `x` and `y` of a line.
+ * Asking a part for a role it doesn't have fails. The graph classes return a subclass of it (e.g. `LinePartFields`), in
+ * which each field of the part, other than its roles, is also a field of the view.
+ */
+export declare class PartFields<Graph, Part> {
+	#private;
+	/** The graph the part belongs to. */
+	readonly graph: Graph;
+	/** The (0-based) index of the part in the graph. */
+	readonly index: number;
+	/** The part itself (e.g. a `LineData`). */
+	readonly data: Part;
+	/**
+	 * Construct the view of a part of a graph.
+	 *
+	 * @param graph The graph the part belongs to.
+	 * @param index The (0-based) index of the part in the graph.
+	 * @param data The part itself.
+	 * @param shape How to reach the entities and the roles of the part.
+	 */
+	constructor(graph: Graph, index: number, data: Part, shape: PartShape<Graph, Part>);
+	/** The entities of the part, whatever the part calls them (the `bars` of a series, the `points` of a line). */
+	get entities(): VectorEntitiesData;
+	/** The view of the X coordinates of the part (of a line). */
+	get x(): AxisVectorFields;
+	/** The view of the Y coordinates of the part (of a line). */
+	get y(): AxisVectorFields;
+	/** The view of the values of the part (of a series of bars or of a distribution). */
+	get values(): AxisVectorFields;
+}
+/**
+ * One side (the rows or the columns) of a heatmap graph, as its `rows_side` and `columns_side` return it. It stands
+ * for the side's data, configuration and computed placement.
+ */
+export declare class HeatmapSide {
+	/** The heatmap graph the side belongs to. */
+	readonly graph: HeatmapGraph;
+	/** Whether this is the rows side (rather than the columns side). */
+	readonly is_rows: boolean;
+	/**
+	 * Construct the view of a side of a heatmap graph.
+	 *
+	 * @param graph The heatmap graph.
+	 * @param is_rows Whether this is the rows side (rather than the columns side).
+	 */
+	constructor(graph: HeatmapGraph, is_rows: boolean);
+	/**
+	 * The data of the side.
+	 *
+	 * @returns The entities, the arrangement and the annotations of its entries.
+	 */
+	data(): HeatmapSideData;
+	/**
+	 * The configuration of the side.
+	 *
+	 * @returns The configuration.
+	 */
+	configuration(): HeatmapSideConfiguration;
+	/**
+	 * The computed placement of the side, as `place_heatmap` computes it.
+	 *
+	 * @returns The final order of its entries, and the tree they were placed by, if one was needed.
+	 */
+	placement(): Promise<SidePlacement>;
+}
 /** The wire form of a value. */
 export interface Wire {
 	/** The text of the message: `{"version": ..., "buffers": [...], "value": ...}`. */
@@ -2660,6 +2826,67 @@ export declare class PointsGraph {
 	 * @param path The path of this value, in the errors.
 	 */
 	check(path?: string): void;
+	/**
+	 * The X coordinates of the points, along the `x_axis`.
+	 *
+	 * @returns The view.
+	 */
+	x_axis_vector_fields(): AxisVectorFields;
+	/**
+	 * The Y coordinates of the points, along the `y_axis`.
+	 *
+	 * @returns The view.
+	 */
+	y_axis_vector_fields(): AxisVectorFields;
+	/**
+	 * The colors of the points.
+	 *
+	 * @returns The view.
+	 */
+	points_colors_vector_fields(): ColorsVectorFields;
+	/**
+	 * The sizes of the points.
+	 *
+	 * @returns The view.
+	 */
+	points_sizes_vector_fields(): SizesVectorFields;
+	/**
+	 * The colors of the borders of the points, which share the entities of the points.
+	 *
+	 * @returns The view.
+	 */
+	borders_colors_vector_fields(): ColorsVectorFields;
+	/**
+	 * The sizes of the borders of the points, which share the entities of the points.
+	 *
+	 * @returns The view.
+	 */
+	borders_sizes_vector_fields(): SizesVectorFields;
+	/**
+	 * The colors of the edges.
+	 *
+	 * @returns The view.
+	 */
+	edges_colors_vector_fields(): ColorsVectorFields;
+	/**
+	 * The sizes (widths) of the edges.
+	 *
+	 * @returns The view.
+	 */
+	edges_sizes_vector_fields(): SizesVectorFields;
+	/**
+	 * The entities of the points, shared by all their roles. Use this to add a hover line, or to hide points with a
+	 * mask, without filling any role.
+	 *
+	 * @returns The entities.
+	 */
+	points_entities(): VectorEntitiesData;
+	/**
+	 * The entities of the edges, shared by all their roles.
+	 *
+	 * @returns The entities.
+	 */
+	edges_entities(): VectorEntitiesData;
 }
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
 export interface PointsGraphOptions {
@@ -2841,6 +3068,24 @@ export declare class LineGraph {
 	 * @param path The path of this value, in the errors.
 	 */
 	check(path?: string): void;
+	/**
+	 * The X coordinates of the points of the line, along the `x_axis`.
+	 *
+	 * @returns The view.
+	 */
+	x_axis_vector_fields(): AxisVectorFields;
+	/**
+	 * The Y coordinates of the points of the line, along the `y_axis`.
+	 *
+	 * @returns The view.
+	 */
+	y_axis_vector_fields(): AxisVectorFields;
+	/**
+	 * The entities of the points of the line, shared by all their roles.
+	 *
+	 * @returns The entities.
+	 */
+	points_entities(): VectorEntitiesData;
 }
 /** The fields of a new {@link LineGraph}. A field which isn't given has its default. */
 export interface LineGraphOptions {
@@ -3108,6 +3353,22 @@ export declare class LinesGraph {
 	 * @param path The path of this value, in the errors.
 	 */
 	check(path?: string): void;
+	/**
+	 * The lines. Each line has its own points.
+	 *
+	 * @param index The (0-based) index of the part.
+	 *
+	 * @returns The view of the part.
+	 */
+	line_part_fields(index: number): LinePartFields;
+	/**
+	 * Append a {@link LineData} to `data.lines`.
+	 *
+	 * @param line The new part. By default, each of its fields has its default.
+	 *
+	 * @returns The view of the new part.
+	 */
+	add_line(line?: LineDataInput): LinePartFields;
 }
 /** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
 export interface LinesGraphOptions {
@@ -3321,6 +3582,40 @@ export declare class BarsGraph {
 	 * @param path The path of this value, in the errors.
 	 */
 	check(path?: string): void;
+	/**
+	 * The values of the bars, along the `value_axis`.
+	 *
+	 * @returns The view.
+	 */
+	values_axis_vector_fields(): AxisVectorFields;
+	/**
+	 * The colors of the bars.
+	 *
+	 * @returns The view.
+	 */
+	colors_vector_fields(): ColorsVectorFields;
+	/**
+	 * The entities of the bars, shared by all their roles.
+	 *
+	 * @returns The entities.
+	 */
+	bars_entities(): VectorEntitiesData;
+	/**
+	 * The annotations of the bars, which share the entities of the bars.
+	 *
+	 * @param index The (0-based) index of the annotation.
+	 *
+	 * @returns The view of its colors.
+	 */
+	annotations_colors_vector_fields(index: number): ColorsVectorFields;
+	/**
+	 * Append an {@link AnnotationData} to `data.annotations`.
+	 *
+	 * @param annotation The new part. By default, each of its fields has its default.
+	 *
+	 * @returns The (0-based) index of the new annotation.
+	 */
+	add_annotation(annotation?: AnnotationDataInput): number;
 }
 /** The fields of a new {@link BarsGraph}. A field which isn't given has its default. */
 export interface BarsGraphOptions {
@@ -3572,6 +3867,46 @@ export declare class SeriesBarsGraph {
 	 * @param path The path of this value, in the errors.
 	 */
 	check(path?: string): void;
+	/**
+	 * The series of bars. The entities of a series are the bars of that series alone, rather than the bars shared by
+	 * all of them.
+	 *
+	 * @param index The (0-based) index of the part.
+	 *
+	 * @returns The view of the part.
+	 */
+	series_part_fields(index: number): SeriesPartFields;
+	/**
+	 * Append a {@link SeriesData} to `data.series`.
+	 *
+	 * @param series The new part. By default, each of its fields has its default.
+	 *
+	 * @returns The view of the new part.
+	 */
+	add_series(series?: SeriesDataInput): SeriesPartFields;
+	/**
+	 * The entities of the bars shared by all the series, and by all their roles. For the bars of one series, use the
+	 * `entities` of its part.
+	 *
+	 * @returns The entities.
+	 */
+	bars_entities(): VectorEntitiesData;
+	/**
+	 * The annotations of the bars, which share the entities of the bars (the ones shared by all the series).
+	 *
+	 * @param index The (0-based) index of the annotation.
+	 *
+	 * @returns The view of its colors.
+	 */
+	annotations_colors_vector_fields(index: number): ColorsVectorFields;
+	/**
+	 * Append an {@link AnnotationData} to `data.annotations`.
+	 *
+	 * @param annotation The new part. By default, each of its fields has its default.
+	 *
+	 * @returns The (0-based) index of the new annotation.
+	 */
+	add_annotation(annotation?: AnnotationDataInput): number;
 }
 /** The fields of a new {@link SeriesBarsGraph}. A field which isn't given has its default. */
 export interface SeriesBarsGraphOptions {
@@ -3994,6 +4329,18 @@ export declare class DistributionGraph {
 	 * @param path The path of this value, in the errors.
 	 */
 	check(path?: string): void;
+	/**
+	 * The values of the distribution, along the `value_axis`.
+	 *
+	 * @returns The view.
+	 */
+	distribution_axis_vector_fields(): AxisVectorFields;
+	/**
+	 * The entities of the points of the distribution.
+	 *
+	 * @returns The entities.
+	 */
+	distribution_entities(): VectorEntitiesData;
 }
 /** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
 export interface DistributionGraphOptions {
@@ -4029,6 +4376,22 @@ export declare class DistributionsGraph {
 	 * @param path The path of this value, in the errors.
 	 */
 	check(path?: string): void;
+	/**
+	 * The distributions. Each distribution has its own points.
+	 *
+	 * @param index The (0-based) index of the part.
+	 *
+	 * @returns The view of the part.
+	 */
+	distribution_part_fields(index: number): DistributionPartFields;
+	/**
+	 * Append a {@link DistributionData} to `data.distributions`.
+	 *
+	 * @param distribution The new part. By default, each of its fields has its default.
+	 *
+	 * @returns The view of the new part.
+	 */
+	add_distribution(distribution?: DistributionDataInput): DistributionPartFields;
 }
 /** The fields of a new {@link DistributionsGraph}. A field which isn't given has its default. */
 export interface DistributionsGraphOptions {
@@ -4638,6 +5001,117 @@ export declare class HeatmapGraph {
 	 * @param path The path of this value, in the errors.
 	 */
 	check(path?: string): void;
+	/**
+	 * The entries of the heatmap, colored by the `entries.colors`. This also gives access to the entities of the rows
+	 * and of the columns, so a source can add hovers per cell, per row and per column.
+	 *
+	 * @returns The view.
+	 */
+	entries_matrix_fields(): MatrixFields;
+	/**
+	 * The entities of the rows, shared by all their roles.
+	 *
+	 * @returns The entities.
+	 */
+	rows_entities(): VectorEntitiesData;
+	/**
+	 * The entities of the columns, shared by all their roles.
+	 *
+	 * @returns The entities.
+	 */
+	columns_entities(): VectorEntitiesData;
+	/**
+	 * The arrangement of the rows: the tree, groups and matrix they are arranged by.
+	 *
+	 * @returns The arrangement.
+	 */
+	rows_arrangement(): ArrangementData;
+	/**
+	 * The arrangement of the columns: the tree, groups and matrix they are arranged by.
+	 *
+	 * @returns The arrangement.
+	 */
+	columns_arrangement(): ArrangementData;
+	/**
+	 * The side of the rows: its data, configuration and placement.
+	 *
+	 * @returns The view.
+	 */
+	rows_side(): HeatmapSide;
+	/**
+	 * The side of the columns: its data, configuration and placement.
+	 *
+	 * @returns The view.
+	 */
+	columns_side(): HeatmapSide;
+	/**
+	 * The annotations of the rows, which share the entities of the rows.
+	 *
+	 * @param index The (0-based) index of the annotation.
+	 *
+	 * @returns The view of its colors.
+	 */
+	rows_annotations_colors_vector_fields(index: number): ColorsVectorFields;
+	/**
+	 * Append an {@link AnnotationData} to `data.rows.annotations`.
+	 *
+	 * @param rows_annotation The new part. By default, each of its fields has its default.
+	 *
+	 * @returns The (0-based) index of the new annotation.
+	 */
+	add_rows_annotation(rows_annotation?: AnnotationDataInput): number;
+	/**
+	 * The annotations of the columns, which share the entities of the columns.
+	 *
+	 * @param index The (0-based) index of the annotation.
+	 *
+	 * @returns The view of its colors.
+	 */
+	columns_annotations_colors_vector_fields(index: number): ColorsVectorFields;
+	/**
+	 * Append an {@link AnnotationData} to `data.columns.annotations`.
+	 *
+	 * @param columns_annotation The new part. By default, each of its fields has its default.
+	 *
+	 * @returns The (0-based) index of the new annotation.
+	 */
+	add_columns_annotation(columns_annotation?: AnnotationDataInput): number;
+	/**
+	 * The groups of the rows. The groups have no title.
+	 *
+	 * @returns The view.
+	 */
+	rows_groups_vector_data_fields(): VectorDataFields;
+	/**
+	 * The subgroups of the rows. The subgroups have no title.
+	 *
+	 * @returns The view.
+	 */
+	rows_subgroups_vector_data_fields(): VectorDataFields;
+	/**
+	 * The values to order the rows by. The values have no title.
+	 *
+	 * @returns The view.
+	 */
+	rows_order_by_vector_data_fields(): VectorDataFields;
+	/**
+	 * The groups of the columns. The groups have no title.
+	 *
+	 * @returns The view.
+	 */
+	columns_groups_vector_data_fields(): VectorDataFields;
+	/**
+	 * The subgroups of the columns. The subgroups have no title.
+	 *
+	 * @returns The view.
+	 */
+	columns_subgroups_vector_data_fields(): VectorDataFields;
+	/**
+	 * The values to order the columns by. The values have no title.
+	 *
+	 * @returns The view.
+	 */
+	columns_order_by_vector_data_fields(): VectorDataFields;
 }
 /** The fields of a new {@link HeatmapGraph}. A field which isn't given has its default. */
 export interface HeatmapGraphOptions {
@@ -5590,6 +6064,81 @@ export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Nam
  * @throws {TypeError} If the value isn't of a struct of the schema.
  */
 export declare function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>(value: Value): Value;
+/**
+ * The view of a {@link LineData} of `LinesGraph.data.lines` (see {@link PartFields}). Each field of the part, other
+ * than its roles, is also a field of the view.
+ */
+export declare class LinePartFields extends PartFields<LinesGraph, LineData> {
+	/** The names, hovers and mask of the points of the line. */
+	get points(): VectorEntitiesData;
+	set points(value: VectorEntitiesDataInput);
+	/** The name of the line, shown in the legend. */
+	get name(): string | null;
+	set name(value: string | null);
+	/** Prefixed to the hover of each point of the line. */
+	get hover(): string | null;
+	set hover(value: string | null);
+	/** Whether to show the line at all. */
+	get is_shown(): boolean;
+	set is_shown(value: boolean);
+	/** The color of the line. */
+	get color(): string | null;
+	set color(value: string | null);
+	/** The width of the line, in pixels. */
+	get width(): number | null;
+	set width(value: number | null);
+	/** The style of the line. */
+	get style(): LineStyle | null;
+	set style(value: LineStyle | null);
+	/** The diameter of the points of the line, in pixels. */
+	get points_size(): number | null;
+	set points_size(value: number | null);
+	/** The color of the points of the line. */
+	get points_color(): string | null;
+	set points_color(value: string | null);
+}
+/**
+ * The view of a {@link SeriesData} of `SeriesBarsGraph.data.series` (see {@link PartFields}). Each field of the part,
+ * other than its roles, is also a field of the view.
+ */
+export declare class SeriesPartFields extends PartFields<SeriesBarsGraph, SeriesData> {
+	/** The names, hovers and mask of the bars of this series alone. */
+	get bars(): VectorEntitiesData;
+	set bars(value: VectorEntitiesDataInput);
+	/** The name of the series. */
+	get name(): string | null;
+	set name(value: string | null);
+	/** Prefixed to the hover of each bar of the series. */
+	get hover(): string | null;
+	set hover(value: string | null);
+	/** Whether to show the series at all. */
+	get is_shown(): boolean;
+	set is_shown(value: boolean);
+	/** The color of all the bars of the series. */
+	get color(): string | null;
+	set color(value: string | null);
+}
+/**
+ * The view of a {@link DistributionData} of `DistributionsGraph.data.distributions` (see {@link PartFields}). Each
+ * field of the part, other than its roles, is also a field of the view.
+ */
+export declare class DistributionPartFields extends PartFields<DistributionsGraph, DistributionData> {
+	/** The names, hovers and mask of the values. */
+	get points(): VectorEntitiesData;
+	set points(value: VectorEntitiesDataInput);
+	/** The name of the distribution. */
+	get name(): string | null;
+	set name(value: string | null);
+	/** Prefixed to the hover of each value. */
+	get hover(): string | null;
+	set hover(value: string | null);
+	/** Whether to show the distribution at all (in a graph of multiple distributions). */
+	get is_shown(): boolean;
+	set is_shown(value: boolean);
+	/** The color of the distribution. */
+	get color(): string | null;
+	set color(value: string | null);
+}
 /**
  * Sum Float32 values in the SomeGraphs WebAssembly module.
  *
