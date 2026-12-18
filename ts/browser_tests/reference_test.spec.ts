@@ -107,6 +107,7 @@ test.describe("the reference test of the export drivers", () => {
                 "render_graph_svg",
                 "render_graph_pdf",
                 "render_heatmap_png",
+                "place_heatmap",
                 "render_figure_png",
                 "invalid_graph",
                 "missing_font",
@@ -133,7 +134,11 @@ test.describe("the reference test of the export drivers", () => {
             const svg = await reply_of("render_graph_svg");
             const pdf = await reply_of("render_graph_pdf");
             const error = await reply_of("invalid_graph");
+            const placement = await reply_of("place_heatmap");
             expect(await checked(driver, "render_graph_png", { ...png, content: svg["content"] })).toHaveLength(1);
+            expect(
+                await checked(driver, "place_heatmap", { placement: `${String(placement["placement"])} ` }),
+            ).toHaveLength(1);
             expect(
                 await checked(driver, "render_graph_svg", { ...svg, content: `${String(svg["content"])} ` }),
             ).toHaveLength(1);

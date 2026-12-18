@@ -8,6 +8,7 @@ import { crc32 } from "node:zlib";
 import type { Page } from "@playwright/test";
 
 import type { DrawnGraph } from "../src/render/graphs.ts";
+import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { page_message, page_message_wire } from "../src/render/pages.ts";
 import { BundledFont, from_wire, type GraphSizes, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import { read_graph_figure } from "../test/parity_fixtures.ts";
@@ -57,6 +58,11 @@ interface RenderFigureReply {
     readonly content: string;
 }
 
+// The reply of a placement of a heatmap graph.
+interface PlaceHeatmapReply {
+    readonly placement: string;
+}
+
 // The calls of the export page, as the tests make them.
 interface ExportWindow {
     readonly somegraphs_missing_features: readonly string[];
@@ -65,6 +71,7 @@ interface ExportWindow {
         compile(graph_message: unknown, size: typeof SIZE): Promise<CompileReply | ErrorReply>;
         render_graph(graph_message: unknown, format: string, size: typeof SIZE): Promise<RenderGraphReply | ErrorReply>;
         render_figure(figure: string, format: string, sizes: string): Promise<RenderFigureReply | ErrorReply>;
+        place_heatmap(graph_message: unknown): Promise<PlaceHeatmapReply | ErrorReply>;
     };
 }
 
@@ -256,6 +263,30 @@ test.describe("the export page", () => {
         expect(z_rows(trace)).toEqual(z_rows(expected.data[heatmap_index] as HeatmapTrace));
         const sizes = reply_sizes(reply.sizes);
         expect([sizes.figure.width, sizes.figure.height]).toEqual([SIZE.width, SIZE.height]);
+    });
+
+    test("places a heatmap graph as the renderer does", async ({ page }) => {
+        const graph = fixture_graph("heatmap.names");
+        if (!(graph instanceof HeatmapGraph)) {
+            throw new Error("the fixture heatmap.names isn't a HeatmapGraph");
+        }
+        const reply = succeeded(
+            await page.evaluate(
+                async ([message]) => (window as unknown as ExportWindow).SomeGraphsExport.place_heatmap(message),
+                [graph_message(graph)] as const,
+            ),
+        );
+        expect(reply.placement).toEqual(page_message(to_wire(await place_heatmap(graph), "placement")));
+    });
+
+    test("replies an internal error for a placement of a graph which isn't a heatmap", async ({ page }) => {
+        const reply = await page.evaluate(
+            async ([message]) => (window as unknown as ExportWindow).SomeGraphsExport.place_heatmap(message),
+            [graph_message(fixture_graph("points"))] as const,
+        );
+        const error = failed(reply);
+        expect(error.kind).toBe("internal");
+        expect(error.message).toContain("can't place a PointsGraph, only a HeatmapGraph");
     });
 
     test("renders a graph as a PNG of its figure's size, which holds where the data is drawn", async ({ page }) => {

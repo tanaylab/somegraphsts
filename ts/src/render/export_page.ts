@@ -1,7 +1,7 @@
 // The export entry: the calls which a driver makes in the export page (`somegraphs.export.html`), in a headless
-// browser, to compile a graph and to render it as a static drawing (see the usage page). It is a classic script of its
-// own, which defines the global `SomeGraphsExport`. It uses the renderer through the bundle's global `SomeGraphs`,
-// which the page loads before it. So users' pages never hold it.
+// browser, to compile a graph, to render it as a static drawing, and to place a heatmap graph (see the usage page). It
+// is a classic script of its own, which defines the global `SomeGraphsExport`. It uses the renderer through the
+// bundle's global `SomeGraphs`, which the page loads before it. So users' pages never hold it.
 
 import type * as SomeGraphsModule from "../index.ts";
 import type { PlotlyFigure } from "./common.ts";
@@ -64,6 +64,14 @@ interface RenderFigureReply {
     readonly content: string;
 }
 
+/**
+ * The reply of a placement of a heatmap graph: the text of the page message of the placement of its rows and its
+ * columns (a `HeatmapGraphPlacement`), whose orders are 0-based.
+ */
+interface PlaceHeatmapReply {
+    readonly placement: string;
+}
+
 /** The size of a figure in pixels, as the calls take it. */
 interface CallSize {
     readonly width: number;
@@ -105,6 +113,14 @@ interface ExportCalls {
      * @param sizes The text of the page message of the figure's sizes, as the compile gave it.
      */
     render_figure(figure: string, format: DrawingFormat, sizes: string): Promise<RenderFigureReply | ExportError>;
+    /**
+     * Place the rows and the columns of a heatmap graph, as a compile or a render of it does. The page keeps the
+     * placements of the sides it placed last, so this reuses the placement of a graph which it just compiled or
+     * rendered.
+     *
+     * @param graph_message The page message of the heatmap graph, parsed.
+     */
+    place_heatmap(graph_message: unknown): Promise<PlaceHeatmapReply | ExportError>;
 }
 
 // A figure as Plotly's `toImage` takes it, or the element in which it is drawn.
@@ -223,6 +239,20 @@ async function render_figure(
         await load_replacing_fonts(fonts);
         const svg = await exported_svg(parsed, graph_sizes.figure);
         return { format, content: await drawing_content(svg, format, graph_sizes, fonts) };
+    } catch (error) {
+        return export_error(error);
+    }
+}
+
+// Place a heatmap graph (see `ExportCalls.place_heatmap`).
+async function place_heatmap(graph_message: unknown): Promise<PlaceHeatmapReply | ExportError> {
+    try {
+        const graph = message_graph(graph_message);
+        if (!(graph instanceof SomeGraphs.HeatmapGraph)) {
+            throw new Error(`can't place a ${graph.kind}, only a HeatmapGraph`);
+        }
+        const placement = await SomeGraphs.place_heatmap(graph);
+        return { placement: SomeGraphs.page_message(SomeGraphs.to_wire(placement, "placement")) };
     } catch (error) {
         return export_error(error);
     }
@@ -479,7 +509,15 @@ function export_error(error: unknown): ExportError {
     return { error: { kind: "internal", message } };
 }
 
-globalThis.SomeGraphsExport = { compile, render_graph, render_figure };
+globalThis.SomeGraphsExport = { compile, render_graph, render_figure, place_heatmap };
 
 // The types of the calls, for the test page's script.
-export type { CallSize, CompileReply, DrawingFormat, ExportError, RenderFigureReply, RenderGraphReply };
+export type {
+    CallSize,
+    CompileReply,
+    DrawingFormat,
+    ExportError,
+    PlaceHeatmapReply,
+    RenderFigureReply,
+    RenderGraphReply,
+};

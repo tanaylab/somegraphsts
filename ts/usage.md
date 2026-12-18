@@ -220,6 +220,7 @@ reply is a JSON value. A size is `{"width": ..., "height": ...}`, in whole pixel
 | `compile(graph, size)`                 | `{"figure": <figure JSON text>, "sizes": <sizes text>}`  |
 | `render_graph(graph, format, size)`    | `{"format": ..., "content": ..., "sizes": <sizes text>}` |
 | `render_figure(figure, format, sizes)` | `{"format": ..., "content": ...}`                        |
+| `place_heatmap(graph)`                 | `{"placement": <placement text>}`                        |
 
 - `compile` lays a graph out as a Plotly figure, and gives its sizes. The size is of the figure's free dimensions (see
   "Drawing a graph" above). The figure's JSON writes each typed array as Plotly's `{"dtype": ..., "bdata": ...}`, and
@@ -229,6 +230,10 @@ reply is a JSON value. A size is `{"width": ..., "height": ...}`, in whole pixel
 - `render_graph` draws a graph as a page shows it, then exports the drawing. The size is of the figure's free
   dimensions.
 - `render_figure` exports a figure which `compile` gave. It takes the sizes text which `compile` gave with it.
+- `place_heatmap` places the rows and the columns of a heatmap graph, as `compile` and `render_graph` do. The
+  placement text is the page message of a {@link HeatmapGraphPlacement}, whose orders are 0-based. The page keeps the
+  placements of the sides it placed last. So placing a graph which the page just compiled or rendered clusters
+  nothing again. A graph of another kind is an `internal` error.
 
 The content of a PNG is its bytes in base64. The content of an SVG is its text. A PNG or an SVG holds where the graph's
 data is drawn, in whole pixels from the image's top-left corner: the `used_data` of its sizes. An SVG holds it as the

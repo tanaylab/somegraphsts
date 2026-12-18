@@ -10,6 +10,7 @@ import type {
     CompileReply,
     DrawingFormat,
     ExportError,
+    PlaceHeatmapReply,
     RenderFigureReply,
     RenderGraphReply,
 } from "./export_page.ts";
@@ -23,7 +24,7 @@ declare global {
 }
 
 /** The calls of the export page which the cases make. */
-type CaseCall = "compile" | "render_graph" | "render_figure";
+type CaseCall = "compile" | "render_graph" | "render_figure" | "place_heatmap";
 
 /** A case of the reference test: the call which a driver makes, and its arguments, as JSON values. */
 interface ReferenceCase {
@@ -111,6 +112,7 @@ const CASE_DEFINITIONS: ReadonlyMap<string, CaseDefinition> = new Map<string, Ca
         "render_heatmap_png",
         { call: "render_graph", make_arguments: () => [heatmap_message(), "png", SIZE], error_kind: null },
     ],
+    ["place_heatmap", { call: "place_heatmap", make_arguments: () => [heatmap_message()], error_kind: null }],
     ["render_figure_png", { call: "render_figure", make_arguments: compiled_figure_arguments, error_kind: null }],
     [
         "invalid_graph",
@@ -172,7 +174,7 @@ async function check(case_name: string, reply: unknown): Promise<string[]> {
 
 // The problems of the reply of a call which succeeded, against the page's own reply.
 function reply_problems(
-    expected: CompileReply | RenderGraphReply | RenderFigureReply,
+    expected: CompileReply | RenderGraphReply | RenderFigureReply | PlaceHeatmapReply,
     reply: Record<string, unknown>,
     definition: CaseDefinition,
 ): string[] {
@@ -247,7 +249,7 @@ function arguments_of(name: string, definition: CaseDefinition): Promise<unknown
 async function made_call(
     call: CaseCall,
     call_arguments: readonly unknown[],
-): Promise<CompileReply | RenderGraphReply | RenderFigureReply | ExportError> {
+): Promise<CompileReply | RenderGraphReply | RenderFigureReply | PlaceHeatmapReply | ExportError> {
     switch (call) {
         case "compile":
             return SomeGraphsExport.compile(call_arguments[0], call_arguments[1] as CallSize);
@@ -263,6 +265,8 @@ async function made_call(
                 call_arguments[1] as DrawingFormat,
                 call_arguments[2] as string,
             );
+        case "place_heatmap":
+            return SomeGraphsExport.place_heatmap(call_arguments[0]);
     }
 }
 
