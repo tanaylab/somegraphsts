@@ -97,10 +97,12 @@ JULIA_FORMAT_ENV = build/.did.julia-format-env
 # The R tests source the golden file of the fixture schema.
 R_TESTS = scripts/test/r
 R_GOLDEN = scripts/test/golden/r
-# The Python tests import the golden module of the fixture schema. No Python tool writes caches into the sources.
+# The Python tests import the golden module of the fixture schema and the module of the real schema, each by its own
+# name. No Python tool writes caches into the sources.
 PYTHON_TESTS = scripts/test/python
 PYTHON_GOLDEN = scripts/test/golden/python
-PYTHON_ENV = PYTHONPATH=$(PYTHON_GOLDEN) MYPYPATH=$(PYTHON_GOLDEN) PYTHONDONTWRITEBYTECODE=1
+PYTHON_PATH = $(PYTHON_GOLDEN):$(dir $(PYTHON_SCHEMA))
+PYTHON_ENV = PYTHONPATH=$(PYTHON_PATH) MYPYPATH=$(PYTHON_PATH) PYTHONDONTWRITEBYTECODE=1
 # The generated modules are compared with snapshots of the types of the reference packages (see `make reference`).
 # Each snapshot is read from the sources of a sibling repository, which the gate never reads.
 SOMEGRAPHS_JL = ../SomeGraphs.jl
@@ -220,10 +222,9 @@ build/.did.typecheck: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | b
 	$(NPX) tsc --noEmit
 	@touch $@
 
-# The tests import the golden module, so this checks it too. The real module has the same name, so it is checked alone.
+# The tests import the golden module and the real module, so this checks them too.
 build/.did.typecheck-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
-	$(PYTHON_ENV) $(MYPY) $(PYTHON_TESTS)
-	$(MYPY) $(PYTHON_SCHEMA) $(PYTHON_SCRIPTS)
+	$(PYTHON_ENV) $(MYPY) $(PYTHON_TESTS) $(PYTHON_SCRIPTS)
 	@touch $@
 
 analyze: build/.did.analyze
@@ -514,7 +515,7 @@ build/.did.julia-golden-json-021: build/.did.julia-golden-precompile | build
 build/.did.test-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	@mkdir -p build/coverage
 	$(PYTHON_ENV) COVERAGE_FILE=build/coverage/python.data pytest -p no:cacheprovider --quiet \
-	    --cov=somegraphs_schema --cov-report=lcov:build/coverage/python.lcov $(PYTHON_TESTS)
+	    --cov=fixture_somegraphs_schema --cov-report=lcov:build/coverage/python.lcov $(PYTHON_TESTS)
 	@touch $@
 
 # The tests of the golden module again, with pandas 2, which the generated code also supports (the environment has
@@ -525,7 +526,7 @@ build/.did.test-python-pandas-2: $(SCRIPTS) $(PYTHON_SCHEMA) | build
 	rm -rf $(PANDAS_2_ENV)
 	pip install --quiet --no-deps --target $(PANDAS_2_ENV) "pandas<3" pytz
 	PYTHONPATH=$(PANDAS_2_ENV) python -c 'import pandas; assert pandas.__version__.startswith("2.")'
-	PYTHONPATH=$(PANDAS_2_ENV):$(PYTHON_GOLDEN) PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider --quiet \
+	PYTHONPATH=$(PANDAS_2_ENV):$(PYTHON_PATH) PYTHONDONTWRITEBYTECODE=1 pytest -p no:cacheprovider --quiet \
 	    $(PYTHON_TESTS)
 	@touch $@
 

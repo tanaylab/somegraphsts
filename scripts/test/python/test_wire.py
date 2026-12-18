@@ -1,7 +1,7 @@
 """
 Test the wire form of the generated Python code: ``to_wire`` and ``from_wire`` of the golden module of the fixture
-schema (in scripts/test/golden/python, which must be in the ``PYTHONPATH``), and the canonical wire cases of every
-language, of the golden module and of the module of the real schema (in dist/python).
+schema (in scripts/test/golden/python), and the canonical wire cases of every language, of the golden module and of
+the module of the real schema (in dist/python). Both directories must be in the ``PYTHONPATH``.
 """
 
 # pylint: disable=missing-function-docstring
@@ -15,13 +15,13 @@ from typing import Any
 from typing import Literal
 from typing import cast
 
+import fixture_somegraphs_schema as schema
 import numpy as np
 import pandas as pd  # type: ignore[import-untyped]
 import pytest
-import somegraphs_schema as schema
+import somegraphs_schema
 from scipy.cluster import hierarchy  # type: ignore[import-untyped]
 
-from .utilities import real_somegraphs_schema
 from .utilities import round_trip
 
 # The canonical wire cases of every language.
@@ -333,7 +333,7 @@ def test_round_trip(case_path: Path) -> None:
 
 @pytest.mark.parametrize("case_path", _REAL_CASES, ids=lambda path: path.stem)
 def test_real_round_trip(case_path: Path) -> None:
-    _check_round_trip(real_somegraphs_schema, case_path)
+    _check_round_trip(somegraphs_schema, case_path)
 
 
 # Read a valid case with a schema module, write it back, and compare.

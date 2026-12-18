@@ -1,22 +1,21 @@
 """
-Test the generated Python code: the golden module of the fixture schema (in scripts/test/golden/python, which must be
-in the ``PYTHONPATH``), and that the module of the real schema (in dist/python) loads. Its wire form is tested by
-``test_wire``.
+Test the generated Python code: the golden module of the fixture schema (in scripts/test/golden/python), and that the
+module of the real schema (in dist/python) loads. Both directories must be in the ``PYTHONPATH``. Their wire form is
+tested by ``test_wire``.
 """
 
 # pylint: disable=missing-function-docstring
 
 from pathlib import Path
 
+import fixture_somegraphs_schema as schema
 import jedi  # type: ignore[import-untyped]
 import numpy as np
 import pandas as pd  # type: ignore[import-untyped]
 import pytest
-import somegraphs_schema as schema
+import somegraphs_schema
 from scipy.cluster import hierarchy  # type: ignore[import-untyped]
 
-from .utilities import REAL_SCHEMA
-from .utilities import real_somegraphs_schema
 from .utilities import round_trip
 
 
@@ -408,7 +407,7 @@ def _completions(code: str, directory: Path = Path(schema.__file__).parent) -> d
 
 
 def test_completion() -> None:
-    prefix = "import somegraphs_schema as schema\ngraph = schema.PointsGraph()\n"
+    prefix = "import fixture_somegraphs_schema as schema\ngraph = schema.PointsGraph()\n"
     configuration = _completions(prefix + "graph.configuration.")
     assert sorted(configuration) == sorted(schema.PointsGraphConfiguration._FIELD_NAMES)
     assert configuration["title"] == "The title."
@@ -420,13 +419,14 @@ def test_completion() -> None:
 
 def test_real_completion() -> None:
     prefix = "import somegraphs_schema as schema\ngraph = schema.PointsGraph()\n"
-    configuration = _completions(prefix + "graph.configuration.", REAL_SCHEMA.parent)
-    assert sorted(configuration) == sorted(real_somegraphs_schema.PointsGraphConfiguration._FIELD_NAMES)
+    directory = Path(somegraphs_schema.__file__).parent
+    configuration = _completions(prefix + "graph.configuration.", directory)
+    assert sorted(configuration) == sorted(somegraphs_schema.PointsGraphConfiguration._FIELD_NAMES)
     assert configuration["figure"] == "How to size the overall figure."
-    colors = _completions(prefix + "graph.configuration.points.colors.", REAL_SCHEMA.parent)
-    assert sorted(colors) == sorted(real_somegraphs_schema.ColorsConfiguration._FIELD_NAMES)
-    assert not _completions(prefix + "graph.configuration.points.colors.palette.", REAL_SCHEMA.parent)
-    assert list(_completions(prefix + "schema.PointsGraphConfiguration(same", REAL_SCHEMA.parent)) == ["same_scale="]
+    colors = _completions(prefix + "graph.configuration.points.colors.", directory)
+    assert sorted(colors) == sorted(somegraphs_schema.ColorsConfiguration._FIELD_NAMES)
+    assert not _completions(prefix + "graph.configuration.points.colors.palette.", directory)
+    assert list(_completions(prefix + "schema.PointsGraphConfiguration(same", directory)) == ["same_scale="]
 
 
 def test_equality() -> None:
@@ -585,5 +585,4 @@ def test_numbers_or_strings_errors() -> None:
 
 
 def test_real_schema_loads() -> None:
-    assert all(hasattr(real_somegraphs_schema, name) for name in real_somegraphs_schema.__all__)
-    assert real_somegraphs_schema.PointsGraph is not schema.PointsGraph
+    assert all(hasattr(somegraphs_schema, name) for name in somegraphs_schema.__all__)

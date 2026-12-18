@@ -15,6 +15,15 @@ const VIEWS_SCHEMA = join(import.meta.dirname, "..", "..", "schema", "somegraphs
 const GENERATOR = join(import.meta.dirname, "..", "generator", "generate.ts");
 const GOLDEN = join(import.meta.dirname, "golden");
 
+// The name of each golden file whose name differs from that of the generated file. The golden Python module has its own
+// name, so the tests import it beside the module of the real schema.
+const GOLDEN_NAMES: ReadonlyMap<string, string> = new Map([["somegraphs_schema.py", "fixture_somegraphs_schema.py"]]);
+
+// The name of the golden file of a generated file.
+function golden_name(name: string): string {
+    return GOLDEN_NAMES.get(name) ?? name;
+}
+
 // A schema file of the fixtures.
 function fixture_file(path: string): SchemaFile {
     return { name: basename(path), schema: JSON.parse(readFileSync(path, "utf8")) };
@@ -37,14 +46,16 @@ describe("generate", () => {
                 language,
                 golden_directory,
             );
-            assert.deepEqual([...files.keys()].sort(), readdirSync(golden_directory).sort());
+            assert.deepEqual([...files.keys()].map(golden_name).sort(), readdirSync(golden_directory).sort());
             for (const [name, content] of files) {
+                const golden = golden_name(name);
                 assert.equal(
                     content,
-                    readFileSync(join(golden_directory, name), "utf8"),
-                    `${name} differs from the golden file; if the change is intended, regenerate the goldens with: ` +
+                    readFileSync(join(golden_directory, golden), "utf8"),
+                    `${golden} differs from the golden file; if the change is intended, regenerate the goldens with: ` +
                         `node scripts/generator/generate.ts ${INPUTS_FIXTURE} ${OUTPUTS_FIXTURE} ${VIEWS_FIXTURE} ` +
-                        `${VIEWS_SCHEMA} ${language} ${golden_directory}`,
+                        `${VIEWS_SCHEMA} ${language} ${golden_directory}` +
+                        (golden === name ? "" : `, then rename ${name} to ${golden} there`),
                 );
             }
         });
