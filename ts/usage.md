@@ -126,6 +126,8 @@ replaces the graph. A host shows its own errors (e.g. of a data source) in the s
 Only the latest {@link show_graph} on an element changes it. An earlier call which finishes later draws nothing and
 shows no box. It still throws its own error, if it has one.
 
+### The page templates
+
 The templates are `somegraphs.standalone.html` and `somegraphs.small.html`, beside the bundles. Every language writes a
 page the same way: it replaces each placeholder of the template by its value, as plain text. Each placeholder is an
 HTML comment, which the template holds once. No value can hold a placeholder, so the replacements may be done in any
@@ -148,8 +150,8 @@ in both.
 
 The base path names the files which the page's download button writes: each file's name is the base path's last
 part, plus the format's extension. A host's save gives its own base path, so the downloads of a saved page have the
-saved file's name. A page whose base path is `null` uses the graph kind's default (see `DEFAULT_BASE_PATHS`). In the
-JSON string, every `<` is written as its JSON escape, as in a page message.
+saved file's name. A page whose base path is `null` uses the graph kind's default (see `DEFAULT_BASE_PATHS`). The
+JSON string is in the JSON form of a page (see below).
 
 A page whose placement is `null` places its heatmap graph itself when it shows it (see {@link place_heatmap}). A page
 written with the placement shows it without placing the graph again.
@@ -175,17 +177,39 @@ only be inside a JSON string, so this keeps the same JSON. The page reads the gr
 and the placement with `from_wire("HeatmapGraphPlacement", ...)`.
 
 The fonts text is `{"<url>": "<base64>", ...}`. It holds the bytes of the file of each font which the figure bundles and
-uses (see above), in base64, by the font's URL as the figure gives it. It may also hold fonts which the figure doesn't
-use, which the page ignores. A figure without fonts gives `{}`. Then every `<` in the text is written as its JSON
-escape, as in a page message. To get the bytes, a host fetches each font. A host fails if it can't get the bytes of a
-font. It needn't check them. The page checks the bytes of each font against its `integrity` when it opens, and shows
-an error if they aren't of it. The integrity is `sha256-`, `sha384-` or `sha512-`, then the base64 of that hash of the
-bytes. {@link graph_to_html} holds only the used fonts. It fetches them itself, unless the assets give their bytes
-(their `fonts`, by URL).
+uses (see above), in base64, by the font's URL as the figure gives it. The fonts are in the order the figure lists
+them, and each URL is there once. A figure without fonts gives `{}`. The text is in the JSON form of a page (see
+below). To get the bytes, a host fetches each font. A host fails if it can't get the bytes of a font. It needn't
+check them. The page checks the bytes of each font against its `integrity` when it opens, and shows an error if they
+aren't of it. The integrity is `sha256-`, `sha384-` or `sha512-`, then the base64 of that hash of the bytes.
+{@link graph_to_html} fetches the fonts itself, unless the assets give their bytes (their `fonts`, by URL).
+
+The JSON form of a page is the form which JavaScript's `JSON.stringify` writes, so a page has the same bytes in every
+language. It has no spaces. A string escapes only `"` and `\`, and the control characters: `\b`, `\f`, `\n`, `\r` and
+`\t` as these, and any other as a backslash, `u` and 4 lowercase hex digits. Any other character is written as it is,
+including `/` and the characters outside ASCII. Then every `<` is written as its JSON escape, as in a page message.
 
 A script is in a standalone page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor
 `<!--` followed by `<script`. The build checks that `somegraphs.iife.js` and `plotly.min.js` of the pinned version hold
 neither. So a host inlines them as they are, without checking them. A page is written as UTF-8.
+
+### The page fixture
+
+Every language's page writer passes the page fixture. Its cases are the JSON files in `scripts/test/pages/` of this
+package's repository, one file per case. A case has its `inputs` and its `expected` page text. The inputs are:
+
+- `template`: the text of the page template.
+- `is_standalone`: whether the page is standalone.
+- `title`: the title, or `null` for none.
+- `base_path`: the base path of the page's downloads, or `null`.
+- `graph`: the wire form of the graph, as its JSON text `json` and its `buffers` in base64.
+- `placement`: the wire form of a heatmap graph's placement in the same way, or `null` for a graph of another kind.
+- `fonts`: the bytes of each font which the figure bundles, in base64, by its URL. It is `{}` for a small page.
+- `plotly` and `bundle`: short stand-ins for the texts of the scripts, or `null` for a small page.
+
+From these inputs, a page writer writes exactly the `expected` text. It writes the graph's `json` as it is, since the
+wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it
+does for any page. `make page_fixture` records the fixture by {@link graph_to_html}, and its tests check each case.
 
 ## Static exports
 

@@ -117,6 +117,8 @@ PLACEMENT_PARITY = scripts/test/placement_parity
 CAPTURE_COMMIT ?= HEAD
 # The expected offsets of the random cases of the placement of point labels (see `make label_placement_fixture`).
 LABEL_PLACEMENT_FIXTURE = ts/test/label_placement.json
+# The page fixture, which every language's page writer passes (see `make page_fixture`).
+PAGE_FIXTURE = scripts/test/pages
 PYTHON_SCRIPTS = scripts/reference/read_python.py
 ISORT = isort --line-length 120 --force-single-line-imports
 BLACK = black --line-length 120 --target-version py311
@@ -129,7 +131,7 @@ TODO = todo
 TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
-    clean reference capture capture_placements label_placement_fixture
+    clean reference capture capture_placements label_placement_fixture page_fixture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -424,7 +426,8 @@ build/.did.determinism: $(C_TEST_NAMES:%=build/native/%) $(GENERATED_TS) ts/test
 
 # The renderer's tests load the generated code of the schema, which isn't covered here (the scripts' round trips test
 # it). Giving c8 an exclude replaces its defaults, so those which matter are repeated.
-build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATED_TS) | build
+build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATED_TS) \
+    $(wildcard $(PAGE_FIXTURE)/*.json) | build
 	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --temp-directory=../build/coverage/ts/tmp \
 	    --src=src --all=false --exclude 'test/**' --exclude '**/*.d.ts' --exclude 'src/schema/**' \
 	    node --test 'test/*.test.ts'
@@ -578,6 +581,13 @@ capture_placements: $(JULIA_SCHEMA) $(JULIA_FORMAT_ENV)
 label_placement_fixture:
 	$(NODE) scripts/record_label_placement.ts $(LABEL_PLACEMENT_FIXTURE)
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(LABEL_PLACEMENT_FIXTURE)
+
+# Record the page fixture: the cases of ts/test/page_cases.ts, with the exact page which the current filling of the
+# page templates writes for each. Its tests check every case's page, and every other language's page writer passes it.
+# The gate never runs this.
+page_fixture: $(GENERATED_TS)
+	$(NODE) scripts/record_page_fixture.ts $(PAGE_FIXTURE)
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PAGE_FIXTURE)
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 

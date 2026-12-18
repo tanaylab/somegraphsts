@@ -114,6 +114,7 @@ still follows the element's size. The next <a href="../functions/show_graph.html
 replaces the graph. A host shows its own errors (e.g. of a data source) in the same box with <a href="../functions/show_error.html" class="tsd-kind-function"> show_error</a>.</p>
 <p>Only the latest <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> on an element changes it. An earlier call which finishes later draws nothing and
 shows no box. It still throws its own error, if it has one.</p>
+<h3 id="the-page-templates" class="tsd-anchor-link">The page templates<a href="#the-page-templates" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The templates are <code>somegraphs.standalone.html</code> and <code>somegraphs.small.html</code>, beside the bundles. Every language writes a
 page the same way: it replaces each placeholder of the template by its value, as plain text. Each placeholder is an
 HTML comment, which the template holds once. No value can hold a placeholder, so the replacements may be done in any
@@ -162,8 +163,8 @@ in both.</p>
 </table>
 <p>The base path names the files which the page's download button writes: each file's name is the base path's last
 part, plus the format's extension. A host's save gives its own base path, so the downloads of a saved page have the
-saved file's name. A page whose base path is <code>null</code> uses the graph kind's default (see <code>DEFAULT_BASE_PATHS</code>). In the
-JSON string, every <code>&lt;</code> is written as its JSON escape, as in a page message.</p>
+saved file's name. A page whose base path is <code>null</code> uses the graph kind's default (see <code>DEFAULT_BASE_PATHS</code>). The
+JSON string is in the JSON form of a page (see below).</p>
 <p>A page whose placement is <code>null</code> places its heatmap graph itself when it shows it (see <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a>). A page
 written with the placement shows it without placing the graph again.</p>
 <p>A host which has no title of its own writes <code>&lt;!--SOMEGRAPHS_TITLE--&gt;</code> as nothing. Then the page titles itself when it
@@ -182,16 +183,35 @@ base64. Then every <code>&lt;</code> in the message's text is written as its JSO
 only be inside a JSON string, so this keeps the same JSON. The page reads the graph with <code>from_wire(&quot;Graph&quot;, ...)</code>,
 and the placement with <code>from_wire(&quot;HeatmapGraphPlacement&quot;, ...)</code>.</p>
 <p>The fonts text is <code>{&quot;&lt;url&gt;&quot;: &quot;&lt;base64&gt;&quot;, ...}</code>. It holds the bytes of the file of each font which the figure bundles and
-uses (see above), in base64, by the font's URL as the figure gives it. It may also hold fonts which the figure doesn't
-use, which the page ignores. A figure without fonts gives <code>{}</code>. Then every <code>&lt;</code> in the text is written as its JSON
-escape, as in a page message. To get the bytes, a host fetches each font. A host fails if it can't get the bytes of a
-font. It needn't check them. The page checks the bytes of each font against its <code>integrity</code> when it opens, and shows
-an error if they aren't of it. The integrity is <code>sha256-</code>, <code>sha384-</code> or <code>sha512-</code>, then the base64 of that hash of the
-bytes. <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> holds only the used fonts. It fetches them itself, unless the assets give their bytes
-(their <code>fonts</code>, by URL).</p>
+uses (see above), in base64, by the font's URL as the figure gives it. The fonts are in the order the figure lists
+them, and each URL is there once. A figure without fonts gives <code>{}</code>. The text is in the JSON form of a page (see
+below). To get the bytes, a host fetches each font. A host fails if it can't get the bytes of a font. It needn't
+check them. The page checks the bytes of each font against its <code>integrity</code> when it opens, and shows an error if they
+aren't of it. The integrity is <code>sha256-</code>, <code>sha384-</code> or <code>sha512-</code>, then the base64 of that hash of the bytes.
+<a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> fetches the fonts itself, unless the assets give their bytes (their <code>fonts</code>, by URL).</p>
+<p>The JSON form of a page is the form which JavaScript's <code>JSON.stringify</code> writes, so a page has the same bytes in every
+language. It has no spaces. A string escapes only <code>&quot;</code> and <code>\</code>, and the control characters: <code>\b</code>, <code>\f</code>, <code>\n</code>, <code>\r</code> and
+<code>\t</code> as these, and any other as a backslash, <code>u</code> and 4 lowercase hex digits. Any other character is written as it is,
+including <code>/</code> and the characters outside ASCII. Then every <code>&lt;</code> is written as its JSON escape, as in a page message.</p>
 <p>A script is in a standalone page as is, inside a <code>&lt;script&gt;</code> element. So it must not hold <code>&lt;/script</code> (in any case), nor
 <code>&lt;!--</code> followed by <code>&lt;script</code>. The build checks that <code>somegraphs.iife.js</code> and <code>plotly.min.js</code> of the pinned version hold
 neither. So a host inlines them as they are, without checking them. A page is written as UTF-8.</p>
+<h3 id="the-page-fixture" class="tsd-anchor-link">The page fixture<a href="#the-page-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every language's page writer passes the page fixture. Its cases are the JSON files in <code>scripts/test/pages/</code> of this
+package's repository, one file per case. A case has its <code>inputs</code> and its <code>expected</code> page text. The inputs are:</p>
+<ul>
+<li><code>template</code>: the text of the page template.</li>
+<li><code>is_standalone</code>: whether the page is standalone.</li>
+<li><code>title</code>: the title, or <code>null</code> for none.</li>
+<li><code>base_path</code>: the base path of the page's downloads, or <code>null</code>.</li>
+<li><code>graph</code>: the wire form of the graph, as its JSON text <code>json</code> and its <code>buffers</code> in base64.</li>
+<li><code>placement</code>: the wire form of a heatmap graph's placement in the same way, or <code>null</code> for a graph of another kind.</li>
+<li><code>fonts</code>: the bytes of each font which the figure bundles, in base64, by its URL. It is <code>{}</code> for a small page.</li>
+<li><code>plotly</code> and <code>bundle</code>: short stand-ins for the texts of the scripts, or <code>null</code> for a small page.</li>
+</ul>
+<p>From these inputs, a page writer writes exactly the <code>expected</code> text. It writes the graph's <code>json</code> as it is, since the
+wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it
+does for any page. <code>make page_fixture</code> records the fixture by <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a>, and its tests check each case.</p>
 <h2 id="static-exports" class="tsd-anchor-link">Static exports<a href="#static-exports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
 the page, calls the page's functions, and reads their replies. This section is the contract of every driver.</p>
@@ -362,7 +382,9 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <li><a href="#pages"><span>Pages</span></a></li>
 <li>
 <ul>
-<li><a href="#errors"><span>Errors</span></a></li></ul></li>
+<li><a href="#errors"><span>Errors</span></a></li>
+<li><a href="#the-page-templates"><span>The page templates</span></a></li>
+<li><a href="#the-page-fixture"><span>The page fixture</span></a></li></ul></li>
 <li><a href="#static-exports"><span>Static exports</span></a></li>
 <li>
 <ul>

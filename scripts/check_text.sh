@@ -4,13 +4,14 @@
 # in julia/deps/) are not checked. Schema files and views files are exempt from the line length: a JSON string can't be
 # split across lines, and each description is one string. So are the snapshots of the reference packages, whose
 # strings are source text, and the parity fixtures, whose strings are those of figures (e.g. binary arrays and SVG
-# paths). So are the expected number texts, whose strings have all the digits of tiny and huge numbers.
+# paths). So are the expected number texts, whose strings have all the digits of tiny and huge numbers, and the page
+# fixture, whose strings are templates, pages and wire JSON texts.
 set -e -u -o pipefail
 
 SOURCES='\.(ts|js|c|h|sh|py|jl|R|json|yml|md|html)$|(^|/)(Makefile|Doxyfile|\.clang-format|\.clang-tidy)$'
 GENERATED='(^|/)package-lock\.json$|^dist/|^docs/|^julia/deps/'
 LONG_STRINGS='\.(schema|views)\.json$|^scripts/test/reference/(somegraphs_jl|somegraphspy)\.json$|^scripts/test/parity/'
-LONG_STRINGS+='|^ts/test/number_texts\.json$'
+LONG_STRINGS+='|^ts/test/number_texts\.json$|^scripts/test/pages/'
 LONG_LINES='length($0) > 120 { print FILENAME ":" FNR ": " length($0) " characters"; found = 1 } END { exit !found }'
 
 # Run a search which exits like grep: 0 if it found something, 1 if it didn't, and more on an error. Succeed exactly
