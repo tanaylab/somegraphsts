@@ -10,6 +10,10 @@
 // constructor's fields (`XOptions`). A struct or a union which a field holds has the type of what the field accepts
 // (`XInput`).
 //
+// Each graph class has a method per view of its graph kind (see views.ts), which builds the view from the graph's own
+// objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a part. The
+// views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also a field.
+//
 // The module also has the wire form of the values (wire.ts has its shared part). `to_wire` writes a value through a
 // writer of each struct, which checks each field (as `check` does) while it writes it. `from_wire` checks a message
 // with the ajv check of its type, then reads it through a reader of each struct and union. The reader converts each
@@ -30,6 +34,7 @@ import { isDeepStrictEqual } from "node:util";
 import { Ajv2020, standalone_code } from "../typescript_tools.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import type { SchemaFile } from "./load_schema.ts";
+import { resolved_type } from "./load_views.ts";
 import {
     default_base_path,
     type Doc,
@@ -48,6 +53,8 @@ import {
     type TreeDefinition,
     type TreeFieldName,
     type UnionDefinition,
+    type View,
+    type ViewPath,
 } from "./model.ts";
 import { struct_named, union_named } from "./order.ts";
 import { type PairsShorthand, union_shorthands } from "./shorthands.ts";
@@ -181,13 +188,16 @@ const TREE_FIELD_TYPES: Readonly<Record<TreeFieldName, FieldType>> = {
     linkage: { kind: "scalar", scalar: "string" },
 };
 
-// What the generated module uses: the names it imports from the support module and from the wire module (each mapped to
-// whether only its type is used), the enums whose values it lists, the structs and unions whose shapes it declares, and
-// the structs and unions whose input types it declares.
+// What the generated module uses: the names it imports from the support module, from the wire module and from the views
+// module (each mapped to whether only its type is used), the enums whose values it lists, the structs and unions whose
+// shapes it declares, the structs and unions whose input types it declares, and the blocks of the views of the parts
+// (their shapes and their classes).
 interface Context {
     readonly model: Model;
     readonly imports: Map<string, boolean>;
     readonly wire_imports: Map<string, boolean>;
+    readonly view_imports: Map<string, boolean>;
+    readonly view_blocks: string[];
     readonly enums: Set<string>;
     readonly struct_shapes: Set<string>;
     readonly union_shapes: Set<string>;
@@ -202,15 +212,23 @@ interface Context {
  * @param model The model of the schema.
  * @param support_module The path of the support module (`schema_support.ts`), relative to the generated module.
  * @param wire_module The path of the wire module (`wire.ts`), relative to the generated module.
+ * @param views_module The path of the views module (`views.ts`), relative to the generated module.
  * @returns The (unformatted) source of the types module.
  * @throws {Error} If the schema can't be expressed in TypeScript (e.g. a definition named `Matrix`).
  */
-export function typescript_types(model: Model, support_module: string, wire_module: string): string {
+export function typescript_types(
+    model: Model,
+    support_module: string,
+    wire_module: string,
+    views_module: string,
+): string {
     check_names(model);
     const context: Context = {
         model,
         imports: new Map(),
         wire_imports: new Map(),
+        view_imports: new Map(),
+        view_blocks: [],
         enums: new Set(),
         struct_shapes: new Set(),
         union_shapes: new Set(),
@@ -275,9 +293,16 @@ export function typescript_types(model: Model, support_module: string, wire_modu
                 unreachable(definition);
         }
     }
-    blocks.push(...input_types(context), ...wire_blocks(context), ...clone_blocks(context), ...constants(context));
+    blocks.push(
+        ...input_types(context),
+        ...wire_blocks(context),
+        ...clone_blocks(context),
+        ...constants(context),
+        ...context.view_blocks,
+    );
     const imports = [
         import_line(context.imports, support_module),
+        ...(context.view_imports.size > 0 ? [import_line(context.view_imports, views_module)] : []),
         import_line(context.wire_imports, wire_module),
         `import * as checks from "./check_schema.js";`,
     ].join("\n");
@@ -311,6 +336,34 @@ function check_names(model: Model): void {
             }
         }
     }
+    const part_classes = new Set<string>();
+    for (const [graph_name, views] of model.views) {
+        for (const view of views.filter((candidate) => candidate.view === "parts")) {
+            const name = part_fields_name(view.part);
+            if (names.has(name) || MODULE_NAMES.has(name) || part_classes.has(name)) {
+                throw new Error(
+                    `cannot generate TypeScript: the class ${name} of the parts of ${graph_name}.${view.name} has ` +
+                        "the name of another type",
+                );
+            }
+            part_classes.add(name);
+        }
+        const definition = model.definitions.get(graph_name);
+        const fields = definition?.kind === "struct" ? definition.fields.map((field) => field.name) : [];
+        const members = new Set([...CLASS_MEMBERS, "kind", ...fields]);
+        for (const view of views) {
+            const { get, add } = view_method_names(view);
+            for (const method of add === null ? [get] : [get, add]) {
+                if (members.has(method)) {
+                    throw new Error(
+                        `cannot generate TypeScript: the view ${graph_name}.${view.name} has the method ${method}, ` +
+                            `which ${graph_name} already has`,
+                    );
+                }
+                members.add(method);
+            }
+        }
+    }
 }
 
 // Use a name of the support module, as a type only or (also) as a value. Returns the name.
@@ -322,6 +375,12 @@ function use(context: Context, name: string, is_type: boolean): string {
 // Use a name of the wire module, as a type only or (also) as a value. Returns the name.
 function use_wire(context: Context, name: string, is_type: boolean): string {
     context.wire_imports.set(name, (context.wire_imports.get(name) ?? true) && is_type);
+    return name;
+}
+
+// Use a name of the views module, as a type only or (also) as a value. Returns the name.
+function use_view(context: Context, name: string, is_type: boolean): string {
+    context.view_imports.set(name, (context.view_imports.get(name) ?? true) && is_type);
     return name;
 }
 
@@ -388,6 +447,9 @@ function struct_blocks(definition: StructDefinition, context: Context, is_tree: 
         members.push(accessor_text(name, field, context));
     }
     members.push(check_text(definition, context, is_tree));
+    for (const view of context.model.views.get(name) ?? []) {
+        members.push(...view_methods(name, view, context));
+    }
     return [
         `${doc_comment(definition.doc, "")}export class ${name} {\n${members.join("\n\n")}\n}`,
         options_text(definition, context),
@@ -465,6 +527,300 @@ function check_text(definition: StructDefinition, context: Context, is_tree: boo
     }
     const body = statements.map((line) => INDENT + INDENT + line).join("\n");
     return `${doc}${INDENT}check(path = "value"): void {\n${body}\n${INDENT}}`;
+}
+
+// The roles a part may play in a graph (`PartRole` in views.ts).
+const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
+
+// The names of the methods of a view: the method which returns it, and the method which appends a part, if any.
+function view_method_names(view: View): { readonly get: string; readonly add: string | null } {
+    switch (view.view) {
+        case "axis":
+        case "colors":
+        case "sizes":
+            return { get: `${view.name}_vector_fields`, add: null };
+        case "entities":
+            return { get: `${view.name}_entities`, add: null };
+        case "arrangement":
+        case "side":
+            return { get: view.name, add: null };
+        case "vector_data":
+            return { get: `${view.name}_vector_data_fields`, add: null };
+        case "matrix":
+            return { get: `${view.name}_matrix_fields`, add: null };
+        case "annotations":
+            return { get: `${view.name}_colors_vector_fields`, add: `add_${view.part}` };
+        case "parts":
+            return { get: `${view.part}_part_fields`, add: `add_${view.part}` };
+        default:
+            return unreachable(view);
+    }
+}
+
+// The methods of a graph class for one of its views.
+function view_methods(graph_name: string, view: View, context: Context): string[] {
+    const { get, add } = view_method_names(view);
+    const doc = doc_markdown(view.doc);
+    const value = (name: string): string => use_view(context, name, false);
+    const type = (name: string): string => use_view(context, name, true);
+    switch (view.view) {
+        case "axis":
+        case "colors":
+        case "sizes": {
+            const configuration = `${value(`${view.view}_configuration_fields`)}(${at(view.configuration)})`;
+            return [
+                method_text(get, [], [doc, "@returns The view."], type(`${capitalized(view.view)}VectorFields`), [
+                    `return ${value("vector_fields")}(${at(view.values)}, ${at(view.entities)}, ${configuration});`,
+                ]),
+            ];
+        }
+        case "entities":
+            return [
+                method_text(get, [], [doc, "@returns The entities."], path_type(graph_name, view.entities, context), [
+                    `return ${at(view.entities)};`,
+                ]),
+            ];
+        case "arrangement":
+            return [
+                method_text(
+                    get,
+                    [],
+                    [doc, "@returns The arrangement."],
+                    path_type(graph_name, view.arrangement, context),
+                    [`return ${at(view.arrangement)};`],
+                ),
+            ];
+        case "vector_data":
+            return [
+                method_text(get, [], [doc, "@returns The view."], type("VectorDataFields"), [
+                    `return ${value("vector_data_fields")}(${at(view.values)}, ${at(view.entities)});`,
+                ]),
+            ];
+        case "matrix": {
+            const paths = [view.values, view.entities, view.rows, view.columns, view.configuration];
+            return [
+                method_text(get, [], [doc, "@returns The view."], type("MatrixFields"), [
+                    `return ${value("matrix_fields")}(${paths.map((path) => at(path)).join(", ")});`,
+                ]),
+            ];
+        }
+        case "side":
+            return [
+                method_text(get, [], [doc, "@returns The view."], value("HeatmapSide"), [
+                    `return new ${value("HeatmapSide")}(this, ${String(is_rows_side(graph_name, view))});`,
+                ]),
+            ];
+        case "annotations": {
+            const element = element_name(graph_name, view.array, context);
+            const colors = `${value("colors_configuration_fields")}(${at(view.configuration, view.part)})`;
+            return [
+                method_text(
+                    get,
+                    ["index: number"],
+                    [doc, "@param index The (0-based) index of the annotation.", "@returns The view of its colors."],
+                    type("ColorsVectorFields"),
+                    [
+                        `const ${view.part} = ${value("part_at")}(${at(view.array)}, index, ` +
+                            `${quoted(`${graph_name}.${view.array.join(".")}`)});`,
+                        `return ${value("vector_fields")}(${at(view.values, view.part)}, ${at(view.entities)}, ` +
+                            `${colors});`,
+                    ],
+                ),
+                add_method(
+                    { graph_name, name: add, part: view.part, array: view.array, element },
+                    { type: "number", doc: "The (0-based) index of the new annotation.", value: "index" },
+                    context,
+                ),
+            ];
+        }
+        case "parts": {
+            const element = element_name(graph_name, view.array, context);
+            const shape = part_shape(graph_name, element, view, context);
+            const fields_type = part_fields_class(graph_name, element, view, context);
+            const array_path = quoted(`${graph_name}.${view.array.join(".")}`);
+            const part = `${value("part_at")}(${at(view.array)}, index, ${array_path})`;
+            return [
+                method_text(
+                    get,
+                    ["index: number"],
+                    [doc, "@param index The (0-based) index of the part.", "@returns The view of the part."],
+                    fields_type,
+                    [`return new ${fields_type}(this, index, ${part}, ${shape});`],
+                ),
+                add_method(
+                    { graph_name, name: add, part: view.part, array: view.array, element },
+                    {
+                        type: fields_type,
+                        doc: "The view of the new part.",
+                        value: `new ${fields_type}(this, index, value, ${shape})`,
+                    },
+                    context,
+                ),
+            ];
+        }
+        default:
+            return unreachable(view);
+    }
+}
+
+// The method which appends a part to a list of parts (or of annotations) of a graph, and returns its result.
+function add_method(
+    target: {
+        readonly graph_name: string;
+        readonly name: string | null;
+        readonly part: string;
+        readonly array: ViewPath;
+        readonly element: string;
+    },
+    result: { readonly type: string; readonly doc: string; readonly value: string },
+    context: Context,
+): string {
+    const { graph_name, name, part, array, element } = target;
+    if (name === null) {
+        throw new Error(`internal error: no add method for ${graph_name}.${array.join(".")}`); // UNTESTED
+    }
+    const is_optional = struct_named(context.model, element).fields.every((field) => "default" in field);
+    const input = input_type({ kind: "struct", name: element }, context);
+    const path = `\`${graph_name}.${array.join(".")}[\${String(index)}]\``;
+    return method_text(
+        name,
+        [`${part}: ${input}${is_optional ? " = {}" : ""}`],
+        [
+            `Append ${article(element)} {@link ${element}} to \`${array.join(".")}\`.`,
+            `@param ${part} The new part.${is_optional ? " By default, each of its fields has its default." : ""}`,
+            `@returns ${result.doc}`,
+        ],
+        result.type,
+        [
+            `const index = ${at(array)}.length;`,
+            `const value = ${set_expression({ kind: "struct", name: element }, part, path, context, 1)};`,
+            `${at(array)}.push(value);`,
+            `return ${result.value};`,
+        ],
+    );
+}
+
+// The shape of the parts of a view of a list of parts (`PartShape` in views.ts), as a constant of the module. Returns
+// its name. Fail unless each role is an axis role of `PART_ROLES`.
+function part_shape(
+    graph_name: string,
+    element: string,
+    view: Extract<View, { view: "parts" }>,
+    context: Context,
+): string {
+    const name = constant_name(graph_name, `${view.part.toUpperCase()}_PART_SHAPE`);
+    const entities = at(view.entities.split("."), "part");
+    const roles = view.roles.map((role) => {
+        if (role.view !== "axis" || !PART_ROLES.has(role.name)) {
+            throw new Error(
+                `cannot generate TypeScript: the role ${graph_name}.${view.name}.${role.name} isn't an axis role ` +
+                    `named ${[...PART_ROLES].join(", ")}`,
+            );
+        }
+        const axis = use_view(context, "axis_configuration_fields", false);
+        const configuration = `${axis}(${at(role.configuration, "graph")})`;
+        return (
+            `${INDENT}${INDENT}${role.name}: (graph, part) => ` +
+            `${use_view(context, "vector_fields", false)}(${at(role.values, "part")}, ${entities}, ${configuration}),`
+        );
+    });
+    context.view_blocks.push(
+        `// How the views of the parts of \`${graph_name}.${view.array.join(".")}\` reach their entities and roles.\n` +
+            `const ${name}: ${use_view(context, "PartShape", true)}<${graph_name}, ${element}> = {\n` +
+            `${INDENT}name: ${quoted(element)},\n` +
+            `${INDENT}entities: (part) => ${entities},\n` +
+            `${INDENT}roles: {\n${roles.join("\n")}\n${INDENT}},\n};`,
+    );
+    return name;
+}
+
+// The members of a part view (`PartFields` in views.ts), which the fields of its part don't override.
+const PART_FIELDS_MEMBERS: ReadonlySet<string> = new Set(["graph", "index", "data", "entities", ...PART_ROLES]);
+
+// The name of the class of the views of the parts of a view (e.g. `LinePartFields` for the part `line`).
+function part_fields_name(part: string): string {
+    return `${part.split("_").map(capitalized).join("")}PartFields`;
+}
+
+// The class of the views of the parts of a view of a list of parts, as a block of the module. Returns its name. Each
+// field of the part is also a field of the view, unless it is a member of `PartFields`.
+function part_fields_class(
+    graph_name: string,
+    element: string,
+    view: Extract<View, { view: "parts" }>,
+    context: Context,
+): string {
+    const name = part_fields_name(view.part);
+    const fields = struct_named(context.model, element).fields.filter((field) => !PART_FIELDS_MEMBERS.has(field.name));
+    const accessors = fields.map((field) =>
+        [
+            `${doc_comment(field.doc, INDENT)}${INDENT}get ${field.name}(): ${stored_type(field.type, context)} {`,
+            `${INDENT}${INDENT}return this.data.${field.name};`,
+            `${INDENT}}`,
+            "",
+            `${INDENT}set ${field.name}(value: ${input_type(field.type, context)}) {`,
+            `${INDENT}${INDENT}this.data.${field.name} = value;`,
+            `${INDENT}}`,
+        ].join("\n"),
+    );
+    const doc = tsdoc(
+        [
+            `The view of ${article(element)} {@link ${element}} of \`${graph_name}.${view.array.join(".")}\` (see ` +
+                "{@link PartFields}). Each field of the part, other than its roles, is also a field of the view.",
+        ],
+        "",
+    );
+    const base = `${use_view(context, "PartFields", false)}<${graph_name}, ${element}>`;
+    context.view_blocks.push(`${doc}export class ${name} extends ${base} {\n${accessors.join("\n\n")}\n}`);
+    return name;
+}
+
+// Whether a side view is of the rows (rather than of the columns). Fail unless its paths are those of the rows or of
+// the columns of a heatmap.
+function is_rows_side(graph_name: string, view: Extract<View, { view: "side" }>): boolean {
+    for (const side of ["rows", "columns"]) {
+        if (
+            isDeepStrictEqual(view.data, ["data", side]) &&
+            isDeepStrictEqual(view.configuration, ["configuration", side])
+        ) {
+            return side === "rows";
+        }
+    }
+    throw new Error(
+        `cannot generate TypeScript: the side view ${graph_name}.${view.name} isn't the rows or the columns of ` +
+            "a heatmap",
+    );
+}
+
+// The struct of the elements of a list of parts (or of annotations) of a graph, which the loader checked.
+function element_name(graph_name: string, array: ViewPath, context: Context): string {
+    const type = resolved_type(context.model, graph_name, array, `${graph_name}.${array.join(".")}`);
+    if (type.kind !== "array" || type.element.kind !== "struct") {
+        throw new Error(`internal error: ${graph_name}.${array.join(".")} isn't an array of structs`); // UNTESTED
+    }
+    return type.element.name;
+}
+
+// The type of the field a path of a view leads to, from a graph.
+function path_type(graph_name: string, path: ViewPath, context: Context): string {
+    return stored_type(resolved_type(context.model, graph_name, path, `${graph_name}.${path.join(".")}`), context);
+}
+
+// The expression of a path, from a variable (by default, `this`).
+function at(path: ViewPath, start = "this"): string {
+    return [start, ...path].join(".");
+}
+
+// A method of a class, with its documentation.
+function method_text(
+    name: string,
+    parameters: readonly string[],
+    paragraphs: readonly string[],
+    returns: string,
+    body: readonly string[],
+): string {
+    const lines = body.map((line) => INDENT + INDENT + line).join("\n");
+    return `${tsdoc(paragraphs, INDENT)}${INDENT}${name}(${parameters.join(", ")}): ${returns} {\n${lines}\n${INDENT}}`;
 }
 
 // The type of the fields of a struct's constructor.
@@ -2052,13 +2408,17 @@ function leaf_structs(name: string, model: Model): string[] {
     }
 }
 
-// A TSDoc comment (ending with a newline) of a documentation, at some indentation. References become links, except for
-// qualified function names, which have no TypeScript target and become code.
+// A TSDoc comment (ending with a newline) of a documentation, at some indentation.
 function doc_comment(doc: Doc, indent: string): string {
-    const text = doc_text(doc, (name) => (name.includes(".") ? `\`${name}\`` : `{@link ${name}}`), {
+    return tsdoc([doc_markdown(doc)], indent);
+}
+
+// The TSDoc markdown of a documentation. References become links, except for qualified function names, which have no
+// TypeScript target and become code.
+function doc_markdown(doc: Doc): string {
+    return doc_text(doc, (name) => (name.includes(".") ? `\`${name}\`` : `{@link ${name}}`), {
         null: "`null`",
         true: "`true`",
         false: "`false`",
     });
-    return tsdoc([text], indent);
 }

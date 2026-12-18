@@ -183,9 +183,17 @@ function element_struct(model: Model, start: string, path: ViewPath, json_path: 
     return type.element.name;
 }
 
-// The type of the field a path leads to, from a struct, without its nullability. Fail unless every field exists, and
-// every field before the last is a struct (or a nullable one).
-function resolved_type(model: Model, start: string, path: ViewPath, json_path: string): FieldType {
+/**
+ * The type of the field a path leads to, from a struct, without its nullability.
+ *
+ * @param model The model of the schema files.
+ * @param start The name of the struct the path starts at.
+ * @param path The path.
+ * @param json_path The file and the JSON path of the path, for errors.
+ * @returns The type of the last field.
+ * @throws {SchemaError} Unless every field exists, and every field before the last is a struct (or a nullable one).
+ */
+export function resolved_type(model: Model, start: string, path: ViewPath, json_path: string): FieldType {
     let type: FieldType = { kind: "struct", name: start };
     for (const field_name of path) {
         const definition: Definition | undefined =

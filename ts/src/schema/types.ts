@@ -37,6 +37,23 @@ import {
     walk_struct,
 } from "../schema_support.ts";
 import {
+    axis_configuration_fields,
+    type AxisVectorFields,
+    colors_configuration_fields,
+    type ColorsVectorFields,
+    HeatmapSide,
+    matrix_fields,
+    type MatrixFields,
+    part_at,
+    PartFields,
+    type PartShape,
+    sizes_configuration_fields,
+    type SizesVectorFields,
+    vector_data_fields,
+    vector_fields,
+    type VectorDataFields,
+} from "../views.ts";
+import {
     finite_number,
     float64_numbers,
     inline_numbers,
@@ -5114,6 +5131,129 @@ export class PointsGraph {
         walk_struct(this.#data, `${path}.data`, POINTS_GRAPH_DATA_STRUCT);
         walk_struct(this.#configuration, `${path}.configuration`, POINTS_GRAPH_CONFIGURATION_STRUCT);
     }
+
+    /**
+     * The X coordinates of the points, along the `x_axis`.
+     *
+     * @returns The view.
+     */
+    x_axis_vector_fields(): AxisVectorFields {
+        return vector_fields(
+            this.data.x,
+            this.data.points.entities,
+            axis_configuration_fields(this.configuration.x_axis),
+        );
+    }
+
+    /**
+     * The Y coordinates of the points, along the `y_axis`.
+     *
+     * @returns The view.
+     */
+    y_axis_vector_fields(): AxisVectorFields {
+        return vector_fields(
+            this.data.y,
+            this.data.points.entities,
+            axis_configuration_fields(this.configuration.y_axis),
+        );
+    }
+
+    /**
+     * The colors of the points.
+     *
+     * @returns The view.
+     */
+    points_colors_vector_fields(): ColorsVectorFields {
+        return vector_fields(
+            this.data.points.colors,
+            this.data.points.entities,
+            colors_configuration_fields(this.configuration.points.colors),
+        );
+    }
+
+    /**
+     * The sizes of the points.
+     *
+     * @returns The view.
+     */
+    points_sizes_vector_fields(): SizesVectorFields {
+        return vector_fields(
+            this.data.points.sizes,
+            this.data.points.entities,
+            sizes_configuration_fields(this.configuration.points.sizes),
+        );
+    }
+
+    /**
+     * The colors of the borders of the points, which share the entities of the points.
+     *
+     * @returns The view.
+     */
+    borders_colors_vector_fields(): ColorsVectorFields {
+        return vector_fields(
+            this.data.borders.colors,
+            this.data.points.entities,
+            colors_configuration_fields(this.configuration.borders.colors),
+        );
+    }
+
+    /**
+     * The sizes of the borders of the points, which share the entities of the points.
+     *
+     * @returns The view.
+     */
+    borders_sizes_vector_fields(): SizesVectorFields {
+        return vector_fields(
+            this.data.borders.sizes,
+            this.data.points.entities,
+            sizes_configuration_fields(this.configuration.borders.sizes),
+        );
+    }
+
+    /**
+     * The colors of the edges.
+     *
+     * @returns The view.
+     */
+    edges_colors_vector_fields(): ColorsVectorFields {
+        return vector_fields(
+            this.data.edges.colors,
+            this.data.edges.entities,
+            colors_configuration_fields(this.configuration.edges.colors),
+        );
+    }
+
+    /**
+     * The sizes (widths) of the edges.
+     *
+     * @returns The view.
+     */
+    edges_sizes_vector_fields(): SizesVectorFields {
+        return vector_fields(
+            this.data.edges.sizes,
+            this.data.edges.entities,
+            sizes_configuration_fields(this.configuration.edges.sizes),
+        );
+    }
+
+    /**
+     * The entities of the points, shared by all their roles. Use this to add a hover line, or to hide points with a
+     * mask, without filling any role.
+     *
+     * @returns The entities.
+     */
+    points_entities(): VectorEntitiesData {
+        return this.data.points.entities;
+    }
+
+    /**
+     * The entities of the edges, shared by all their roles.
+     *
+     * @returns The entities.
+     */
+    edges_entities(): VectorEntitiesData {
+        return this.data.edges.entities;
+    }
 }
 
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
@@ -5596,6 +5736,33 @@ export class LineGraph {
     check(path = "value"): void {
         walk_struct(this.#data, `${path}.data`, LINE_GRAPH_DATA_STRUCT);
         walk_struct(this.#configuration, `${path}.configuration`, LINE_GRAPH_CONFIGURATION_STRUCT);
+    }
+
+    /**
+     * The X coordinates of the points of the line, along the `x_axis`.
+     *
+     * @returns The view.
+     */
+    x_axis_vector_fields(): AxisVectorFields {
+        return vector_fields(this.data.x, this.data.points, axis_configuration_fields(this.configuration.x_axis));
+    }
+
+    /**
+     * The Y coordinates of the points of the line, along the `y_axis`.
+     *
+     * @returns The view.
+     */
+    y_axis_vector_fields(): AxisVectorFields {
+        return vector_fields(this.data.y, this.data.points, axis_configuration_fields(this.configuration.y_axis));
+    }
+
+    /**
+     * The entities of the points of the line, shared by all their roles.
+     *
+     * @returns The entities.
+     */
+    points_entities(): VectorEntitiesData {
+        return this.data.points;
     }
 }
 
@@ -6306,6 +6473,36 @@ export class LinesGraph {
         walk_struct(this.#data, `${path}.data`, LINES_GRAPH_DATA_STRUCT);
         walk_struct(this.#configuration, `${path}.configuration`, LINES_GRAPH_CONFIGURATION_STRUCT);
     }
+
+    /**
+     * The lines. Each line has its own points.
+     *
+     * @param index The (0-based) index of the part.
+     *
+     * @returns The view of the part.
+     */
+    line_part_fields(index: number): LinePartFields {
+        return new LinePartFields(
+            this,
+            index,
+            part_at(this.data.lines, index, "LinesGraph.data.lines"),
+            LINES_GRAPH_LINE_PART_SHAPE,
+        );
+    }
+
+    /**
+     * Append a {@link LineData} to `data.lines`.
+     *
+     * @param line The new part. By default, each of its fields has its default.
+     *
+     * @returns The view of the new part.
+     */
+    add_line(line: LineDataInput = {}): LinePartFields {
+        const index = this.data.lines.length;
+        const value = to_struct(line, `LinesGraph.data.lines[${String(index)}]`, LINE_DATA_STRUCT);
+        this.data.lines.push(value);
+        return new LinePartFields(this, index, value, LINES_GRAPH_LINE_PART_SHAPE);
+    }
 }
 
 /** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
@@ -6823,6 +7020,63 @@ export class BarsGraph {
     check(path = "value"): void {
         walk_struct(this.#data, `${path}.data`, BARS_GRAPH_DATA_STRUCT);
         walk_struct(this.#configuration, `${path}.configuration`, BARS_GRAPH_CONFIGURATION_STRUCT);
+    }
+
+    /**
+     * The values of the bars, along the `value_axis`.
+     *
+     * @returns The view.
+     */
+    values_axis_vector_fields(): AxisVectorFields {
+        return vector_fields(
+            this.data.values,
+            this.data.bars,
+            axis_configuration_fields(this.configuration.value_axis),
+        );
+    }
+
+    /**
+     * The colors of the bars.
+     *
+     * @returns The view.
+     */
+    colors_vector_fields(): ColorsVectorFields {
+        return vector_fields(this.data.colors, this.data.bars, colors_configuration_fields(this.configuration.colors));
+    }
+
+    /**
+     * The entities of the bars, shared by all their roles.
+     *
+     * @returns The entities.
+     */
+    bars_entities(): VectorEntitiesData {
+        return this.data.bars;
+    }
+
+    /**
+     * The annotations of the bars, which share the entities of the bars.
+     *
+     * @param index The (0-based) index of the annotation.
+     *
+     * @returns The view of its colors.
+     */
+    annotations_colors_vector_fields(index: number): ColorsVectorFields {
+        const annotation = part_at(this.data.annotations, index, "BarsGraph.data.annotations");
+        return vector_fields(annotation.values, this.data.bars, colors_configuration_fields(annotation.colors));
+    }
+
+    /**
+     * Append an {@link AnnotationData} to `data.annotations`.
+     *
+     * @param annotation The new part. By default, each of its fields has its default.
+     *
+     * @returns The (0-based) index of the new annotation.
+     */
+    add_annotation(annotation: AnnotationDataInput = {}): number {
+        const index = this.data.annotations.length;
+        const value = to_struct(annotation, `BarsGraph.data.annotations[${String(index)}]`, ANNOTATION_DATA_STRUCT);
+        this.data.annotations.push(value);
+        return index;
     }
 }
 
@@ -7417,6 +7671,77 @@ export class SeriesBarsGraph {
     check(path = "value"): void {
         walk_struct(this.#data, `${path}.data`, SERIES_BARS_GRAPH_DATA_STRUCT);
         walk_struct(this.#configuration, `${path}.configuration`, SERIES_BARS_GRAPH_CONFIGURATION_STRUCT);
+    }
+
+    /**
+     * The series of bars. The entities of a series are the bars of that series alone, rather than the bars shared by
+     * all of them.
+     *
+     * @param index The (0-based) index of the part.
+     *
+     * @returns The view of the part.
+     */
+    series_part_fields(index: number): SeriesPartFields {
+        return new SeriesPartFields(
+            this,
+            index,
+            part_at(this.data.series, index, "SeriesBarsGraph.data.series"),
+            SERIES_BARS_GRAPH_SERIES_PART_SHAPE,
+        );
+    }
+
+    /**
+     * Append a {@link SeriesData} to `data.series`.
+     *
+     * @param series The new part. By default, each of its fields has its default.
+     *
+     * @returns The view of the new part.
+     */
+    add_series(series: SeriesDataInput = {}): SeriesPartFields {
+        const index = this.data.series.length;
+        const value = to_struct(series, `SeriesBarsGraph.data.series[${String(index)}]`, SERIES_DATA_STRUCT);
+        this.data.series.push(value);
+        return new SeriesPartFields(this, index, value, SERIES_BARS_GRAPH_SERIES_PART_SHAPE);
+    }
+
+    /**
+     * The entities of the bars shared by all the series, and by all their roles. For the bars of one series, use the
+     * `entities` of its part.
+     *
+     * @returns The entities.
+     */
+    bars_entities(): VectorEntitiesData {
+        return this.data.bars;
+    }
+
+    /**
+     * The annotations of the bars, which share the entities of the bars (the ones shared by all the series).
+     *
+     * @param index The (0-based) index of the annotation.
+     *
+     * @returns The view of its colors.
+     */
+    annotations_colors_vector_fields(index: number): ColorsVectorFields {
+        const annotation = part_at(this.data.annotations, index, "SeriesBarsGraph.data.annotations");
+        return vector_fields(annotation.values, this.data.bars, colors_configuration_fields(annotation.colors));
+    }
+
+    /**
+     * Append an {@link AnnotationData} to `data.annotations`.
+     *
+     * @param annotation The new part. By default, each of its fields has its default.
+     *
+     * @returns The (0-based) index of the new annotation.
+     */
+    add_annotation(annotation: AnnotationDataInput = {}): number {
+        const index = this.data.annotations.length;
+        const value = to_struct(
+            annotation,
+            `SeriesBarsGraph.data.annotations[${String(index)}]`,
+            ANNOTATION_DATA_STRUCT,
+        );
+        this.data.annotations.push(value);
+        return index;
     }
 }
 
@@ -8389,6 +8714,28 @@ export class DistributionGraph {
         walk_struct(this.#data, `${path}.data`, DISTRIBUTION_GRAPH_DATA_STRUCT);
         walk_struct(this.#configuration, `${path}.configuration`, DISTRIBUTION_GRAPH_CONFIGURATION_STRUCT);
     }
+
+    /**
+     * The values of the distribution, along the `value_axis`.
+     *
+     * @returns The view.
+     */
+    distribution_axis_vector_fields(): AxisVectorFields {
+        return vector_fields(
+            this.data.distribution.values,
+            this.data.distribution.points,
+            axis_configuration_fields(this.configuration.value_axis),
+        );
+    }
+
+    /**
+     * The entities of the points of the distribution.
+     *
+     * @returns The entities.
+     */
+    distribution_entities(): VectorEntitiesData {
+        return this.data.distribution.points;
+    }
 }
 
 /** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
@@ -8461,6 +8808,40 @@ export class DistributionsGraph {
     check(path = "value"): void {
         walk_struct(this.#data, `${path}.data`, DISTRIBUTIONS_GRAPH_DATA_STRUCT);
         walk_struct(this.#configuration, `${path}.configuration`, DISTRIBUTIONS_GRAPH_CONFIGURATION_STRUCT);
+    }
+
+    /**
+     * The distributions. Each distribution has its own points.
+     *
+     * @param index The (0-based) index of the part.
+     *
+     * @returns The view of the part.
+     */
+    distribution_part_fields(index: number): DistributionPartFields {
+        return new DistributionPartFields(
+            this,
+            index,
+            part_at(this.data.distributions, index, "DistributionsGraph.data.distributions"),
+            DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE,
+        );
+    }
+
+    /**
+     * Append a {@link DistributionData} to `data.distributions`.
+     *
+     * @param distribution The new part. By default, each of its fields has its default.
+     *
+     * @returns The view of the new part.
+     */
+    add_distribution(distribution: DistributionDataInput = {}): DistributionPartFields {
+        const index = this.data.distributions.length;
+        const value = to_struct(
+            distribution,
+            `DistributionsGraph.data.distributions[${String(index)}]`,
+            DISTRIBUTION_DATA_STRUCT,
+        );
+        this.data.distributions.push(value);
+        return new DistributionPartFields(this, index, value, DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE);
     }
 }
 
@@ -9585,6 +9966,202 @@ export class HeatmapGraph {
     check(path = "value"): void {
         walk_struct(this.#data, `${path}.data`, HEATMAP_GRAPH_DATA_STRUCT);
         walk_struct(this.#configuration, `${path}.configuration`, HEATMAP_GRAPH_CONFIGURATION_STRUCT);
+    }
+
+    /**
+     * The entries of the heatmap, colored by the `entries.colors`. This also gives access to the entities of the rows
+     * and of the columns, so a source can add hovers per cell, per row and per column.
+     *
+     * @returns The view.
+     */
+    entries_matrix_fields(): MatrixFields {
+        return matrix_fields(
+            this.data.entries,
+            this.data.cells,
+            this.data.rows.entities,
+            this.data.columns.entities,
+            this.configuration.entries.colors,
+        );
+    }
+
+    /**
+     * The entities of the rows, shared by all their roles.
+     *
+     * @returns The entities.
+     */
+    rows_entities(): VectorEntitiesData {
+        return this.data.rows.entities;
+    }
+
+    /**
+     * The entities of the columns, shared by all their roles.
+     *
+     * @returns The entities.
+     */
+    columns_entities(): VectorEntitiesData {
+        return this.data.columns.entities;
+    }
+
+    /**
+     * The arrangement of the rows: the tree, groups and matrix they are arranged by.
+     *
+     * @returns The arrangement.
+     */
+    rows_arrangement(): ArrangementData {
+        return this.data.rows.arrangement;
+    }
+
+    /**
+     * The arrangement of the columns: the tree, groups and matrix they are arranged by.
+     *
+     * @returns The arrangement.
+     */
+    columns_arrangement(): ArrangementData {
+        return this.data.columns.arrangement;
+    }
+
+    /**
+     * The side of the rows: its data, configuration and placement.
+     *
+     * @returns The view.
+     */
+    rows_side(): HeatmapSide {
+        return new HeatmapSide(this, true);
+    }
+
+    /**
+     * The side of the columns: its data, configuration and placement.
+     *
+     * @returns The view.
+     */
+    columns_side(): HeatmapSide {
+        return new HeatmapSide(this, false);
+    }
+
+    /**
+     * The annotations of the rows, which share the entities of the rows.
+     *
+     * @param index The (0-based) index of the annotation.
+     *
+     * @returns The view of its colors.
+     */
+    rows_annotations_colors_vector_fields(index: number): ColorsVectorFields {
+        const rows_annotation = part_at(this.data.rows.annotations, index, "HeatmapGraph.data.rows.annotations");
+        return vector_fields(
+            rows_annotation.values,
+            this.data.rows.entities,
+            colors_configuration_fields(rows_annotation.colors),
+        );
+    }
+
+    /**
+     * Append an {@link AnnotationData} to `data.rows.annotations`.
+     *
+     * @param rows_annotation The new part. By default, each of its fields has its default.
+     *
+     * @returns The (0-based) index of the new annotation.
+     */
+    add_rows_annotation(rows_annotation: AnnotationDataInput = {}): number {
+        const index = this.data.rows.annotations.length;
+        const value = to_struct(
+            rows_annotation,
+            `HeatmapGraph.data.rows.annotations[${String(index)}]`,
+            ANNOTATION_DATA_STRUCT,
+        );
+        this.data.rows.annotations.push(value);
+        return index;
+    }
+
+    /**
+     * The annotations of the columns, which share the entities of the columns.
+     *
+     * @param index The (0-based) index of the annotation.
+     *
+     * @returns The view of its colors.
+     */
+    columns_annotations_colors_vector_fields(index: number): ColorsVectorFields {
+        const columns_annotation = part_at(
+            this.data.columns.annotations,
+            index,
+            "HeatmapGraph.data.columns.annotations",
+        );
+        return vector_fields(
+            columns_annotation.values,
+            this.data.columns.entities,
+            colors_configuration_fields(columns_annotation.colors),
+        );
+    }
+
+    /**
+     * Append an {@link AnnotationData} to `data.columns.annotations`.
+     *
+     * @param columns_annotation The new part. By default, each of its fields has its default.
+     *
+     * @returns The (0-based) index of the new annotation.
+     */
+    add_columns_annotation(columns_annotation: AnnotationDataInput = {}): number {
+        const index = this.data.columns.annotations.length;
+        const value = to_struct(
+            columns_annotation,
+            `HeatmapGraph.data.columns.annotations[${String(index)}]`,
+            ANNOTATION_DATA_STRUCT,
+        );
+        this.data.columns.annotations.push(value);
+        return index;
+    }
+
+    /**
+     * The groups of the rows. The groups have no title.
+     *
+     * @returns The view.
+     */
+    rows_groups_vector_data_fields(): VectorDataFields {
+        return vector_data_fields(this.data.rows.arrangement.groups, this.data.rows.entities);
+    }
+
+    /**
+     * The subgroups of the rows. The subgroups have no title.
+     *
+     * @returns The view.
+     */
+    rows_subgroups_vector_data_fields(): VectorDataFields {
+        return vector_data_fields(this.data.rows.arrangement.subgroups, this.data.rows.entities);
+    }
+
+    /**
+     * The values to order the rows by. The values have no title.
+     *
+     * @returns The view.
+     */
+    rows_order_by_vector_data_fields(): VectorDataFields {
+        return vector_data_fields(this.data.rows.arrangement.order_by, this.data.rows.entities);
+    }
+
+    /**
+     * The groups of the columns. The groups have no title.
+     *
+     * @returns The view.
+     */
+    columns_groups_vector_data_fields(): VectorDataFields {
+        return vector_data_fields(this.data.columns.arrangement.groups, this.data.columns.entities);
+    }
+
+    /**
+     * The subgroups of the columns. The subgroups have no title.
+     *
+     * @returns The view.
+     */
+    columns_subgroups_vector_data_fields(): VectorDataFields {
+        return vector_data_fields(this.data.columns.arrangement.subgroups, this.data.columns.entities);
+    }
+
+    /**
+     * The values to order the columns by. The values have no title.
+     *
+     * @returns The view.
+     */
+    columns_order_by_vector_data_fields(): VectorDataFields {
+        return vector_data_fields(this.data.columns.arrangement.order_by, this.data.columns.entities);
     }
 }
 
@@ -16128,3 +16705,222 @@ const SIDE_PLACEMENT_STRUCT: StructShape<SidePlacement> = {
     fields: ["order", "hclust"],
     build: (fields) => new SidePlacement(options_of(fields)),
 };
+
+// How the views of the parts of `LinesGraph.data.lines` reach their entities and roles.
+const LINES_GRAPH_LINE_PART_SHAPE: PartShape<LinesGraph, LineData> = {
+    name: "LineData",
+    entities: (part) => part.points,
+    roles: {
+        x: (graph, part) => vector_fields(part.x, part.points, axis_configuration_fields(graph.configuration.x_axis)),
+        y: (graph, part) => vector_fields(part.y, part.points, axis_configuration_fields(graph.configuration.y_axis)),
+    },
+};
+
+/**
+ * The view of a {@link LineData} of `LinesGraph.data.lines` (see {@link PartFields}). Each field of the part, other
+ * than its roles, is also a field of the view.
+ */
+export class LinePartFields extends PartFields<LinesGraph, LineData> {
+    /** The names, hovers and mask of the points of the line. */
+    get points(): VectorEntitiesData {
+        return this.data.points;
+    }
+
+    set points(value: VectorEntitiesDataInput) {
+        this.data.points = value;
+    }
+
+    /** The name of the line, shown in the legend. */
+    get name(): string | null {
+        return this.data.name;
+    }
+
+    set name(value: string | null) {
+        this.data.name = value;
+    }
+
+    /** Prefixed to the hover of each point of the line. */
+    get hover(): string | null {
+        return this.data.hover;
+    }
+
+    set hover(value: string | null) {
+        this.data.hover = value;
+    }
+
+    /** Whether to show the line at all. */
+    get is_shown(): boolean {
+        return this.data.is_shown;
+    }
+
+    set is_shown(value: boolean) {
+        this.data.is_shown = value;
+    }
+
+    /** The color of the line. */
+    get color(): string | null {
+        return this.data.color;
+    }
+
+    set color(value: string | null) {
+        this.data.color = value;
+    }
+
+    /** The width of the line, in pixels. */
+    get width(): number | null {
+        return this.data.width;
+    }
+
+    set width(value: number | null) {
+        this.data.width = value;
+    }
+
+    /** The style of the line. */
+    get style(): LineStyle | null {
+        return this.data.style;
+    }
+
+    set style(value: LineStyle | null) {
+        this.data.style = value;
+    }
+
+    /** The diameter of the points of the line, in pixels. */
+    get points_size(): number | null {
+        return this.data.points_size;
+    }
+
+    set points_size(value: number | null) {
+        this.data.points_size = value;
+    }
+
+    /** The color of the points of the line. */
+    get points_color(): string | null {
+        return this.data.points_color;
+    }
+
+    set points_color(value: string | null) {
+        this.data.points_color = value;
+    }
+}
+
+// How the views of the parts of `SeriesBarsGraph.data.series` reach their entities and roles.
+const SERIES_BARS_GRAPH_SERIES_PART_SHAPE: PartShape<SeriesBarsGraph, SeriesData> = {
+    name: "SeriesData",
+    entities: (part) => part.bars,
+    roles: {
+        values: (graph, part) =>
+            vector_fields(part.values, part.bars, axis_configuration_fields(graph.configuration.value_axis)),
+    },
+};
+
+/**
+ * The view of a {@link SeriesData} of `SeriesBarsGraph.data.series` (see {@link PartFields}). Each field of the part,
+ * other than its roles, is also a field of the view.
+ */
+export class SeriesPartFields extends PartFields<SeriesBarsGraph, SeriesData> {
+    /** The names, hovers and mask of the bars of this series alone. */
+    get bars(): VectorEntitiesData {
+        return this.data.bars;
+    }
+
+    set bars(value: VectorEntitiesDataInput) {
+        this.data.bars = value;
+    }
+
+    /** The name of the series. */
+    get name(): string | null {
+        return this.data.name;
+    }
+
+    set name(value: string | null) {
+        this.data.name = value;
+    }
+
+    /** Prefixed to the hover of each bar of the series. */
+    get hover(): string | null {
+        return this.data.hover;
+    }
+
+    set hover(value: string | null) {
+        this.data.hover = value;
+    }
+
+    /** Whether to show the series at all. */
+    get is_shown(): boolean {
+        return this.data.is_shown;
+    }
+
+    set is_shown(value: boolean) {
+        this.data.is_shown = value;
+    }
+
+    /** The color of all the bars of the series. */
+    get color(): string | null {
+        return this.data.color;
+    }
+
+    set color(value: string | null) {
+        this.data.color = value;
+    }
+}
+
+// How the views of the parts of `DistributionsGraph.data.distributions` reach their entities and roles.
+const DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE: PartShape<DistributionsGraph, DistributionData> = {
+    name: "DistributionData",
+    entities: (part) => part.points,
+    roles: {
+        values: (graph, part) =>
+            vector_fields(part.values, part.points, axis_configuration_fields(graph.configuration.value_axis)),
+    },
+};
+
+/**
+ * The view of a {@link DistributionData} of `DistributionsGraph.data.distributions` (see {@link PartFields}). Each
+ * field of the part, other than its roles, is also a field of the view.
+ */
+export class DistributionPartFields extends PartFields<DistributionsGraph, DistributionData> {
+    /** The names, hovers and mask of the values. */
+    get points(): VectorEntitiesData {
+        return this.data.points;
+    }
+
+    set points(value: VectorEntitiesDataInput) {
+        this.data.points = value;
+    }
+
+    /** The name of the distribution. */
+    get name(): string | null {
+        return this.data.name;
+    }
+
+    set name(value: string | null) {
+        this.data.name = value;
+    }
+
+    /** Prefixed to the hover of each value. */
+    get hover(): string | null {
+        return this.data.hover;
+    }
+
+    set hover(value: string | null) {
+        this.data.hover = value;
+    }
+
+    /** Whether to show the distribution at all (in a graph of multiple distributions). */
+    get is_shown(): boolean {
+        return this.data.is_shown;
+    }
+
+    set is_shown(value: boolean) {
+        this.data.is_shown = value;
+    }
+
+    /** The color of the distribution. */
+    get color(): string | null {
+        return this.data.color;
+    }
+
+    set color(value: string | null) {
+        this.data.color = value;
+    }
+}

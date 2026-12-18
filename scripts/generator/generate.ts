@@ -43,6 +43,9 @@ const TYPESCRIPT_SUPPORT = join(import.meta.dirname, "..", "..", "ts", "src", "s
 // The hand-written wire module of the generated TypeScript classes, which they import.
 const TYPESCRIPT_WIRE = join(import.meta.dirname, "..", "..", "ts", "src", "wire.ts");
 
+// The hand-written views module, whose view types and builders the generated graph classes import.
+const TYPESCRIPT_VIEWS = join(import.meta.dirname, "..", "..", "ts", "src", "views.ts");
+
 // The hand-written keys module of the renderer, whose key builder the generated keys of the classes import.
 const TYPESCRIPT_KEYS = join(import.meta.dirname, "..", "..", "ts", "src", "render", "keys.ts");
 
@@ -59,9 +62,11 @@ const GENERATORS: Readonly<
         const support_module = relative(directory, TYPESCRIPT_SUPPORT);
         const wire_module = relative(directory, TYPESCRIPT_WIRE);
         const keys_module = relative(directory, TYPESCRIPT_KEYS);
+        const views_module = relative(directory, TYPESCRIPT_VIEWS);
         const keys = typescript_keys(model, support_module, keys_module);
+        const types = typescript_types(model, support_module, wire_module, views_module);
         return new Map([
-            ["types.ts", await formatted(typescript_types(model, support_module, wire_module), "types.ts")],
+            ["types.ts", await formatted(types, "types.ts")],
             ["keys.ts", await formatted(keys, "keys.ts")],
             ["check_schema.js", await formatted(checks.code, "check_schema.js")],
             ["check_schema.d.ts", await formatted(checks.declarations, "check_schema.d.ts")],

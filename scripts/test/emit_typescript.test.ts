@@ -15,6 +15,8 @@ import {
     matrix,
     member,
     NUMBER,
+    real_model_with_views,
+    real_views_with,
     ref,
     STRING,
     struct,
@@ -25,7 +27,7 @@ import {
 
 // The TypeScript classes of the inputs schema with these definitions.
 function typescript_of(definitions: Json): string {
-    return typescript_types(load_schema(inputs_file(definitions)), "./schema_support.ts", "./wire.ts");
+    return typescript_types(load_schema(inputs_file(definitions)), "./schema_support.ts", "./wire.ts", "./views.ts");
 }
 
 // The TypeScript keys of the inputs schema with these definitions.
@@ -184,7 +186,7 @@ describe("typescript_types and typescript_keys emit", () => {
             },
         };
         assert.throws(
-            () => typescript_types(load_schema(inputs_file({ Buffer: BUFFER }), outputs), "./a.ts", "./b.ts"),
+            () => typescript_types(load_schema(inputs_file({ Buffer: BUFFER }), outputs), "./a.ts", "./b.ts", "./c.ts"),
             /a matrix which can't be sent as a buffer/,
         );
     });
@@ -237,6 +239,63 @@ describe("typescript_types and typescript_keys emit", () => {
     for (const { name, definitions, message } of cases) {
         it(name, () => {
             assert.throws(() => typescript_of(definitions), message);
+        });
+    }
+});
+
+describe("typescript_types of views", () => {
+    // The TypeScript classes of the real schema files, with a changed copy of the real views file.
+    function typescript_with_views(change: Parameters<typeof real_views_with>[0]): string {
+        const model = real_model_with_views(real_views_with(change));
+        return typescript_types(model, "./schema_support.ts", "./wire.ts", "./views.ts");
+    }
+
+    it("imports the views module only for views", () => {
+        const typescript = typescript_with_views(() => {
+            // The real views.
+        });
+        assert.match(typescript, /^import \{[^}]*\bPartFields\b[^}]*\} from "\.\/views\.ts";$/m);
+        assert.doesNotMatch(typescript_of({ Box: struct({}) }), /views\.ts/);
+    });
+
+    const cases: { name: string; change: Parameters<typeof real_views_with>[0]; message: RegExp }[] = [
+        {
+            name: "a view method with the name of a member of its graph",
+            change: (views) => {
+                (views.PointsGraph as Json).check = {
+                    view: "arrangement",
+                    arrangement: "data.points",
+                    doc: "A clash.",
+                };
+            },
+            message: /the view PointsGraph\.check has the method check, which PointsGraph already has/,
+        },
+        {
+            name: "a side view which isn't the rows or the columns",
+            change: (views) => {
+                (views.HeatmapGraph?.rows_side as Json).configuration = "configuration.columns";
+            },
+            message: /the side view HeatmapGraph\.rows_side isn't the rows or the columns of a heatmap/,
+        },
+        {
+            name: "a role of a part which isn't an axis role",
+            change: (views) => {
+                const roles = (views.LinesGraph?.lines as Json).roles as Record<string, Json>;
+                (roles.x as Json).view = "colors";
+            },
+            message: /the role LinesGraph\.lines\.x isn't an axis role named x, y, values/,
+        },
+        {
+            name: "parts with the class of other parts",
+            change: (views) => {
+                (views.LinesGraph?.lines as Json).part = "series";
+            },
+            message: /the class SeriesPartFields of the parts of SeriesBarsGraph\.series has the name of another type/,
+        },
+    ];
+    for (const { name, change, message } of cases) {
+        it(`rejects ${name}`, () => {
+            assert.throws(() => typescript_with_views(change), message);
         });
     }
 });

@@ -1,7 +1,61 @@
-// Builders of small schema definitions, for the tests of the emitters.
+// Builders of small schema definitions, for the tests of the emitters. Also, the model of the real schema files, with
+// a changed copy of the real views file.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { load_schema, type SchemaFile } from "../generator/load_schema.ts";
+import { with_views } from "../generator/load_views.ts";
+import type { Model } from "../generator/model.ts";
 
 /** A JSON object of a schema. */
 export type Json = Record<string, unknown>;
+
+// The directory of the real schema files.
+const SCHEMA = join(import.meta.dirname, "..", "..", "schema");
+
+/** The name of the real views file. */
+export const VIEWS = "somegraphs.views.json";
+
+/**
+ * A file of the real schema directory.
+ *
+ * @param name The name of the file.
+ * @returns The schema file.
+ */
+export function real_schema_file(name: string): SchemaFile {
+    return { name, schema: JSON.parse(readFileSync(join(SCHEMA, name), "utf8")) };
+}
+
+/**
+ * The model of the real schema files, without views.
+ *
+ * @returns The model.
+ */
+export function real_model(): Model {
+    return load_schema(real_schema_file("somegraphs.schema.json"), real_schema_file("somegraphs.outputs.schema.json"));
+}
+
+/**
+ * A copy of the real views file, changed.
+ *
+ * @param change Change the views (by graph kind, then by view name) or the file itself.
+ * @returns The changed copy.
+ */
+export function real_views_with(change: (views: Record<string, Record<string, Json>>, file: Json) => void): Json {
+    const file = structuredClone(real_schema_file(VIEWS).schema) as Json;
+    change(file.views as Record<string, Record<string, Json>>, file);
+    return file;
+}
+
+/**
+ * The model of the real schema files, with the views of a views file.
+ *
+ * @param views The views file.
+ * @returns The model.
+ */
+export function real_model_with_views(views: unknown): Model {
+    return with_views(real_model(), { name: VIEWS, schema: views }, real_schema_file("somegraphs.views.schema.json"));
+}
 
 /** An integer type. */
 export const INTEGER = { type: "integer" };

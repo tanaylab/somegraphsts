@@ -49,6 +49,24 @@ export {
     type NumberArray,
     type NumbersInput,
 } from "./schema_support.ts";
+export {
+    type AxisConfigurationFields,
+    type AxisVectorFields,
+    type ColorsConfigurationFields,
+    type ColorsVectorFields,
+    HeatmapSide,
+    type MatrixConfigurationFields,
+    type MatrixDataFields,
+    type MatrixFields,
+    PartFields,
+    type PartRole,
+    type PartShape,
+    type SizesConfigurationFields,
+    type SizesVectorFields,
+    type VectorConfigurationFields,
+    type VectorDataFields,
+    type VectorFields,
+} from "./views.ts";
 export { type Wire } from "./wire.ts";
 
 /** The version of the somegraphsts package. */
