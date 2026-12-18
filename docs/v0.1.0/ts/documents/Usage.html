@@ -240,6 +240,42 @@ own. The inputs are the <code>template</code>, its <code>parameters</code>, the 
 <code>null</code>). In the parameters, a list of names is <code>{&quot;names&quot;: [...], &quot;counted&quot;: &quot;...&quot;}</code>. A part is
 <code>{&quot;templates&quot;: {&quot;file_name&quot;: ..., &quot;title&quot;: ..., &quot;description&quot;: ...}, &quot;parameters&quot;: {...}}</code>. A list of parts is an
 array. <code>make template_filler_fixture</code> records the fixture, and its tests fill each case.</p>
+<h2 id="sinks-and-puts" class="tsd-anchor-link">Sinks and puts<a href="#sinks-and-puts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A put writes data into a graph through its sinks. A sink is a view of the graph (such as <code>x_axis_vector_fields()</code>), a
+half of a view (its <code>data</code> or its <code>configuration</code>), a side of a heatmap, or a leaf. A leaf is a values field, an
+entities field or an arrangement field of the data. An array of sinks is a collection. A put reaches each leaf once.
+So entities which 2 views share get one hover line. A part isn't a sink. Give one of its roles or its entities instead.</p>
+<ul>
+<li><a href="../functions/put_vector_data.html" class="tsd-kind-function"> put_vector_data</a> sets the values and their title. It also adds the values as a hover line of the entities,
+unless <code>is_hovered</code> is <code>false</code>. The <code>hover_title</code> sets the title of the hover line apart from the values' title.</li>
+<li><a href="../functions/put_matrix_data.html" class="tsd-kind-function"> put_matrix_data</a> does the same for the entries of a matrix and the hovers of its cells.</li>
+<li><a href="../functions/put_vector_names_data.html" class="tsd-kind-function"> put_vector_names_data</a> and <a href="../functions/put_matrix_names_data.html" class="tsd-kind-function"> put_matrix_names_data</a> name the entities. Entities which have names already
+must have the same names. <a href="../functions/get_vector_names_data.html" class="tsd-kind-function"> get_vector_names_data</a> and <a href="../functions/get_matrix_names_data.html" class="tsd-kind-function"> get_matrix_names_data</a> return the names, or
+<code>null</code>.</li>
+<li><a href="../functions/put_vector_mask_data.html" class="tsd-kind-function"> put_vector_mask_data</a>, <a href="../functions/put_vector_order_data.html" class="tsd-kind-function"> put_vector_order_data</a> and <a href="../functions/put_vector_tree_data.html" class="tsd-kind-function"> put_vector_tree_data</a> set the mask, the order
+and the clustering tree.</li>
+<li><a href="../functions/add_hovers.html" class="tsd-kind-function"> add_hovers</a> adds a hover line of texts to entities.</li>
+<li><a href="../functions/put_entities_data.html" class="tsd-kind-function"> put_entities_data</a> and <a href="../functions/put_arrangement_data.html" class="tsd-kind-function"> put_arrangement_data</a> copy entities or an arrangement into the sinks. The copies
+share the arrays.</li>
+</ul>
+<p>A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
+arrays. Rendering checks them.</p>
+<h3 id="the-puts-and-copies-fixture" class="tsd-anchor-link">The puts' and copies' fixture<a href="#the-puts-and-copies-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every language's puts and copies pass the puts' and copies' fixture. Its cases are the JSON files in
+<code>scripts/test/puts_and_copies/</code> of this package's repository, one file per case. A case has its <code>inputs</code>, and its
+<code>expected</code> result or <code>&quot;error&quot;: true</code>. A case with <code>&quot;error&quot;: true</code> must be refused, by an error whose message is the
+language's own.</p>
+<p>The inputs are the <code>graph</code>, the <code>function</code>, its <code>sinks</code> and its <code>arguments</code> by their names. The graph is its <code>kind</code> and
+its <code>data</code>. Its configuration is the default. The data, and every struct in the arguments, is the value of a wire
+message whose arrays are inline. A vector is an array, and a matrix is an array of its rows. A tree is written as the
+<code>hclust</code> of an arrangement is.</p>
+<p>A sink is <code>{&quot;view&quot;: ..., &quot;index&quot;: ..., &quot;role&quot;: ..., &quot;half&quot;: ..., &quot;leaf&quot;: ...}</code>, where only the view is required. The
+view is its name in <code>schema/somegraphs.views.json</code>. The index picks a part or an annotation. The role (<code>x</code>, <code>y</code> or
+<code>values</code>) picks a role of a part. The half is <code>data</code> or <code>configuration</code>. The leaf is <code>values</code>, <code>entities</code>,
+<code>arrangement</code>, <code>rows_entities</code> or <code>columns_entities</code>. An array of sinks is a collection.</p>
+<p>A put expects the <code>data</code> of the graph after it, in the same form as the inputs. A get expects its <code>names</code>, or its
+<code>rows</code> and <code>columns</code>. Indices are 0-based. A language whose indices are 1-based shifts them. Every number is exact in a
+<code>Float32Array</code>. <code>make puts_and_copies_fixture</code> records the fixture, and its tests run each case.</p>
 <h2 id="static-exports" class="tsd-anchor-link">Static exports<a href="#static-exports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
 the page, calls the page's functions, and reads their replies. This section is the contract of every driver.</p>
@@ -417,6 +453,10 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <li>
 <ul>
 <li><a href="#the-template-fillers-fixture"><span>The template filler&#39;s fixture</span></a></li></ul></li>
+<li><a href="#sinks-and-puts"><span>Sinks and puts</span></a></li>
+<li>
+<ul>
+<li><a href="#the-puts-and-copies-fixture"><span>The puts&#39; and copies&#39; fixture</span></a></li></ul></li>
 <li><a href="#static-exports"><span>Static exports</span></a></li>
 <li>
 <ul>

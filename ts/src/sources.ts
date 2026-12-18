@@ -1,0 +1,639 @@
+// Writing data into graph objects: the sinks which a put writes, and the kind-neutral puts of data. A put takes data
+// in hand and writes it into its sinks. It never reads a data source.
+import {
+    ArrangementData,
+    AxisConfiguration,
+    clone_sharing_data,
+    ColorsConfiguration,
+    type HoverFormat,
+    MatrixEntitiesData,
+    type MatrixHoverLine,
+    MatrixHoverTexts,
+    MatrixHoverValues,
+    MatrixValuesData,
+    ScaleConfiguration,
+    SizesConfiguration,
+    type Tree,
+    VectorEntitiesData,
+    type VectorHoverLine,
+    VectorHoverTexts,
+    VectorHoverValues,
+    VectorValuesData,
+} from "./schema/types.ts";
+import {
+    Matrix,
+    type NumberArray,
+    type NumbersInput,
+    to_indices,
+    to_number_matrix,
+    to_numbers_or_strings,
+    to_string_matrix,
+} from "./schema_support.ts";
+import {
+    type AxisConfigurationFields,
+    type ColorsConfigurationFields,
+    HeatmapSide,
+    type MatrixConfigurationFields,
+    type MatrixDataFields,
+    type MatrixFields,
+    PartFields,
+    type SizesConfigurationFields,
+    type VectorConfigurationFields,
+    type VectorDataFields,
+    type VectorFields,
+} from "./views.ts";
+
+/**
+ * A leaf which holds a value per entity: the values of a role, the entities they belong to, or the arrangement of the
+ * entities of a heatmap side.
+ */
+export type VectorDataLeaf = VectorValuesData | VectorEntitiesData | ArrangementData;
+
+/** A leaf which holds a value per entry of a matrix: the entries of a heatmap, or the cells they belong to. */
+export type MatrixDataLeaf = MatrixValuesData | MatrixEntitiesData;
+
+/** A leaf which holds graph data: a {@link VectorDataLeaf} or a {@link MatrixDataLeaf}. */
+export type DataLeaf = VectorDataLeaf | MatrixDataLeaf;
+
+/** A leaf which holds graph configuration: how a role is shown. */
+export type ConfigurationLeaf = AxisConfiguration | ScaleConfiguration | ColorsConfiguration | SizesConfiguration;
+
+/**
+ * One object which a put writes into: a view, one half of a view, a side of a heatmap, or a leaf. A part of a graph
+ * (a {@link PartFields}) isn't a sink, since it may play several roles. A put is given one of its roles (e.g.
+ * `part.x`) or its `entities` instead.
+ */
+export type Sink =
+    | VectorFields<VectorConfigurationFields>
+    | MatrixFields
+    | VectorDataFields
+    | MatrixDataFields
+    | VectorConfigurationFields
+    | MatrixConfigurationFields
+    | HeatmapSide
+    | DataLeaf
+    | ConfigurationLeaf;
+
+/**
+ * What a put takes: one {@link Sink}, or an array of them, so one set of data can feed several places in the graph. A
+ * put writes only the leaves of the half it writes, and ignores the rest. So a mixed array is fine, and either half
+ * may match nothing at all.
+ */
+export type Sinks = Sink | readonly Sink[];
+
+/** The options of {@link put_matrix_data}, and of {@link put_vector_data}. */
+export interface DataOptions {
+    /** The title of the values, and the prefix of their hover line. The default is no title. */
+    readonly title?: string | null;
+    /** The prefix of the hover line, instead of the `title`. `null` gives no prefix. The default is the `title`. */
+    readonly hover_title?: string | null;
+    /**
+     * How to show each value in the hover line (e.g. as a percent). It doesn't change the values. The default shows a
+     * floating point number with 3 significant digits, and any other value as it is.
+     */
+    readonly hover_format?: HoverFormat | null;
+}
+
+/** The options of {@link put_vector_data}. */
+export interface VectorDataOptions extends DataOptions {
+    /**
+     * Whether the values are also a hover line of the entities. The default is `true`. Values which only arrange the
+     * entries, whose numbers mean nothing to the viewer, aren't.
+     */
+    readonly is_hovered?: boolean;
+}
+
+/** The names of the rows and of the columns of some matrix sinks, as {@link get_matrix_names_data} gives them. */
+export interface MatrixNames {
+    /** The name of each row, or `null` if the rows have no names. */
+    readonly rows: string[] | null;
+    /** The name of each column, or `null` if the columns have no names. */
+    readonly columns: string[] | null;
+}
+
+/**
+ * Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
+ * roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
+ * into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit.
+ *
+ * @param sinks The sinks.
+ * @param visitor The function to call on each leaf.
+ * @throws {TypeError} If a sink isn't a {@link Sink}.
+ */
+export function visit_data_sinks(sinks: Sinks, visitor: (leaf: DataLeaf) => void): void {
+    for (const leaf of sinks_leaves(sinks)) {
+        if (is_data_leaf(leaf)) {
+            visitor(leaf);
+        }
+    }
+}
+
+/**
+ * Call a visitor on each configuration leaf which the sinks reach, once (see {@link visit_data_sinks}).
+ *
+ * @param sinks The sinks.
+ * @param visitor The function to call on each leaf.
+ * @throws {TypeError} If a sink isn't a {@link Sink}.
+ */
+export function visit_configuration_sinks(sinks: Sinks, visitor: (leaf: ConfigurationLeaf) => void): void {
+    for (const leaf of sinks_leaves(sinks)) {
+        if (!is_data_leaf(leaf)) {
+            visitor(leaf);
+        }
+    }
+}
+
+/**
+ * Put a value per entry into the sinks: as the values of a role, with the `title`, and as a hover line of the
+ * entities, unless it isn't `is_hovered`. The values are stored as they are: their configuration put says how to show
+ * them. That put should match the `hover_format` (e.g. a percent axis and a percent hover).
+ *
+ * @param sinks The sinks.
+ * @param value_per_entry The value of each entry: numbers or strings.
+ * @param options The title, the hover title, the hover format, and whether the values are hovered.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {RangeError} If the entities already have hover lines of another size.
+ */
+export function put_vector_data(
+    sinks: Sinks,
+    value_per_entry: NumbersInput | readonly string[],
+    options: VectorDataOptions = {},
+): void {
+    const values = to_numbers_or_strings(value_per_entry, "put_vector_data.value_per_entry");
+    const title = options.title ?? null;
+    const hover_title = options.hover_title === undefined ? title : options.hover_title;
+    const hover_format = options.hover_format ?? null;
+    visit_data_sinks(sinks, (leaf) => {
+        if (leaf instanceof VectorValuesData) {
+            leaf.vector = values;
+            leaf.title = title;
+        } else if (leaf instanceof VectorEntitiesData) {
+            if (options.is_hovered ?? true) {
+                add_vector_hover_line(leaf, new VectorHoverValues({ values, title: hover_title, hover_format }));
+            }
+        } else if (!(leaf instanceof ArrangementData)) {
+            // The arrangement of a heatmap side is written through its own views (its groups, its subgroups).
+            throw matrix_sink_error(leaf);
+        }
+    });
+}
+
+/**
+ * Name the entities of the sinks. Where the graph has room to label the entities, the names are their tick labels.
+ * They are also the first line of the hover of each entity. Entities which already have names must have the same
+ * names, in the same order, so the values written so far stay under their names.
+ *
+ * @param sinks The sinks.
+ * @param name_per_entry The name of each entity.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {Error} If some entities already have other names.
+ */
+export function put_vector_names_data(sinks: Sinks, name_per_entry: readonly string[]): void {
+    visit_data_sinks(sinks, (leaf) => {
+        if (leaf instanceof VectorEntitiesData) {
+            put_entities_names(leaf, name_per_entry);
+        } else if (is_matrix_data_leaf(leaf)) {
+            throw matrix_sink_error(leaf);
+        }
+    });
+}
+
+/**
+ * The names of the entities of the sinks, as {@link put_vector_names_data} gave them. This lets a fill get the data of
+ * the entities which were already named, without being told again which entries they are. Entities with no names
+ * don't count.
+ *
+ * @param sinks The sinks.
+ * @returns The name of each entity, or `null` if none of the entities have names.
+ * @throws {Error} If the sinks reach entities with different names.
+ */
+export function get_vector_names_data(sinks: Sinks): string[] | null {
+    let names: string[] | null = null;
+    for (const leaf of sinks_leaves(sinks)) {
+        if (leaf instanceof VectorEntitiesData) {
+            names = merged_names(names, leaf.names);
+        }
+    }
+    return names;
+}
+
+/**
+ * Hide the entities of the sinks which the mask doesn't show. Hidden entities are still part of the data, so they take
+ * part in whatever is computed from it, unless the configuration says otherwise.
+ *
+ * @param sinks The sinks.
+ * @param is_shown_per_entry Whether each entity is shown.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: readonly boolean[]): void {
+    const mask = [...is_shown_per_entry];
+    visit_data_sinks(sinks, (leaf) => {
+        if (leaf instanceof VectorEntitiesData) {
+            leaf.mask = mask;
+        } else if (is_matrix_data_leaf(leaf)) {
+            throw matrix_sink_error(leaf);
+        }
+    });
+}
+
+/**
+ * Give the entities of the sinks an order: a permutation of their (0-based) indices. What the order means depends on
+ * the graph: the order the points are drawn in, the order of the bars, or the layout of a heatmap side.
+ *
+ * @param sinks The sinks.
+ * @param order The order.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export function put_vector_order_data(sinks: Sinks, order: NumbersInput): void {
+    const indices = to_indices(order, "put_vector_order_data.order");
+    visit_data_sinks(sinks, (leaf) => {
+        if (leaf instanceof VectorEntitiesData) {
+            leaf.order = indices;
+        } else if (is_matrix_data_leaf(leaf)) {
+            throw matrix_sink_error(leaf);
+        }
+    });
+}
+
+/**
+ * Give the arrangement of the sinks (of the sides of a heatmap among them) a clustering tree of its entries, or none.
+ *
+ * @param sinks The sinks.
+ * @param tree The tree, with (0-based) indices, or `null` for none.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export function put_vector_tree_data(sinks: Sinks, tree: Tree | null): void {
+    visit_data_sinks(sinks, (leaf) => {
+        if (leaf instanceof ArrangementData) {
+            leaf.hclust = tree;
+        } else if (is_matrix_data_leaf(leaf)) {
+            throw matrix_sink_error(leaf);
+        }
+    });
+}
+
+/**
+ * Put a value per entry of a matrix into the sinks: as the values of the entries, with the `title`, and as a hover line
+ * of the cells. The twin of {@link put_vector_data}. The entities of the rows and of the columns aren't written. Each
+ * of them is sized by one side, so they are named by {@link put_matrix_names_data}.
+ *
+ * @param sinks The sinks.
+ * @param value_per_row_per_column The value of each entry: a {@link Matrix}, or an array of rows.
+ * @param options The title, the hover title and the hover format.
+ * @throws {TypeError} If a sink is of a vector, which has no place for a value per entry of a matrix.
+ * @throws {RangeError} If the cells already have hover lines of another size.
+ */
+export function put_matrix_data(
+    sinks: Sinks,
+    value_per_row_per_column: Matrix<NumberArray> | readonly ArrayLike<number>[],
+    options: DataOptions = {},
+): void {
+    const matrix = to_number_matrix(value_per_row_per_column, "put_matrix_data.value_per_row_per_column");
+    const title = options.title ?? null;
+    const hover_title = options.hover_title === undefined ? title : options.hover_title;
+    const hover_format = options.hover_format ?? null;
+    visit_data_sinks(sinks, (leaf) => {
+        if (leaf instanceof MatrixValuesData) {
+            leaf.matrix = matrix;
+            leaf.title = title;
+        } else if (leaf instanceof MatrixEntitiesData) {
+            add_matrix_hover_line(leaf, new MatrixHoverValues({ values: matrix, title: hover_title, hover_format }));
+        } else {
+            throw vector_sink_error(leaf);
+        }
+    });
+}
+
+/**
+ * Name the rows and the columns of the matrix sinks. The twin of {@link put_vector_names_data}, with the same check of
+ * the names the entities already have. The rows and the columns are named together. A matrix is walked into its
+ * entries only, so this is what reaches the entities of its sides. A configuration has no rows or columns, so it is
+ * ignored.
+ *
+ * @param sinks The sinks.
+ * @param name_per_row The name of each row.
+ * @param name_per_column The name of each column.
+ * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
+ * @throws {Error} If some rows or columns already have other names.
+ */
+export function put_matrix_names_data(
+    sinks: Sinks,
+    name_per_row: readonly string[],
+    name_per_column: readonly string[],
+): void {
+    for (const data_fields of matrix_data_fields(sinks, "name")) {
+        put_entities_names(data_fields.rows_entities, name_per_row);
+        put_entities_names(data_fields.columns_entities, name_per_column);
+    }
+}
+
+/**
+ * The names of the rows and of the columns of the matrix sinks, as {@link put_matrix_names_data} gave them. The twin of
+ * {@link get_vector_names_data}.
+ *
+ * @param sinks The sinks.
+ * @returns The names of the rows and of the columns. Each is `null` if they have none.
+ * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
+ * @throws {Error} If the sinks reach rows, or columns, with different names.
+ */
+export function get_matrix_names_data(sinks: Sinks): MatrixNames {
+    let rows: string[] | null = null;
+    let columns: string[] | null = null;
+    for (const data_fields of matrix_data_fields(sinks, "get the names of")) {
+        rows = merged_names(rows, data_fields.rows_entities.names);
+        columns = merged_names(columns, data_fields.columns_entities.names);
+    }
+    return { rows, columns };
+}
+
+/**
+ * Add a line to the hover of each of the entities: its text, prefixed by the `title` (if any) as `title: text`. The
+ * hover lines of the same entities must all have the same size.
+ *
+ * @param entities The entities: of a vector, or the cells of a matrix.
+ * @param hovers The text of each entity: an array for the entities of a vector, and a {@link Matrix} or an array of
+ *     rows for the cells of a matrix.
+ * @param options The title of the line.
+ * @throws {TypeError} If the texts don't fit the entities.
+ * @throws {RangeError} If the entities already have hover lines of another size.
+ */
+export function add_hovers(
+    entities: VectorEntitiesData | MatrixEntitiesData,
+    hovers: readonly string[] | Matrix<string[]> | readonly (readonly string[])[],
+    options: { readonly title?: string | null } = {},
+): void {
+    const title = options.title ?? null;
+    if (entities instanceof VectorEntitiesData) {
+        if (hovers instanceof Matrix || hovers.some((hover) => typeof hover !== "string")) {
+            throw new TypeError("the hovers of vector entities must be an array of strings");
+        }
+        const texts = (hovers as readonly string[]).map((text) => titled_hover(text, title));
+        add_vector_hover_line(entities, new VectorHoverTexts({ texts }));
+    } else {
+        const texts = to_string_matrix(hovers, "add_hovers.hovers");
+        const titled_texts = new Matrix({
+            values: texts.values.map((text) => titled_hover(text, title)),
+            rows: texts.rows,
+            columns: texts.columns,
+            layout: texts.layout,
+        });
+        add_matrix_hover_line(entities, new MatrixHoverTexts({ texts: titled_texts }));
+    }
+}
+
+/**
+ * Put the entities of a source into the entities of the sinks: its names, hover lines, mask and order. Each hover line
+ * is a new line, which shares the arrays of the source's line.
+ *
+ * @param sinks The sinks.
+ * @param source The entities to put.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export function put_entities_data(sinks: Sinks, source: VectorEntitiesData): void {
+    visit_data_sinks(sinks, (leaf) => {
+        if (leaf instanceof VectorEntitiesData) {
+            leaf.names = source.names;
+            leaf.hover_lines = source.hover_lines.map((line) => clone_sharing_data(line));
+            leaf.mask = source.mask;
+            leaf.order = source.order;
+        } else if (is_matrix_data_leaf(leaf)) {
+            throw matrix_sink_error(leaf);
+        }
+    });
+}
+
+/**
+ * Put an arrangement into the arrangement of the sinks (of the sides of a heatmap among them): its tree, groups,
+ * subgroups, `order_by` values and `arrange_by` matrix. The tree is the source's. The groups, subgroups and `order_by`
+ * values are new structs, which share the arrays of the source's.
+ *
+ * @param sinks The sinks.
+ * @param source The arrangement to put.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export function put_arrangement_data(sinks: Sinks, source: ArrangementData): void {
+    visit_data_sinks(sinks, (leaf) => {
+        if (leaf instanceof ArrangementData) {
+            leaf.hclust = source.hclust;
+            leaf.groups = clone_sharing_data(source.groups);
+            leaf.subgroups = clone_sharing_data(source.subgroups);
+            leaf.order_by = clone_sharing_data(source.order_by);
+            leaf.arrange_by = source.arrange_by;
+        } else if (is_matrix_data_leaf(leaf)) {
+            throw matrix_sink_error(leaf);
+        }
+    });
+}
+
+// Each leaf which the `sinks` reach, once, in the order they are reached.
+function sinks_leaves(sinks: Sinks): (DataLeaf | ConfigurationLeaf)[] {
+    const leaves = new Set<DataLeaf | ConfigurationLeaf>();
+    for (const sink of sinks_collection(sinks)) {
+        for (const leaf of sink_leaves(sink)) {
+            leaves.add(leaf);
+        }
+    }
+    return [...leaves];
+}
+
+// The leaves of one `sink`. A view holds its data half and its configuration half. A data half holds its values and
+// its entities, and a matrix one only those of its entries. A configuration half holds its configuration, whose scale
+// is the one inside it. A side of a heatmap holds its entities and its arrangement, but not its annotations, which are
+// roles of their own.
+function sink_leaves(sink: Sink): readonly (DataLeaf | ConfigurationLeaf)[] {
+    if (is_data_leaf(sink) || is_configuration_leaf(sink)) {
+        return [sink];
+    }
+    if (sink instanceof HeatmapSide) {
+        const data = sink.data();
+        return [data.entities, data.arrangement];
+    }
+    check_sink(sink);
+    if ("configuration" in sink) {
+        return [...sink_leaves(sink.data), ...sink_leaves(sink.configuration)];
+    }
+    if ("values" in sink) {
+        return [sink.values, sink.entities];
+    }
+    if ("axis" in sink) {
+        return [sink.axis];
+    }
+    if ("colors" in sink) {
+        return [sink.colors];
+    }
+    return [sink.sizes];
+}
+
+// The data halves of the matrix views among the `sinks`. The `what` names what is done to their rows and columns, for
+// the error of a vector sink. Configurations and the leaves of a matrix are ignored, since they have no rows or
+// columns.
+function matrix_data_fields(sinks: Sinks, what: string): MatrixDataFields[] {
+    const data_fields: MatrixDataFields[] = [];
+    for (const sink of sinks_collection(sinks)) {
+        if (sink instanceof HeatmapSide || (is_data_leaf(sink) && !is_matrix_data_leaf(sink))) {
+            throw new TypeError(`can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`);
+        }
+        if (!is_matrix_data_leaf(sink) && !is_configuration_leaf(sink)) {
+            check_sink(sink);
+            const data = "configuration" in sink ? sink.data : sink;
+            if ("rows_entities" in data) {
+                data_fields.push(data);
+            } else if ("values" in data) {
+                throw new TypeError(`can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`);
+            }
+        }
+    }
+    return data_fields;
+}
+
+// The `sinks` as an array: a single sink on its own.
+function sinks_collection(sinks: Sinks): readonly Sink[] {
+    return is_sinks_array(sinks) ? sinks : [sinks];
+}
+
+// Whether the `sinks` are an array of sinks, rather than a single one.
+function is_sinks_array(sinks: Sinks): sinks is readonly Sink[] {
+    return Array.isArray(sinks);
+}
+
+// Fail unless a `sink` which isn't a leaf or a side is a view or a half of one. Anything else (a part, or any other
+// value which reached a put in plain JavaScript) has no leaves to write.
+function check_sink(
+    sink: Sink,
+): asserts sink is
+    | VectorFields<VectorConfigurationFields>
+    | MatrixFields
+    | VectorDataFields
+    | MatrixDataFields
+    | AxisConfigurationFields
+    | ColorsConfigurationFields
+    | SizesConfigurationFields
+    | MatrixConfigurationFields {
+    if (sink instanceof PartFields) {
+        throw new TypeError(`a part isn't a sink, so give one of its roles or its entities: ${sink_name(sink)}`);
+    }
+    const value: unknown = sink;
+    if (
+        typeof value !== "object" ||
+        value === null ||
+        Object.getPrototypeOf(value) !== Object.prototype ||
+        !["configuration", "values", "axis", "colors", "sizes"].some((field) => field in value)
+    ) {
+        throw new TypeError(`not a sink: ${sink_name(value)}`);
+    }
+}
+
+// The name of the kind of a sink, for errors.
+function sink_name(sink: unknown): string {
+    if (typeof sink === "object" && sink !== null) {
+        return (sink as { constructor?: { name?: unknown } }).constructor?.name === "Object"
+            ? `an object with ${Object.keys(sink).join(", ") || "no fields"}`
+            : String((sink as { constructor: { name: unknown } }).constructor.name);
+    }
+    return sink === null ? "null" : typeof sink;
+}
+
+// Whether a value is a leaf which holds graph data.
+function is_data_leaf(value: unknown): value is DataLeaf {
+    return (
+        value instanceof VectorValuesData ||
+        value instanceof VectorEntitiesData ||
+        value instanceof ArrangementData ||
+        is_matrix_data_leaf(value)
+    );
+}
+
+// Whether a value is a leaf which holds a value per entry of a matrix.
+function is_matrix_data_leaf(value: unknown): value is MatrixDataLeaf {
+    return value instanceof MatrixValuesData || value instanceof MatrixEntitiesData;
+}
+
+// Whether a value is a leaf which holds graph configuration.
+function is_configuration_leaf(value: unknown): value is ConfigurationLeaf {
+    return (
+        value instanceof AxisConfiguration ||
+        value instanceof ScaleConfiguration ||
+        value instanceof ColorsConfiguration ||
+        value instanceof SizesConfiguration
+    );
+}
+
+// The error of a matrix `leaf` given to a put of a value per entity.
+function matrix_sink_error(leaf: DataLeaf): TypeError {
+    return new TypeError(`can't put a value per entity into a matrix sink: ${sink_name(leaf)}`);
+}
+
+// The error of a vector `leaf` given to a put of a value per entry of a matrix.
+function vector_sink_error(leaf: DataLeaf): TypeError {
+    return new TypeError(`can't put a value per matrix entry into a vector sink: ${sink_name(leaf)}`);
+}
+
+// Name the `entities`, unless they already have other names.
+function put_entities_names(entities: VectorEntitiesData, name_per_entry: readonly string[]): void {
+    if (entities.names !== null && !is_same_names(entities.names, name_per_entry)) {
+        throw new Error(
+            `the names: ${JSON.stringify(name_per_entry)}\n` +
+                `differ from the names the entities already have: ${JSON.stringify(entities.names)}`,
+        );
+    }
+    entities.names = [...name_per_entry];
+}
+
+// The names of entities reached by several sinks, which must agree. Entities with no names don't count.
+function merged_names(names: string[] | null, other_names: string[] | null): string[] | null {
+    if (names === null) {
+        return other_names;
+    }
+    if (other_names !== null && !is_same_names(names, other_names)) {
+        throw new Error("the sinks have entities with different names");
+    }
+    return names;
+}
+
+// Whether two arrays of names are the same, in the same order.
+function is_same_names(names: readonly string[], other_names: readonly string[]): boolean {
+    return names.length === other_names.length && names.every((name, index) => name === other_names[index]);
+}
+
+// The `hover` prefixed by the `title` (if any) as `title: hover`.
+function titled_hover(hover: string, title: string | null): string {
+    return title === null ? hover : `${title}: ${hover}`;
+}
+
+// Add a hover `line` to vector `entities`, after checking it has the size of their existing lines. The array of lines
+// is a new one, since an array in a graph is never changed in place.
+function add_vector_hover_line(entities: VectorEntitiesData, line: VectorHoverLine): void {
+    const first = entities.hover_lines[0];
+    if (first !== undefined && vector_hover_line_size(first) !== vector_hover_line_size(line)) {
+        throw new RangeError(
+            `invalid size of added hovers: ${String(vector_hover_line_size(line))}\n` +
+                `is different from size of existing hovers: ${String(vector_hover_line_size(first))}`,
+        );
+    }
+    entities.hover_lines = [...entities.hover_lines, line];
+}
+
+// Add a hover `line` to the cells of a matrix, after checking it has the size of their existing lines.
+function add_matrix_hover_line(entities: MatrixEntitiesData, line: MatrixHoverLine): void {
+    const first = entities.hover_lines[0];
+    if (first !== undefined) {
+        const [existing, added] = [matrix_hover_line_size(first), matrix_hover_line_size(line)];
+        if (existing !== added) {
+            throw new RangeError(
+                `invalid size of added hovers: ${added}\nis different from size of existing hovers: ${existing}`,
+            );
+        }
+    }
+    entities.hover_lines = [...entities.hover_lines, line];
+}
+
+// The number of entities of a vector hover line.
+function vector_hover_line_size(line: VectorHoverLine): number {
+    return line instanceof VectorHoverTexts ? line.texts.length : line.values.length;
+}
+
+// The size of a matrix hover line, as `rows x columns`.
+function matrix_hover_line_size(line: MatrixHoverLine): string {
+    const matrix = line instanceof MatrixHoverTexts ? line.texts : line.values;
+    return `${String(matrix.rows)} x ${String(matrix.columns)}`;
+}

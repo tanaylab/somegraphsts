@@ -6914,6 +6914,201 @@ export type TextMeasurer = (text: string, font: FontConfiguration, font_family: 
  * @param measurer The measurer, or `null` for the default one.
  */
 export declare function set_text_measurer(measurer: TextMeasurer | null): void;
+/**
+ * A leaf which holds a value per entity: the values of a role, the entities they belong to, or the arrangement of the
+ * entities of a heatmap side.
+ */
+export type VectorDataLeaf = VectorValuesData | VectorEntitiesData | ArrangementData;
+/** A leaf which holds a value per entry of a matrix: the entries of a heatmap, or the cells they belong to. */
+export type MatrixDataLeaf = MatrixValuesData | MatrixEntitiesData;
+/** A leaf which holds graph data: a {@link VectorDataLeaf} or a {@link MatrixDataLeaf}. */
+export type DataLeaf = VectorDataLeaf | MatrixDataLeaf;
+/** A leaf which holds graph configuration: how a role is shown. */
+export type ConfigurationLeaf = AxisConfiguration | ScaleConfiguration | ColorsConfiguration | SizesConfiguration;
+/**
+ * One object which a put writes into: a view, one half of a view, a side of a heatmap, or a leaf. A part of a graph
+ * (a {@link PartFields}) isn't a sink, since it may play several roles. A put is given one of its roles (e.g.
+ * `part.x`) or its `entities` instead.
+ */
+export type Sink = VectorFields<VectorConfigurationFields> | MatrixFields | VectorDataFields | MatrixDataFields | VectorConfigurationFields | MatrixConfigurationFields | HeatmapSide | DataLeaf | ConfigurationLeaf;
+/**
+ * What a put takes: one {@link Sink}, or an array of them, so one set of data can feed several places in the graph. A
+ * put writes only the leaves of the half it writes, and ignores the rest. So a mixed array is fine, and either half
+ * may match nothing at all.
+ */
+export type Sinks = Sink | readonly Sink[];
+/** The options of {@link put_matrix_data}, and of {@link put_vector_data}. */
+export interface DataOptions {
+	/** The title of the values, and the prefix of their hover line. The default is no title. */
+	readonly title?: string | null;
+	/** The prefix of the hover line, instead of the `title`. `null` gives no prefix. The default is the `title`. */
+	readonly hover_title?: string | null;
+	/**
+	 * How to show each value in the hover line (e.g. as a percent). It doesn't change the values. The default shows a
+	 * floating point number with 3 significant digits, and any other value as it is.
+	 */
+	readonly hover_format?: HoverFormat | null;
+}
+/** The options of {@link put_vector_data}. */
+export interface VectorDataOptions extends DataOptions {
+	/**
+	 * Whether the values are also a hover line of the entities. The default is `true`. Values which only arrange the
+	 * entries, whose numbers mean nothing to the viewer, aren't.
+	 */
+	readonly is_hovered?: boolean;
+}
+/** The names of the rows and of the columns of some matrix sinks, as {@link get_matrix_names_data} gives them. */
+export interface MatrixNames {
+	/** The name of each row, or `null` if the rows have no names. */
+	readonly rows: string[] | null;
+	/** The name of each column, or `null` if the columns have no names. */
+	readonly columns: string[] | null;
+}
+/**
+ * Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
+ * roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
+ * into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit.
+ *
+ * @param sinks The sinks.
+ * @param visitor The function to call on each leaf.
+ * @throws {TypeError} If a sink isn't a {@link Sink}.
+ */
+export declare function visit_data_sinks(sinks: Sinks, visitor: (leaf: DataLeaf) => void): void;
+/**
+ * Call a visitor on each configuration leaf which the sinks reach, once (see {@link visit_data_sinks}).
+ *
+ * @param sinks The sinks.
+ * @param visitor The function to call on each leaf.
+ * @throws {TypeError} If a sink isn't a {@link Sink}.
+ */
+export declare function visit_configuration_sinks(sinks: Sinks, visitor: (leaf: ConfigurationLeaf) => void): void;
+/**
+ * Put a value per entry into the sinks: as the values of a role, with the `title`, and as a hover line of the
+ * entities, unless it isn't `is_hovered`. The values are stored as they are: their configuration put says how to show
+ * them. That put should match the `hover_format` (e.g. a percent axis and a percent hover).
+ *
+ * @param sinks The sinks.
+ * @param value_per_entry The value of each entry: numbers or strings.
+ * @param options The title, the hover title, the hover format, and whether the values are hovered.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {RangeError} If the entities already have hover lines of another size.
+ */
+export declare function put_vector_data(sinks: Sinks, value_per_entry: NumbersInput | readonly string[], options?: VectorDataOptions): void;
+/**
+ * Name the entities of the sinks. Where the graph has room to label the entities, the names are their tick labels.
+ * They are also the first line of the hover of each entity. Entities which already have names must have the same
+ * names, in the same order, so the values written so far stay under their names.
+ *
+ * @param sinks The sinks.
+ * @param name_per_entry The name of each entity.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {Error} If some entities already have other names.
+ */
+export declare function put_vector_names_data(sinks: Sinks, name_per_entry: readonly string[]): void;
+/**
+ * The names of the entities of the sinks, as {@link put_vector_names_data} gave them. This lets a fill get the data of
+ * the entities which were already named, without being told again which entries they are. Entities with no names
+ * don't count.
+ *
+ * @param sinks The sinks.
+ * @returns The name of each entity, or `null` if none of the entities have names.
+ * @throws {Error} If the sinks reach entities with different names.
+ */
+export declare function get_vector_names_data(sinks: Sinks): string[] | null;
+/**
+ * Hide the entities of the sinks which the mask doesn't show. Hidden entities are still part of the data, so they take
+ * part in whatever is computed from it, unless the configuration says otherwise.
+ *
+ * @param sinks The sinks.
+ * @param is_shown_per_entry Whether each entity is shown.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export declare function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: readonly boolean[]): void;
+/**
+ * Give the entities of the sinks an order: a permutation of their (0-based) indices. What the order means depends on
+ * the graph: the order the points are drawn in, the order of the bars, or the layout of a heatmap side.
+ *
+ * @param sinks The sinks.
+ * @param order The order.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export declare function put_vector_order_data(sinks: Sinks, order: NumbersInput): void;
+/**
+ * Give the arrangement of the sinks (of the sides of a heatmap among them) a clustering tree of its entries, or none.
+ *
+ * @param sinks The sinks.
+ * @param tree The tree, with (0-based) indices, or `null` for none.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export declare function put_vector_tree_data(sinks: Sinks, tree: Tree | null): void;
+/**
+ * Put a value per entry of a matrix into the sinks: as the values of the entries, with the `title`, and as a hover line
+ * of the cells. The twin of {@link put_vector_data}. The entities of the rows and of the columns aren't written. Each
+ * of them is sized by one side, so they are named by {@link put_matrix_names_data}.
+ *
+ * @param sinks The sinks.
+ * @param value_per_row_per_column The value of each entry: a {@link Matrix}, or an array of rows.
+ * @param options The title, the hover title and the hover format.
+ * @throws {TypeError} If a sink is of a vector, which has no place for a value per entry of a matrix.
+ * @throws {RangeError} If the cells already have hover lines of another size.
+ */
+export declare function put_matrix_data(sinks: Sinks, value_per_row_per_column: Matrix<NumberArray> | readonly ArrayLike<number>[], options?: DataOptions): void;
+/**
+ * Name the rows and the columns of the matrix sinks. The twin of {@link put_vector_names_data}, with the same check of
+ * the names the entities already have. The rows and the columns are named together. A matrix is walked into its
+ * entries only, so this is what reaches the entities of its sides. A configuration has no rows or columns, so it is
+ * ignored.
+ *
+ * @param sinks The sinks.
+ * @param name_per_row The name of each row.
+ * @param name_per_column The name of each column.
+ * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
+ * @throws {Error} If some rows or columns already have other names.
+ */
+export declare function put_matrix_names_data(sinks: Sinks, name_per_row: readonly string[], name_per_column: readonly string[]): void;
+/**
+ * The names of the rows and of the columns of the matrix sinks, as {@link put_matrix_names_data} gave them. The twin of
+ * {@link get_vector_names_data}.
+ *
+ * @param sinks The sinks.
+ * @returns The names of the rows and of the columns. Each is `null` if they have none.
+ * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
+ * @throws {Error} If the sinks reach rows, or columns, with different names.
+ */
+export declare function get_matrix_names_data(sinks: Sinks): MatrixNames;
+/**
+ * Add a line to the hover of each of the entities: its text, prefixed by the `title` (if any) as `title: text`. The
+ * hover lines of the same entities must all have the same size.
+ *
+ * @param entities The entities: of a vector, or the cells of a matrix.
+ * @param hovers The text of each entity: an array for the entities of a vector, and a {@link Matrix} or an array of
+ *     rows for the cells of a matrix.
+ * @param options The title of the line.
+ * @throws {TypeError} If the texts don't fit the entities.
+ * @throws {RangeError} If the entities already have hover lines of another size.
+ */
+export declare function add_hovers(entities: VectorEntitiesData | MatrixEntitiesData, hovers: readonly string[] | Matrix<string[]> | readonly (readonly string[])[], options?: {
+	readonly title?: string | null;
+}): void;
+/**
+ * Put the entities of a source into the entities of the sinks: its names, hover lines, mask and order. Each hover line
+ * is a new line, which shares the arrays of the source's line.
+ *
+ * @param sinks The sinks.
+ * @param source The entities to put.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export declare function put_entities_data(sinks: Sinks, source: VectorEntitiesData): void;
+/**
+ * Put an arrangement into the arrangement of the sinks (of the sides of a heatmap among them): its tree, groups,
+ * subgroups, `order_by` values and `arrange_by` matrix. The tree is the source's. The groups, subgroups and `order_by`
+ * values are new structs, which share the arrays of the source's.
+ *
+ * @param sinks The sinks.
+ * @param source The arrangement to put.
+ * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ */
+export declare function put_arrangement_data(sinks: Sinks, source: ArrangementData): void;
 /** What a filled template is for. Each part has a template for each, and each list of names has a form for each. */
 export type TemplatePurpose = "file_name" | "title" | "description";
 /** A list of names, such as the types of the shown entries. Up to 2 are named, and more are counted. */

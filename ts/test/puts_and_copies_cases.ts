@@ -1,0 +1,737 @@
+// The cases of the puts' and copies' fixture, which every language's puts and copies pass. Each case gives a graph, a
+// function, its sinks (by the names of their views) and its arguments. It expects the data of the graph after the
+// function, or what a get returns. A case which must be refused has `"error": true` in its file.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { view_method_names } from "../../scripts/generator/load_views.ts";
+import type { View } from "../../scripts/generator/model.ts";
+import {
+    ArrangementData,
+    BarsGraph,
+    DistributionGraph,
+    DistributionsGraph,
+    from_wire,
+    HeatmapGraph,
+    LineGraph,
+    LinesGraph,
+    MatrixEntitiesData,
+    PercentFormat,
+    PointsGraph,
+    SCHEMA_VERSION,
+    type SchemaTypes,
+    SeriesBarsGraph,
+    to_wire,
+    Tree,
+    VectorEntitiesData,
+} from "../src/schema/types.ts";
+import { type Matrix, matrix_entry } from "../src/schema_support.ts";
+import {
+    add_hovers,
+    get_matrix_names_data,
+    get_vector_names_data,
+    put_arrangement_data,
+    put_entities_data,
+    put_matrix_data,
+    put_matrix_names_data,
+    put_vector_data,
+    put_vector_mask_data,
+    put_vector_names_data,
+    put_vector_order_data,
+    put_vector_tree_data,
+    type Sink,
+    type Sinks,
+    type VectorDataOptions,
+} from "../src/sources.ts";
+import { HeatmapSide, PartFields, type PartRole } from "../src/views.ts";
+import { type Json, WireReader } from "../src/wire.ts";
+import { fixture_directory, type FixtureFile } from "./fixture_files.ts";
+
+/** The directory of the puts' and copies' fixture. */
+export const PUTS_AND_COPIES_FIXTURE = fixture_directory("puts_and_copies");
+
+/** The kinds of graphs, which name their views in `schema/somegraphs.views.json`. */
+export type GraphKind =
+    | "PointsGraph"
+    | "LineGraph"
+    | "LinesGraph"
+    | "BarsGraph"
+    | "SeriesBarsGraph"
+    | "DistributionGraph"
+    | "DistributionsGraph"
+    | "HeatmapGraph";
+
+/** A sink, named by its view: a part of it by `index`, a role of a part, a half, or a leaf. */
+export interface SinkName {
+    /** The name of the view in `schema/somegraphs.views.json`. */
+    readonly view: string;
+    /** The (0-based) index of a part or of an annotation. */
+    readonly index?: number;
+    /** A role of a part. */
+    readonly role?: PartRole;
+    /** A half of a view. */
+    readonly half?: "data" | "configuration";
+    /** A leaf of a view, of a half, of a part, or of a side. */
+    readonly leaf?: "values" | "entities" | "arrangement" | "rows_entities" | "columns_entities";
+}
+
+/** The functions which the fixture tests. */
+export type PutsFunction =
+    | "put_vector_data"
+    | "put_vector_names_data"
+    | "get_vector_names_data"
+    | "put_vector_mask_data"
+    | "put_vector_order_data"
+    | "put_vector_tree_data"
+    | "put_matrix_data"
+    | "put_matrix_names_data"
+    | "get_matrix_names_data"
+    | "add_hovers"
+    | "put_entities_data"
+    | "put_arrangement_data";
+
+/** A graph of a case: its kind, and its data as the value of a wire message. Its configuration is the default. */
+export interface PutsGraph {
+    /** The kind of the graph. */
+    readonly kind: GraphKind;
+    /** The data of the graph. */
+    readonly data: Json;
+}
+
+/** What a case gives: a graph, the function, its sinks and its arguments. */
+export interface PutsInputs {
+    /** The graph. */
+    readonly graph: PutsGraph;
+    /** The function. */
+    readonly function: PutsFunction;
+    /** The sinks: one, or an array of them. `add_hovers` takes one, which is entities. */
+    readonly sinks: SinkName | readonly SinkName[];
+    /** The arguments of the function, by their names. Structs are given as values of wire messages. */
+    readonly arguments: Readonly<Record<string, Json>>;
+}
+
+/**
+ * What a case expects: the data of the graph after a put, as the value of a wire message, or what a get returns. The
+ * arrays of a wire message are all inline.
+ */
+export type PutsExpected =
+    { readonly data: Json } | { readonly names: Json } | { readonly rows: Json; readonly columns: Json };
+
+/** A case of the fixture: its inputs, and the message of the error which TS raises if it must be refused. */
+export interface PutsCase {
+    /** The name of the case, and of its file. */
+    readonly name: string;
+    /** What the case gives. */
+    readonly inputs: PutsInputs;
+    /** The message of TS's error, if the case must be refused. */
+    readonly error?: string;
+}
+
+// The views of each kind of graph, by their names, from the views file.
+const VIEWS = (
+    JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "schema", "somegraphs.views.json"), "utf8")) as {
+        views: Readonly<Record<GraphKind, Readonly<Record<string, { view: View["view"]; part?: string } | undefined>>>>;
+    }
+).views;
+
+// The class of each kind of graph.
+const GRAPH_CLASSES: Readonly<Record<GraphKind, new () => SchemaTypes["Graph"]>> = {
+    PointsGraph,
+    LineGraph,
+    LinesGraph,
+    BarsGraph,
+    SeriesBarsGraph,
+    DistributionGraph,
+    DistributionsGraph,
+    HeatmapGraph,
+};
+
+// A tree of 3 leaves: the first 2 merge, then the third joins them.
+function three_leaves_tree(): Tree {
+    return new Tree({
+        lefts: [0, 3],
+        rights: [1, 2],
+        heights: [1, 2.5],
+        sizes: [2, 3],
+        order: [0, 1, 2],
+        linkage: "ward",
+    });
+}
+
+// Some values of 3 entries, which a `Float32Array` holds exactly.
+const VALUES = [1.5, 2, -0.25];
+
+// A points graph whose 3 points are named.
+function named_points(): SchemaTypes["Graph"] {
+    return new PointsGraph({ data: { points: { entities: { names: ["a", "b", "c"] } } } });
+}
+
+// A heatmap graph of 3 named rows and 2 named columns.
+function named_heatmap(): SchemaTypes["Graph"] {
+    return new HeatmapGraph({
+        data: { rows: { entities: { names: ["r1", "r2", "r3"] } }, columns: { entities: { names: ["c1", "c2"] } } },
+    });
+}
+
+// A series bars graph of one series.
+function one_series(): SchemaTypes["Graph"] {
+    return new SeriesBarsGraph({ data: { series: [{}] } });
+}
+
+// A bars graph of one annotation.
+function one_annotation(): SchemaTypes["Graph"] {
+    return new BarsGraph({ data: { annotations: [{}] } });
+}
+
+/**
+ * The cases of the fixture.
+ *
+ * @returns The cases.
+ */
+export function puts_and_copies_cases(): PutsCase[] {
+    return [...result_cases(), ...refusal_cases()];
+}
+
+// The cases which give a result.
+function result_cases(): PutsCase[] {
+    const percent = inline_wire_value(new PercentFormat());
+    return [
+        put_case("put_vector_data.x_axis", named_points(), { view: "x_axis" }, { values: VALUES, title: "X" }),
+        put_case(
+            "put_vector_data.hover_title",
+            named_points(),
+            { view: "x_axis" },
+            {
+                values: VALUES,
+                title: "X",
+                hover_title: "the X",
+            },
+        ),
+        put_case(
+            "put_vector_data.no_hover_title",
+            named_points(),
+            { view: "x_axis" },
+            {
+                values: VALUES,
+                title: "X",
+                hover_title: null,
+            },
+        ),
+        put_case(
+            "put_vector_data.not_hovered",
+            named_points(),
+            { view: "x_axis" },
+            {
+                values: VALUES,
+                is_hovered: false,
+            },
+        ),
+        put_case(
+            "put_vector_data.hover_format",
+            named_points(),
+            { view: "x_axis" },
+            {
+                values: [0.5, 0.25, 1],
+                hover_format: percent,
+            },
+        ),
+        put_case("put_vector_data.strings", named_points(), { view: "points_colors" }, { values: ["p", "q", "p"] }),
+        put_case("put_vector_data.sizes", named_points(), { view: "points_sizes" }, { values: VALUES, title: "S" }),
+        put_case("put_vector_data.shared_entities", named_points(), [{ view: "x_axis" }, { view: "y_axis" }], {
+            values: VALUES,
+            title: "both",
+        }),
+        put_case("put_vector_data.data_half", named_points(), { view: "x_axis", half: "data" }, { values: VALUES }),
+        put_case(
+            "put_vector_data.configuration_half",
+            named_points(),
+            { view: "x_axis", half: "configuration" },
+            {
+                values: VALUES,
+            },
+        ),
+        put_case("put_vector_data.entities", named_points(), { view: "points" }, { values: VALUES, title: "hover" }),
+        put_case("put_vector_data.values", named_points(), { view: "x_axis", leaf: "values" }, { values: VALUES }),
+        put_case(
+            "put_vector_data.part_role",
+            one_series(),
+            { view: "series", index: 0, role: "values" },
+            {
+                values: VALUES,
+                title: "series",
+            },
+        ),
+        put_case(
+            "put_vector_data.part_entities",
+            one_series(),
+            { view: "series", index: 0, leaf: "entities" },
+            {
+                values: VALUES,
+            },
+        ),
+        put_case(
+            "put_vector_data.annotation",
+            one_annotation(),
+            { view: "annotations", index: 0 },
+            {
+                values: ["x", "y", "x"],
+            },
+        ),
+        put_case(
+            "put_vector_data.rows_groups",
+            named_heatmap(),
+            { view: "rows_groups" },
+            {
+                values: ["g", "g", "h"],
+                is_hovered: false,
+            },
+        ),
+        put_case("put_vector_data.rows_side", named_heatmap(), { view: "rows_side" }, { values: VALUES, title: "row" }),
+        put_case("put_vector_names_data.points", new PointsGraph(), { view: "points" }, { names: ["a", "b", "c"] }),
+        put_case("put_vector_names_data.same_names", named_points(), { view: "x_axis" }, { names: ["a", "b", "c"] }),
+        put_case("get_vector_names_data.named", named_points(), [{ view: "x_axis" }, { view: "edges" }], {}),
+        put_case("get_vector_names_data.unnamed", new PointsGraph(), { view: "x_axis" }, {}),
+        put_case("put_vector_mask_data.points", named_points(), { view: "points" }, { mask: [true, false, true] }),
+        put_case("put_vector_order_data.points", named_points(), { view: "points" }, { order: [2, 0, 1] }),
+        put_case(
+            "put_vector_tree_data.rows_side",
+            named_heatmap(),
+            { view: "rows_side" },
+            {
+                tree: tree_wire_value(three_leaves_tree()),
+            },
+        ),
+        put_case(
+            "put_vector_tree_data.none",
+            new HeatmapGraph({
+                data: {
+                    rows: { entities: { names: ["r1", "r2", "r3"] }, arrangement: { hclust: three_leaves_tree() } },
+                },
+            }),
+            { view: "rows_arrangement" },
+            { tree: null },
+        ),
+        put_case(
+            "put_matrix_data.entries",
+            named_heatmap(),
+            { view: "entries" },
+            {
+                matrix: [
+                    [1, 2],
+                    [3, 4],
+                    [5, 6.5],
+                ],
+                title: "E",
+            },
+        ),
+        put_case(
+            "put_matrix_names_data.entries",
+            new HeatmapGraph(),
+            { view: "entries" },
+            {
+                rows: ["r1", "r2", "r3"],
+                columns: ["c1", "c2"],
+            },
+        ),
+        put_case(
+            "get_matrix_names_data.rows_only",
+            new HeatmapGraph({ data: { rows: { entities: { names: ["r1", "r2"] } } } }),
+            { view: "entries", half: "data" },
+            {},
+        ),
+        put_case("add_hovers.points", named_points(), { view: "points" }, { hovers: ["x", "y", "z"] }),
+        put_case("add_hovers.titled", named_points(), { view: "points" }, { hovers: ["x", "y", "z"], title: "T" }),
+        put_case(
+            "add_hovers.cells",
+            named_heatmap(),
+            { view: "entries", leaf: "entities" },
+            {
+                hovers: [
+                    ["a", "b"],
+                    ["c", "d"],
+                    ["e", "f"],
+                ],
+                title: "cell",
+            },
+        ),
+        put_case(
+            "put_entities_data.rows",
+            named_heatmap(),
+            { view: "rows" },
+            {
+                entities: inline_wire_value(
+                    new VectorEntitiesData({
+                        names: ["r1", "r2", "r3"],
+                        hover_lines: [["h1", "h2", "h3"]],
+                        mask: [true, true, false],
+                        order: [1, 2, 0],
+                    }),
+                ),
+            },
+        ),
+        put_case(
+            "put_arrangement_data.rows_side",
+            named_heatmap(),
+            { view: "rows_side" },
+            {
+                arrangement: inline_wire_value(
+                    new ArrangementData({
+                        hclust: three_leaves_tree(),
+                        groups: { vector: ["g", "g", "h"] },
+                        order_by: { vector: VALUES },
+                    }),
+                ),
+            },
+        ),
+    ];
+}
+
+// The cases which must be refused, with the message of TS's error.
+function refusal_cases(): PutsCase[] {
+    return [
+        refused_case(
+            "refuses.put_vector_data.matrix",
+            named_heatmap(),
+            { view: "entries" },
+            { values: VALUES },
+            "can't put a value per entity into a matrix sink: MatrixValuesData",
+        ),
+        refused_case(
+            "refuses.put_matrix_data.vector",
+            named_points(),
+            { view: "x_axis" },
+            { matrix: [[1, 2]] },
+            "can't put a value per matrix entry into a vector sink: VectorValuesData",
+        ),
+        refused_case(
+            "refuses.put_vector_names_data.other_names",
+            named_points(),
+            { view: "x_axis" },
+            { names: ["a", "c", "b"] },
+            'the names: ["a","c","b"]\ndiffer from the names the entities already have: ["a","b","c"]',
+        ),
+        refused_case(
+            "refuses.put_matrix_names_data.vector",
+            named_points(),
+            { view: "x_axis" },
+            { rows: ["r"], columns: ["c"] },
+            "can't name the rows and columns of a vector sink: an object with data, configuration",
+        ),
+        refused_case(
+            "refuses.put_matrix_names_data.other_names",
+            named_heatmap(),
+            { view: "entries" },
+            { rows: ["r1", "r2", "r3"], columns: ["c2", "c1"] },
+            'the names: ["c2","c1"]\ndiffer from the names the entities already have: ["c1","c2"]',
+        ),
+        refused_case(
+            "refuses.get_vector_names_data.different_names",
+            new PointsGraph({
+                data: { points: { entities: { names: ["a", "b"] } }, edges: { entities: { names: ["e"] } } },
+            }),
+            [{ view: "points" }, { view: "edges" }],
+            {},
+            "the sinks have entities with different names",
+        ),
+        refused_case(
+            "refuses.part",
+            one_series(),
+            { view: "series", index: 0 },
+            { values: VALUES },
+            "a part isn't a sink, so give one of its roles or its entities: SeriesPartFields",
+        ),
+        refused_case(
+            "refuses.missing_part",
+            one_series(),
+            { view: "series", index: 1, role: "values" },
+            { values: VALUES },
+            "no SeriesBarsGraph.data.series[1] (there are 1)",
+        ),
+        refused_case(
+            "refuses.add_hovers.size",
+            new PointsGraph({ data: { points: { entities: { hover_lines: [["a", "b", "c"]] } } } }),
+            { view: "points" },
+            { hovers: ["x", "y"] },
+            "invalid size of added hovers: 2\nis different from size of existing hovers: 3",
+        ),
+        refused_case(
+            "refuses.add_hovers.cells_size",
+            new HeatmapGraph({
+                data: {
+                    cells: {
+                        hover_lines: [
+                            [
+                                ["a", "b"],
+                                ["c", "d"],
+                                ["e", "f"],
+                            ],
+                        ],
+                    },
+                },
+            }),
+            { view: "entries", leaf: "entities" },
+            { hovers: [["a", "b"]] },
+            "invalid size of added hovers: 1 x 2\nis different from size of existing hovers: 3 x 2",
+        ),
+        refused_case(
+            "refuses.add_hovers.rows_into_vector",
+            named_points(),
+            { view: "points" },
+            { hovers: [["x"], ["y"], ["z"]] },
+            "the hovers of vector entities must be an array of strings",
+        ),
+        refused_case(
+            "refuses.put_matrix_names_data.side",
+            named_heatmap(),
+            { view: "rows_side" },
+            { rows: ["r1", "r2", "r3"], columns: ["c1", "c2"] },
+            "can't name the rows and columns of a vector sink: HeatmapSide",
+        ),
+        ...matrix_refusal_cases(),
+    ];
+}
+
+// The cases of each put of a value per entity, which must refuse the entries of a heatmap.
+function matrix_refusal_cases(): PutsCase[] {
+    const arguments_per_function: readonly (readonly [PutsFunction, Readonly<Record<string, Json>>])[] = [
+        ["put_vector_names_data", { names: ["a", "b", "c"] }],
+        ["put_vector_mask_data", { mask: [true, false, true] }],
+        ["put_vector_order_data", { order: [2, 0, 1] }],
+        ["put_vector_tree_data", { tree: null }],
+        ["put_entities_data", { entities: inline_wire_value(new VectorEntitiesData({ names: ["a", "b", "c"] })) }],
+        ["put_arrangement_data", { arrangement: inline_wire_value(new ArrangementData()) }],
+    ];
+    return arguments_per_function.map(([function_name, given]) =>
+        refused_case(
+            `refuses.${function_name}.matrix`,
+            named_heatmap(),
+            { view: "entries" },
+            given,
+            "can't put a value per entity into a matrix sink: MatrixValuesData",
+        ),
+    );
+}
+
+// A case which gives a result.
+function put_case(
+    name: string,
+    graph: SchemaTypes["Graph"],
+    sinks: SinkName | readonly SinkName[],
+    given: Readonly<Record<string, Json>>,
+): PutsCase {
+    return { name, inputs: { graph: puts_graph(graph), function: function_of(name), sinks, arguments: given } };
+}
+
+// A case which must be refused, with the message of TS's error.
+function refused_case(
+    name: string,
+    graph: SchemaTypes["Graph"],
+    sinks: SinkName | readonly SinkName[],
+    given: Readonly<Record<string, Json>>,
+    error: string,
+): PutsCase {
+    const function_name = function_of(name.slice("refuses.".length));
+    return { name, inputs: { graph: puts_graph(graph), function: function_name, sinks, arguments: given }, error };
+}
+
+// The function of a case, which its name starts with. A refusal which names no function puts vector data.
+function function_of(name: string): PutsFunction {
+    const [first] = name.split(".");
+    return (first === "part" || first === "missing_part" ? "put_vector_data" : first) as PutsFunction;
+}
+
+// The graph of a case: its kind and its data.
+function puts_graph(graph: SchemaTypes["Graph"]): PutsGraph {
+    return { kind: graph.kind, data: inline_wire_value(graph.data) };
+}
+
+/**
+ * The content of the file of a case: its inputs, and what it expects, or `error: true`.
+ *
+ * @param puts_case The case.
+ * @returns The content of its file.
+ */
+export function puts_and_copies_file(puts_case: PutsCase): FixtureFile<PutsInputs, PutsExpected> {
+    if (puts_case.error !== undefined) {
+        return { inputs: puts_case.inputs, error: true };
+    }
+    return { inputs: puts_case.inputs, expected: puts_and_copies_result(puts_case.inputs) };
+}
+
+/**
+ * Run a case: make its graph, call its function on its sinks with its arguments, and return the data of the graph, or
+ * what a get returns.
+ *
+ * @param inputs The inputs of the case.
+ * @returns What the case gives.
+ */
+export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
+    const graph = new GRAPH_CLASSES[inputs.graph.kind]();
+    (graph as { data: unknown }).data = read_wire(`${inputs.graph.kind}Data` as keyof SchemaTypes, inputs.graph.data);
+    const sinks = resolved_sinks(graph, inputs.sinks);
+    const { arguments: given } = inputs;
+    switch (inputs.function) {
+        case "get_vector_names_data":
+            return { names: get_vector_names_data(sinks) };
+        case "get_matrix_names_data": {
+            const { rows, columns } = get_matrix_names_data(sinks);
+            return { rows, columns };
+        }
+        case "put_vector_data":
+            put_vector_data(sinks, given.values as number[] | string[], data_options(given));
+            break;
+        case "put_vector_names_data":
+            put_vector_names_data(sinks, given.names as string[]);
+            break;
+        case "put_vector_mask_data":
+            put_vector_mask_data(sinks, given.mask as boolean[]);
+            break;
+        case "put_vector_order_data":
+            put_vector_order_data(sinks, given.order as number[]);
+            break;
+        case "put_vector_tree_data":
+            put_vector_tree_data(sinks, read_tree(given.tree ?? null));
+            break;
+        case "put_matrix_data":
+            put_matrix_data(sinks, given.matrix as number[][], data_options(given));
+            break;
+        case "put_matrix_names_data":
+            put_matrix_names_data(sinks, given.rows as string[], given.columns as string[]);
+            break;
+        case "add_hovers":
+            add_hovers(entities_sink(sinks), given.hovers as string[] | string[][], {
+                title: (given.title ?? null) as string | null,
+            });
+            break;
+        case "put_entities_data":
+            put_entities_data(sinks, read_wire("VectorEntitiesData", given.entities ?? null));
+            break;
+        case "put_arrangement_data":
+            put_arrangement_data(sinks, read_wire("ArrangementData", given.arrangement ?? null));
+            break;
+    }
+    return { data: inline_wire_value(graph.data) };
+}
+
+// The options of a data put, from the arguments of a case.
+function data_options(given: Readonly<Record<string, Json>>): VectorDataOptions {
+    return {
+        ...(given.title === undefined ? {} : { title: given.title as string | null }),
+        ...(given.hover_title === undefined ? {} : { hover_title: given.hover_title as string | null }),
+        ...(given.hover_format === undefined || given.hover_format === null
+            ? {}
+            : { hover_format: read_wire("HoverFormat", given.hover_format) }),
+        ...(given.is_hovered === undefined ? {} : { is_hovered: given.is_hovered as boolean }),
+    };
+}
+
+// The one sink of `add_hovers`, which must be entities.
+function entities_sink(sinks: Sinks): VectorEntitiesData | MatrixEntitiesData {
+    if (!(sinks instanceof VectorEntitiesData || sinks instanceof MatrixEntitiesData)) {
+        throw new Error("the sink of add_hovers must be entities");
+    }
+    return sinks;
+}
+
+// The sinks of a case, from their names.
+function resolved_sinks(graph: SchemaTypes["Graph"], names: SinkName | readonly SinkName[]): Sinks {
+    if (is_names_array(names)) {
+        return names.map((name) => resolved_sink(graph, name));
+    }
+    return resolved_sink(graph, names);
+}
+
+// Whether the names of the sinks are an array, rather than a single one.
+function is_names_array(names: SinkName | readonly SinkName[]): names is readonly SinkName[] {
+    return Array.isArray(names);
+}
+
+// A sink of a graph, from its name: its view, then the part at its index, its role, its half and its leaf.
+function resolved_sink(graph: SchemaTypes["Graph"], name: SinkName): Sink {
+    const { kind } = graph;
+    const view = VIEWS[kind][name.view];
+    if (view === undefined) {
+        throw new Error(`no view ${name.view} of ${kind}`);
+    }
+    const { get } = view_method_names({ ...view, name: name.view } as View);
+    const method = (graph as unknown as Record<string, ((index?: number) => unknown) | undefined>)[get];
+    if (method === undefined) {
+        throw new Error(`no method ${get} of ${kind}`);
+    }
+    let sink: unknown = name.index === undefined ? method.call(graph) : method.call(graph, name.index);
+    if (name.role !== undefined) {
+        sink = (sink as PartFields<unknown, unknown>)[name.role];
+    }
+    if (name.half !== undefined) {
+        sink = (sink as Record<string, unknown>)[name.half];
+    }
+    if (name.leaf !== undefined) {
+        sink = leaf_of(sink, name.leaf);
+    }
+    return sink as Sink;
+}
+
+// A leaf of a sink: of its data half if it is a view, of its data if it is a side, or its own.
+function leaf_of(sink: unknown, leaf: NonNullable<SinkName["leaf"]>): unknown {
+    let holder = sink as Record<string, unknown>;
+    if (sink instanceof HeatmapSide) {
+        holder = sink.data() as unknown as Record<string, unknown>;
+    } else if (!(sink instanceof PartFields) && "configuration" in holder) {
+        holder = holder.data as Record<string, unknown>;
+    }
+    const value = holder[leaf];
+    if (value === undefined) {
+        throw new Error(`no ${leaf} leaf`);
+    }
+    return value;
+}
+
+// The value of a tree in a wire message, with its arrays inline. A tree isn't a type of the schema. It is only a field
+// of one, so it is written as the `hclust` of an arrangement.
+function tree_wire_value(tree: Tree): Json {
+    return (inline_wire_value(new ArrangementData({ hclust: tree })) as { hclust: Json }).hclust;
+}
+
+// A tree (or `null`), from its value in a wire message whose arrays are inline.
+function read_tree(value: Json): Tree | null {
+    const arrangement = inline_wire_value(new ArrangementData()) as Readonly<Record<string, Json>>;
+    return read_wire("ArrangementData", { ...arrangement, hclust: value }).hclust;
+}
+
+// A value of a type of the schema, from the value of a wire message whose arrays are inline.
+function read_wire<Name extends keyof SchemaTypes>(type_name: Name, value: Json): SchemaTypes[Name] {
+    return from_wire(type_name, JSON.stringify({ version: SCHEMA_VERSION, buffers: [], value }), []);
+}
+
+// The value of the wire message of a value of the schema, with every buffer written inline: a vector as an array, and
+// a matrix as an array of rows.
+function inline_wire_value(value: SchemaTypes[keyof SchemaTypes]): Json {
+    const wire = to_wire(value);
+    const message = JSON.parse(wire.json) as { buffers: readonly Json[]; value: Json };
+    return inlined(message.value, message.buffers, new WireReader(message.buffers, wire.buffers));
+}
+
+// The value of a wire message, inlined (see `inline_wire_value`).
+function inlined(json: Json, descriptions: readonly Json[], reader: WireReader): Json {
+    if (Array.isArray(json)) {
+        return json.map((item: Json) => inlined(item, descriptions, reader));
+    }
+    if (typeof json !== "object" || json === null) {
+        return json;
+    }
+    const index = (json as { $buffer?: number }).$buffer;
+    if (index === undefined) {
+        return Object.fromEntries(
+            Object.entries(json).map(([key, item]): [string, Json] => [key, inlined(item, descriptions, reader)]),
+        );
+    }
+    const description = descriptions[index] as Readonly<Record<string, Json>>;
+    if (!("rows" in description)) {
+        return Array.from(reader.vector(json) as ArrayLike<number | string | boolean>);
+    }
+    const matrix = reader.matrix(json) as Matrix;
+    return Array.from({ length: matrix.rows }, (_, row) =>
+        Array.from({ length: matrix.columns }, (_, column) => matrix_entry(matrix, row, column) as number | string),
+    );
+}

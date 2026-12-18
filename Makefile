@@ -123,6 +123,8 @@ LABEL_PLACEMENT_FIXTURE = ts/test/label_placement.json
 PAGE_FIXTURE = scripts/test/pages
 # The template filler's fixture, which every language's template filler passes (see `make template_filler_fixture`).
 TEMPLATE_FILLER_FIXTURE = scripts/test/template_filler
+# The puts' and copies' fixture, which every language's puts and copies pass (see `make puts_and_copies_fixture`).
+PUTS_AND_COPIES_FIXTURE = scripts/test/puts_and_copies
 PYTHON_SCRIPTS = scripts/reference/read_python.py
 ISORT = isort --line-length 120 --force-single-line-imports
 BLACK = black --line-length 120 --target-version py311
@@ -135,7 +137,8 @@ TODO = todo
 TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
-    clean reference capture capture_placements label_placement_fixture page_fixture template_filler_fixture
+    clean reference capture capture_placements label_placement_fixture page_fixture template_filler_fixture \
+    puts_and_copies_fixture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -430,7 +433,8 @@ build/.did.determinism: $(C_TEST_NAMES:%=build/native/%) $(GENERATED_TS) ts/test
 # The renderer's tests load the generated code of the schema, which isn't covered here (the scripts' round trips test
 # it). Giving c8 an exclude replaces its defaults, so those which matter are repeated.
 build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATED_TS) \
-    $(wildcard $(PAGE_FIXTURE)/*.json) $(wildcard $(TEMPLATE_FILLER_FIXTURE)/*.json) | build
+    $(wildcard $(PAGE_FIXTURE)/*.json) $(wildcard $(TEMPLATE_FILLER_FIXTURE)/*.json) \
+    $(wildcard $(PUTS_AND_COPIES_FIXTURE)/*.json) | build
 	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --temp-directory=../build/coverage/ts/tmp \
 	    --src=src --all=false --exclude 'test/**' --exclude '**/*.d.ts' --exclude 'src/schema/**' \
 	    node --test 'test/*.test.ts'
@@ -597,6 +601,13 @@ page_fixture: $(GENERATED_TS)
 template_filler_fixture:
 	$(NODE) scripts/record_template_filler_fixture.ts $(TEMPLATE_FILLER_FIXTURE)
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(TEMPLATE_FILLER_FIXTURE)
+
+# Record the puts' and copies' fixture: the cases of ts/test/puts_and_copies_cases.ts, with the data of the graph after
+# each put, or what each get returns. Its tests run every case, and every other language's puts and copies pass it. The
+# gate never runs this.
+puts_and_copies_fixture: $(GENERATED_TS)
+	$(NODE) scripts/record_puts_and_copies_fixture.ts $(PUTS_AND_COPIES_FIXTURE)
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PUTS_AND_COPIES_FIXTURE)
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 

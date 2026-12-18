@@ -90148,6 +90148,305 @@ init_validations();
 init_types();
 init_schema_support();
 
+// src/sources.ts
+init_types();
+init_schema_support();
+init_views();
+function visit_data_sinks(sinks, visitor) {
+  for (const leaf of sinks_leaves(sinks)) {
+    if (is_data_leaf(leaf)) {
+      visitor(leaf);
+    }
+  }
+}
+function visit_configuration_sinks(sinks, visitor) {
+  for (const leaf of sinks_leaves(sinks)) {
+    if (!is_data_leaf(leaf)) {
+      visitor(leaf);
+    }
+  }
+}
+function put_vector_data(sinks, value_per_entry, options = {}) {
+  const values = to_numbers_or_strings(value_per_entry, "put_vector_data.value_per_entry");
+  const title = options.title ?? null;
+  const hover_title = options.hover_title === void 0 ? title : options.hover_title;
+  const hover_format = options.hover_format ?? null;
+  visit_data_sinks(sinks, (leaf) => {
+    if (leaf instanceof VectorValuesData) {
+      leaf.vector = values;
+      leaf.title = title;
+    } else if (leaf instanceof VectorEntitiesData) {
+      if (options.is_hovered ?? true) {
+        add_vector_hover_line(leaf, new VectorHoverValues({ values, title: hover_title, hover_format }));
+      }
+    } else if (!(leaf instanceof ArrangementData)) {
+      throw matrix_sink_error(leaf);
+    }
+  });
+}
+function put_vector_names_data(sinks, name_per_entry) {
+  visit_data_sinks(sinks, (leaf) => {
+    if (leaf instanceof VectorEntitiesData) {
+      put_entities_names(leaf, name_per_entry);
+    } else if (is_matrix_data_leaf(leaf)) {
+      throw matrix_sink_error(leaf);
+    }
+  });
+}
+function get_vector_names_data(sinks) {
+  let names = null;
+  for (const leaf of sinks_leaves(sinks)) {
+    if (leaf instanceof VectorEntitiesData) {
+      names = merged_names(names, leaf.names);
+    }
+  }
+  return names;
+}
+function put_vector_mask_data(sinks, is_shown_per_entry) {
+  const mask = [...is_shown_per_entry];
+  visit_data_sinks(sinks, (leaf) => {
+    if (leaf instanceof VectorEntitiesData) {
+      leaf.mask = mask;
+    } else if (is_matrix_data_leaf(leaf)) {
+      throw matrix_sink_error(leaf);
+    }
+  });
+}
+function put_vector_order_data(sinks, order) {
+  const indices = to_indices(order, "put_vector_order_data.order");
+  visit_data_sinks(sinks, (leaf) => {
+    if (leaf instanceof VectorEntitiesData) {
+      leaf.order = indices;
+    } else if (is_matrix_data_leaf(leaf)) {
+      throw matrix_sink_error(leaf);
+    }
+  });
+}
+function put_vector_tree_data(sinks, tree) {
+  visit_data_sinks(sinks, (leaf) => {
+    if (leaf instanceof ArrangementData) {
+      leaf.hclust = tree;
+    } else if (is_matrix_data_leaf(leaf)) {
+      throw matrix_sink_error(leaf);
+    }
+  });
+}
+function put_matrix_data(sinks, value_per_row_per_column, options = {}) {
+  const matrix = to_number_matrix(value_per_row_per_column, "put_matrix_data.value_per_row_per_column");
+  const title = options.title ?? null;
+  const hover_title = options.hover_title === void 0 ? title : options.hover_title;
+  const hover_format = options.hover_format ?? null;
+  visit_data_sinks(sinks, (leaf) => {
+    if (leaf instanceof MatrixValuesData) {
+      leaf.matrix = matrix;
+      leaf.title = title;
+    } else if (leaf instanceof MatrixEntitiesData) {
+      add_matrix_hover_line(leaf, new MatrixHoverValues({ values: matrix, title: hover_title, hover_format }));
+    } else {
+      throw vector_sink_error(leaf);
+    }
+  });
+}
+function put_matrix_names_data(sinks, name_per_row, name_per_column) {
+  for (const data_fields of matrix_data_fields(sinks, "name")) {
+    put_entities_names(data_fields.rows_entities, name_per_row);
+    put_entities_names(data_fields.columns_entities, name_per_column);
+  }
+}
+function get_matrix_names_data(sinks) {
+  let rows = null;
+  let columns = null;
+  for (const data_fields of matrix_data_fields(sinks, "get the names of")) {
+    rows = merged_names(rows, data_fields.rows_entities.names);
+    columns = merged_names(columns, data_fields.columns_entities.names);
+  }
+  return { rows, columns };
+}
+function add_hovers(entities, hovers, options = {}) {
+  const title = options.title ?? null;
+  if (entities instanceof VectorEntitiesData) {
+    if (hovers instanceof Matrix || hovers.some((hover) => typeof hover !== "string")) {
+      throw new TypeError("the hovers of vector entities must be an array of strings");
+    }
+    const texts = hovers.map((text) => titled_hover(text, title));
+    add_vector_hover_line(entities, new VectorHoverTexts({ texts }));
+  } else {
+    const texts = to_string_matrix(hovers, "add_hovers.hovers");
+    const titled_texts = new Matrix({
+      values: texts.values.map((text) => titled_hover(text, title)),
+      rows: texts.rows,
+      columns: texts.columns,
+      layout: texts.layout
+    });
+    add_matrix_hover_line(entities, new MatrixHoverTexts({ texts: titled_texts }));
+  }
+}
+function put_entities_data(sinks, source) {
+  visit_data_sinks(sinks, (leaf) => {
+    if (leaf instanceof VectorEntitiesData) {
+      leaf.names = source.names;
+      leaf.hover_lines = source.hover_lines.map((line) => clone_sharing_data(line));
+      leaf.mask = source.mask;
+      leaf.order = source.order;
+    } else if (is_matrix_data_leaf(leaf)) {
+      throw matrix_sink_error(leaf);
+    }
+  });
+}
+function put_arrangement_data(sinks, source) {
+  visit_data_sinks(sinks, (leaf) => {
+    if (leaf instanceof ArrangementData) {
+      leaf.hclust = source.hclust;
+      leaf.groups = clone_sharing_data(source.groups);
+      leaf.subgroups = clone_sharing_data(source.subgroups);
+      leaf.order_by = clone_sharing_data(source.order_by);
+      leaf.arrange_by = source.arrange_by;
+    } else if (is_matrix_data_leaf(leaf)) {
+      throw matrix_sink_error(leaf);
+    }
+  });
+}
+function sinks_leaves(sinks) {
+  const leaves = /* @__PURE__ */ new Set();
+  for (const sink of sinks_collection(sinks)) {
+    for (const leaf of sink_leaves(sink)) {
+      leaves.add(leaf);
+    }
+  }
+  return [...leaves];
+}
+function sink_leaves(sink) {
+  if (is_data_leaf(sink) || is_configuration_leaf(sink)) {
+    return [sink];
+  }
+  if (sink instanceof HeatmapSide) {
+    const data = sink.data();
+    return [data.entities, data.arrangement];
+  }
+  check_sink(sink);
+  if ("configuration" in sink) {
+    return [...sink_leaves(sink.data), ...sink_leaves(sink.configuration)];
+  }
+  if ("values" in sink) {
+    return [sink.values, sink.entities];
+  }
+  if ("axis" in sink) {
+    return [sink.axis];
+  }
+  if ("colors" in sink) {
+    return [sink.colors];
+  }
+  return [sink.sizes];
+}
+function matrix_data_fields(sinks, what) {
+  const data_fields = [];
+  for (const sink of sinks_collection(sinks)) {
+    if (sink instanceof HeatmapSide || is_data_leaf(sink) && !is_matrix_data_leaf(sink)) {
+      throw new TypeError(`can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`);
+    }
+    if (!is_matrix_data_leaf(sink) && !is_configuration_leaf(sink)) {
+      check_sink(sink);
+      const data = "configuration" in sink ? sink.data : sink;
+      if ("rows_entities" in data) {
+        data_fields.push(data);
+      } else if ("values" in data) {
+        throw new TypeError(`can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`);
+      }
+    }
+  }
+  return data_fields;
+}
+function sinks_collection(sinks) {
+  return is_sinks_array(sinks) ? sinks : [sinks];
+}
+function is_sinks_array(sinks) {
+  return Array.isArray(sinks);
+}
+function check_sink(sink) {
+  if (sink instanceof PartFields) {
+    throw new TypeError(`a part isn't a sink, so give one of its roles or its entities: ${sink_name(sink)}`);
+  }
+  const value = sink;
+  if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype || !["configuration", "values", "axis", "colors", "sizes"].some((field) => field in value)) {
+    throw new TypeError(`not a sink: ${sink_name(value)}`);
+  }
+}
+function sink_name(sink) {
+  if (typeof sink === "object" && sink !== null) {
+    return sink.constructor?.name === "Object" ? `an object with ${Object.keys(sink).join(", ") || "no fields"}` : String(sink.constructor.name);
+  }
+  return sink === null ? "null" : typeof sink;
+}
+function is_data_leaf(value) {
+  return value instanceof VectorValuesData || value instanceof VectorEntitiesData || value instanceof ArrangementData || is_matrix_data_leaf(value);
+}
+function is_matrix_data_leaf(value) {
+  return value instanceof MatrixValuesData || value instanceof MatrixEntitiesData;
+}
+function is_configuration_leaf(value) {
+  return value instanceof AxisConfiguration || value instanceof ScaleConfiguration || value instanceof ColorsConfiguration || value instanceof SizesConfiguration;
+}
+function matrix_sink_error(leaf) {
+  return new TypeError(`can't put a value per entity into a matrix sink: ${sink_name(leaf)}`);
+}
+function vector_sink_error(leaf) {
+  return new TypeError(`can't put a value per matrix entry into a vector sink: ${sink_name(leaf)}`);
+}
+function put_entities_names(entities, name_per_entry) {
+  if (entities.names !== null && !is_same_names(entities.names, name_per_entry)) {
+    throw new Error(
+      `the names: ${JSON.stringify(name_per_entry)}
+differ from the names the entities already have: ${JSON.stringify(entities.names)}`
+    );
+  }
+  entities.names = [...name_per_entry];
+}
+function merged_names(names, other_names) {
+  if (names === null) {
+    return other_names;
+  }
+  if (other_names !== null && !is_same_names(names, other_names)) {
+    throw new Error("the sinks have entities with different names");
+  }
+  return names;
+}
+function is_same_names(names, other_names) {
+  return names.length === other_names.length && names.every((name, index) => name === other_names[index]);
+}
+function titled_hover(hover, title) {
+  return title === null ? hover : `${title}: ${hover}`;
+}
+function add_vector_hover_line(entities, line) {
+  const first = entities.hover_lines[0];
+  if (first !== void 0 && vector_hover_line_size(first) !== vector_hover_line_size(line)) {
+    throw new RangeError(
+      `invalid size of added hovers: ${String(vector_hover_line_size(line))}
+is different from size of existing hovers: ${String(vector_hover_line_size(first))}`
+    );
+  }
+  entities.hover_lines = [...entities.hover_lines, line];
+}
+function add_matrix_hover_line(entities, line) {
+  const first = entities.hover_lines[0];
+  if (first !== void 0) {
+    const [existing, added] = [matrix_hover_line_size(first), matrix_hover_line_size(line)];
+    if (existing !== added) {
+      throw new RangeError(
+        `invalid size of added hovers: ${added}
+is different from size of existing hovers: ${existing}`
+      );
+    }
+  }
+  entities.hover_lines = [...entities.hover_lines, line];
+}
+function vector_hover_line_size(line) {
+  return line instanceof VectorHoverTexts ? line.texts.length : line.values.length;
+}
+function matrix_hover_line_size(line) {
+  const matrix = line instanceof MatrixHoverTexts ? line.texts : line.values;
+  return `${String(matrix.rows)} x ${String(matrix.columns)}`;
+}
+
 // src/template_filler.ts
 var TemplateError = class extends Error {
   /**
@@ -90385,6 +90684,7 @@ export {
   VectorHoverTexts,
   VectorHoverValues,
   VectorValuesData,
+  add_hovers,
   announce_draw,
   base64,
   base64_bytes,
@@ -90394,6 +90694,8 @@ export {
   fetched_font,
   fill_template,
   from_wire,
+  get_matrix_names_data,
+  get_vector_names_data,
   graph_to_figure,
   graph_to_html,
   is_relevant_field,
@@ -90402,6 +90704,15 @@ export {
   page_message,
   page_message_wire,
   place_heatmap,
+  put_arrangement_data,
+  put_entities_data,
+  put_matrix_data,
+  put_matrix_names_data,
+  put_vector_data,
+  put_vector_mask_data,
+  put_vector_names_data,
+  put_vector_order_data,
+  put_vector_tree_data,
   set_text_measurer,
   show_error,
   show_graph,
@@ -90410,5 +90721,7 @@ export {
   svg_to_png,
   svg_with_fonts,
   to_wire,
-  used_fonts
+  used_fonts,
+  visit_configuration_sinks,
+  visit_data_sinks
 };
