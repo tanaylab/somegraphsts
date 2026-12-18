@@ -50,6 +50,15 @@ export {
     type NumbersInput,
 } from "./schema_support.ts";
 export {
+    fill_template,
+    TemplateError,
+    type TemplateNames,
+    type TemplateParameters,
+    type TemplatePart,
+    type TemplatePurpose,
+    type TemplateValue,
+} from "./template_filler.ts";
+export {
     type AxisConfigurationFields,
     type AxisVectorFields,
     type ColorsConfigurationFields,

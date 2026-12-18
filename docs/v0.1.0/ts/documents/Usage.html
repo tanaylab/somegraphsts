@@ -212,6 +212,34 @@ package's repository, one file per case. A case has its <code>inputs</code> and 
 <p>From these inputs, a page writer writes exactly the <code>expected</code> text. It writes the graph's <code>json</code> as it is, since the
 wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it
 does for any page. <code>make page_fixture</code> records the fixture by <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a>, and its tests check each case.</p>
+<h2 id="templates-of-names-and-titles" class="tsd-anchor-link">Templates of names and titles<a href="#templates-of-names-and-titles" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A file name or a title of a graph is a template over the graph's parameters, such as <code>{x_gene}_vs_{y_gene}</code>.
+<a href="../functions/fill_template.html" class="tsd-kind-function"> fill_template</a> fills it for one of 3 purposes: a <code>file_name</code>, a <code>title</code> or a <code>description</code>. The rules:</p>
+<ul>
+<li><code>{name}</code> puts in the value of the parameter <code>name</code>. Other text stays as it is.</li>
+<li>A value is a string, a number, a list of names, a part, or a list of parts. A number is written in its shortest form
+which reads back the same, as JavaScript's <code>String</code> writes it: <code>100</code>, <code>1.5</code>, <code>1e+21</code>.</li>
+<li>A list of names declares the word which counts it, such as <code>types</code>. Up to 2 names are named, and more are counted. A
+file name gets <code>of_A_B</code> or <code>of_3_types</code>, a title <code>A, B</code> or <code>3 types</code>, and a description <code>of types A, B</code> or
+<code>of 3 types</code>. Plain <code>{name}</code> takes the form of the purpose. <code>{name:file_name}</code>, <code>{name:title}</code> or
+<code>{name:description}</code> takes the named form.</li>
+<li>A part, such as a gene selection or an entry filter, has its own template for each purpose, and its own parameters.
+It is filled by its template of the purpose. A list of parts is joined by <code>_</code> in a file name, and by a space
+otherwise.</li>
+<li>An optional section <code>[...]</code> drops out when a list inside it is empty. Sections don't nest.</li>
+<li>Only a file name is made safe. Each character (a Unicode code point) other than an ASCII letter, a digit, <code>_</code>, <code>.</code> or
+<code>-</code> becomes <code>_</code>. When the graph has an axis, <code>.&lt;axis&gt;s</code> is added first, as in <code>.metacells</code>.</li>
+</ul>
+<p>A template is an error if its syntax is wrong, if it names a parameter which isn't given, or if it gives a form to a
+value which isn't a list of names. So is an axis for a title or a description.</p>
+<h3 id="the-template-fillers-fixture" class="tsd-anchor-link">The template filler's fixture<a href="#the-template-fillers-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every language's template filler passes the template filler's fixture. Its cases are the JSON files in
+<code>scripts/test/template_filler/</code> of this package's repository, one file per case. A case has its <code>inputs</code>, and its
+<code>expected</code> text or <code>&quot;error&quot;: true</code>. A filler must refuse a case with <code>&quot;error&quot;: true</code>, by an error whose message is its
+own. The inputs are the <code>template</code>, its <code>parameters</code>, the <code>purpose</code>, and the <code>axis</code> of a file name (or
+<code>null</code>). In the parameters, a list of names is <code>{&quot;names&quot;: [...], &quot;counted&quot;: &quot;...&quot;}</code>. A part is
+<code>{&quot;templates&quot;: {&quot;file_name&quot;: ..., &quot;title&quot;: ..., &quot;description&quot;: ...}, &quot;parameters&quot;: {...}}</code>. A list of parts is an
+array. <code>make template_filler_fixture</code> records the fixture, and its tests fill each case.</p>
 <h2 id="static-exports" class="tsd-anchor-link">Static exports<a href="#static-exports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
 the page, calls the page's functions, and reads their replies. This section is the contract of every driver.</p>
@@ -385,6 +413,10 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <li><a href="#errors"><span>Errors</span></a></li>
 <li><a href="#the-page-templates"><span>The page templates</span></a></li>
 <li><a href="#the-page-fixture"><span>The page fixture</span></a></li></ul></li>
+<li><a href="#templates-of-names-and-titles"><span>Templates of names and titles</span></a></li>
+<li>
+<ul>
+<li><a href="#the-template-fillers-fixture"><span>The template filler&#39;s fixture</span></a></li></ul></li>
 <li><a href="#static-exports"><span>Static exports</span></a></li>
 <li>
 <ul>

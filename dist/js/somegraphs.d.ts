@@ -6914,6 +6914,62 @@ export type TextMeasurer = (text: string, font: FontConfiguration, font_family: 
  * @param measurer The measurer, or `null` for the default one.
  */
 export declare function set_text_measurer(measurer: TextMeasurer | null): void;
+/** What a filled template is for. Each part has a template for each, and each list of names has a form for each. */
+export type TemplatePurpose = "file_name" | "title" | "description";
+/** A list of names, such as the types of the shown entries. Up to 2 are named, and more are counted. */
+export interface TemplateNames {
+	/** The names, in their order. */
+	readonly names: readonly string[];
+	/** The word which counts more than 2 names, such as `types` in `3 types`. */
+	readonly counted: string;
+}
+/** A part with its own templates, such as a gene selection or an entry filter. */
+export interface TemplatePart {
+	/** The template of each purpose. */
+	readonly templates: Readonly<Record<TemplatePurpose, string>>;
+	/** The values of the parameters of the templates. */
+	readonly parameters: TemplateParameters;
+}
+/**
+ * The value of a template parameter: a string, a number, a list of names, a part, or a list of parts. A number is
+ * written in its shortest form which reads back the same, as `String` writes it (`100`, `1.5`, `1e+21`). A list of
+ * parts is joined by `_` in a file name, and by a space otherwise.
+ */
+export type TemplateValue = string | number | TemplateNames | TemplatePart | readonly TemplatePart[];
+/** The values of the parameters of a template, by name. */
+export type TemplateParameters = Readonly<Record<string, TemplateValue>>;
+/**
+ * The error of a template which can't be filled. Its message says what is wrong, quoting the template.
+ */
+export declare class TemplateError extends Error {
+	/**
+	 * Construct the error of a problem.
+	 *
+	 * @param template The template.
+	 * @param message What is wrong.
+	 */
+	constructor(template: string, message: string);
+}
+/**
+ * Fill a template with the values of its parameters, for a purpose.
+ *
+ * - `{name}` puts in the value of the parameter `name`. Other text stays as it is.
+ * - A list of names is named if it has up to 2, and counted otherwise. Its form follows the `purpose`: a file name gets
+ *   `of_A_B` or `of_3_types`, a title `A, B` or `3 types`, and a description `of types A, B` or `of 3 types`.
+ *   `{name:file_name}`, `{name:title}` or `{name:description}` picks the form of a list of names instead.
+ * - A part is filled by its own template of the `purpose`, with its own parameters.
+ * - An optional section `[...]` drops out if a list inside it is empty.
+ * - A file name is made safe: each character (a Unicode code point) other than an ASCII letter, a digit, `_`, `.` or
+ *   `-` becomes `_`. If an `axis` is given, `.<axis>s` is added first, as in `.metacells`.
+ *
+ * @param template The template, such as `{x_gene}_vs_{y_gene}`.
+ * @param parameters The values of the parameters.
+ * @param purpose What the text is for.
+ * @param axis The axis of the entries of the graph, for a file name only.
+ * @returns The filled text.
+ * @throws {TemplateError} If the template's syntax is wrong, or it names a parameter which isn't given.
+ */
+export declare function fill_template(template: string, parameters: TemplateParameters, purpose: TemplatePurpose, axis?: string | null): string;
 /** The version of the somegraphsts package. */
 export declare const VERSION = "0.1.0";
 

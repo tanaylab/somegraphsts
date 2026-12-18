@@ -9,10 +9,11 @@ import type { DrawnGraph } from "../src/render/graphs.ts";
 import { base64, base64_bytes, type GraphToHtmlOptions, type PageAssets } from "../src/render/pages.ts";
 import { BundledFont, from_wire, type PointsGraph, to_wire } from "../src/schema/types.ts";
 import type { Wire } from "../src/wire.ts";
+import { fixture_directory } from "./fixture_files.ts";
 import { read_graph_input, read_graph_placement, wire_case_value } from "./parity_fixtures.ts";
 
 /** The directory of the files of the page fixture. */
-export const PAGE_FIXTURE = join(import.meta.dirname, "..", "..", "scripts", "test", "pages");
+export const PAGE_FIXTURE = fixture_directory("pages");
 
 /** A case of the page fixture: a graph, the files of its page, and the options of its writing. */
 export interface PageCase {
@@ -52,12 +53,6 @@ export interface PageFixtureInputs {
     readonly plotly: string | null;
     /** The text of the bundle, or null for a small page. */
     readonly bundle: string | null;
-}
-
-/** The content of the file of a case: its inputs, and the exact text of its page. */
-export interface PageFixtureFile {
-    readonly inputs: PageFixtureInputs;
-    readonly expected: string;
 }
 
 // The page templates, as the sources hold them. The filling doesn't depend on their URLs and integrities.
@@ -237,18 +232,4 @@ export function page_case_of_inputs(name: string, inputs: PageFixtureInputs): Pa
         fonts: new Map(Object.entries(inputs.fonts).map(([url, text]) => [url, base64_bytes(text)])),
     };
     return { name, graph, assets, options };
-}
-
-/**
- * The text of the file of a case. Each character outside ASCII is written as its JSON escape, so the file is ASCII.
- * The JSON text holds no control character but its line breaks, since its strings escape them.
- *
- * @param file The content of the file.
- * @returns The text.
- */
-export function page_fixture_text(file: PageFixtureFile): string {
-    const json = JSON.stringify(file, null, 4).replace(/[^\n -~]/g, (character) => {
-        return `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`;
-    });
-    return `${json}\n`;
 }

@@ -119,6 +119,8 @@ CAPTURE_COMMIT ?= HEAD
 LABEL_PLACEMENT_FIXTURE = ts/test/label_placement.json
 # The page fixture, which every language's page writer passes (see `make page_fixture`).
 PAGE_FIXTURE = scripts/test/pages
+# The template filler's fixture, which every language's template filler passes (see `make template_filler_fixture`).
+TEMPLATE_FILLER_FIXTURE = scripts/test/template_filler
 PYTHON_SCRIPTS = scripts/reference/read_python.py
 ISORT = isort --line-length 120 --force-single-line-imports
 BLACK = black --line-length 120 --target-version py311
@@ -131,7 +133,7 @@ TODO = todo
 TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
-    clean reference capture capture_placements label_placement_fixture page_fixture
+    clean reference capture capture_placements label_placement_fixture page_fixture template_filler_fixture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -427,7 +429,7 @@ build/.did.determinism: $(C_TEST_NAMES:%=build/native/%) $(GENERATED_TS) ts/test
 # The renderer's tests load the generated code of the schema, which isn't covered here (the scripts' round trips test
 # it). Giving c8 an exclude replaces its defaults, so those which matter are repeated.
 build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATED_TS) \
-    $(wildcard $(PAGE_FIXTURE)/*.json) | build
+    $(wildcard $(PAGE_FIXTURE)/*.json) $(wildcard $(TEMPLATE_FILLER_FIXTURE)/*.json) | build
 	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --temp-directory=../build/coverage/ts/tmp \
 	    --src=src --all=false --exclude 'test/**' --exclude '**/*.d.ts' --exclude 'src/schema/**' \
 	    node --test 'test/*.test.ts'
@@ -588,6 +590,12 @@ label_placement_fixture:
 page_fixture: $(GENERATED_TS)
 	$(NODE) scripts/record_page_fixture.ts $(PAGE_FIXTURE)
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PAGE_FIXTURE)
+
+# Record the template filler's fixture: the cases of ts/test/template_filler_cases.ts, with the text each fills. Its
+# tests fill every case, and every other language's template filler passes it. The gate never runs this.
+template_filler_fixture:
+	$(NODE) scripts/record_template_filler_fixture.ts $(TEMPLATE_FILLER_FIXTURE)
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(TEMPLATE_FILLER_FIXTURE)
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 

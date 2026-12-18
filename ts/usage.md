@@ -211,6 +211,38 @@ From these inputs, a page writer writes exactly the `expected` text. It writes t
 wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it
 does for any page. `make page_fixture` records the fixture by {@link graph_to_html}, and its tests check each case.
 
+## Templates of names and titles
+
+A file name or a title of a graph is a template over the graph's parameters, such as `{x_gene}_vs_{y_gene}`.
+{@link fill_template} fills it for one of 3 purposes: a `file_name`, a `title` or a `description`. The rules:
+
+- `{name}` puts in the value of the parameter `name`. Other text stays as it is.
+- A value is a string, a number, a list of names, a part, or a list of parts. A number is written in its shortest form
+  which reads back the same, as JavaScript's `String` writes it: `100`, `1.5`, `1e+21`.
+- A list of names declares the word which counts it, such as `types`. Up to 2 names are named, and more are counted. A
+  file name gets `of_A_B` or `of_3_types`, a title `A, B` or `3 types`, and a description `of types A, B` or
+  `of 3 types`. Plain `{name}` takes the form of the purpose. `{name:file_name}`, `{name:title}` or
+  `{name:description}` takes the named form.
+- A part, such as a gene selection or an entry filter, has its own template for each purpose, and its own parameters.
+  It is filled by its template of the purpose. A list of parts is joined by `_` in a file name, and by a space
+  otherwise.
+- An optional section `[...]` drops out when a list inside it is empty. Sections don't nest.
+- Only a file name is made safe. Each character (a Unicode code point) other than an ASCII letter, a digit, `_`, `.` or
+  `-` becomes `_`. When the graph has an axis, `.<axis>s` is added first, as in `.metacells`.
+
+A template is an error if its syntax is wrong, if it names a parameter which isn't given, or if it gives a form to a
+value which isn't a list of names. So is an axis for a title or a description.
+
+### The template filler's fixture
+
+Every language's template filler passes the template filler's fixture. Its cases are the JSON files in
+`scripts/test/template_filler/` of this package's repository, one file per case. A case has its `inputs`, and its
+`expected` text or `"error": true`. A filler must refuse a case with `"error": true`, by an error whose message is its
+own. The inputs are the `template`, its `parameters`, the `purpose`, and the `axis` of a file name (or
+`null`). In the parameters, a list of names is `{"names": [...], "counted": "..."}`. A part is
+`{"templates": {"file_name": ..., "title": ..., "description": ...}, "parameters": {...}}`. A list of parts is an
+array. `make template_filler_fixture` records the fixture, and its tests fill each case.
+
 ## Static exports
 
 A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads

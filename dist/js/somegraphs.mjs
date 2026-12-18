@@ -90147,6 +90147,146 @@ init_text_widths();
 init_validations();
 init_types();
 init_schema_support();
+
+// src/template_filler.ts
+var TemplateError = class extends Error {
+  /**
+   * Construct the error of a problem.
+   *
+   * @param template The template.
+   * @param message What is wrong.
+   */
+  constructor(template, message) {
+    super(`${message} in the template: ${JSON.stringify(template)}`);
+    this.name = "TemplateError";
+  }
+};
+function fill_template(template, parameters, purpose, axis = null) {
+  if (axis !== null && purpose !== "file_name") {
+    throw new TemplateError(template, `an axis for a ${purpose}`);
+  }
+  const text = filled_text(template, parameters, purpose);
+  if (purpose !== "file_name") {
+    return text;
+  }
+  return (axis === null ? text : `${text}.${axis}s`).replace(/[^A-Za-z0-9_.-]/gu, "_");
+}
+var PARAMETER_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+function filled_text(template, parameters, purpose) {
+  let text = "";
+  let section = null;
+  let index = 0;
+  while (index < template.length) {
+    const character = template.charAt(index);
+    switch (character) {
+      case "{": {
+        const end = template.indexOf("}", index);
+        if (end < 0) {
+          throw new TemplateError(template, "an unclosed {");
+        }
+        const placeholder2 = template.slice(index + 1, end);
+        const [value_text2, is_empty_list] = placeholder_text(template, placeholder2, parameters, purpose);
+        if (section === null) {
+          text += value_text2;
+        } else {
+          section.text += value_text2;
+          section.is_empty ||= is_empty_list;
+        }
+        index = end + 1;
+        continue;
+      }
+      case "[":
+        if (section !== null) {
+          throw new TemplateError(template, "a [ inside a [...] section");
+        }
+        section = { text: "", is_empty: false };
+        break;
+      case "]":
+        if (section === null) {
+          throw new TemplateError(template, "a ] without a [");
+        }
+        if (!section.is_empty) {
+          text += section.text;
+        }
+        section = null;
+        break;
+      case "}":
+        throw new TemplateError(template, "a } without a {");
+      default:
+        if (section === null) {
+          text += character;
+        } else {
+          section.text += character;
+        }
+    }
+    index += 1;
+  }
+  if (section !== null) {
+    throw new TemplateError(template, "an unclosed [");
+  }
+  return text;
+}
+function placeholder_text(template, placeholder2, parameters, purpose) {
+  const [name, form, ...rest] = placeholder2.split(":");
+  if (name === void 0 || !PARAMETER_NAME.test(name) || rest.length > 0) {
+    throw new TemplateError(template, `a wrong placeholder {${placeholder2}}`);
+  }
+  if (!Object.hasOwn(parameters, name)) {
+    throw new TemplateError(template, `the missing parameter ${name}`);
+  }
+  const value = parameters[name];
+  if (form !== void 0 && !is_names(value)) {
+    throw new TemplateError(template, `a form of the parameter ${name}, which isn't a list of names`);
+  }
+  if (typeof value === "string") {
+    return [value, false];
+  }
+  if (typeof value === "number") {
+    if (!Number.isFinite(value)) {
+      throw new TemplateError(template, `the value ${String(value)} of the parameter ${name}`);
+    }
+    return [String(value), false];
+  }
+  if (is_parts(value)) {
+    const separator = purpose === "file_name" ? "_" : " ";
+    const texts = value.map((part) => filled_text(part.templates[purpose], part.parameters, purpose));
+    return [texts.join(separator), value.length === 0];
+  }
+  if (is_names(value)) {
+    return [names_text(value, form === void 0 ? purpose : form_of(template, form)), value.names.length === 0];
+  }
+  return [filled_text(value.templates[purpose], value.parameters, purpose), false];
+}
+function form_of(template, form) {
+  switch (form) {
+    case "file_name":
+    case "title":
+    case "description":
+      return form;
+    default:
+      throw new TemplateError(template, `the unknown form ${form}`);
+  }
+}
+function is_parts(value) {
+  return Array.isArray(value);
+}
+function is_names(value) {
+  return typeof value === "object" && !is_parts(value) && "names" in value;
+}
+function names_text(names, form) {
+  const is_named = names.names.length <= 2;
+  const count = String(names.names.length);
+  switch (form) {
+    case "file_name":
+      return is_named ? `of_${names.names.join("_")}` : `of_${count}_${names.counted}`;
+    case "title":
+      return is_named ? names.names.join(", ") : `${count} ${names.counted}`;
+    case "description":
+      return is_named ? `of ${names.counted} ${names.names.join(", ")}` : `of ${count} ${names.counted}`;
+  }
+}
+
+// src/index.ts
 init_views();
 init_wire();
 var VERSION = "0.1.0";
@@ -90238,6 +90378,7 @@ export {
   SidePlacement,
   SizesConfiguration,
   SubGraphsConfiguration,
+  TemplateError,
   Tree,
   VERSION,
   VectorEntitiesData,
@@ -90251,6 +90392,7 @@ export {
   clone_sharing_data,
   count_work,
   fetched_font,
+  fill_template,
   from_wire,
   graph_to_figure,
   graph_to_html,
