@@ -1011,27 +1011,9 @@
     },
     {
         "language": "python",
-        "name": "AxisConfigurationFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
-    },
-    {
-        "language": "python",
-        "name": "ColorsConfigurationFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
-    },
-    {
-        "language": "python",
         "name": "GenericSize",
         "aspect": "only theirs",
         "reason": "The base class of PixelSize and MaybePixelSize. Ours has those as plain classes."
-    },
-    {
-        "language": "python",
-        "name": "HeatmapSide",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
     },
     {
         "language": "python",
@@ -1047,45 +1029,15 @@
     },
     {
         "language": "python",
-        "name": "MatrixConfigurationFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
-    },
-    {
-        "language": "python",
-        "name": "MatrixDataFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
-    },
-    {
-        "language": "python",
-        "name": "MatrixFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
-    },
-    {
-        "language": "python",
         "name": "MaybeFloatSize",
         "aspect": "only theirs",
         "reason": "A size in fractions of pixels, e.g. of a heatmap's cells. No graph field uses it."
     },
     {
         "language": "python",
-        "name": "PartFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
-    },
-    {
-        "language": "python",
         "name": "PngImage",
         "aspect": "only theirs",
         "reason": "The bytes of an exported PNG image. Exporting belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "SizesConfigurationFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
     },
     {
         "language": "python",
@@ -1101,15 +1053,101 @@
     },
     {
         "language": "python",
-        "name": "VectorDataFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
+        "name": "ColorsConfigurationFields",
+        "field": "scale",
+        "aspect": "missing field",
+        "reason": "Our constructor takes only the colors configuration. The scale is the scale of that configuration."
+    },
+    {
+        "language": "python",
+        "name": "SizesConfigurationFields",
+        "field": "scale",
+        "aspect": "missing field",
+        "reason": "Our constructor takes only the sizes configuration. The scale is the scale of that configuration."
+    },
+    {
+        "language": "python",
+        "name": "MatrixConfigurationFields",
+        "field": "scale",
+        "aspect": "missing field",
+        "reason": "Our constructor takes only the colors configuration. The scale is the scale of that configuration."
     },
     {
         "language": "python",
         "name": "VectorFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (somegraphspy.sources). It isn't a part of a graph."
+        "field": "configuration",
+        "aspect": "type",
+        "reference": "AxisConfigurationFields | ColorsConfigurationFields | SizesConfigurationFields",
+        "ours": "_Configuration",
+        "reason": "Ours is generic in the kind of configuration. AxisVectorFields and its siblings name the kinds."
+    },
+    {
+        "language": "python",
+        "name": "HeatmapSide",
+        "field": "graph",
+        "aspect": "type",
+        "reference": "Graph",
+        "ours": "HeatmapGraph",
+        "reason": "Only a heatmap graph has sides."
+    },
+    {
+        "language": "python",
+        "name": "PartShape",
+        "aspect": "only ours",
+        "reason": "The entities and the roles of one kind of part. A PartFields reads its own through it."
+    },
+    {
+        "language": "python",
+        "name": "PartFields",
+        "field": "graph",
+        "aspect": "type",
+        "reference": "Any",
+        "ours": "_PartGraph",
+        "reason": "Ours is generic in the type of the graph."
+    },
+    {
+        "language": "python",
+        "name": "PartFields",
+        "field": "data",
+        "aspect": "type",
+        "reference": "Any",
+        "ours": "_Part",
+        "reason": "Ours is generic in the type of the part."
+    },
+    {
+        "language": "python",
+        "name": "PartFields",
+        "field": "shape",
+        "aspect": "extra field",
+        "reason": "The shape of the part, which gives its entities and its roles."
+    },
+    {
+        "language": "python",
+        "name": "PartFields",
+        "field": "entities",
+        "aspect": "missing field",
+        "reason": "Ours is a property, which the shape of the part gives. Our constructor doesn't take it."
+    },
+    {
+        "language": "python",
+        "name": "PartFields",
+        "field": "x",
+        "aspect": "missing field",
+        "reason": "Ours is a property, which the shape of the part gives. Our constructor doesn't take it."
+    },
+    {
+        "language": "python",
+        "name": "PartFields",
+        "field": "y",
+        "aspect": "missing field",
+        "reason": "Ours is a property, which the shape of the part gives. Our constructor doesn't take it."
+    },
+    {
+        "language": "python",
+        "name": "PartFields",
+        "field": "values",
+        "aspect": "missing field",
+        "reason": "Ours is a property, which the shape of the part gives. Our constructor doesn't take it."
     },
     {
         "language": "python",

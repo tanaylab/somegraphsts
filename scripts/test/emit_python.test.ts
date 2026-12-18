@@ -15,12 +15,15 @@ import {
     matrix,
     member,
     NUMBER,
+    real_model_with_views,
+    real_schema_file,
     ref,
     STRING,
     struct,
     TREE,
     union,
     vector,
+    VIEWS,
 } from "./schema_builders.ts";
 
 // The Python module of the inputs schema with these definitions.
@@ -194,6 +197,16 @@ describe("python_module emits", () => {
         assert.match(kinds, /\(1, \(_is_str, _is_missing\), Labels, "labels"\)/);
         assert.match(kinds, /\(2, \(_is_int,\), Counts, "counts"\)/);
         assert.match(kinds, /\(1, \(_is_int,\), Order, "order"\)/);
+    });
+
+    it("the views, their exported names, and the imports they use, only when the schema has views", () => {
+        const with_views = python_module(real_model_with_views(real_schema_file(VIEWS).schema));
+        assert.match(with_views, /^class VectorFields\(_ReadOnly, Generic\[_Configuration\]\):$/m);
+        assert.match(with_views, /^def part_at\(/m);
+        assert.match(with_views, /^ {4}"part_at",$/m);
+        assert.match(with_views, /^from typing import Generic$/m);
+        assert.match(with_views, /^from collections\.abc import Mapping$/m);
+        assert.doesNotMatch(python, /VectorFields|part_at|^from typing import Generic$/m);
     });
 });
 

@@ -16,7 +16,8 @@
 // Python declares a class before the classes which use it at class creation (in their checks), so the enums and the
 // unions come first, then the structs, each after the structs it holds. The helpers are the same for every schema, so
 // they are Python code (python_schema.py) which the module includes as is. So is the `Tree` class with its wire
-// helpers (python_tree.py), when the schema has a tree.
+// helpers (python_tree.py), when the schema has a tree, and so are the view classes (python_views.py), after all the
+// other classes, when the schema has views.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
@@ -61,6 +62,28 @@ const INDENT = "    ";
 // of the class by the schema's.
 const TREE_CODE = readFileSync(join(import.meta.dirname, "python_tree.py"), "utf8").trimEnd();
 const TREE_DOC_MARKER = `${INDENT}"""\n${INDENT}TREE_DOC\n${INDENT}"""`;
+// The view classes, included when the schema has views.
+const VIEWS_CODE = readFileSync(join(import.meta.dirname, "python_views.py"), "utf8").trimEnd();
+// The names python_views.py exports.
+const VIEW_NAMES = [
+    "AxisConfigurationFields",
+    "AxisVectorFields",
+    "ColorsConfigurationFields",
+    "ColorsVectorFields",
+    "HeatmapSide",
+    "MatrixConfigurationFields",
+    "MatrixDataFields",
+    "MatrixFields",
+    "PartFields",
+    "PartRole",
+    "PartShape",
+    "SizesConfigurationFields",
+    "SizesVectorFields",
+    "VectorConfigurationFields",
+    "VectorDataFields",
+    "VectorFields",
+    "part_at",
+];
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // The words Python reserves, which can't name a class, a field or an enum value.
 const KEYWORDS: ReadonlySet<string> = new Set([
@@ -126,6 +149,9 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "SCHEMA_VERSION",
     "DEFAULT_BASE_PATHS",
     "FILE_SUFFIXES",
+    "Generic",
+    "Mapping",
+    ...VIEW_NAMES,
 ]);
 // The scalar types of a single value. A number or string is only the element of an array sent as a buffer.
 type SingleScalar = Exclude<ScalarName, "number_or_string">;
@@ -215,7 +241,7 @@ export function python_module(model: Model): string {
     const blocks: string[] = [
         HEADER,
         '"""\nThe types of the graphs and of the results of drawing them, generated from the SomeGraphs schema.\n"""',
-        imports(structs, has_abstract_fields),
+        imports(structs, has_abstract_fields, model.views.size > 0),
         `__all__ = [\n${exported_names(model)
             .map((name) => `${INDENT}"${name}",`)
             .join("\n")}\n]`,
@@ -276,6 +302,9 @@ export function python_module(model: Model): string {
     if (unions.length > 0) {
         blocks.push(unions.map((union) => union_members(union, model)).join("\n"));
     }
+    if (model.views.size > 0) {
+        blocks.push(VIEWS_CODE);
+    }
     return `${blocks.join("\n\n\n")}\n`;
 }
 
@@ -285,9 +314,9 @@ function union_members(union: UnionDefinition, model: Model): string {
     return `_UNION_MEMBERS[${union.name}] = {${items.join(", ")}}`;
 }
 
-// The imports of the module. `EllipsisType` is only needed for the defaults of property fields, and `abstractmethod`
-// only for the fields of the base classes of unions.
-function imports(structs: readonly StructDefinition[], has_abstract_fields: boolean): string {
+// The imports of the module. `EllipsisType` is only needed for the defaults of property fields, `abstractmethod` only
+// for the fields of the base classes of unions, and `Generic` and `Mapping` only for the views.
+function imports(structs: readonly StructDefinition[], has_abstract_fields: boolean, has_views: boolean): string {
     const uses_ellipsis = structs.some((definition) =>
         definition.fields.some((field) => "default" in field && needs_ellipsis_default(field)),
     );
@@ -298,11 +327,13 @@ function imports(structs: readonly StructDefinition[], has_abstract_fields: bool
         "import sys",
         ...(has_abstract_fields ? ["from abc import abstractmethod"] : []),
         "from collections.abc import Callable",
+        ...(has_views ? ["from collections.abc import Mapping"] : []),
         "from collections.abc import Sequence",
         "from enum import Enum",
         ...(uses_ellipsis ? ["from types import EllipsisType"] : []),
         "from typing import Any",
         "from typing import ClassVar",
+        ...(has_views ? ["from typing import Generic"] : []),
         "from typing import Literal",
         "from typing import Self",
         "from typing import TypeAlias",
@@ -356,6 +387,9 @@ function exported_names(model: Model): string[] {
     }
     if (model.graphs.length > 0) {
         names.push(GRAPH, "DEFAULT_BASE_PATHS", "FILE_SUFFIXES");
+    }
+    if (model.views.size > 0) {
+        names.push(...VIEW_NAMES);
     }
     for (const definition of model.definitions.values()) {
         switch (definition.kind) {
