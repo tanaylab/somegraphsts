@@ -278,6 +278,31 @@ def test_wire_reference_without_buffer() -> None:
         schema.from_wire(schema.PointsGraphData, wire, buffers)
 
 
+# The calls of the SomeGraphs page go through the driver which `set_driver` sets. They carry values as messages of a
+# page. The driver here replies with the text of the message it got.
+def test_driver_and_page_messages() -> None:
+    with pytest.raises(RuntimeError, match=r"^no driver is set to make the call echo of the SomeGraphs page"):
+        schema._call_driver("echo", [])
+    call_names: list[str] = []
+
+    def driver(call_name: str, call_arguments: list[Any]) -> Any:
+        call_names.append(call_name)
+        return json.dumps(call_arguments[0])
+
+    data = schema.PointsGraphData(xs=np.array([1.5, -2], dtype=np.float32), names=["a"])
+    schema.set_driver(driver)
+    try:
+        text = schema._call_driver("echo", [schema._page_message(data, "data")])
+    finally:
+        schema.set_driver(None)
+    assert call_names == ["echo"]
+    read = schema._page_message_value(text, schema.PointsGraphData, "data")
+    assert read.xs.tolist() == [1.5, -2]
+    for text in (None, "[]", '{"message": 1}', '{"message": 1, "buffers": [1]}', '{"message": 1, "buffers": []}'):
+        with pytest.raises(ValueError, match=r"^data"):
+            schema._page_message_value(text, schema.PointsGraphData, "data")
+
+
 # The descriptions and the bytes of the buffers of a canonical case. Each buffer is its values of a dtype (in its own
 # order, with its length or its rows, columns and layout, if given), or its raw bytes with its length or its rows,
 # columns and layout.
