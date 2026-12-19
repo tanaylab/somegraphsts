@@ -13,16 +13,22 @@
 // Each struct also has a table of how to write each field to the wire and read it back, which `to_wire` and `from_wire`
 // use. The leaves of each union are registered by their `kind` after all the classes.
 //
+// Each graph class has a method per view of its graph kind (see python_views.py), which builds the view from the
+// graph's own objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a
+// part. The views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also
+// a property.
+//
 // Python declares a class before the classes which use it at class creation (in their checks), so the enums and the
 // unions come first, then the structs, each after the structs it holds. The helpers are the same for every schema, so
 // they are Python code (python_schema.py) which the module includes as is. So is the `Tree` class with its wire
 // helpers (python_tree.py), when the schema has a tree, and so are the view classes (python_views.py), after all the
-// other classes, when the schema has views.
+// other classes, when the schema has views. The shapes and the classes of the views of parts come after them.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { doc_text, wrapped_lines } from "./docs.ts";
+import { part_fields_name, resolved_type, view_method_names } from "./load_views.ts";
 import {
     default_base_path,
     type Doc,
@@ -38,6 +44,8 @@ import {
     TREE_NAME,
     type TreeDefinition,
     type UnionDefinition,
+    type View,
+    type ViewPath,
 } from "./model.ts";
 import { leaf_structs, struct_named, struct_order, union_named } from "./order.ts";
 import { type PairsShorthand, union_shorthands } from "./shorthands.ts";
@@ -82,7 +90,13 @@ const VIEW_NAMES = [
     "VectorConfigurationFields",
     "VectorDataFields",
     "VectorFields",
+    "axis_configuration_fields",
+    "colors_configuration_fields",
+    "matrix_fields",
     "part_at",
+    "sizes_configuration_fields",
+    "vector_data_fields",
+    "vector_fields",
 ];
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // The words Python reserves, which can't name a class, a field or an enum value.
@@ -295,15 +309,16 @@ export function python_module(model: Model): string {
     for (const union of unions) {
         blocks.push(union_class(union, base_fields.get(union.name) ?? [], model));
     }
+    const view_blocks: string[] = [];
     for (const definition of structs) {
         const base = graph_names.has(definition.name) ? GRAPH : (definition.parent ?? "SchemaStruct");
-        blocks.push(struct_class(definition, base, model));
+        blocks.push(struct_class(definition, base, model, view_blocks));
     }
     if (unions.length > 0) {
         blocks.push(unions.map((union) => union_members(union, model)).join("\n"));
     }
     if (model.views.size > 0) {
-        blocks.push(VIEWS_CODE);
+        blocks.push(VIEWS_CODE, ...view_blocks);
     }
     return `${blocks.join("\n\n\n")}\n`;
 }
@@ -377,6 +392,33 @@ function check_names(model: Model): void {
                 unreachable(definition);
         }
     }
+    const part_classes = new Set<string>();
+    for (const [graph_name, views] of model.views) {
+        for (const view of views.filter((candidate) => candidate.view === "parts")) {
+            const name = part_fields_name(view.part);
+            if (model.definitions.has(name) || MODULE_NAMES.has(name) || part_classes.has(name)) {
+                throw new Error(
+                    `cannot generate Python: the class ${name} of the parts of ${graph_name}.${view.name} has the ` +
+                        "name of another type",
+                );
+            }
+            part_classes.add(name);
+        }
+        const definition = model.definitions.get(graph_name);
+        const members = new Set(definition?.kind === "struct" ? definition.fields.map((field) => field.name) : []);
+        for (const view of views) {
+            const { get, add } = view_method_names(view);
+            for (const method of add === null ? [get] : [get, add]) {
+                if (members.has(method)) {
+                    throw new Error(
+                        `cannot generate Python: the view ${graph_name}.${view.name} has the method ${method}, which ` +
+                            `${graph_name} already has`,
+                    );
+                }
+                members.add(method);
+            }
+        }
+    }
 }
 
 // The exported names, sorted.
@@ -390,6 +432,13 @@ function exported_names(model: Model): string[] {
     }
     if (model.views.size > 0) {
         names.push(...VIEW_NAMES);
+    }
+    for (const views of model.views.values()) {
+        for (const view of views) {
+            if (view.view === "parts") {
+                names.push(part_fields_name(view.part));
+            }
+        }
     }
     for (const definition of model.definitions.values()) {
         switch (definition.kind) {
@@ -588,8 +637,9 @@ function holds_object(value: JsonValue | undefined): boolean {
     return is_json_object(value) || (Array.isArray(value) && value.some(holds_object));
 }
 
-// The class of a struct.
-function struct_class(definition: StructDefinition, base: string, model: Model): string {
+// The class of a struct. A graph class also has the methods of its views, whose shapes and classes of parts go to the
+// `view_blocks`.
+function struct_class(definition: StructDefinition, base: string, model: Model, view_blocks: string[]): string {
     const { name, fields } = definition;
     const plain = fields.filter((field) => !needs_property(field.type));
     const properties = fields.filter((field) => needs_property(field.type));
@@ -649,7 +699,298 @@ function struct_class(definition: StructDefinition, base: string, model: Model):
             `${INDENT}${INDENT}self._${field.name} = ${convert_expression(field.type, "value", path, model)}`,
         );
     }
+    for (const view of model.views.get(name) ?? []) {
+        for (const method of view_methods(name, view, model, view_blocks)) {
+            lines.push("", method);
+        }
+    }
     return lines.join("\n");
+}
+
+// The roles a part may play in a graph (`PartRole` in python_views.py).
+const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
+
+// The methods of a graph class for one of its views. Each view of a list of parts adds its shape and its class to the
+// `view_blocks`.
+function view_methods(graph_name: string, view: View, model: Model, view_blocks: string[]): string[] {
+    const { get, add } = view_method_names(view);
+    const doc = python_doc_text(view.doc);
+    switch (view.view) {
+        case "axis":
+        case "colors":
+        case "sizes": {
+            const kind = view.view.charAt(0).toUpperCase() + view.view.slice(1);
+            const configuration = `${view.view}_configuration_fields(${at(view.configuration)})`;
+            return [
+                method_text(get, [], [doc], `${kind}VectorFields`, [
+                    `return vector_fields(${at(view.values)}, ${at(view.entities)}, ${configuration})`,
+                ]),
+            ];
+        }
+        case "entities":
+            return [
+                method_text(get, [], [doc], path_type(graph_name, view.entities, model), [
+                    `return ${at(view.entities)}`,
+                ]),
+            ];
+        case "arrangement":
+            return [
+                method_text(get, [], [doc], path_type(graph_name, view.arrangement, model), [
+                    `return ${at(view.arrangement)}`,
+                ]),
+            ];
+        case "vector_data":
+            return [
+                method_text(get, [], [doc], "VectorDataFields", [
+                    `return vector_data_fields(${at(view.values)}, ${at(view.entities)})`,
+                ]),
+            ];
+        case "matrix": {
+            const paths = [view.values, view.entities, view.rows, view.columns, view.configuration];
+            return [
+                method_text(get, [], [doc], "MatrixFields", [
+                    `return matrix_fields(${paths.map((path) => at(path)).join(", ")})`,
+                ]),
+            ];
+        }
+        case "side":
+            return [
+                method_text(get, [], [doc], "HeatmapSide", [
+                    `return HeatmapSide(self, ${is_rows_side(graph_name, view) ? "True" : "False"})`,
+                ]),
+            ];
+        case "annotations": {
+            const element = element_name(graph_name, view.array, model);
+            const colors = `colors_configuration_fields(${at(view.configuration, view.part)})`;
+            return [
+                method_text(
+                    get,
+                    ["index: int"],
+                    [
+                        doc,
+                        "",
+                        "Returns the view of the colors of the annotation at the (0-based) ``index``. Raises an " +
+                            "``IndexError`` if there is no annotation at the index.",
+                    ],
+                    "ColorsVectorFields",
+                    [
+                        `${view.part} = part_at(${at(view.array)}, index, "${graph_name}.${view.array.join(".")}")`,
+                        `return vector_fields(${at(view.values, view.part)}, ${at(view.entities)}, ${colors})`,
+                    ],
+                ),
+                add_method(
+                    { graph_name, name: add, part: view.part, array: view.array, element },
+                    { type: "int", doc: "the (0-based) index of the new annotation", value: "index" },
+                    model,
+                ),
+            ];
+        }
+        case "parts": {
+            const element = element_name(graph_name, view.array, model);
+            const shape = part_shape(graph_name, element, view, view_blocks);
+            const fields_type = part_fields_class(graph_name, element, view, model, view_blocks);
+            const part = `part_at(${at(view.array)}, index, "${graph_name}.${view.array.join(".")}")`;
+            return [
+                method_text(
+                    get,
+                    ["index: int"],
+                    [
+                        doc,
+                        "",
+                        "Returns the view of the part at the (0-based) ``index``. Raises an ``IndexError`` if there " +
+                            "is no part at the index.",
+                    ],
+                    fields_type,
+                    [`return ${fields_type}(self, index, ${part}, ${shape})`],
+                ),
+                add_method(
+                    { graph_name, name: add, part: view.part, array: view.array, element },
+                    {
+                        type: fields_type,
+                        doc: "the view of the new part",
+                        value: `${fields_type}(self, index, value, ${shape})`,
+                    },
+                    model,
+                ),
+            ];
+        }
+        default:
+            return unreachable(view);
+    }
+}
+
+// The method which appends a part to a list of parts (or of annotations) of a graph, and returns its result.
+function add_method(
+    target: {
+        readonly graph_name: string;
+        readonly name: string | null;
+        readonly part: string;
+        readonly array: ViewPath;
+        readonly element: string;
+    },
+    result: { readonly type: string; readonly doc: string; readonly value: string },
+    model: Model,
+): string {
+    const { graph_name, name, part, array, element } = target;
+    if (name === null) {
+        throw new Error(`internal error: no add method for ${graph_name}.${array.join(".")}`); // UNTESTED
+    }
+    const is_optional = struct_named(model, element).fields.every((field) => "default" in field);
+    const input = input_type({ kind: "struct", name: element }, model);
+    const given = is_optional ? `${element}() if isinstance(${part}, EllipsisType) else ${part}` : part;
+    return method_text(
+        name,
+        [is_optional ? `${part}: ${input} | EllipsisType = ...` : `${part}: ${input}`],
+        [
+            `Append ${article(element)} :py:obj:\`${element}\` to \`\`${array.join(".")}\`\`.` +
+                (is_optional ? " By default, each field of the new part has its default." : ""),
+            "",
+            `Returns ${result.doc}.`,
+        ],
+        result.type,
+        [
+            `index = len(${at(array)})`,
+            `value = _to_struct(${given}, _element_path("${graph_name}.${array.join(".")}", index), ${element})`,
+            `_append(${at(array)}, value)`,
+            `return ${result.value}`,
+        ],
+    );
+}
+
+// The shape of the parts of a view of a list of parts (`PartShape` in python_views.py), as a constant of the module.
+// Returns its name. Fail unless each role is an axis role of `PART_ROLES`.
+function part_shape(
+    graph_name: string,
+    element: string,
+    view: Extract<View, { view: "parts" }>,
+    view_blocks: string[],
+): string {
+    const name = `_${graph_name.replace(/(?<!^)([A-Z])/g, "_$1").toUpperCase()}_${view.part.toUpperCase()}_PART_SHAPE`;
+    const entities = at(view.entities.split("."), "part");
+    const roles = view.roles.map((role) => {
+        if (role.view !== "axis" || !PART_ROLES.has(role.name)) {
+            throw new Error(
+                `cannot generate Python: the role ${graph_name}.${view.name}.${role.name} isn't an axis role named ` +
+                    [...PART_ROLES].join(", "),
+            );
+        }
+        const configuration = `axis_configuration_fields(${at(role.configuration, "graph")})`;
+        const fields = `vector_fields(${at(role.values, "part")}, ${entities}, ${configuration})`;
+        return `"${role.name}": lambda graph, part: ${fields},`;
+    });
+    view_blocks.push(
+        [
+            `# How the views of the parts of \`${graph_name}.${view.array.join(".")}\` reach their entities and roles.`,
+            `${name}: PartShape[${graph_name}, ${element}] = PartShape(`,
+            `${INDENT}name="${element}",`,
+            `${INDENT}entities=lambda part: ${entities},`,
+            `${INDENT}roles={${roles.join(" ")}},`,
+            ")",
+        ].join("\n"),
+    );
+    return name;
+}
+
+// The members of a part view (`PartFields` in python_views.py), which the fields of its part don't override.
+const PART_FIELDS_MEMBERS: ReadonlySet<string> = new Set(["graph", "index", "data", "entities", ...PART_ROLES]);
+
+// The class of the views of the parts of a view of a list of parts, as a block of the module. Returns its name. Each
+// field of the part is also a property of the view, unless it is a member of `PartFields`.
+function part_fields_class(
+    graph_name: string,
+    element: string,
+    view: Extract<View, { view: "parts" }>,
+    model: Model,
+    view_blocks: string[],
+): string {
+    const name = part_fields_name(view.part);
+    const fields = struct_named(model, element).fields.filter((field) => !PART_FIELDS_MEMBERS.has(field.name));
+    const lines = [
+        `class ${name}(PartFields[${graph_name}, ${element}]):`,
+        docstring(
+            [
+                `The view of ${article(element)} :py:obj:\`${element}\` of ` +
+                    `\`\`${graph_name}.${view.array.join(".")}\`\` (see :py:obj:\`PartFields\`).` +
+                    " Each field of the part, other than its roles, is also a property of " +
+                    "the view.",
+            ],
+            INDENT,
+        ),
+        "",
+        `${INDENT}__slots__ = ()`,
+    ];
+    for (const field of fields) {
+        // jedi (IPython's completion) takes the doc of a property from its setter, and `help` from its getter.
+        lines.push(
+            "",
+            `${INDENT}@property`,
+            `${INDENT}def ${field.name}(self) -> ${stored_type(field.type)}:`,
+            docstring([python_doc_text(field.doc)], `${INDENT}${INDENT}`),
+            `${INDENT}${INDENT}return self.data.${field.name}`,
+            "",
+            `${INDENT}@${field.name}.setter`,
+            `${INDENT}def ${field.name}(self, value: ${input_type(field.type, model)}) -> None:`,
+            docstring([python_doc_text(field.doc)], `${INDENT}${INDENT}`),
+            `${INDENT}${INDENT}self.data.${field.name} = value`,
+        );
+    }
+    view_blocks.push(lines.join("\n"));
+    return name;
+}
+
+// Whether a side view is of the rows (rather than of the columns). Fail unless its paths are those of the rows or of
+// the columns of a heatmap.
+function is_rows_side(graph_name: string, view: Extract<View, { view: "side" }>): boolean {
+    for (const side of ["rows", "columns"]) {
+        if (
+            isDeepStrictEqual(view.data, ["data", side]) &&
+            isDeepStrictEqual(view.configuration, ["configuration", side])
+        ) {
+            return side === "rows";
+        }
+    }
+    throw new Error(
+        `cannot generate Python: the side view ${graph_name}.${view.name} isn't the rows or the columns of a heatmap`,
+    );
+}
+
+// The struct of the elements of a list of parts (or of annotations) of a graph, which the loader checked.
+function element_name(graph_name: string, array: ViewPath, model: Model): string {
+    const type = resolved_type(model, graph_name, array, `${graph_name}.${array.join(".")}`);
+    if (type.kind !== "array" || type.element.kind !== "struct") {
+        throw new Error(`internal error: ${graph_name}.${array.join(".")} isn't an array of structs`); // UNTESTED
+    }
+    return type.element.name;
+}
+
+// The type of the field a path of a view leads to, from a graph.
+function path_type(graph_name: string, path: ViewPath, model: Model): string {
+    return stored_type(resolved_type(model, graph_name, path, `${graph_name}.${path.join(".")}`));
+}
+
+// The expression of a path, from a variable (by default, `self`).
+function at(path: ViewPath, start = "self"): string {
+    return [start, ...path].join(".");
+}
+
+// The indefinite article of a name.
+function article(name: string): string {
+    return /^[AEIOU]/.test(name) ? "an" : "a";
+}
+
+// A method of a class, with its docstring.
+function method_text(
+    name: string,
+    parameters: readonly string[],
+    lines: readonly string[],
+    returns: string,
+    body: readonly string[],
+): string {
+    return [
+        `${INDENT}def ${name}(${["self", ...parameters].join(", ")}) -> ${returns}:`,
+        docstring(lines, `${INDENT}${INDENT}`),
+        ...body.map((line) => `${INDENT}${INDENT}${line}`),
+    ].join("\n");
 }
 
 // The `__init__` parameter of a field.

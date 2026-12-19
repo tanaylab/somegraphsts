@@ -1098,6 +1098,24 @@
     },
     {
         "language": "python",
+        "name": "DistributionPartFields",
+        "aspect": "only ours",
+        "reason": "The view of a distribution, with its fields as properties. somegraphspy gives a PartFields."
+    },
+    {
+        "language": "python",
+        "name": "LinePartFields",
+        "aspect": "only ours",
+        "reason": "The view of a line, with its fields as properties. somegraphspy gives a PartFields."
+    },
+    {
+        "language": "python",
+        "name": "SeriesPartFields",
+        "aspect": "only ours",
+        "reason": "The view of a series of bars, with its fields as properties. somegraphspy gives a PartFields."
+    },
+    {
+        "language": "python",
         "name": "PartFields",
         "field": "graph",
         "aspect": "type",

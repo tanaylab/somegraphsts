@@ -16,14 +16,13 @@ import {
     member,
     NUMBER,
     real_model_with_views,
-    real_schema_file,
+    real_views_with,
     ref,
     STRING,
     struct,
     TREE,
     union,
     vector,
-    VIEWS,
 } from "./schema_builders.ts";
 
 // The Python module of the inputs schema with these definitions.
@@ -198,16 +197,6 @@ describe("python_module emits", () => {
         assert.match(kinds, /\(2, \(_is_int,\), Counts, "counts"\)/);
         assert.match(kinds, /\(1, \(_is_int,\), Order, "order"\)/);
     });
-
-    it("the views, their exported names, and the imports they use, only when the schema has views", () => {
-        const with_views = python_module(real_model_with_views(real_schema_file(VIEWS).schema));
-        assert.match(with_views, /^class VectorFields\(_ReadOnly, Generic\[_Configuration\]\):$/m);
-        assert.match(with_views, /^def part_at\(/m);
-        assert.match(with_views, /^ {4}"part_at",$/m);
-        assert.match(with_views, /^from typing import Generic$/m);
-        assert.match(with_views, /^from collections\.abc import Mapping$/m);
-        assert.doesNotMatch(python, /VectorFields|part_at|^from typing import Generic$/m);
-    });
 });
 
 describe("python_module rejects", () => {
@@ -288,4 +277,91 @@ describe("python_module rejects", () => {
             /a matrix which can't be sent as a buffer/,
         );
     });
+});
+
+describe("python_module of views", () => {
+    // The Python module of the real schema files, with a changed copy of the real views file.
+    function python_with_views(change: Parameters<typeof real_views_with>[0]): string {
+        return python_module(real_model_with_views(real_views_with(change)));
+    }
+
+    const python = python_with_views(() => {
+        // The real views.
+    });
+
+    it("the views, their exported names, and the imports they use, only when the schema has views", () => {
+        assert.match(python, /^class VectorFields\(_ReadOnly, Generic\[_Configuration\]\):$/m);
+        assert.match(python, /^def part_at\(/m);
+        assert.match(python, /^ {4}"part_at",$/m);
+        assert.match(python, /^def vector_fields\(/m);
+        assert.match(python, /^ {4}"vector_fields",$/m);
+        assert.match(python, /^from typing import Generic$/m);
+        assert.match(python, /^from collections\.abc import Mapping$/m);
+        const plain = python_of({ Box: struct({ x0: field(NUMBER, 0) }) });
+        assert.doesNotMatch(plain, /VectorFields|part_at|^from typing import Generic$/m);
+    });
+
+    it("a method per view of each graph kind", () => {
+        assert.match(python, /^ {4}def x_axis_vector_fields\(self\) -> AxisVectorFields:$/m);
+        assert.match(python, /^ {4}def points_entities\(self\) -> VectorEntitiesData:$/m);
+        assert.match(python, /^ {4}def rows_arrangement\(self\) -> ArrangementData:$/m);
+        assert.match(python, /^ {4}def entries_matrix_fields\(self\) -> MatrixFields:$/m);
+        assert.match(python, /^ {8}return HeatmapSide\(self, True\)$/m);
+        assert.match(python, /^ {8}return HeatmapSide\(self, False\)$/m);
+        assert.match(
+            python,
+            /^ {4}def rows_annotations_colors_vector_fields\(self, index: int\) -> ColorsVectorFields:$/m,
+        );
+        const add_annotation =
+            "    def add_rows_annotation(self, rows_annotation: AnnotationData | tuple[Any, ...] | " +
+            "EllipsisType = ...) -> int:\n";
+        assert.ok(python.includes(add_annotation));
+    });
+
+    it("the shape and the class of the views of each list of parts, which the module exports", () => {
+        assert.match(python, /^_LINES_GRAPH_LINE_PART_SHAPE: PartShape\[LinesGraph, LineData\] = PartShape\($/m);
+        assert.match(python, /^class LinePartFields\(PartFields\[LinesGraph, LineData\]\):$/m);
+        assert.match(python, /^ {4}"LinePartFields",$/m);
+        assert.match(python, /^ {4}def line_part_fields\(self, index: int\) -> LinePartFields:$/m);
+        const add_line =
+            "    def add_line(self, line: LineData | tuple[Any, ...] | EllipsisType = ...) -> LinePartFields:\n";
+        assert.ok(python.includes(add_line));
+    });
+
+    const cases: { name: string; change: Parameters<typeof real_views_with>[0]; message: RegExp }[] = [
+        {
+            name: "a view method with the name of a field of its graph",
+            change: (views) => {
+                (views.PointsGraph as Json).data = { view: "arrangement", arrangement: "data.points", doc: "A clash." };
+            },
+            message: /the view PointsGraph\.data has the method data, which PointsGraph already has/,
+        },
+        {
+            name: "a side view which isn't the rows or the columns",
+            change: (views) => {
+                (views.HeatmapGraph?.rows_side as Json).configuration = "configuration.columns";
+            },
+            message: /the side view HeatmapGraph\.rows_side isn't the rows or the columns of a heatmap/,
+        },
+        {
+            name: "a role of a part which isn't an axis role",
+            change: (views) => {
+                const roles = (views.LinesGraph?.lines as Json).roles as Record<string, Json>;
+                (roles.x as Json).view = "colors";
+            },
+            message: /the role LinesGraph\.lines\.x isn't an axis role named x, y, values/,
+        },
+        {
+            name: "parts with the class of other parts",
+            change: (views) => {
+                (views.LinesGraph?.lines as Json).part = "series";
+            },
+            message: /the class SeriesPartFields of the parts of SeriesBarsGraph\.series has the name of another type/,
+        },
+    ];
+    for (const { name, change, message } of cases) {
+        it(`rejects ${name}`, () => {
+            assert.throws(() => python_with_views(change), message);
+        });
+    }
 });

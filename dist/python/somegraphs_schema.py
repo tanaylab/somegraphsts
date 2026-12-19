@@ -63,6 +63,7 @@ __all__ = [
     "DistributionGraph",
     "DistributionGraphConfiguration",
     "DistributionGraphData",
+    "DistributionPartFields",
     "DistributionStyle",
     "DistributionsGraph",
     "DistributionsGraphConfiguration",
@@ -94,6 +95,7 @@ __all__ = [
     "LineGraph",
     "LineGraphConfiguration",
     "LineGraphData",
+    "LinePartFields",
     "LineStyle",
     "LinesGraph",
     "LinesGraphConfiguration",
@@ -136,6 +138,7 @@ __all__ = [
     "SeriesBarsGraphConfiguration",
     "SeriesBarsGraphData",
     "SeriesData",
+    "SeriesPartFields",
     "SidePlacement",
     "SizesConfiguration",
     "SizesConfigurationFields",
@@ -154,9 +157,15 @@ __all__ = [
     "VectorHoverTexts",
     "VectorHoverValues",
     "VectorValuesData",
+    "axis_configuration_fields",
+    "colors_configuration_fields",
     "from_wire",
+    "matrix_fields",
     "part_at",
+    "sizes_configuration_fields",
     "to_wire",
+    "vector_data_fields",
+    "vector_fields",
 ]
 
 
@@ -5752,6 +5761,93 @@ class PointsGraph(Graph):
         """
         self._configuration = _to_struct(value, "PointsGraph.configuration", PointsGraphConfiguration)
 
+    def x_axis_vector_fields(self) -> AxisVectorFields:
+        """
+        The X coordinates of the points, along the `x_axis`.
+        """
+        return vector_fields(
+            self.data.x, self.data.points.entities, axis_configuration_fields(self.configuration.x_axis)
+        )
+
+    def y_axis_vector_fields(self) -> AxisVectorFields:
+        """
+        The Y coordinates of the points, along the `y_axis`.
+        """
+        return vector_fields(
+            self.data.y, self.data.points.entities, axis_configuration_fields(self.configuration.y_axis)
+        )
+
+    def points_colors_vector_fields(self) -> ColorsVectorFields:
+        """
+        The colors of the points.
+        """
+        return vector_fields(
+            self.data.points.colors,
+            self.data.points.entities,
+            colors_configuration_fields(self.configuration.points.colors),
+        )
+
+    def points_sizes_vector_fields(self) -> SizesVectorFields:
+        """
+        The sizes of the points.
+        """
+        return vector_fields(
+            self.data.points.sizes,
+            self.data.points.entities,
+            sizes_configuration_fields(self.configuration.points.sizes),
+        )
+
+    def borders_colors_vector_fields(self) -> ColorsVectorFields:
+        """
+        The colors of the borders of the points, which share the entities of the points.
+        """
+        return vector_fields(
+            self.data.borders.colors,
+            self.data.points.entities,
+            colors_configuration_fields(self.configuration.borders.colors),
+        )
+
+    def borders_sizes_vector_fields(self) -> SizesVectorFields:
+        """
+        The sizes of the borders of the points, which share the entities of the points.
+        """
+        return vector_fields(
+            self.data.borders.sizes,
+            self.data.points.entities,
+            sizes_configuration_fields(self.configuration.borders.sizes),
+        )
+
+    def edges_colors_vector_fields(self) -> ColorsVectorFields:
+        """
+        The colors of the edges.
+        """
+        return vector_fields(
+            self.data.edges.colors,
+            self.data.edges.entities,
+            colors_configuration_fields(self.configuration.edges.colors),
+        )
+
+    def edges_sizes_vector_fields(self) -> SizesVectorFields:
+        """
+        The sizes (widths) of the edges.
+        """
+        return vector_fields(
+            self.data.edges.sizes, self.data.edges.entities, sizes_configuration_fields(self.configuration.edges.sizes)
+        )
+
+    def points_entities(self) -> VectorEntitiesData:
+        """
+        The entities of the points, shared by all their roles. Use this to add a hover line, or to hide points with a
+        mask, without filling any role.
+        """
+        return self.data.points.entities
+
+    def edges_entities(self) -> VectorEntitiesData:
+        """
+        The entities of the edges, shared by all their roles.
+        """
+        return self.data.edges.entities
+
 
 class LineGraphConfiguration(AbstractGraphConfiguration):
     """
@@ -6192,6 +6288,24 @@ class LineGraph(Graph):
         How to display it.
         """
         self._configuration = _to_struct(value, "LineGraph.configuration", LineGraphConfiguration)
+
+    def x_axis_vector_fields(self) -> AxisVectorFields:
+        """
+        The X coordinates of the points of the line, along the `x_axis`.
+        """
+        return vector_fields(self.data.x, self.data.points, axis_configuration_fields(self.configuration.x_axis))
+
+    def y_axis_vector_fields(self) -> AxisVectorFields:
+        """
+        The Y coordinates of the points of the line, along the `y_axis`.
+        """
+        return vector_fields(self.data.y, self.data.points, axis_configuration_fields(self.configuration.y_axis))
+
+    def points_entities(self) -> VectorEntitiesData:
+        """
+        The entities of the points of the line, shared by all their roles.
+        """
+        return self.data.points
 
 
 class LinesGraphConfiguration(AbstractGraphConfiguration):
@@ -6820,6 +6934,32 @@ class LinesGraph(Graph):
         """
         self._configuration = _to_struct(value, "LinesGraph.configuration", LinesGraphConfiguration)
 
+    def line_part_fields(self, index: int) -> LinePartFields:
+        """
+        The lines. Each line has its own points.
+
+        Returns the view of the part at the (0-based) ``index``. Raises an ``IndexError`` if there is no part at the
+        index.
+        """
+        return LinePartFields(
+            self, index, part_at(self.data.lines, index, "LinesGraph.data.lines"), _LINES_GRAPH_LINE_PART_SHAPE
+        )
+
+    def add_line(self, line: LineData | tuple[Any, ...] | EllipsisType = ...) -> LinePartFields:
+        """
+        Append a :py:obj:`LineData` to ``data.lines``. By default, each field of the new part has its default.
+
+        Returns the view of the new part.
+        """
+        index = len(self.data.lines)
+        value = _to_struct(
+            LineData() if isinstance(line, EllipsisType) else line,
+            _element_path("LinesGraph.data.lines", index),
+            LineData,
+        )
+        _append(self.data.lines, value)
+        return LinePartFields(self, index, value, _LINES_GRAPH_LINE_PART_SHAPE)
+
 
 class BarsConfiguration(SchemaStruct):
     """
@@ -7266,6 +7406,50 @@ class BarsGraph(Graph):
         How to display it.
         """
         self._configuration = _to_struct(value, "BarsGraph.configuration", BarsGraphConfiguration)
+
+    def values_axis_vector_fields(self) -> AxisVectorFields:
+        """
+        The values of the bars, along the `value_axis`.
+        """
+        return vector_fields(self.data.values, self.data.bars, axis_configuration_fields(self.configuration.value_axis))
+
+    def colors_vector_fields(self) -> ColorsVectorFields:
+        """
+        The colors of the bars.
+        """
+        return vector_fields(self.data.colors, self.data.bars, colors_configuration_fields(self.configuration.colors))
+
+    def bars_entities(self) -> VectorEntitiesData:
+        """
+        The entities of the bars, shared by all their roles.
+        """
+        return self.data.bars
+
+    def annotations_colors_vector_fields(self, index: int) -> ColorsVectorFields:
+        """
+        The annotations of the bars, which share the entities of the bars.
+
+        Returns the view of the colors of the annotation at the (0-based) ``index``. Raises an ``IndexError`` if there
+        is no annotation at the index.
+        """
+        annotation = part_at(self.data.annotations, index, "BarsGraph.data.annotations")
+        return vector_fields(annotation.values, self.data.bars, colors_configuration_fields(annotation.colors))
+
+    def add_annotation(self, annotation: AnnotationData | tuple[Any, ...] | EllipsisType = ...) -> int:
+        """
+        Append an :py:obj:`AnnotationData` to ``data.annotations``. By default, each field of the new part has its
+        default.
+
+        Returns the (0-based) index of the new annotation.
+        """
+        index = len(self.data.annotations)
+        value = _to_struct(
+            AnnotationData() if isinstance(annotation, EllipsisType) else annotation,
+            _element_path("BarsGraph.data.annotations", index),
+            AnnotationData,
+        )
+        _append(self.data.annotations, value)
+        return index
 
 
 class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
@@ -7772,6 +7956,69 @@ class SeriesBarsGraph(Graph):
         How to display it.
         """
         self._configuration = _to_struct(value, "SeriesBarsGraph.configuration", SeriesBarsGraphConfiguration)
+
+    def series_part_fields(self, index: int) -> SeriesPartFields:
+        """
+        The series of bars. The entities of a series are the bars of that series alone, rather than the bars shared by
+        all of them.
+
+        Returns the view of the part at the (0-based) ``index``. Raises an ``IndexError`` if there is no part at the
+        index.
+        """
+        return SeriesPartFields(
+            self,
+            index,
+            part_at(self.data.series, index, "SeriesBarsGraph.data.series"),
+            _SERIES_BARS_GRAPH_SERIES_PART_SHAPE,
+        )
+
+    def add_series(self, series: SeriesData | tuple[Any, ...] | EllipsisType = ...) -> SeriesPartFields:
+        """
+        Append a :py:obj:`SeriesData` to ``data.series``. By default, each field of the new part has its default.
+
+        Returns the view of the new part.
+        """
+        index = len(self.data.series)
+        value = _to_struct(
+            SeriesData() if isinstance(series, EllipsisType) else series,
+            _element_path("SeriesBarsGraph.data.series", index),
+            SeriesData,
+        )
+        _append(self.data.series, value)
+        return SeriesPartFields(self, index, value, _SERIES_BARS_GRAPH_SERIES_PART_SHAPE)
+
+    def bars_entities(self) -> VectorEntitiesData:
+        """
+        The entities of the bars shared by all the series, and by all their roles. For the bars of one series, use the
+        `entities` of its part.
+        """
+        return self.data.bars
+
+    def annotations_colors_vector_fields(self, index: int) -> ColorsVectorFields:
+        """
+        The annotations of the bars, which share the entities of the bars (the ones shared by all the series).
+
+        Returns the view of the colors of the annotation at the (0-based) ``index``. Raises an ``IndexError`` if there
+        is no annotation at the index.
+        """
+        annotation = part_at(self.data.annotations, index, "SeriesBarsGraph.data.annotations")
+        return vector_fields(annotation.values, self.data.bars, colors_configuration_fields(annotation.colors))
+
+    def add_annotation(self, annotation: AnnotationData | tuple[Any, ...] | EllipsisType = ...) -> int:
+        """
+        Append an :py:obj:`AnnotationData` to ``data.annotations``. By default, each field of the new part has its
+        default.
+
+        Returns the (0-based) index of the new annotation.
+        """
+        index = len(self.data.annotations)
+        value = _to_struct(
+            AnnotationData() if isinstance(annotation, EllipsisType) else annotation,
+            _element_path("SeriesBarsGraph.data.annotations", index),
+            AnnotationData,
+        )
+        _append(self.data.annotations, value)
+        return index
 
 
 class DistributionConfiguration(SchemaStruct):
@@ -8565,6 +8812,22 @@ class DistributionGraph(Graph):
         """
         self._configuration = _to_struct(value, "DistributionGraph.configuration", DistributionGraphConfiguration)
 
+    def distribution_axis_vector_fields(self) -> AxisVectorFields:
+        """
+        The values of the distribution, along the `value_axis`.
+        """
+        return vector_fields(
+            self.data.distribution.values,
+            self.data.distribution.points,
+            axis_configuration_fields(self.configuration.value_axis),
+        )
+
+    def distribution_entities(self) -> VectorEntitiesData:
+        """
+        The entities of the points of the distribution.
+        """
+        return self.data.distribution.points
+
 
 class DistributionsGraph(Graph):
     """
@@ -8631,6 +8894,38 @@ class DistributionsGraph(Graph):
         How to display it.
         """
         self._configuration = _to_struct(value, "DistributionsGraph.configuration", DistributionsGraphConfiguration)
+
+    def distribution_part_fields(self, index: int) -> DistributionPartFields:
+        """
+        The distributions. Each distribution has its own points.
+
+        Returns the view of the part at the (0-based) ``index``. Raises an ``IndexError`` if there is no part at the
+        index.
+        """
+        return DistributionPartFields(
+            self,
+            index,
+            part_at(self.data.distributions, index, "DistributionsGraph.data.distributions"),
+            _DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE,
+        )
+
+    def add_distribution(
+        self, distribution: DistributionData | tuple[Any, ...] | EllipsisType = ...
+    ) -> DistributionPartFields:
+        """
+        Append a :py:obj:`DistributionData` to ``data.distributions``. By default, each field of the new part has its
+        default.
+
+        Returns the view of the new part.
+        """
+        index = len(self.data.distributions)
+        value = _to_struct(
+            DistributionData() if isinstance(distribution, EllipsisType) else distribution,
+            _element_path("DistributionsGraph.data.distributions", index),
+            DistributionData,
+        )
+        _append(self.data.distributions, value)
+        return DistributionPartFields(self, index, value, _DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE)
 
 
 class HeatmapSideConfiguration(SchemaStruct):
@@ -9515,6 +9810,149 @@ class HeatmapGraph(Graph):
         """
         self._configuration = _to_struct(value, "HeatmapGraph.configuration", HeatmapGraphConfiguration)
 
+    def entries_matrix_fields(self) -> MatrixFields:
+        """
+        The entries of the heatmap, colored by the `entries.colors`. This also gives access to the entities of the rows
+        and of the columns, so a source can add hovers per cell, per row and per column.
+        """
+        return matrix_fields(
+            self.data.entries,
+            self.data.cells,
+            self.data.rows.entities,
+            self.data.columns.entities,
+            self.configuration.entries.colors,
+        )
+
+    def rows_entities(self) -> VectorEntitiesData:
+        """
+        The entities of the rows, shared by all their roles.
+        """
+        return self.data.rows.entities
+
+    def columns_entities(self) -> VectorEntitiesData:
+        """
+        The entities of the columns, shared by all their roles.
+        """
+        return self.data.columns.entities
+
+    def rows_arrangement(self) -> ArrangementData:
+        """
+        The arrangement of the rows: the tree, groups and matrix they are arranged by.
+        """
+        return self.data.rows.arrangement
+
+    def columns_arrangement(self) -> ArrangementData:
+        """
+        The arrangement of the columns: the tree, groups and matrix they are arranged by.
+        """
+        return self.data.columns.arrangement
+
+    def rows_side(self) -> HeatmapSide:
+        """
+        The side of the rows: its data, configuration and placement.
+        """
+        return HeatmapSide(self, True)
+
+    def columns_side(self) -> HeatmapSide:
+        """
+        The side of the columns: its data, configuration and placement.
+        """
+        return HeatmapSide(self, False)
+
+    def rows_annotations_colors_vector_fields(self, index: int) -> ColorsVectorFields:
+        """
+        The annotations of the rows, which share the entities of the rows.
+
+        Returns the view of the colors of the annotation at the (0-based) ``index``. Raises an ``IndexError`` if there
+        is no annotation at the index.
+        """
+        rows_annotation = part_at(self.data.rows.annotations, index, "HeatmapGraph.data.rows.annotations")
+        return vector_fields(
+            rows_annotation.values, self.data.rows.entities, colors_configuration_fields(rows_annotation.colors)
+        )
+
+    def add_rows_annotation(self, rows_annotation: AnnotationData | tuple[Any, ...] | EllipsisType = ...) -> int:
+        """
+        Append an :py:obj:`AnnotationData` to ``data.rows.annotations``. By default, each field of the new part has its
+        default.
+
+        Returns the (0-based) index of the new annotation.
+        """
+        index = len(self.data.rows.annotations)
+        value = _to_struct(
+            AnnotationData() if isinstance(rows_annotation, EllipsisType) else rows_annotation,
+            _element_path("HeatmapGraph.data.rows.annotations", index),
+            AnnotationData,
+        )
+        _append(self.data.rows.annotations, value)
+        return index
+
+    def columns_annotations_colors_vector_fields(self, index: int) -> ColorsVectorFields:
+        """
+        The annotations of the columns, which share the entities of the columns.
+
+        Returns the view of the colors of the annotation at the (0-based) ``index``. Raises an ``IndexError`` if there
+        is no annotation at the index.
+        """
+        columns_annotation = part_at(self.data.columns.annotations, index, "HeatmapGraph.data.columns.annotations")
+        return vector_fields(
+            columns_annotation.values,
+            self.data.columns.entities,
+            colors_configuration_fields(columns_annotation.colors),
+        )
+
+    def add_columns_annotation(self, columns_annotation: AnnotationData | tuple[Any, ...] | EllipsisType = ...) -> int:
+        """
+        Append an :py:obj:`AnnotationData` to ``data.columns.annotations``. By default, each field of the new part has
+        its default.
+
+        Returns the (0-based) index of the new annotation.
+        """
+        index = len(self.data.columns.annotations)
+        value = _to_struct(
+            AnnotationData() if isinstance(columns_annotation, EllipsisType) else columns_annotation,
+            _element_path("HeatmapGraph.data.columns.annotations", index),
+            AnnotationData,
+        )
+        _append(self.data.columns.annotations, value)
+        return index
+
+    def rows_groups_vector_data_fields(self) -> VectorDataFields:
+        """
+        The groups of the rows. The groups have no title.
+        """
+        return vector_data_fields(self.data.rows.arrangement.groups, self.data.rows.entities)
+
+    def rows_subgroups_vector_data_fields(self) -> VectorDataFields:
+        """
+        The subgroups of the rows. The subgroups have no title.
+        """
+        return vector_data_fields(self.data.rows.arrangement.subgroups, self.data.rows.entities)
+
+    def rows_order_by_vector_data_fields(self) -> VectorDataFields:
+        """
+        The values to order the rows by. The values have no title.
+        """
+        return vector_data_fields(self.data.rows.arrangement.order_by, self.data.rows.entities)
+
+    def columns_groups_vector_data_fields(self) -> VectorDataFields:
+        """
+        The groups of the columns. The groups have no title.
+        """
+        return vector_data_fields(self.data.columns.arrangement.groups, self.data.columns.entities)
+
+    def columns_subgroups_vector_data_fields(self) -> VectorDataFields:
+        """
+        The subgroups of the columns. The subgroups have no title.
+        """
+        return vector_data_fields(self.data.columns.arrangement.subgroups, self.data.columns.entities)
+
+    def columns_order_by_vector_data_fields(self) -> VectorDataFields:
+        """
+        The values to order the columns by. The values have no title.
+        """
+        return vector_data_fields(self.data.columns.arrangement.order_by, self.data.columns.entities)
+
 
 class PixelRectangle(SchemaStruct):
     """
@@ -9902,7 +10340,7 @@ class VectorDataFields(_ReadOnly):
 
     A source which only writes values, a title and hovers takes a ``VectorDataFields``. The data half of every
     :py:obj:`VectorFields` is one, and so is a view of a role which has no configuration (the groups of the rows of a
-    heatmap), so such a source applies to all of them alike.
+    heatmap), so such a source applies to all of them alike. :py:obj:`vector_data_fields` constructs one.
     """
 
     __slots__ = ("values", "entities")
@@ -9964,7 +10402,7 @@ class MatrixDataFields(_ReadOnly):
 
 class AxisConfigurationFields(_ReadOnly):
     """
-    The configuration half of an :py:obj:`AxisVectorFields`.
+    The configuration half of an :py:obj:`AxisVectorFields`. :py:obj:`axis_configuration_fields` constructs one.
     """
 
     __slots__ = ("axis",)
@@ -9980,7 +10418,7 @@ class AxisConfigurationFields(_ReadOnly):
 
 class ColorsConfigurationFields(_ReadOnly):
     """
-    The configuration half of a :py:obj:`ColorsVectorFields`.
+    The configuration half of a :py:obj:`ColorsVectorFields`. :py:obj:`colors_configuration_fields` constructs one.
     """
 
     __slots__ = ("scale", "colors")
@@ -10001,7 +10439,7 @@ class ColorsConfigurationFields(_ReadOnly):
 
 class SizesConfigurationFields(_ReadOnly):
     """
-    The configuration half of a :py:obj:`SizesVectorFields`.
+    The configuration half of a :py:obj:`SizesVectorFields`. :py:obj:`sizes_configuration_fields` constructs one.
     """
 
     __slots__ = ("scale", "sizes")
@@ -10053,7 +10491,7 @@ class VectorFields(_ReadOnly, Generic[_Configuration]):
     """
     A view of one role of a graph whose entities are a vector: the ``data`` and the ``configuration``. A function
     writing into such a view fills the role from some source of data. It works the same on the X coordinates of points,
-    the values of bars, the colors of either, and so on.
+    the values of bars, the colors of either, and so on. :py:obj:`vector_fields` constructs one.
     """
 
     __slots__ = ("data", "configuration")
@@ -10091,7 +10529,7 @@ A :py:obj:`VectorFields` of values shown as sizes.
 class MatrixFields(_ReadOnly):
     """
     A view of the entries of a graph whose entities are arranged in rows and columns (the entries of a heatmap), shown
-    as colors.
+    as colors. :py:obj:`matrix_fields` constructs one.
     """
 
     __slots__ = ("data", "configuration")
@@ -10144,7 +10582,6 @@ class PartShape(_ReadOnly, Generic[_PartGraph, _Part]):
 
     def __init__(
         self,
-        *,
         name: str,
         entities: Callable[[_Part], VectorEntitiesData],
         roles: Mapping[PartRole, Callable[[_PartGraph, _Part], AxisVectorFields]],
@@ -10181,7 +10618,7 @@ class PartFields(_ReadOnly, Generic[_PartGraph, _Part]):
 
     _shape: PartShape[_PartGraph, _Part]
 
-    def __init__(self, *, graph: _PartGraph, index: int, data: _Part, shape: PartShape[_PartGraph, _Part]) -> None:
+    def __init__(self, graph: _PartGraph, index: int, data: _Part, shape: PartShape[_PartGraph, _Part]) -> None:
         self._initialize(graph=graph, index=index, data=data, _shape=shape)
 
     @property
@@ -10238,7 +10675,7 @@ class HeatmapSide(_ReadOnly):
     Whether this is the rows side (rather than the columns side).
     """
 
-    def __init__(self, *, graph: HeatmapGraph, is_rows: bool) -> None:
+    def __init__(self, graph: HeatmapGraph, is_rows: bool) -> None:
         self._initialize(graph=graph, is_rows=is_rows)
 
     def data(self) -> HeatmapSideData:
@@ -10262,3 +10699,396 @@ def part_at(parts: Sequence[_Part], index: int, path: str) -> _Part:
     if not _is_int(index) or not 0 <= index < len(parts):
         raise IndexError(f"no {path}[{index}] (there are {len(parts)})")
     return parts[index]
+
+
+def vector_fields(
+    values: VectorValuesData, entities: VectorEntitiesData, configuration: _Configuration
+) -> VectorFields[_Configuration]:
+    """
+    A :py:obj:`VectorFields` of the ``values`` of a role, the ``entities`` they belong to, and the ``configuration``
+    of how they are shown.
+    """
+    return VectorFields(data=vector_data_fields(values, entities), configuration=configuration)
+
+
+def vector_data_fields(values: VectorValuesData, entities: VectorEntitiesData) -> VectorDataFields:
+    """
+    A :py:obj:`VectorDataFields` of the ``values`` of a role and the ``entities`` they belong to.
+    """
+    return VectorDataFields(values=values, entities=entities)
+
+
+def axis_configuration_fields(axis: AxisConfiguration) -> AxisConfigurationFields:
+    """
+    An :py:obj:`AxisConfigurationFields` of the ``axis`` the values are shown along.
+    """
+    return AxisConfigurationFields(axis=axis)
+
+
+def colors_configuration_fields(colors: ColorsConfiguration) -> ColorsConfigurationFields:
+    """
+    A :py:obj:`ColorsConfigurationFields` of how the values are ``colors``, with the scale of the colors.
+    """
+    return ColorsConfigurationFields(colors=colors)
+
+
+def sizes_configuration_fields(sizes: SizesConfiguration) -> SizesConfigurationFields:
+    """
+    A :py:obj:`SizesConfigurationFields` of how the values are ``sizes``, with the scale of the sizes.
+    """
+    return SizesConfigurationFields(sizes=sizes)
+
+
+def matrix_fields(
+    values: MatrixValuesData,
+    entities: MatrixEntitiesData,
+    rows_entities: VectorEntitiesData,
+    columns_entities: VectorEntitiesData,
+    colors: ColorsConfiguration,
+) -> MatrixFields:
+    """
+    A :py:obj:`MatrixFields` of the ``values`` of the entries of a heatmap, their cells (the ``entities``), the
+    ``rows_entities``, the ``columns_entities``, and how the entries are ``colors``.
+    """
+    data = MatrixDataFields(
+        values=values, entities=entities, rows_entities=rows_entities, columns_entities=columns_entities
+    )
+    return MatrixFields(data=data, configuration=MatrixConfigurationFields(colors=colors))
+
+
+# Append a part to a list of parts of a graph. Such a list is always a `list`, which its `Sequence` type hides.
+def _append(parts: Sequence[_Part], part: _Part) -> None:
+    assert isinstance(parts, list)
+    parts.append(part)
+
+
+# How the views of the parts of `LinesGraph.data.lines` reach their entities and roles.
+_LINES_GRAPH_LINE_PART_SHAPE: PartShape[LinesGraph, LineData] = PartShape(
+    name="LineData",
+    entities=lambda part: part.points,
+    roles={
+        "x": lambda graph, part: vector_fields(
+            part.x, part.points, axis_configuration_fields(graph.configuration.x_axis)
+        ),
+        "y": lambda graph, part: vector_fields(
+            part.y, part.points, axis_configuration_fields(graph.configuration.y_axis)
+        ),
+    },
+)
+
+
+class LinePartFields(PartFields[LinesGraph, LineData]):
+    """
+    The view of a :py:obj:`LineData` of ``LinesGraph.data.lines`` (see :py:obj:`PartFields`). Each field of the part,
+    other than its roles, is also a property of the view.
+    """
+
+    __slots__ = ()
+
+    @property
+    def points(self) -> VectorEntitiesData:
+        """
+        The names, hovers and mask of the points of the line.
+        """
+        return self.data.points
+
+    @points.setter
+    def points(self, value: VectorEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The names, hovers and mask of the points of the line.
+        """
+        self.data.points = value
+
+    @property
+    def name(self) -> str | None:
+        """
+        The name of the line, shown in the legend.
+        """
+        return self.data.name
+
+    @name.setter
+    def name(self, value: str | None) -> None:
+        """
+        The name of the line, shown in the legend.
+        """
+        self.data.name = value
+
+    @property
+    def hover(self) -> str | None:
+        """
+        Prefixed to the hover of each point of the line.
+        """
+        return self.data.hover
+
+    @hover.setter
+    def hover(self, value: str | None) -> None:
+        """
+        Prefixed to the hover of each point of the line.
+        """
+        self.data.hover = value
+
+    @property
+    def is_shown(self) -> bool:
+        """
+        Whether to show the line at all.
+        """
+        return self.data.is_shown
+
+    @is_shown.setter
+    def is_shown(self, value: bool) -> None:
+        """
+        Whether to show the line at all.
+        """
+        self.data.is_shown = value
+
+    @property
+    def color(self) -> str | None:
+        """
+        The color of the line.
+        """
+        return self.data.color
+
+    @color.setter
+    def color(self, value: str | None) -> None:
+        """
+        The color of the line.
+        """
+        self.data.color = value
+
+    @property
+    def width(self) -> float | None:
+        """
+        The width of the line, in pixels.
+        """
+        return self.data.width
+
+    @width.setter
+    def width(self, value: float | None) -> None:
+        """
+        The width of the line, in pixels.
+        """
+        self.data.width = value
+
+    @property
+    def style(self) -> LineStyle | None:
+        """
+        The style of the line.
+        """
+        return self.data.style
+
+    @style.setter
+    def style(self, value: LineStyle | None) -> None:
+        """
+        The style of the line.
+        """
+        self.data.style = value
+
+    @property
+    def points_size(self) -> float | None:
+        """
+        The diameter of the points of the line, in pixels.
+        """
+        return self.data.points_size
+
+    @points_size.setter
+    def points_size(self, value: float | None) -> None:
+        """
+        The diameter of the points of the line, in pixels.
+        """
+        self.data.points_size = value
+
+    @property
+    def points_color(self) -> str | None:
+        """
+        The color of the points of the line.
+        """
+        return self.data.points_color
+
+    @points_color.setter
+    def points_color(self, value: str | None) -> None:
+        """
+        The color of the points of the line.
+        """
+        self.data.points_color = value
+
+
+# How the views of the parts of `SeriesBarsGraph.data.series` reach their entities and roles.
+_SERIES_BARS_GRAPH_SERIES_PART_SHAPE: PartShape[SeriesBarsGraph, SeriesData] = PartShape(
+    name="SeriesData",
+    entities=lambda part: part.bars,
+    roles={
+        "values": lambda graph, part: vector_fields(
+            part.values, part.bars, axis_configuration_fields(graph.configuration.value_axis)
+        ),
+    },
+)
+
+
+class SeriesPartFields(PartFields[SeriesBarsGraph, SeriesData]):
+    """
+    The view of a :py:obj:`SeriesData` of ``SeriesBarsGraph.data.series`` (see :py:obj:`PartFields`). Each field of the
+    part, other than its roles, is also a property of the view.
+    """
+
+    __slots__ = ()
+
+    @property
+    def bars(self) -> VectorEntitiesData:
+        """
+        The names, hovers and mask of the bars of this series alone.
+        """
+        return self.data.bars
+
+    @bars.setter
+    def bars(self, value: VectorEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The names, hovers and mask of the bars of this series alone.
+        """
+        self.data.bars = value
+
+    @property
+    def name(self) -> str | None:
+        """
+        The name of the series.
+        """
+        return self.data.name
+
+    @name.setter
+    def name(self, value: str | None) -> None:
+        """
+        The name of the series.
+        """
+        self.data.name = value
+
+    @property
+    def hover(self) -> str | None:
+        """
+        Prefixed to the hover of each bar of the series.
+        """
+        return self.data.hover
+
+    @hover.setter
+    def hover(self, value: str | None) -> None:
+        """
+        Prefixed to the hover of each bar of the series.
+        """
+        self.data.hover = value
+
+    @property
+    def is_shown(self) -> bool:
+        """
+        Whether to show the series at all.
+        """
+        return self.data.is_shown
+
+    @is_shown.setter
+    def is_shown(self, value: bool) -> None:
+        """
+        Whether to show the series at all.
+        """
+        self.data.is_shown = value
+
+    @property
+    def color(self) -> str | None:
+        """
+        The color of all the bars of the series.
+        """
+        return self.data.color
+
+    @color.setter
+    def color(self, value: str | None) -> None:
+        """
+        The color of all the bars of the series.
+        """
+        self.data.color = value
+
+
+# How the views of the parts of `DistributionsGraph.data.distributions` reach their entities and roles.
+_DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE: PartShape[DistributionsGraph, DistributionData] = PartShape(
+    name="DistributionData",
+    entities=lambda part: part.points,
+    roles={
+        "values": lambda graph, part: vector_fields(
+            part.values, part.points, axis_configuration_fields(graph.configuration.value_axis)
+        ),
+    },
+)
+
+
+class DistributionPartFields(PartFields[DistributionsGraph, DistributionData]):
+    """
+    The view of a :py:obj:`DistributionData` of ``DistributionsGraph.data.distributions`` (see :py:obj:`PartFields`).
+    Each field of the part, other than its roles, is also a property of the view.
+    """
+
+    __slots__ = ()
+
+    @property
+    def points(self) -> VectorEntitiesData:
+        """
+        The names, hovers and mask of the values.
+        """
+        return self.data.points
+
+    @points.setter
+    def points(self, value: VectorEntitiesData | tuple[Any, ...]) -> None:
+        """
+        The names, hovers and mask of the values.
+        """
+        self.data.points = value
+
+    @property
+    def name(self) -> str | None:
+        """
+        The name of the distribution.
+        """
+        return self.data.name
+
+    @name.setter
+    def name(self, value: str | None) -> None:
+        """
+        The name of the distribution.
+        """
+        self.data.name = value
+
+    @property
+    def hover(self) -> str | None:
+        """
+        Prefixed to the hover of each value.
+        """
+        return self.data.hover
+
+    @hover.setter
+    def hover(self, value: str | None) -> None:
+        """
+        Prefixed to the hover of each value.
+        """
+        self.data.hover = value
+
+    @property
+    def is_shown(self) -> bool:
+        """
+        Whether to show the distribution at all (in a graph of multiple distributions).
+        """
+        return self.data.is_shown
+
+    @is_shown.setter
+    def is_shown(self, value: bool) -> None:
+        """
+        Whether to show the distribution at all (in a graph of multiple distributions).
+        """
+        self.data.is_shown = value
+
+    @property
+    def color(self) -> str | None:
+        """
+        The color of the distribution.
+        """
+        return self.data.color
+
+    @color.setter
+    def color(self, value: str | None) -> None:
+        """
+        The color of the distribution.
+        """
+        self.data.color = value

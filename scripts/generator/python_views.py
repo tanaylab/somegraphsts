@@ -29,7 +29,7 @@ class VectorDataFields(_ReadOnly):
 
     A source which only writes values, a title and hovers takes a ``VectorDataFields``. The data half of every
     :py:obj:`VectorFields` is one, and so is a view of a role which has no configuration (the groups of the rows of a
-    heatmap), so such a source applies to all of them alike.
+    heatmap), so such a source applies to all of them alike. :py:obj:`vector_data_fields` constructs one.
     """
 
     __slots__ = ("values", "entities")
@@ -91,7 +91,7 @@ class MatrixDataFields(_ReadOnly):
 
 class AxisConfigurationFields(_ReadOnly):
     """
-    The configuration half of an :py:obj:`AxisVectorFields`.
+    The configuration half of an :py:obj:`AxisVectorFields`. :py:obj:`axis_configuration_fields` constructs one.
     """
 
     __slots__ = ("axis",)
@@ -107,7 +107,7 @@ class AxisConfigurationFields(_ReadOnly):
 
 class ColorsConfigurationFields(_ReadOnly):
     """
-    The configuration half of a :py:obj:`ColorsVectorFields`.
+    The configuration half of a :py:obj:`ColorsVectorFields`. :py:obj:`colors_configuration_fields` constructs one.
     """
 
     __slots__ = ("scale", "colors")
@@ -128,7 +128,7 @@ class ColorsConfigurationFields(_ReadOnly):
 
 class SizesConfigurationFields(_ReadOnly):
     """
-    The configuration half of a :py:obj:`SizesVectorFields`.
+    The configuration half of a :py:obj:`SizesVectorFields`. :py:obj:`sizes_configuration_fields` constructs one.
     """
 
     __slots__ = ("scale", "sizes")
@@ -180,7 +180,7 @@ class VectorFields(_ReadOnly, Generic[_Configuration]):
     """
     A view of one role of a graph whose entities are a vector: the ``data`` and the ``configuration``. A function
     writing into such a view fills the role from some source of data. It works the same on the X coordinates of points,
-    the values of bars, the colors of either, and so on.
+    the values of bars, the colors of either, and so on. :py:obj:`vector_fields` constructs one.
     """
 
     __slots__ = ("data", "configuration")
@@ -218,7 +218,7 @@ A :py:obj:`VectorFields` of values shown as sizes.
 class MatrixFields(_ReadOnly):
     """
     A view of the entries of a graph whose entities are arranged in rows and columns (the entries of a heatmap), shown
-    as colors.
+    as colors. :py:obj:`matrix_fields` constructs one.
     """
 
     __slots__ = ("data", "configuration")
@@ -271,7 +271,6 @@ class PartShape(_ReadOnly, Generic[_PartGraph, _Part]):
 
     def __init__(
         self,
-        *,
         name: str,
         entities: Callable[[_Part], VectorEntitiesData],
         roles: Mapping[PartRole, Callable[[_PartGraph, _Part], AxisVectorFields]],
@@ -308,7 +307,7 @@ class PartFields(_ReadOnly, Generic[_PartGraph, _Part]):
 
     _shape: PartShape[_PartGraph, _Part]
 
-    def __init__(self, *, graph: _PartGraph, index: int, data: _Part, shape: PartShape[_PartGraph, _Part]) -> None:
+    def __init__(self, graph: _PartGraph, index: int, data: _Part, shape: PartShape[_PartGraph, _Part]) -> None:
         self._initialize(graph=graph, index=index, data=data, _shape=shape)
 
     @property
@@ -365,7 +364,7 @@ class HeatmapSide(_ReadOnly):
     Whether this is the rows side (rather than the columns side).
     """
 
-    def __init__(self, *, graph: HeatmapGraph, is_rows: bool) -> None:
+    def __init__(self, graph: HeatmapGraph, is_rows: bool) -> None:
         self._initialize(graph=graph, is_rows=is_rows)
 
     def data(self) -> HeatmapSideData:
@@ -389,3 +388,64 @@ def part_at(parts: Sequence[_Part], index: int, path: str) -> _Part:
     if not _is_int(index) or not 0 <= index < len(parts):
         raise IndexError(f"no {path}[{index}] (there are {len(parts)})")
     return parts[index]
+
+
+def vector_fields(
+    values: VectorValuesData, entities: VectorEntitiesData, configuration: _Configuration
+) -> VectorFields[_Configuration]:
+    """
+    A :py:obj:`VectorFields` of the ``values`` of a role, the ``entities`` they belong to, and the ``configuration``
+    of how they are shown.
+    """
+    return VectorFields(data=vector_data_fields(values, entities), configuration=configuration)
+
+
+def vector_data_fields(values: VectorValuesData, entities: VectorEntitiesData) -> VectorDataFields:
+    """
+    A :py:obj:`VectorDataFields` of the ``values`` of a role and the ``entities`` they belong to.
+    """
+    return VectorDataFields(values=values, entities=entities)
+
+
+def axis_configuration_fields(axis: AxisConfiguration) -> AxisConfigurationFields:
+    """
+    An :py:obj:`AxisConfigurationFields` of the ``axis`` the values are shown along.
+    """
+    return AxisConfigurationFields(axis=axis)
+
+
+def colors_configuration_fields(colors: ColorsConfiguration) -> ColorsConfigurationFields:
+    """
+    A :py:obj:`ColorsConfigurationFields` of how the values are ``colors``, with the scale of the colors.
+    """
+    return ColorsConfigurationFields(colors=colors)
+
+
+def sizes_configuration_fields(sizes: SizesConfiguration) -> SizesConfigurationFields:
+    """
+    A :py:obj:`SizesConfigurationFields` of how the values are ``sizes``, with the scale of the sizes.
+    """
+    return SizesConfigurationFields(sizes=sizes)
+
+
+def matrix_fields(
+    values: MatrixValuesData,
+    entities: MatrixEntitiesData,
+    rows_entities: VectorEntitiesData,
+    columns_entities: VectorEntitiesData,
+    colors: ColorsConfiguration,
+) -> MatrixFields:
+    """
+    A :py:obj:`MatrixFields` of the ``values`` of the entries of a heatmap, their cells (the ``entities``), the
+    ``rows_entities``, the ``columns_entities``, and how the entries are ``colors``.
+    """
+    data = MatrixDataFields(
+        values=values, entities=entities, rows_entities=rows_entities, columns_entities=columns_entities
+    )
+    return MatrixFields(data=data, configuration=MatrixConfigurationFields(colors=colors))
+
+
+# Append a part to a list of parts of a graph. Such a list is always a `list`, which its `Sequence` type hides.
+def _append(parts: Sequence[_Part], part: _Part) -> None:
+    assert isinstance(parts, list)
+    parts.append(part)
