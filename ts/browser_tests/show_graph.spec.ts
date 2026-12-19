@@ -68,6 +68,7 @@ import {
     wait_calls,
     wait_frames,
     wait_label,
+    wheel_at,
 } from "./page_tools.ts";
 
 // An element which Plotly drew a figure in, with the internals of Plotly which size its first legend: the legend's
@@ -314,10 +315,7 @@ async function zoom_middle(page: Page): Promise<void> {
 // each turn, so all the labels stay in the plot area.
 async function zoom_out_plot(page: Page): Promise<void> {
     const box = await plot_area_box(page);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let turn = 0; turn < 5; turn += 1) {
-        await page.mouse.wheel(0, 100);
-    }
+    await wheel_at(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 5);
 }
 
 // Wait until plotly.js was called some times, and expect the labels of the points which the page shows to be placed

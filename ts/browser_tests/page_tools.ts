@@ -1075,6 +1075,32 @@ export async function plot_area_box(page: Page): Promise<{ x: number; y: number;
     return box;
 }
 
+/**
+ * Turn the mouse wheel away from the user at a point of the page, some turns of 100 pixels each, as one gesture. The
+ * turns are dispatched in one task, so Plotly zooms once, with one relayout. Separate `page.mouse.wheel` calls may
+ * reach Plotly far enough apart, on a busy machine, that it zooms twice.
+ *
+ * @param page The page.
+ * @param point The point, in the page's coordinates.
+ * @param n_turns The number of turns.
+ */
+export async function wheel_at(page: Page, point: { x: number; y: number }, n_turns: number): Promise<void> {
+    await page.mouse.move(point.x, point.y);
+    await page.evaluate(
+        ({ x, y, turns }) => {
+            const target = document.elementFromPoint(x, y);
+            if (target === null) {
+                throw new Error("nothing at the point of the wheel");
+            }
+            for (let turn = 0; turn < turns; turn += 1) {
+                const event_init = { deltaY: 100, clientX: x, clientY: y, bubbles: true, cancelable: true };
+                target.dispatchEvent(new WheelEvent("wheel", event_init));
+            }
+        },
+        { x: point.x, y: point.y, turns: n_turns },
+    );
+}
+
 /** An edit of the wire case of a fixture. */
 export type InputEdit = (input: ReturnType<typeof read_graph_input>) => void;
 

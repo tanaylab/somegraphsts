@@ -42,6 +42,7 @@ import {
     type TestWindow,
     traces_visibility,
     wait_label,
+    wheel_at,
 } from "./page_tools.ts";
 
 // Where the mouse hovers to show a hover: a drawn point or bar of a trace (see `hover_point`), a point on the line of a
@@ -729,10 +730,7 @@ async function expect_inert_drag_box(page: Page, drag_box: string, dx: number, d
 // Turn the mouse wheel over the middle of the plot area, away from the user, which zooms out.
 async function wheel_plot(page: Page): Promise<void> {
     const box = await plot_area_box(page);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    for (let turn = 0; turn < 3; turn += 1) {
-        await page.mouse.wheel(0, 100);
-    }
+    await wheel_at(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 3);
 }
 
 // Type an end of the range of the x axis into the box which a click on the end of the axis opens, as the user does.
@@ -1891,10 +1889,7 @@ test("the wheel and a zoom inside the selection which a points graph gives chang
     const plot = await plot_area_box(page);
     const [x, y] = await in_selection(page, [0.5, 0.5]);
     await expect_no_view_change(page, async () => {
-        await page.mouse.move(plot.x + x * plot.width, plot.y + y * plot.height);
-        for (let turn = 0; turn < 3; turn += 1) {
-            await page.mouse.wheel(0, 100);
-        }
+        await wheel_at(page, { x: plot.x + x * plot.width, y: plot.y + y * plot.height }, 3);
     });
     expect(await active_selection(page)).toBeNull();
     await expect_no_view_change(page, async () => {
