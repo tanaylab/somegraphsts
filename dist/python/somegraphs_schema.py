@@ -12,10 +12,13 @@ from __future__ import annotations
 import math
 import sys
 from abc import abstractmethod
+from base64 import b64decode
+from base64 import b64encode
 from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from enum import Enum
+from json import loads
 from types import EllipsisType
 from typing import Any
 from typing import ClassVar
@@ -162,6 +165,7 @@ __all__ = [
     "from_wire",
     "matrix_fields",
     "part_at",
+    "set_driver",
     "sizes_configuration_fields",
     "to_wire",
     "vector_data_fields",
@@ -760,6 +764,49 @@ def from_wire(
         if array is None:
             raise _wire_error(name, f"the buffer {index} isn't referenced")
     return value
+
+
+# The driver which makes the calls of the SomeGraphs page (see `set_driver`), or `None` before one is set.
+_DRIVER: Callable[[str, list[Any]], Any] | None = None
+
+
+def set_driver(driver: Callable[[str, list[Any]], Any] | None) -> None:
+    """
+    Set the driver which makes the calls of the SomeGraphs page, or clear it with ``None``. ``somegraphspy`` sets its
+    driver when it is imported. A driver takes the name of a call and its arguments (JSON values), and returns the
+    reply (a parsed JSON value). For an error of the page, it raises a ``ValueError`` if the graph is invalid, an
+    ``OSError`` if a font failed to load, and another error otherwise.
+    """
+    global _DRIVER  # pylint: disable=global-statement
+    _DRIVER = driver
+
+
+# The reply of a call of the SomeGraphs page, which the driver makes. Fail if no driver is set.
+def _call_driver(call_name: str, call_arguments: list[Any]) -> Any:
+    if _DRIVER is None:
+        raise RuntimeError(
+            f"no driver is set to make the call {call_name} of the SomeGraphs page (import somegraphspy)"
+        )
+    return _DRIVER(call_name, call_arguments)
+
+
+# The parsed message of a page of a value: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`.
+def _page_message(value: SchemaStruct, name: str) -> dict[str, Any]:
+    wire_json, buffers = to_wire(value, name)
+    return {"message": wire_json, "buffers": [b64encode(buffer).decode("ascii") for buffer in buffers]}
+
+
+# The value of a type of the schema, given the text of its message of a page (see `_page_message`).
+def _page_message_value(text: Any, struct_type: type[Struct], name: str) -> Struct:
+    message = loads(text) if isinstance(text, str) else None
+    if (
+        not isinstance(message, dict)
+        or set(message) != {"message", "buffers"}
+        or not isinstance(message["buffers"], list)
+        or not all(isinstance(buffer, str) for buffer in message["buffers"])
+    ):
+        raise _wire_error(name, 'expected the text of {"message": ..., "buffers": [<base64>, ...]}')
+    return from_wire(struct_type, message["message"], [b64decode(buffer) for buffer in message["buffers"]], name)
 
 
 # The description of a binary buffer: its dtype, its shape (its length, or its rows and columns), and the layout of a
@@ -10689,6 +10736,17 @@ class HeatmapSide(_ReadOnly):
         The configuration of the side.
         """
         return self.graph.configuration.rows if self.is_rows else self.graph.configuration.columns
+
+    def placement(self) -> SidePlacement:
+        """
+        The computed placement of the side: the final (0-based) order of its entries, and the tree they were placed by,
+        if one was needed. The SomeGraphs page computes it, through the driver (see :py:obj:`set_driver`). Raises the
+        driver's errors, and a ``ValueError`` if the reply isn't a placement.
+        """
+        reply = _call_driver("place_heatmap", [_page_message(self.graph, "graph")])
+        text = reply.get("placement") if isinstance(reply, dict) else None
+        placement = _page_message_value(text, HeatmapGraphPlacement, "placement")
+        return placement.rows if self.is_rows else placement.columns
 
 
 def part_at(parts: Sequence[_Part], index: int, path: str) -> _Part:

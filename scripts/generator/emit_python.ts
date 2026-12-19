@@ -13,6 +13,8 @@
 // Each struct also has a table of how to write each field to the wire and read it back, which `to_wire` and `from_wire`
 // use. The leaves of each union are registered by their `kind` after all the classes.
 //
+// The calls of the SomeGraphs page go through one driver, which the package of the language sets with `set_driver`.
+//
 // Each graph class has a method per view of its graph kind (see python_views.py), which builds the view from the
 // graph's own objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a
 // part. The views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also
@@ -160,6 +162,10 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "sys",
     "to_wire",
     "from_wire",
+    "set_driver",
+    "b64decode",
+    "b64encode",
+    "loads",
     "SCHEMA_VERSION",
     "DEFAULT_BASE_PATHS",
     "FILE_SUFFIXES",
@@ -341,10 +347,13 @@ function imports(structs: readonly StructDefinition[], has_abstract_fields: bool
         "import math",
         "import sys",
         ...(has_abstract_fields ? ["from abc import abstractmethod"] : []),
+        "from base64 import b64decode",
+        "from base64 import b64encode",
         "from collections.abc import Callable",
         ...(has_views ? ["from collections.abc import Mapping"] : []),
         "from collections.abc import Sequence",
         "from enum import Enum",
+        "from json import loads",
         ...(uses_ellipsis ? ["from types import EllipsisType"] : []),
         "from typing import Any",
         "from typing import ClassVar",
@@ -423,7 +432,7 @@ function check_names(model: Model): void {
 
 // The exported names, sorted.
 function exported_names(model: Model): string[] {
-    const names = ["SCHEMA_VERSION", "SchemaEnum", "SchemaStruct", "from_wire", "to_wire"];
+    const names = ["SCHEMA_VERSION", "SchemaEnum", "SchemaStruct", "from_wire", "set_driver", "to_wire"];
     if (model.tree !== null) {
         names.push(TREE_NAME);
     }

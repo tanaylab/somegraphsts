@@ -379,6 +379,17 @@ class HeatmapSide(_ReadOnly):
         """
         return self.graph.configuration.rows if self.is_rows else self.graph.configuration.columns
 
+    def placement(self) -> SidePlacement:
+        """
+        The computed placement of the side: the final (0-based) order of its entries, and the tree they were placed by,
+        if one was needed. The SomeGraphs page computes it, through the driver (see :py:obj:`set_driver`). Raises the
+        driver's errors, and a ``ValueError`` if the reply isn't a placement.
+        """
+        reply = _call_driver("place_heatmap", [_page_message(self.graph, "graph")])
+        text = reply.get("placement") if isinstance(reply, dict) else None
+        placement = _page_message_value(text, HeatmapGraphPlacement, "placement")
+        return placement.rows if self.is_rows else placement.columns
+
 
 def part_at(parts: Sequence[_Part], index: int, path: str) -> _Part:
     """

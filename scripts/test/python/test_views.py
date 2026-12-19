@@ -5,8 +5,43 @@ graph which play one role in it, as the methods of the graph classes return them
 
 # pylint: disable=missing-function-docstring
 
+import base64
+import json
+from collections.abc import Iterator
+from typing import Any
+
 import pytest
 import somegraphs_schema as schema
+
+# The placement which the fake driver replies with.
+_PLACEMENT = schema.HeatmapGraphPlacement(
+    rows=schema.SidePlacement(order=[1, 0], hclust=None),
+    columns=schema.SidePlacement(order=[0, 2, 1], hclust=None),
+)
+
+
+# The text of the message of a page of a value, as the SomeGraphs page writes it.
+def _page_message_text(value: schema.SchemaStruct) -> str:
+    wire_json, buffers = schema.to_wire(value)
+    return json.dumps(
+        {"message": wire_json, "buffers": [base64.b64encode(buffer).decode("ascii") for buffer in buffers]}
+    )
+
+
+# The calls which a fake driver got. It replies to each with `_PLACEMENT`. The driver is cleared after the test.
+@pytest.fixture(name="driver_calls")
+def fixture_driver_calls() -> Iterator[list[tuple[str, list[Any]]]]:
+    calls: list[tuple[str, list[Any]]] = []
+
+    def driver(call_name: str, call_arguments: list[Any]) -> Any:
+        calls.append((call_name, call_arguments))
+        return {"placement": _page_message_text(_PLACEMENT)}
+
+    schema.set_driver(driver)
+    try:
+        yield calls
+    finally:
+        schema.set_driver(None)
 
 
 def test_vector_view_holds_the_graphs_objects() -> None:
@@ -135,6 +170,45 @@ def test_no_view_can_be_assigned_to() -> None:
         line.x = line.y  # type: ignore[misc]
     with pytest.raises(AttributeError, match=r"^HeatmapSide\.is_rows can't be assigned to$"):
         schema.HeatmapGraph().rows_side().is_rows = False
+
+
+def test_placement_asks_the_driver(driver_calls: list[tuple[str, list[Any]]]) -> None:
+    graph = schema.HeatmapGraph()
+    rows = graph.rows_side().placement()
+    assert list(rows.order) == [1, 0]
+    assert rows.hclust is None
+    assert list(graph.columns_side().placement().order) == [0, 2, 1]
+    assert len(driver_calls) == 2
+    call_name, call_arguments = driver_calls[0]
+    assert call_name == "place_heatmap"
+    (message,) = call_arguments
+    buffers = [base64.b64decode(buffer) for buffer in message["buffers"]]
+    assert isinstance(schema.from_wire(schema.HeatmapGraph, message["message"], buffers), schema.HeatmapGraph)
+
+
+def test_placement_without_a_driver_names_the_package() -> None:
+    with pytest.raises(RuntimeError, match=r"^no driver is set .* \(import somegraphspy\)$"):
+        schema.HeatmapGraph().rows_side().placement()
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        None,
+        {},
+        {"placement": 1},
+        {"placement": "[]"},
+        {"placement": '{"message": 1}'},
+        {"placement": '{"message": 1, "buffers": []}'},
+    ],
+)
+def test_placement_refuses_a_reply_which_isnt_a_placement(reply: Any) -> None:
+    schema.set_driver(lambda call_name, call_arguments: reply)
+    try:
+        with pytest.raises(ValueError, match=r"^placement"):
+            schema.HeatmapGraph().rows_side().placement()
+    finally:
+        schema.set_driver(None)
 
 
 def test_view_functions_and_constructors_take_the_arguments_of_typescript() -> None:
