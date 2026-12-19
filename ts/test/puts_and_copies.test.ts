@@ -3,10 +3,18 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { HeatmapGraph, PointsGraph, VectorEntitiesData, VectorHoverTexts } from "../src/schema/types.ts";
+import {
+    HeatmapGraph,
+    PointsGraph,
+    SidePlacement,
+    Tree,
+    VectorEntitiesData,
+    VectorHoverTexts,
+} from "../src/schema/types.ts";
 import {
     type DataLeaf,
     put_entities_data,
+    put_placement,
     put_vector_data,
     type Sink,
     visit_configuration_sinks,
@@ -103,6 +111,24 @@ describe("the puts", () => {
         const [original] = source.hover_lines as VectorHoverTexts[];
         assert.notEqual(copied, original);
         assert.equal(copied?.texts, original?.texts);
+    });
+
+    it("put a placement which shares its order and tree", () => {
+        const graph = new HeatmapGraph();
+        const placement = new SidePlacement({
+            order: [1, 2, 0],
+            hclust: new Tree({
+                lefts: [1, 3],
+                rights: [2, 0],
+                heights: [1, 2],
+                sizes: [2, 3],
+                order: [1, 2, 0],
+                linkage: "ward",
+            }),
+        });
+        put_placement(graph.rows_side(), placement);
+        assert.equal(graph.data.rows.entities.order, placement.order);
+        assert.equal(graph.data.rows.arrangement.hclust, placement.hclust);
     });
 
     it("refuse what isn't a sink", () => {

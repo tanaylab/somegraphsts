@@ -7109,6 +7109,28 @@ export declare function put_entities_data(sinks: Sinks, source: VectorEntitiesDa
  * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export declare function put_arrangement_data(sinks: Sinks, source: ArrangementData): void;
+/**
+ * Put a computed placement into a side of a heatmap. The side is then placed exactly as the placement says, without
+ * clustering or slanting anything. The placement's order becomes the `order` of the entities, and the placement's tree
+ * becomes the `hclust` of the arrangement. The placement of another side is `await side.placement()`.
+ *
+ * The inputs of the side which computed its own placement then have no effect, and giving an input with no effect is
+ * an error (see `HeatmapSideConfiguration`). So this also clears them:
+ *
+ * - The `tree_source`, `order_source`, `linkage` and `metric` of its configuration. The sources are inferred from the
+ *   given order and tree instead.
+ * - The `arrange_by` matrix of its arrangement, which nothing is clustered by.
+ * - The `order_by` values of its arrangement, which the order replaces. Their title stays.
+ * - The groups of its arrangement if its `groups_gap` is 0, and likewise the subgroups if its `subgroups_gap` is 0.
+ *   Groups which are drawn as gaps are kept. The titles stay.
+ *
+ * What is cleared depends on the configuration of the side, so put a configuration into it first.
+ *
+ * @param target The side of a heatmap.
+ * @param placement The placement, with (0-based) indices.
+ * @throws {TypeError} If the `target` isn't a {@link HeatmapSide}.
+ */
+export declare function put_placement(target: HeatmapSide, placement: SidePlacement): void;
 /** What a filled template is for. Each part has a template for each, and each list of names has a form for each. */
 export type TemplatePurpose = "file_name" | "title" | "description";
 /** A list of names, such as the types of the shown entries. Up to 2 are named, and more are counted. */

@@ -261,6 +261,10 @@ So entities which 2 views share get one hover line. A part isn't a sink. Give on
 - {@link add_hovers} adds a hover line of texts to entities.
 - {@link put_entities_data} and {@link put_arrangement_data} copy entities or an arrangement into the sinks. The copies
   share the arrays.
+- {@link put_placement} puts a computed placement into one side of a heatmap, such as `await other.placement()` of a
+  side of another heatmap. The side is then placed exactly as the placement says. It also clears the side's inputs
+  which then have no effect: its tree and order sources, linkage and metric, its `order_by` values and `arrange_by`
+  matrix, and its groups and subgroups whose gap is 0.
 
 A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
 arrays. Rendering checks them.
@@ -272,19 +276,20 @@ Every language's puts and copies pass the puts' and copies' fixture. Its cases a
 `expected` result or `"error": true`. A case with `"error": true` must be refused, by an error whose message is the
 language's own.
 
-The inputs are the `graph`, the `function`, its `sinks` and its `arguments` by their names. The graph is its `kind` and
-its `data`. Its configuration is the default. The data, and every struct in the arguments, is the value of a wire
-message whose arrays are inline. A vector is an array, and a matrix is an array of its rows. A tree is written as the
-`hclust` of an arrangement is.
+The inputs are the `graph`, the `function`, its `sinks` and its `arguments` by their names. The graph is its `kind`, its
+`data`, and maybe its whole `configuration`. Without one, its configuration is the default. The data, the
+configuration, and every struct in the arguments, is the value of a wire message whose arrays are inline. A vector is
+an array, and a matrix is an array of its rows. A tree is written as the `hclust` of an arrangement is.
 
 A sink is `{"view": ..., "index": ..., "role": ..., "half": ..., "leaf": ...}`, where only the view is required. The
 view is its name in `schema/somegraphs.views.json`. The index picks a part or an annotation. The role (`x`, `y` or
 `values`) picks a role of a part. The half is `data` or `configuration`. The leaf is `values`, `entities`,
 `arrangement`, `rows_entities` or `columns_entities`. An array of sinks is a collection.
 
-A put expects the `data` of the graph after it, in the same form as the inputs. A get expects its `names`, or its
-`rows` and `columns`. Indices are 0-based. A language whose indices are 1-based shifts them. Every number is exact in a
-`Float32Array`. `make puts_and_copies_fixture` records the fixture, and its tests run each case.
+A put expects the `data` of the graph after it, in the same form as the inputs. A case which gives the configuration
+also expects the `configuration` after the put. A get expects its `names`, or its `rows` and `columns`. Indices are
+0-based. A language whose indices are 1-based shifts them. Every number is exact in a `Float32Array`.
+`make puts_and_copies_fixture` records the fixture, and its tests run each case.
 
 ## Static exports
 

@@ -1,6 +1,7 @@
 // The cases of the puts' and copies' fixture, which every language's puts and copies pass. Each case gives a graph, a
 // function, its sinks (by the names of their views) and its arguments. It expects the data of the graph after the
-// function, or what a get returns. A case which must be refused has `"error": true` in its file.
+// function, and its configuration if the case gives one, or what a get returns. A case which must be refused has
+// `"error": true` in its file.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,6 +23,7 @@ import {
     SCHEMA_VERSION,
     type SchemaTypes,
     SeriesBarsGraph,
+    SidePlacement,
     to_wire,
     Tree,
     VectorEntitiesData,
@@ -35,6 +37,7 @@ import {
     put_entities_data,
     put_matrix_data,
     put_matrix_names_data,
+    put_placement,
     put_vector_data,
     put_vector_mask_data,
     put_vector_names_data,
@@ -89,14 +92,17 @@ export type PutsFunction =
     | "get_matrix_names_data"
     | "add_hovers"
     | "put_entities_data"
-    | "put_arrangement_data";
+    | "put_arrangement_data"
+    | "put_placement";
 
-/** A graph of a case: its kind, and its data as the value of a wire message. Its configuration is the default. */
+/** A graph of a case: its kind, its data and maybe its configuration, as values of wire messages. */
 export interface PutsGraph {
     /** The kind of the graph. */
     readonly kind: GraphKind;
     /** The data of the graph. */
     readonly data: Json;
+    /** The whole configuration of the graph. Without it, the graph has the default configuration. */
+    readonly configuration?: Json;
 }
 
 /** What a case gives: a graph, the function, its sinks and its arguments. */
@@ -112,11 +118,14 @@ export interface PutsInputs {
 }
 
 /**
- * What a case expects: the data of the graph after a put, as the value of a wire message, or what a get returns. The
- * arrays of a wire message are all inline.
+ * What a case expects: the data of the graph after a put, as the value of a wire message, or what a get returns. A
+ * case which gives the configuration of its graph also expects the configuration after the put. The arrays of a wire
+ * message are all inline.
  */
 export type PutsExpected =
-    { readonly data: Json } | { readonly names: Json } | { readonly rows: Json; readonly columns: Json };
+    | { readonly data: Json; readonly configuration?: Json }
+    | { readonly names: Json }
+    | { readonly rows: Json; readonly columns: Json };
 
 /** A case of the fixture: its inputs, and the message of the error which TS raises if it must be refused. */
 export interface PutsCase {
@@ -171,6 +180,40 @@ function named_points(): SchemaTypes["Graph"] {
 function named_heatmap(): SchemaTypes["Graph"] {
     return new HeatmapGraph({
         data: { rows: { entities: { names: ["r1", "r2", "r3"] } }, columns: { entities: { names: ["c1", "c2"] } } },
+    });
+}
+
+// A heatmap graph of 3 named rows and 2 named columns, whose rows are arranged and clustered by every input which a
+// placement replaces. The gaps are those of the rows.
+function arranged_heatmap(groups_gap: number, subgroups_gap: number): SchemaTypes["Graph"] {
+    return new HeatmapGraph({
+        data: {
+            rows: {
+                entities: { names: ["r1", "r2", "r3"] },
+                arrangement: {
+                    hclust: three_leaves_tree(),
+                    groups: { vector: ["g", "g", "h"], title: "G" },
+                    subgroups: { vector: ["s", "t", "t"], title: "S" },
+                    order_by: { vector: VALUES, title: "O" },
+                    arrange_by: [
+                        [1, 2],
+                        [3, 4],
+                        [5, 6],
+                    ],
+                },
+            },
+            columns: { entities: { names: ["c1", "c2"] } },
+        },
+        configuration: {
+            rows: {
+                tree_source: "ClusteredTree",
+                order_source: "GruvaeusWainerTreeReorder",
+                linkage: "WardLinkage",
+                metric: "CorrelationMetric",
+                groups_gap,
+                subgroups_gap,
+            },
+        },
     });
 }
 
@@ -384,6 +427,34 @@ function result_cases(): PutsCase[] {
                 ),
             },
         ),
+        placement_case(
+            "put_placement.rows_side",
+            arranged_heatmap(5, 0),
+            "rows_side",
+            new SidePlacement({
+                order: [1, 2, 0],
+                hclust: new Tree({
+                    lefts: [1, 3],
+                    rights: [2, 0],
+                    heights: [0.5, 1.5],
+                    sizes: [2, 3],
+                    order: [1, 2, 0],
+                    linkage: "average",
+                }),
+            }),
+        ),
+        placement_case(
+            "put_placement.no_gaps",
+            arranged_heatmap(0, 2),
+            "rows_side",
+            new SidePlacement({ order: [2, 0, 1], hclust: null }),
+        ),
+        placement_case(
+            "put_placement.columns_side",
+            arranged_heatmap(5, 0),
+            "columns_side",
+            new SidePlacement({ order: [1, 0], hclust: null }),
+        ),
     ];
 }
 
@@ -488,6 +559,13 @@ function refusal_cases(): PutsCase[] {
             { rows: ["r1", "r2", "r3"], columns: ["c1", "c2"] },
             "can't name the rows and columns of a vector sink: HeatmapSide",
         ),
+        refused_case(
+            "refuses.put_placement.arrangement",
+            named_heatmap(),
+            { view: "rows_arrangement" },
+            { placement: inline_wire_value(new SidePlacement({ order: [0, 1, 2], hclust: null })) },
+            "can't put a placement into anything but a heatmap side: ArrangementData",
+        ),
         ...matrix_refusal_cases(),
     ];
 }
@@ -535,15 +613,30 @@ function refused_case(
     return { name, inputs: { graph: puts_graph(graph), function: function_name, sinks, arguments: given }, error };
 }
 
+// A case of `put_placement` into a side of a heatmap, by the name of its view. It gives the configuration of the
+// graph, which the put reads and clears.
+function placement_case(name: string, graph: SchemaTypes["Graph"], view: string, placement: SidePlacement): PutsCase {
+    return {
+        name,
+        inputs: {
+            graph: puts_graph(graph, true),
+            function: "put_placement",
+            sinks: { view },
+            arguments: { placement: inline_wire_value(placement) },
+        },
+    };
+}
+
 // The function of a case, which its name starts with. A refusal which names no function puts vector data.
 function function_of(name: string): PutsFunction {
     const [first] = name.split(".");
     return (first === "part" || first === "missing_part" ? "put_vector_data" : first) as PutsFunction;
 }
 
-// The graph of a case: its kind and its data.
-function puts_graph(graph: SchemaTypes["Graph"]): PutsGraph {
-    return { kind: graph.kind, data: inline_wire_value(graph.data) };
+// The graph of a case: its kind and its data, and its configuration if `is_configured`.
+function puts_graph(graph: SchemaTypes["Graph"], is_configured = false): PutsGraph {
+    const kind_and_data: PutsGraph = { kind: graph.kind, data: inline_wire_value(graph.data) };
+    return is_configured ? { ...kind_and_data, configuration: inline_wire_value(graph.configuration) } : kind_and_data;
 }
 
 /**
@@ -560,15 +653,22 @@ export function puts_and_copies_file(puts_case: PutsCase): FixtureFile<PutsInput
 }
 
 /**
- * Run a case: make its graph, call its function on its sinks with its arguments, and return the data of the graph, or
- * what a get returns.
+ * Run a case: make its graph, call its function on its sinks with its arguments, and return the data of the graph (and
+ * its configuration, if the case gives one), or what a get returns.
  *
  * @param inputs The inputs of the case.
  * @returns What the case gives.
  */
 export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
-    const graph = new GRAPH_CLASSES[inputs.graph.kind]();
-    (graph as { data: unknown }).data = read_wire(`${inputs.graph.kind}Data` as keyof SchemaTypes, inputs.graph.data);
+    const { kind, data, configuration } = inputs.graph;
+    const graph = new GRAPH_CLASSES[kind]();
+    (graph as { data: unknown }).data = read_wire(`${kind}Data` as keyof SchemaTypes, data);
+    if (configuration !== undefined) {
+        (graph as { configuration: unknown }).configuration = read_wire(
+            `${kind}Configuration` as keyof SchemaTypes,
+            configuration,
+        );
+    }
     const sinks = resolved_sinks(graph, inputs.sinks);
     const { arguments: given } = inputs;
     switch (inputs.function) {
@@ -610,8 +710,14 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
         case "put_arrangement_data":
             put_arrangement_data(sinks, read_wire("ArrangementData", given.arrangement ?? null));
             break;
+        case "put_placement":
+            put_placement(sinks as HeatmapSide, read_wire("SidePlacement", given.placement ?? null));
+            break;
     }
-    return { data: inline_wire_value(graph.data) };
+    const data_after = { data: inline_wire_value(graph.data) };
+    return configuration === undefined
+        ? data_after
+        : { ...data_after, configuration: inline_wire_value(graph.configuration) };
 }
 
 // The options of a data put, from the arguments of a case.

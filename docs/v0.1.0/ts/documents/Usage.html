@@ -257,6 +257,10 @@ and the clustering tree.</li>
 <li><a href="../functions/add_hovers.html" class="tsd-kind-function"> add_hovers</a> adds a hover line of texts to entities.</li>
 <li><a href="../functions/put_entities_data.html" class="tsd-kind-function"> put_entities_data</a> and <a href="../functions/put_arrangement_data.html" class="tsd-kind-function"> put_arrangement_data</a> copy entities or an arrangement into the sinks. The copies
 share the arrays.</li>
+<li><a href="../functions/put_placement.html" class="tsd-kind-function"> put_placement</a> puts a computed placement into one side of a heatmap, such as <code>await other.placement()</code> of a
+side of another heatmap. The side is then placed exactly as the placement says. It also clears the side's inputs
+which then have no effect: its tree and order sources, linkage and metric, its <code>order_by</code> values and <code>arrange_by</code>
+matrix, and its groups and subgroups whose gap is 0.</li>
 </ul>
 <p>A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
 arrays. Rendering checks them.</p>
@@ -265,17 +269,18 @@ arrays. Rendering checks them.</p>
 <code>scripts/test/puts_and_copies/</code> of this package's repository, one file per case. A case has its <code>inputs</code>, and its
 <code>expected</code> result or <code>&quot;error&quot;: true</code>. A case with <code>&quot;error&quot;: true</code> must be refused, by an error whose message is the
 language's own.</p>
-<p>The inputs are the <code>graph</code>, the <code>function</code>, its <code>sinks</code> and its <code>arguments</code> by their names. The graph is its <code>kind</code> and
-its <code>data</code>. Its configuration is the default. The data, and every struct in the arguments, is the value of a wire
-message whose arrays are inline. A vector is an array, and a matrix is an array of its rows. A tree is written as the
-<code>hclust</code> of an arrangement is.</p>
+<p>The inputs are the <code>graph</code>, the <code>function</code>, its <code>sinks</code> and its <code>arguments</code> by their names. The graph is its <code>kind</code>, its
+<code>data</code>, and maybe its whole <code>configuration</code>. Without one, its configuration is the default. The data, the
+configuration, and every struct in the arguments, is the value of a wire message whose arrays are inline. A vector is
+an array, and a matrix is an array of its rows. A tree is written as the <code>hclust</code> of an arrangement is.</p>
 <p>A sink is <code>{&quot;view&quot;: ..., &quot;index&quot;: ..., &quot;role&quot;: ..., &quot;half&quot;: ..., &quot;leaf&quot;: ...}</code>, where only the view is required. The
 view is its name in <code>schema/somegraphs.views.json</code>. The index picks a part or an annotation. The role (<code>x</code>, <code>y</code> or
 <code>values</code>) picks a role of a part. The half is <code>data</code> or <code>configuration</code>. The leaf is <code>values</code>, <code>entities</code>,
 <code>arrangement</code>, <code>rows_entities</code> or <code>columns_entities</code>. An array of sinks is a collection.</p>
-<p>A put expects the <code>data</code> of the graph after it, in the same form as the inputs. A get expects its <code>names</code>, or its
-<code>rows</code> and <code>columns</code>. Indices are 0-based. A language whose indices are 1-based shifts them. Every number is exact in a
-<code>Float32Array</code>. <code>make puts_and_copies_fixture</code> records the fixture, and its tests run each case.</p>
+<p>A put expects the <code>data</code> of the graph after it, in the same form as the inputs. A case which gives the configuration
+also expects the <code>configuration</code> after the put. A get expects its <code>names</code>, or its <code>rows</code> and <code>columns</code>. Indices are
+0-based. A language whose indices are 1-based shifts them. Every number is exact in a <code>Float32Array</code>.
+<code>make puts_and_copies_fixture</code> records the fixture, and its tests run each case.</p>
 <h2 id="static-exports" class="tsd-anchor-link">Static exports<a href="#static-exports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
 the page, calls the page's functions, and reads their replies. This section is the contract of every driver.</p>

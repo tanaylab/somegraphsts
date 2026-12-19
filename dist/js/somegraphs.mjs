@@ -90306,6 +90306,29 @@ function put_arrangement_data(sinks, source) {
     }
   });
 }
+function put_placement(target, placement) {
+  const value = target;
+  if (!(value instanceof HeatmapSide)) {
+    throw new TypeError(`can't put a placement into anything but a heatmap side: ${sink_name(value)}`);
+  }
+  const data = target.data();
+  data.entities.order = placement.order;
+  const arrangement = data.arrangement;
+  arrangement.hclust = placement.hclust;
+  arrangement.order_by.vector = null;
+  arrangement.arrange_by = null;
+  const configuration = target.configuration();
+  configuration.tree_source = null;
+  configuration.order_source = null;
+  configuration.linkage = null;
+  configuration.metric = null;
+  if (configuration.groups_gap === 0) {
+    arrangement.groups.vector = null;
+  }
+  if (configuration.subgroups_gap === 0) {
+    arrangement.subgroups.vector = null;
+  }
+}
 function sinks_leaves(sinks) {
   const leaves = /* @__PURE__ */ new Set();
   for (const sink of sinks_collection(sinks)) {
@@ -90708,6 +90731,7 @@ export {
   put_entities_data,
   put_matrix_data,
   put_matrix_names_data,
+  put_placement,
   put_vector_data,
   put_vector_mask_data,
   put_vector_names_data,

@@ -62,6 +62,7 @@ export {
     put_entities_data,
     put_matrix_data,
     put_matrix_names_data,
+    put_placement,
     put_vector_data,
     put_vector_mask_data,
     put_vector_names_data,
