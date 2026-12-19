@@ -155,13 +155,15 @@ type Declaration =
     | { readonly kind: "graph"; readonly graph: GraphKind; readonly definition: StructDefinition };
 
 // A `Base.convert` method of a shorthand rule: from a `value` of the `argument` type to the `target` type. It runs the
-// `statements`, then calls the keyword constructor of the `result` struct with the `fields`.
+// `statements`, then calls the keyword constructor of the `result` struct with the `fields`. If the method only passes
+// the `value` on, it isn't specialized on it.
 interface Conversion {
     readonly target: string;
     readonly argument: string;
     readonly result: string;
     readonly statements: readonly string[];
     readonly fields: readonly string[];
+    readonly is_value_passed_on: boolean;
 }
 
 /**
@@ -262,10 +264,17 @@ export function julia_module(model: Model): string {
         }
     }
     for (const conversion of conversions) {
-        const signature = [`::Type{${conversion.target}}`, `value::${conversion.argument}`];
+        const value = `value::${conversion.argument}`;
+        const signature = [
+            `::Type{${conversion.target}}`,
+            conversion.is_value_passed_on ? `@nospecialize(${value})` : value,
+        ];
+        const head = conversion.is_value_passed_on
+            ? "Base.@nospecializeinfer function Base.convert"
+            : "function Base.convert";
         blocks.push(
             [
-                julia_call("", "function Base.convert", false, signature, `::${conversion.result}`),
+                julia_call("", head, false, signature, `::${conversion.result}`),
                 ...conversion.statements.map((statement) => INDENT + statement),
                 julia_call(INDENT, `return ${conversion.result}`, true, conversion.fields, ""),
                 "end",
@@ -366,27 +375,41 @@ function workloads_module(model: Model): string {
         "",
         ...comment(
             "The case which writes the value that `build_value` builds to the wire, and the case which reads it " +
-                "back from its wire form, written now. Each calls the API through `Core.invokelatest`, as a user's " +
-                "call is a dynamic call. A small API function called directly is inlined into its caller. Then its " +
-                "own compiled code isn't cached, so a user's first call compiles it. It runs only while the module " +
-                "precompiles, so the tests never compile it.",
+                "back from its wire form, written now. There is no case which reads it back if the " +
+                "`read_messages` already hold its type and its wire text, since reading it again compiles nothing " +
+                "new. Each case calls the API through `Core.invokelatest`, as a user's call is a dynamic call. A " +
+                "small API function called directly is inlined into its caller. Then its own compiled code isn't " +
+                "cached, so a user's first call compiles it. It runs only while the module precompiles, so the " +
+                "tests never compile it.",
         ),
-        "function value_cases(name::String, build_value::Function)::Vector{CompileCase}  # NOT COMPILED",
+        "function value_cases(name::String, build_value::Function, read_messages::Set)::Vector{CompileCase}" +
+            "  # NOT COMPILED",
         `${INDENT}value = build_value()`,
         `${INDENT}text, buffers = ${schema}.to_wire(value)`,
         `${INDENT}value_type = typeof(value)`,
-        `${INDENT}return [`,
+        `${INDENT}compile_cases = [`,
         `${nested}CompileCase("to_wire.$(name)", () -> Core.invokelatest(${schema}.to_wire, build_value())),`,
-        `${nested}CompileCase(`,
-        `${nested}${INDENT}"from_wire.$(name)",`,
-        `${nested}${INDENT}() -> Core.invokelatest(${schema}.from_wire, value_type, text, buffers),`,
-        `${nested}),`,
         `${INDENT}]`,
+        `${INDENT}if !((value_type, text) in read_messages)`,
+        `${nested}push!(read_messages, (value_type, text))`,
+        `${nested}push!(`,
+        `${nested}${INDENT}compile_cases,`,
+        `${nested}${INDENT}CompileCase(`,
+        `${nested}${nested}"from_wire.$(name)",`,
+        `${nested}${nested}() -> Core.invokelatest(${schema}.from_wire, value_type, text, buffers),`,
+        `${nested}${INDENT}),`,
+        `${nested})`,
+        `${INDENT}end`,
+        `${INDENT}return compile_cases`,
         "end",
         "",
         "# The cases of the workload: writing each of the `VALUES` to the wire, and reading it back.",
-        "const COMPILE_CASES = CompileCase[" +
-            "compile_case for (name, build_value) in VALUES for compile_case in value_cases(name, build_value)]",
+        "const COMPILE_CASES = let read_messages = Set{Tuple{Type, String}}()",
+        `${INDENT}CompileCase[`,
+        `${nested}compile_case for (name, build_value) in VALUES for`,
+        `${nested}compile_case in value_cases(name, build_value, read_messages)`,
+        `${INDENT}]`,
+        "end",
         "",
         "# Run every case of the workload.",
         "function run_workload()::Nothing",
@@ -669,7 +692,7 @@ function struct_wire_methods(definition: StructDefinition, is_graph: boolean): s
         ? julia_call(INDENT, "return Core.invokelatest", false, [name, ...read_items], `::${name}`, NOLINT)
         : julia_call(INDENT, `return ${name}`, false, read_items, "", is_graph ? NOLINT : "");
     const read_method = [
-        julia_call("", "function read_struct", false, read_signature, `::${name}`),
+        julia_call("", "Base.@nospecializeinfer function read_struct", false, read_signature, `::${name}`),
         `${INDENT}${is_any_field ? "object = " : ""}read_object(json, path, ${names_tuple}, ${kind_value})`,
         construction,
         "end",
@@ -727,7 +750,7 @@ function union_read_method(union: UnionDefinition, model: Model): string {
         `${INDENT}${INDENT}return read_struct(${leaf.name}, json, reader, path)`,
     ]);
     return [
-        julia_call("", "function read_struct", false, signature, `::${union.name}`),
+        julia_call("", "Base.@nospecializeinfer function read_struct", false, signature, `::${union.name}`),
         `${INDENT}kind = read_kind(json, path)`,
         ...branches,
         `${INDENT}else`,
@@ -1315,6 +1338,7 @@ function shorthand_conversions(model: Model, layout: GraphLayout | null): Conver
                 result: definition.name,
                 statements: [],
                 fields: definition.fields.map((field, index) => `${field.name} = value[${String(index + 1)}]`),
+                is_value_passed_on: false,
             });
         }
     }
@@ -1331,6 +1355,7 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
             result: member.name,
             statements: [],
             fields: [`${field.name} = value`],
+            is_value_passed_on: true,
         };
         if (scalar !== "string") {
             return [scalar_conversion];
@@ -1350,6 +1375,7 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
             result: member.name,
             statements: [],
             fields: [`${field.name} = value`],
+            is_value_passed_on: true,
         };
         conversions.push(array_conversion);
         // A categorical array of strings converts as its strings do, which the member's constructor does.
@@ -1373,6 +1399,7 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
         result: member.name,
         statements,
         fields: [`${keys.name} = ${keys_value}`, `${values.name} = ${values_value}`],
+        is_value_passed_on: false,
     });
     if (map !== null) {
         const names_statement = "names_of_keys = collect(Base.keys(value.dicts[1]))";

@@ -22,9 +22,12 @@ Fails with an `ArgumentError` naming the path (starting with the `name`) of a va
 an empty vector of scalars, a non-finite number, a value which doesn't fit in the dtype it is converted to, or 64-bit
 integers which got into a field around its conversion.
 """
-function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
+Base.@nospecializeinfer function to_wire(
+    @nospecialize(value);
+    name::AbstractString = "value",
+)::Tuple{String, Vector{Vector{UInt8}}}
     writer = WireWriter()
-    json = write_struct(value, writer, String(name))
+    json = Core.invokelatest(write_struct, value, writer, String(name))::Dict{String, Any}
     message = Dict{String, Any}("version" => SCHEMA_VERSION, "buffers" => writer.descriptions, "value" => json)
     io = IOBuffer()
     write_json(io, message)
@@ -66,7 +69,7 @@ function write_json(io::IOBuffer, value::Vector)::Nothing
 end
 
 # Write the JSON text of an element of a dictionary or a vector, of one of the types the writers produce.
-function write_json_value(io::IOBuffer, @nospecialize(value))::Nothing
+Base.@nospecializeinfer function write_json_value(io::IOBuffer, @nospecialize(value))::Nothing
     if value isa Dict{String, Any}
         write_json(io, value)
     elseif value isa Vector{Any}
@@ -270,7 +273,9 @@ end
 # The number of elements of a buffer, the shape (rows and columns) of a matrix (or `nothing` for a vector), and whether
 # a matrix is in row-major order, from a description which is exactly `{dtype, length}` or `{dtype, rows, columns,
 # layout}`. Its sizes must be positive, and its layout `row_major` or `column_major`. Otherwise, `nothing`.
-function buffer_size(@nospecialize(description))::Maybe{Tuple{Int, Maybe{Tuple{Int, Int}}, Bool}}
+Base.@nospecializeinfer function buffer_size(
+    @nospecialize(description),
+)::Maybe{Tuple{Int, Maybe{Tuple{Int, Int}}, Bool}}
     if !(description isa Dict{String, Any}) || !(get(description, "dtype", nothing) isa String)
         return nothing
     end
@@ -293,7 +298,7 @@ function buffer_size(@nospecialize(description))::Maybe{Tuple{Int, Maybe{Tuple{I
 end
 
 # A JSON value as a positive whole number, or `nothing` if it isn't one.
-function positive_size(@nospecialize(json))::Maybe{Int}
+Base.@nospecializeinfer function positive_size(@nospecialize(json))::Maybe{Int}
     if json isa Int64 && json >= 1
         return json
     elseif json isa Float64 && isinteger(json) && 1 <= json < 2.0^63
@@ -318,7 +323,7 @@ function element_path(path::AbstractString, index::Integer)::String
 end
 
 # A parsed JSON value as JSON text, for an error message.
-function json_text(@nospecialize(json))::String
+Base.@nospecializeinfer function json_text(@nospecialize(json))::String
     if json isa String
         return repr(json)
     elseif json isa Int64 || json isa Float64 || json isa Bool || json isa BigInt
@@ -849,7 +854,7 @@ function wire_node_size(node::Integer, sizes::AbstractVector{<:Integer}, n_leave
 end
 
 # The JSON object, after checking it has exactly the `names` (and the `kind`, if given).
-function read_object(
+Base.@nospecializeinfer function read_object(
     @nospecialize(json),
     path::AbstractString,
     names::Tuple{Vararg{String}},
@@ -878,14 +883,14 @@ function read_object(
 end
 
 # The `kind` of an object of a union.
-function read_kind(@nospecialize(json), path::AbstractString)::String
+Base.@nospecializeinfer function read_kind(@nospecialize(json), path::AbstractString)::String
     if !(json isa Dict{String, Any})
         wire_error(path, "expected an object")
     end
     return read_string(get(json, "kind", nothing), "$(path).kind")
 end
 
-function read_boolean(@nospecialize(json), path::AbstractString)::Bool
+Base.@nospecializeinfer function read_boolean(@nospecialize(json), path::AbstractString)::Bool
     if !(json isa Bool)
         wire_error(path, "expected a boolean")
     end
@@ -893,7 +898,7 @@ function read_boolean(@nospecialize(json), path::AbstractString)::Bool
 end
 
 # As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
-function read_integer(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_integer(@nospecialize(json), path::AbstractString)::Int
     if json isa Int64
         return json
     elseif json isa Float64 && isinteger(json) && -(2.0^63) <= json < 2.0^63
@@ -905,7 +910,7 @@ function read_integer(@nospecialize(json), path::AbstractString)::Int
     end
 end
 
-function read_number(@nospecialize(json), path::AbstractString)::Float64
+Base.@nospecializeinfer function read_number(@nospecialize(json), path::AbstractString)::Float64
     if json isa Float64
         return json
     elseif json isa Int64
@@ -917,14 +922,14 @@ function read_number(@nospecialize(json), path::AbstractString)::Float64
     end
 end
 
-function read_string(@nospecialize(json), path::AbstractString)::String
+Base.@nospecializeinfer function read_string(@nospecialize(json), path::AbstractString)::String
     if !(json isa String)
         wire_error(path, "expected a string")
     end
     return json
 end
 
-function read_index(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_index(@nospecialize(json), path::AbstractString)::Int
     index = read_integer(json, path)
     if index < 0
         wire_error(path, "expected a (0-based) index")
@@ -932,7 +937,7 @@ function read_index(@nospecialize(json), path::AbstractString)::Int
     return index + 1
 end
 
-function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E where {E <: Enum}
+Base.@nospecializeinfer function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E where {E <: Enum}
     text = read_string(json, path)
     for value in instances(E)
         if string(value) == text
@@ -943,7 +948,7 @@ function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E wher
 end
 
 # A vector of elements of the type `T`, each read by `read_element(element_json, element_path)`.
-function read_vector(
+Base.@nospecializeinfer function read_vector(
     ::Type{T},
     read_element::F,
     @nospecialize(json),
@@ -956,7 +961,7 @@ function read_vector(
 end
 
 # A vector of scalars of the type `T`, which fails if it is empty.
-function read_scalars(
+Base.@nospecializeinfer function read_scalars(
     ::Type{T},
     read_element::F,
     @nospecialize(json),
@@ -971,7 +976,7 @@ end
 # A vector of elements of some `element` kind, given either inline or as a reference to a binary buffer. An inline
 # vector gets the default dtype of its elements. An inline vector of numbers or strings is strings if its first element
 # is a string.
-function read_bufferable(
+Base.@nospecializeinfer function read_bufferable(
     @nospecialize(json),
     reader::WireReader,
     path::AbstractString,
@@ -1003,7 +1008,7 @@ end
 # A matrix of elements of some `element` kind, given either inline (as a list of rows) or as a reference to a binary
 # buffer. An inline matrix gets the default dtype of its elements. An inline matrix of numbers or strings is strings if
 # its first element is a string.
-function read_bufferable_matrix(
+Base.@nospecializeinfer function read_bufferable_matrix(
     @nospecialize(json),
     reader::WireReader,
     path::AbstractString,
@@ -1033,20 +1038,20 @@ end
 
 # An element of an inline array of numbers or strings whose first element is a number. A string fails as not being a
 # number, and anything else as being neither.
-function read_mixed_float32(@nospecialize(json), path::AbstractString)::Float32
+Base.@nospecializeinfer function read_mixed_float32(@nospecialize(json), path::AbstractString)::Float32
     check_number_or_string(json, path)
     return read_float32(json, path)
 end
 
 # An element of an inline array of numbers or strings whose first element is a string. A number fails as not being a
 # string, and anything else as being neither.
-function read_mixed_string(@nospecialize(json), path::AbstractString)::String
+Base.@nospecializeinfer function read_mixed_string(@nospecialize(json), path::AbstractString)::String
     check_number_or_string(json, path)
     return read_string(json, path)
 end
 
 # Fail unless an element of an inline array of numbers or strings is a number or a string.
-function check_number_or_string(@nospecialize(json), path::AbstractString)::Nothing
+Base.@nospecializeinfer function check_number_or_string(@nospecialize(json), path::AbstractString)::Nothing
     if !(json isa String || json isa Int64 || json isa Float64 || json isa BigInt)
         wire_error(path, "expected a number or a string")
     end
@@ -1055,7 +1060,12 @@ end
 
 # A matrix of elements of the type `T`, given as a non-empty list of non-empty rows of the same length, each element
 # read by `read_element(element_json, element_path)`.
-function read_rows(::Type{T}, read_element::F, @nospecialize(json), path::AbstractString)::Matrix{T} where {T, F}
+Base.@nospecializeinfer function read_rows(
+    ::Type{T},
+    read_element::F,
+    @nospecialize(json),
+    path::AbstractString,
+)::Matrix{T} where {T, F}
     if !(json isa Vector{Any})
         wire_error(path, "expected an array")
     end
@@ -1083,25 +1093,25 @@ function read_rows(::Type{T}, read_element::F, @nospecialize(json), path::Abstra
     return matrix
 end
 
-function read_float32(@nospecialize(json), path::AbstractString)::Float32
+Base.@nospecializeinfer function read_float32(@nospecialize(json), path::AbstractString)::Float32
     return fitted_float32(read_number(json, path), path)
 end
 
-function read_int32(@nospecialize(json), path::AbstractString)::Int32
+Base.@nospecializeinfer function read_int32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_integer(json, path), path)
 end
 
-function read_index32(@nospecialize(json), path::AbstractString)::Int32
+Base.@nospecializeinfer function read_index32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_index(json, path), path)
 end
 
 # An integer field, whose magnitude is at most `MAX_FIELD_INTEGER`.
-function read_field_integer(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_field_integer(@nospecialize(json), path::AbstractString)::Int
     return checked_integer(read_integer(json, path), path)
 end
 
 # An index field, whose (1-based) value is at most `MAX_FIELD_INTEGER`.
-function read_field_index(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_field_index(@nospecialize(json), path::AbstractString)::Int
     return checked_integer(read_index(json, path), path)
 end
 
@@ -1166,7 +1176,7 @@ function referenced_buffer(
 end
 
 # The base of the indices of a buffer: 0 or 1.
-function read_base(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_base(@nospecialize(json), path::AbstractString)::Int
     if (json isa Int64 || json isa Float64) && (json == 0 || json == 1)
         return Int(json)
     end
@@ -1298,7 +1308,7 @@ function read_strings(bytes::AbstractVector{UInt8}, index::Int, n_values::Int, p
     return String[String(part) for part in split(text, '\0')[1:(end - 1)]]
 end
 
-function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
+Base.@nospecializeinfer function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
     names = ("lefts", "rights", "heights", "sizes", "order", "linkage")
     object = read_object(json, path, names, nothing)
     lefts = read_vector(Int, read_integer, object["lefts"], "$(path).lefts")

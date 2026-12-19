@@ -1456,15 +1456,18 @@ A graph which failed to draw.
     message::String
 end
 
-function Base.convert(::Type{Shape}, value::Real)::Circle
+Base.@nospecializeinfer function Base.convert(::Type{Shape}, @nospecialize(value::Real))::Circle
     return Circle(; radius = value)
 end
 
-function Base.convert(::Type{Palette}, value::AbstractString)::NamedPalette
+Base.@nospecializeinfer function Base.convert(::Type{Palette}, @nospecialize(value::AbstractString))::NamedPalette
     return NamedPalette(; name = value)
 end
 
-function Base.convert(::Type{Palette}, value::CategoricalArrays.CategoricalValue{<:AbstractString})::NamedPalette
+Base.@nospecializeinfer function Base.convert(
+    ::Type{Palette},
+    @nospecialize(value::CategoricalArrays.CategoricalValue{<:AbstractString}),
+)::NamedPalette
     return NamedPalette(; name = String(value))
 end
 
@@ -1481,33 +1484,42 @@ function Base.convert(::Type{Palette}, value::AbstractVector{<:Union{Pair, Tuple
     return ContinuousPalette(; values = first.(value), colors = last.(value))
 end
 
-function Base.convert(::Type{HoverLine}, value::AbstractVector{<:AbstractString})::HoverTexts
-    return HoverTexts(; texts = value)
-end
-
-function Base.convert(
+Base.@nospecializeinfer function Base.convert(
     ::Type{HoverLine},
-    value::CategoricalArrays.CategoricalVector{<:Union{Missing, AbstractString}},
+    @nospecialize(value::AbstractVector{<:AbstractString}),
 )::HoverTexts
     return HoverTexts(; texts = value)
 end
 
-function Base.convert(::Type{MatrixHoverLine}, value::AbstractMatrix{<:AbstractString})::MatrixHoverTexts
-    return MatrixHoverTexts(; texts = value)
+Base.@nospecializeinfer function Base.convert(
+    ::Type{HoverLine},
+    @nospecialize(value::CategoricalArrays.CategoricalVector{<:Union{Missing, AbstractString}}),
+)::HoverTexts
+    return HoverTexts(; texts = value)
 end
 
-function Base.convert(
+Base.@nospecializeinfer function Base.convert(
     ::Type{MatrixHoverLine},
-    value::CategoricalArrays.CategoricalMatrix{<:Union{Missing, AbstractString}},
+    @nospecialize(value::AbstractMatrix{<:AbstractString}),
 )::MatrixHoverTexts
     return MatrixHoverTexts(; texts = value)
 end
 
-function Base.convert(::Type{Outcome}, value::AbstractString)::Failed
+Base.@nospecializeinfer function Base.convert(
+    ::Type{MatrixHoverLine},
+    @nospecialize(value::CategoricalArrays.CategoricalMatrix{<:Union{Missing, AbstractString}}),
+)::MatrixHoverTexts
+    return MatrixHoverTexts(; texts = value)
+end
+
+Base.@nospecializeinfer function Base.convert(::Type{Outcome}, @nospecialize(value::AbstractString))::Failed
     return Failed(; message = value)
 end
 
-function Base.convert(::Type{Outcome}, value::CategoricalArrays.CategoricalValue{<:AbstractString})::Failed
+Base.@nospecializeinfer function Base.convert(
+    ::Type{Outcome},
+    @nospecialize(value::CategoricalArrays.CategoricalValue{<:AbstractString}),
+)::Failed
     return Failed(; message = String(value))
 end
 
@@ -1707,9 +1719,12 @@ Fails with an `ArgumentError` naming the path (starting with the `name`) of a va
 an empty vector of scalars, a non-finite number, a value which doesn't fit in the dtype it is converted to, or 64-bit
 integers which got into a field around its conversion.
 """
-function to_wire(value; name::AbstractString = "value")::Tuple{String, Vector{Vector{UInt8}}}
+Base.@nospecializeinfer function to_wire(
+    @nospecialize(value);
+    name::AbstractString = "value",
+)::Tuple{String, Vector{Vector{UInt8}}}
     writer = WireWriter()
-    json = write_struct(value, writer, String(name))
+    json = Core.invokelatest(write_struct, value, writer, String(name))::Dict{String, Any}
     message = Dict{String, Any}("version" => SCHEMA_VERSION, "buffers" => writer.descriptions, "value" => json)
     io = IOBuffer()
     write_json(io, message)
@@ -1751,7 +1766,7 @@ function write_json(io::IOBuffer, value::Vector)::Nothing
 end
 
 # Write the JSON text of an element of a dictionary or a vector, of one of the types the writers produce.
-function write_json_value(io::IOBuffer, @nospecialize(value))::Nothing
+Base.@nospecializeinfer function write_json_value(io::IOBuffer, @nospecialize(value))::Nothing
     if value isa Dict{String, Any}
         write_json(io, value)
     elseif value isa Vector{Any}
@@ -1955,7 +1970,9 @@ end
 # The number of elements of a buffer, the shape (rows and columns) of a matrix (or `nothing` for a vector), and whether
 # a matrix is in row-major order, from a description which is exactly `{dtype, length}` or `{dtype, rows, columns,
 # layout}`. Its sizes must be positive, and its layout `row_major` or `column_major`. Otherwise, `nothing`.
-function buffer_size(@nospecialize(description))::Maybe{Tuple{Int, Maybe{Tuple{Int, Int}}, Bool}}
+Base.@nospecializeinfer function buffer_size(
+    @nospecialize(description),
+)::Maybe{Tuple{Int, Maybe{Tuple{Int, Int}}, Bool}}
     if !(description isa Dict{String, Any}) || !(get(description, "dtype", nothing) isa String)
         return nothing
     end
@@ -1978,7 +1995,7 @@ function buffer_size(@nospecialize(description))::Maybe{Tuple{Int, Maybe{Tuple{I
 end
 
 # A JSON value as a positive whole number, or `nothing` if it isn't one.
-function positive_size(@nospecialize(json))::Maybe{Int}
+Base.@nospecializeinfer function positive_size(@nospecialize(json))::Maybe{Int}
     if json isa Int64 && json >= 1
         return json
     elseif json isa Float64 && isinteger(json) && 1 <= json < 2.0^63
@@ -2003,7 +2020,7 @@ function element_path(path::AbstractString, index::Integer)::String
 end
 
 # A parsed JSON value as JSON text, for an error message.
-function json_text(@nospecialize(json))::String
+Base.@nospecializeinfer function json_text(@nospecialize(json))::String
     if json isa String
         return repr(json)
     elseif json isa Int64 || json isa Float64 || json isa Bool || json isa BigInt
@@ -2529,7 +2546,7 @@ function wire_node_size(node::Integer, sizes::AbstractVector{<:Integer}, n_leave
 end
 
 # The JSON object, after checking it has exactly the `names` (and the `kind`, if given).
-function read_object(
+Base.@nospecializeinfer function read_object(
     @nospecialize(json),
     path::AbstractString,
     names::Tuple{Vararg{String}},
@@ -2558,14 +2575,14 @@ function read_object(
 end
 
 # The `kind` of an object of a union.
-function read_kind(@nospecialize(json), path::AbstractString)::String
+Base.@nospecializeinfer function read_kind(@nospecialize(json), path::AbstractString)::String
     if !(json isa Dict{String, Any})
         wire_error(path, "expected an object")
     end
     return read_string(get(json, "kind", nothing), "$(path).kind")
 end
 
-function read_boolean(@nospecialize(json), path::AbstractString)::Bool
+Base.@nospecializeinfer function read_boolean(@nospecialize(json), path::AbstractString)::Bool
     if !(json isa Bool)
         wire_error(path, "expected a boolean")
     end
@@ -2573,7 +2590,7 @@ function read_boolean(@nospecialize(json), path::AbstractString)::Bool
 end
 
 # As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
-function read_integer(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_integer(@nospecialize(json), path::AbstractString)::Int
     if json isa Int64
         return json
     elseif json isa Float64 && isinteger(json) && -(2.0^63) <= json < 2.0^63
@@ -2585,7 +2602,7 @@ function read_integer(@nospecialize(json), path::AbstractString)::Int
     end
 end
 
-function read_number(@nospecialize(json), path::AbstractString)::Float64
+Base.@nospecializeinfer function read_number(@nospecialize(json), path::AbstractString)::Float64
     if json isa Float64
         return json
     elseif json isa Int64
@@ -2597,14 +2614,14 @@ function read_number(@nospecialize(json), path::AbstractString)::Float64
     end
 end
 
-function read_string(@nospecialize(json), path::AbstractString)::String
+Base.@nospecializeinfer function read_string(@nospecialize(json), path::AbstractString)::String
     if !(json isa String)
         wire_error(path, "expected a string")
     end
     return json
 end
 
-function read_index(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_index(@nospecialize(json), path::AbstractString)::Int
     index = read_integer(json, path)
     if index < 0
         wire_error(path, "expected a (0-based) index")
@@ -2612,7 +2629,7 @@ function read_index(@nospecialize(json), path::AbstractString)::Int
     return index + 1
 end
 
-function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E where {E <: Enum}
+Base.@nospecializeinfer function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E where {E <: Enum}
     text = read_string(json, path)
     for value in instances(E)
         if string(value) == text
@@ -2623,7 +2640,12 @@ function read_enum(::Type{E}, @nospecialize(json), path::AbstractString)::E wher
 end
 
 # A vector of elements of the type `T`, each read by `read_element(element_json, element_path)`.
-function read_vector(::Type{T}, read_element::F, @nospecialize(json), path::AbstractString)::Vector{T} where {T, F}
+Base.@nospecializeinfer function read_vector(
+    ::Type{T},
+    read_element::F,
+    @nospecialize(json),
+    path::AbstractString,
+)::Vector{T} where {T, F}
     if !(json isa Vector{Any})
         wire_error(path, "expected an array")
     end
@@ -2631,7 +2653,12 @@ function read_vector(::Type{T}, read_element::F, @nospecialize(json), path::Abst
 end
 
 # A vector of scalars of the type `T`, which fails if it is empty.
-function read_scalars(::Type{T}, read_element::F, @nospecialize(json), path::AbstractString)::Vector{T} where {T, F}
+Base.@nospecializeinfer function read_scalars(
+    ::Type{T},
+    read_element::F,
+    @nospecialize(json),
+    path::AbstractString,
+)::Vector{T} where {T, F}
     if json isa Vector{Any} && isempty(json)
         wire_error(path, "is empty")
     end
@@ -2641,7 +2668,12 @@ end
 # A vector of elements of some `element` kind, given either inline or as a reference to a binary buffer. An inline
 # vector gets the default dtype of its elements. An inline vector of numbers or strings is strings if its first element
 # is a string.
-function read_bufferable(@nospecialize(json), reader::WireReader, path::AbstractString, element::Symbol)::AbstractVector
+Base.@nospecializeinfer function read_bufferable(
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+    element::Symbol,
+)::AbstractVector
     if json isa Dict{String, Any}
         return read_buffer(json, reader, path, element)
     elseif element == :number
@@ -2668,7 +2700,7 @@ end
 # A matrix of elements of some `element` kind, given either inline (as a list of rows) or as a reference to a binary
 # buffer. An inline matrix gets the default dtype of its elements. An inline matrix of numbers or strings is strings if
 # its first element is a string.
-function read_bufferable_matrix(
+Base.@nospecializeinfer function read_bufferable_matrix(
     @nospecialize(json),
     reader::WireReader,
     path::AbstractString,
@@ -2698,20 +2730,20 @@ end
 
 # An element of an inline array of numbers or strings whose first element is a number. A string fails as not being a
 # number, and anything else as being neither.
-function read_mixed_float32(@nospecialize(json), path::AbstractString)::Float32
+Base.@nospecializeinfer function read_mixed_float32(@nospecialize(json), path::AbstractString)::Float32
     check_number_or_string(json, path)
     return read_float32(json, path)
 end
 
 # An element of an inline array of numbers or strings whose first element is a string. A number fails as not being a
 # string, and anything else as being neither.
-function read_mixed_string(@nospecialize(json), path::AbstractString)::String
+Base.@nospecializeinfer function read_mixed_string(@nospecialize(json), path::AbstractString)::String
     check_number_or_string(json, path)
     return read_string(json, path)
 end
 
 # Fail unless an element of an inline array of numbers or strings is a number or a string.
-function check_number_or_string(@nospecialize(json), path::AbstractString)::Nothing
+Base.@nospecializeinfer function check_number_or_string(@nospecialize(json), path::AbstractString)::Nothing
     if !(json isa String || json isa Int64 || json isa Float64 || json isa BigInt)
         wire_error(path, "expected a number or a string")
     end
@@ -2720,7 +2752,12 @@ end
 
 # A matrix of elements of the type `T`, given as a non-empty list of non-empty rows of the same length, each element
 # read by `read_element(element_json, element_path)`.
-function read_rows(::Type{T}, read_element::F, @nospecialize(json), path::AbstractString)::Matrix{T} where {T, F}
+Base.@nospecializeinfer function read_rows(
+    ::Type{T},
+    read_element::F,
+    @nospecialize(json),
+    path::AbstractString,
+)::Matrix{T} where {T, F}
     if !(json isa Vector{Any})
         wire_error(path, "expected an array")
     end
@@ -2748,25 +2785,25 @@ function read_rows(::Type{T}, read_element::F, @nospecialize(json), path::Abstra
     return matrix
 end
 
-function read_float32(@nospecialize(json), path::AbstractString)::Float32
+Base.@nospecializeinfer function read_float32(@nospecialize(json), path::AbstractString)::Float32
     return fitted_float32(read_number(json, path), path)
 end
 
-function read_int32(@nospecialize(json), path::AbstractString)::Int32
+Base.@nospecializeinfer function read_int32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_integer(json, path), path)
 end
 
-function read_index32(@nospecialize(json), path::AbstractString)::Int32
+Base.@nospecializeinfer function read_index32(@nospecialize(json), path::AbstractString)::Int32
     return fitted_int32(read_index(json, path), path)
 end
 
 # An integer field, whose magnitude is at most `MAX_FIELD_INTEGER`.
-function read_field_integer(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_field_integer(@nospecialize(json), path::AbstractString)::Int
     return checked_integer(read_integer(json, path), path)
 end
 
 # An index field, whose (1-based) value is at most `MAX_FIELD_INTEGER`.
-function read_field_index(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_field_index(@nospecialize(json), path::AbstractString)::Int
     return checked_integer(read_index(json, path), path)
 end
 
@@ -2826,7 +2863,7 @@ function referenced_buffer(
 end
 
 # The base of the indices of a buffer: 0 or 1.
-function read_base(@nospecialize(json), path::AbstractString)::Int
+Base.@nospecializeinfer function read_base(@nospecialize(json), path::AbstractString)::Int
     if (json isa Int64 || json isa Float64) && (json == 0 || json == 1)
         return Int(json)
     end
@@ -2958,7 +2995,7 @@ function read_strings(bytes::AbstractVector{UInt8}, index::Int, n_values::Int, p
     return String[String(part) for part in split(text, '\0')[1:(end - 1)]]
 end
 
-function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
+Base.@nospecializeinfer function read_tree(@nospecialize(json), path::AbstractString)::Hclust{Float64}
     names = ("lefts", "rights", "heights", "sizes", "order", "linkage")
     object = read_object(json, path, names, nothing)
     lefts = read_vector(Int, read_integer, object["lefts"], "$(path).lefts")
@@ -3047,7 +3084,12 @@ function check_left_first_order(
     return nothing
 end
 
-function read_struct(::Type{Shape}, @nospecialize(json), reader::WireReader, path::AbstractString)::Shape
+Base.@nospecializeinfer function read_struct(
+    ::Type{Shape},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::Shape
     kind = read_kind(json, path)
     if kind == "Circle"
         return read_struct(Circle, json, reader, path)
@@ -3060,7 +3102,12 @@ function read_struct(::Type{Shape}, @nospecialize(json), reader::WireReader, pat
     end
 end
 
-function read_struct(::Type{Polygon}, @nospecialize(json), reader::WireReader, path::AbstractString)::Polygon
+Base.@nospecializeinfer function read_struct(
+    ::Type{Polygon},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::Polygon
     kind = read_kind(json, path)
     if kind == "Square"
         return read_struct(Square, json, reader, path)
@@ -3075,7 +3122,12 @@ function write_struct(value::Circle, ::WireWriter, path::AbstractString)::Dict{S
     return Dict{String, Any}("kind" => "Circle", "radius" => write_number(value.radius, "$(path).radius"))
 end
 
-function read_struct(::Type{Circle}, @nospecialize(json), ::WireReader, path::AbstractString)::Circle
+Base.@nospecializeinfer function read_struct(
+    ::Type{Circle},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::Circle
     object = read_object(json, path, ("radius",), "Circle")
     return Circle(read_float32(object["radius"], "$(path).radius"))
 end
@@ -3088,7 +3140,12 @@ function write_struct(value::Square, ::WireWriter, path::AbstractString)::Dict{S
     )
 end
 
-function read_struct(::Type{Square}, @nospecialize(json), ::WireReader, path::AbstractString)::Square
+Base.@nospecializeinfer function read_struct(
+    ::Type{Square},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::Square
     object = read_object(json, path, ("side", "angle"), "Square")
     return Square(read_float32(object["side"], "$(path).side"), read_float32(object["angle"], "$(path).angle"))
 end
@@ -3097,12 +3154,22 @@ function write_struct(::Triangle, ::WireWriter, ::AbstractString)::Dict{String, 
     return Dict{String, Any}("kind" => "Triangle")
 end
 
-function read_struct(::Type{Triangle}, @nospecialize(json), ::WireReader, path::AbstractString)::Triangle
+Base.@nospecializeinfer function read_struct(
+    ::Type{Triangle},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::Triangle
     read_object(json, path, (), "Triangle")
     return Triangle()
 end
 
-function read_struct(::Type{Palette}, @nospecialize(json), reader::WireReader, path::AbstractString)::Palette
+Base.@nospecializeinfer function read_struct(
+    ::Type{Palette},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::Palette
     kind = read_kind(json, path)
     if kind == "AutomaticColors"
         return read_struct(AutomaticColors, json, reader, path)
@@ -3121,7 +3188,12 @@ function write_struct(::AutomaticColors, ::WireWriter, ::AbstractString)::Dict{S
     return Dict{String, Any}("kind" => "AutomaticColors")
 end
 
-function read_struct(::Type{AutomaticColors}, @nospecialize(json), ::WireReader, path::AbstractString)::AutomaticColors
+Base.@nospecializeinfer function read_struct(
+    ::Type{AutomaticColors},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::AutomaticColors
     read_object(json, path, (), "AutomaticColors")
     return AutomaticColors()
 end
@@ -3130,7 +3202,12 @@ function write_struct(value::NamedPalette, ::WireWriter, path::AbstractString)::
     return Dict{String, Any}("kind" => "NamedPalette", "name" => write_string(value.name, "$(path).name"))
 end
 
-function read_struct(::Type{NamedPalette}, @nospecialize(json), ::WireReader, path::AbstractString)::NamedPalette
+Base.@nospecializeinfer function read_struct(
+    ::Type{NamedPalette},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::NamedPalette
     object = read_object(json, path, ("name",), "NamedPalette")
     return NamedPalette(read_string(object["name"], "$(path).name"))
 end
@@ -3143,7 +3220,7 @@ function write_struct(value::ContinuousPalette, writer::WireWriter, path::Abstra
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{ContinuousPalette},
     @nospecialize(json),
     reader::WireReader,
@@ -3165,7 +3242,7 @@ function write_struct(value::CategoricalPalette, writer::WireWriter, path::Abstr
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{CategoricalPalette},
     @nospecialize(json),
     reader::WireReader,
@@ -3186,7 +3263,12 @@ function write_struct(value::Size, ::WireWriter, path::AbstractString)::Dict{Str
     )
 end
 
-function read_struct(::Type{Size}, @nospecialize(json), ::WireReader, path::AbstractString)::Size
+Base.@nospecializeinfer function read_struct(
+    ::Type{Size},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::Size
     object = read_object(json, path, ("width", "height"), nothing)
     return Size(
         read_field_integer(object["width"], "$(path).width"),
@@ -3198,12 +3280,17 @@ function write_struct(value::Box, ::WireWriter, path::AbstractString)::Dict{Stri
     return Dict{String, Any}("x0" => write_number(value.x0, "$(path).x0"), "x1" => write_number(value.x1, "$(path).x1"))
 end
 
-function read_struct(::Type{Box}, @nospecialize(json), ::WireReader, path::AbstractString)::Box
+Base.@nospecializeinfer function read_struct(::Type{Box}, @nospecialize(json), ::WireReader, path::AbstractString)::Box
     object = read_object(json, path, ("x0", "x1"), nothing)
     return Box(read_float32(object["x0"], "$(path).x0"), read_float32(object["x1"], "$(path).x1"))
 end
 
-function read_struct(::Type{HoverLine}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverLine
+Base.@nospecializeinfer function read_struct(
+    ::Type{HoverLine},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::HoverLine
     kind = read_kind(json, path)
     if kind == "HoverTexts"
         return read_struct(HoverTexts, json, reader, path)
@@ -3221,7 +3308,12 @@ function write_struct(value::HoverTexts, writer::WireWriter, path::AbstractStrin
     )
 end
 
-function read_struct(::Type{HoverTexts}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverTexts
+Base.@nospecializeinfer function read_struct(
+    ::Type{HoverTexts},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::HoverTexts
     object = read_object(json, path, ("texts",), "HoverTexts")
     return Core.invokelatest(  # NOLINT
         HoverTexts,
@@ -3243,7 +3335,12 @@ function write_struct(value::HoverValues, writer::WireWriter, path::AbstractStri
     )
 end
 
-function read_struct(::Type{HoverValues}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverValues
+Base.@nospecializeinfer function read_struct(
+    ::Type{HoverValues},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::HoverValues
     object = read_object(json, path, ("values", "title"), "HoverValues")
     return Core.invokelatest(  # NOLINT
         HoverValues,
@@ -3252,7 +3349,7 @@ function read_struct(::Type{HoverValues}, @nospecialize(json), reader::WireReade
     )::HoverValues
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{MatrixHoverLine},
     @nospecialize(json),
     reader::WireReader,
@@ -3275,7 +3372,7 @@ function write_struct(value::MatrixHoverTexts, writer::WireWriter, path::Abstrac
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{MatrixHoverTexts},
     @nospecialize(json),
     reader::WireReader,
@@ -3302,7 +3399,7 @@ function write_struct(value::MatrixHoverValues, writer::WireWriter, path::Abstra
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{MatrixHoverValues},
     @nospecialize(json),
     reader::WireReader,
@@ -3316,7 +3413,12 @@ function read_struct(
     )::MatrixHoverValues
 end
 
-function read_struct(::Type{HoverFormat}, @nospecialize(json), reader::WireReader, path::AbstractString)::HoverFormat
+Base.@nospecializeinfer function read_struct(
+    ::Type{HoverFormat},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::HoverFormat
     kind = read_kind(json, path)
     if kind == "NumberFormat"
         return read_struct(NumberFormat, json, reader, path)
@@ -3329,7 +3431,7 @@ function read_struct(::Type{HoverFormat}, @nospecialize(json), reader::WireReade
     end
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{BaseHoverFormat},
     @nospecialize(json),
     reader::WireReader,
@@ -3356,7 +3458,12 @@ function write_struct(value::NumberFormat, ::WireWriter, path::AbstractString)::
     )
 end
 
-function read_struct(::Type{NumberFormat}, @nospecialize(json), ::WireReader, path::AbstractString)::NumberFormat
+Base.@nospecializeinfer function read_struct(
+    ::Type{NumberFormat},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::NumberFormat
     object = read_object(json, path, ("digits",), "NumberFormat")
     return NumberFormat((
         object["digits"] === nothing ? nothing : read_field_integer(object["digits"], "$(path).digits")
@@ -3374,7 +3481,12 @@ function write_struct(value::PercentFormat, ::WireWriter, path::AbstractString):
     )
 end
 
-function read_struct(::Type{PercentFormat}, @nospecialize(json), ::WireReader, path::AbstractString)::PercentFormat
+Base.@nospecializeinfer function read_struct(
+    ::Type{PercentFormat},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::PercentFormat
     object = read_object(json, path, ("digits",), "PercentFormat")
     return PercentFormat((
         object["digits"] === nothing ? nothing : read_field_integer(object["digits"], "$(path).digits")
@@ -3389,7 +3501,12 @@ function write_struct(value::LogFormat, writer::WireWriter, path::AbstractString
     )
 end
 
-function read_struct(::Type{LogFormat}, @nospecialize(json), reader::WireReader, path::AbstractString)::LogFormat
+Base.@nospecializeinfer function read_struct(
+    ::Type{LogFormat},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::LogFormat
     object = read_object(json, path, ("format", "log_base"), "LogFormat")
     return LogFormat(
         read_struct(BaseHoverFormat, object["format"], reader, "$(path).format"),
@@ -3401,7 +3518,12 @@ function write_struct(value::Point, ::WireWriter, path::AbstractString)::Dict{St
     return Dict{String, Any}("x" => write_number(value.x, "$(path).x"), "y" => write_number(value.y, "$(path).y"))
 end
 
-function read_struct(::Type{Point}, @nospecialize(json), ::WireReader, path::AbstractString)::Point
+Base.@nospecializeinfer function read_struct(
+    ::Type{Point},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::Point
     object = read_object(json, path, ("x", "y"), nothing)
     return Point(read_float32(object["x"], "$(path).x"), read_float32(object["y"], "$(path).y"))
 end
@@ -3413,7 +3535,12 @@ function write_struct(value::Edge, ::WireWriter, path::AbstractString)::Dict{Str
     )
 end
 
-function read_struct(::Type{Edge}, @nospecialize(json), ::WireReader, path::AbstractString)::Edge
+Base.@nospecializeinfer function read_struct(
+    ::Type{Edge},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::Edge
     object = read_object(json, path, ("source", "target"), nothing)
     return Edge(
         read_field_index(object["source"], "$(path).source"),
@@ -3445,7 +3572,12 @@ function write_struct(value::LineData, writer::WireWriter, path::AbstractString)
     )
 end
 
-function read_struct(::Type{LineData}, @nospecialize(json), reader::WireReader, path::AbstractString)::LineData
+Base.@nospecializeinfer function read_struct(
+    ::Type{LineData},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::LineData
     object = read_object(json, path, ("ys", "name", "distribution", "distributions", "style"), nothing)
     return Core.invokelatest(  # NOLINT
         LineData,
@@ -3474,7 +3606,7 @@ function write_struct(value::SizesConfiguration, ::WireWriter, path::AbstractStr
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{SizesConfiguration},
     @nospecialize(json),
     ::WireReader,
@@ -3495,7 +3627,7 @@ function write_struct(value::ScattersConfiguration, writer::WireWriter, path::Ab
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{ScattersConfiguration},
     @nospecialize(json),
     reader::WireReader,
@@ -3508,7 +3640,7 @@ function read_struct(
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{AbstractGraphData},
     @nospecialize(json),
     reader::WireReader,
@@ -3522,7 +3654,7 @@ function read_struct(
     end
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{AbstractGraphConfiguration},
     @nospecialize(json),
     reader::WireReader,
@@ -3743,7 +3875,7 @@ function write_struct(value::PointsGraphData, writer::WireWriter, path::Abstract
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{PointsGraphData},
     @nospecialize(json),
     reader::WireReader,
@@ -3925,7 +4057,7 @@ function write_struct(value::PointsGraphConfiguration, writer::WireWriter, path:
     )
 end
 
-function read_struct(
+Base.@nospecializeinfer function read_struct(
     ::Type{PointsGraphConfiguration},
     @nospecialize(json),
     reader::WireReader,
@@ -3951,7 +4083,12 @@ function read_struct(
     )
 end
 
-function read_struct(::Type{Graph}, @nospecialize(json), reader::WireReader, path::AbstractString)::Graph
+Base.@nospecializeinfer function read_struct(
+    ::Type{Graph},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::Graph
     kind = read_kind(json, path)
     if kind == "PointsGraph"
         return read_struct(PointsGraph, json, reader, path)
@@ -3968,7 +4105,12 @@ function write_struct(value::PointsGraph, writer::WireWriter, path::AbstractStri
     )
 end
 
-function read_struct(::Type{PointsGraph}, @nospecialize(json), reader::WireReader, path::AbstractString)::PointsGraph
+Base.@nospecializeinfer function read_struct(
+    ::Type{PointsGraph},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::PointsGraph
     object = read_object(json, path, ("data", "configuration"), "PointsGraph")
     return PointsGraph(  # NOLINT
         read_struct(PointsGraphData, object["data"], reader, "$(path).data"),
@@ -4001,7 +4143,12 @@ function write_struct(value::Placement, writer::WireWriter, path::AbstractString
     )
 end
 
-function read_struct(::Type{Placement}, @nospecialize(json), reader::WireReader, path::AbstractString)::Placement
+Base.@nospecializeinfer function read_struct(
+    ::Type{Placement},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::Placement
     object = read_object(json, path, ("order", "tree", "bounds", "mode", "scales", "status"), nothing)
     return Core.invokelatest(  # NOLINT
         Placement,
@@ -4014,7 +4161,12 @@ function read_struct(::Type{Placement}, @nospecialize(json), reader::WireReader,
     )::Placement
 end
 
-function read_struct(::Type{Outcome}, @nospecialize(json), reader::WireReader, path::AbstractString)::Outcome
+Base.@nospecializeinfer function read_struct(
+    ::Type{Outcome},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::Outcome
     kind = read_kind(json, path)
     if kind == "Drawn"
         return read_struct(Drawn, json, reader, path)
@@ -4032,7 +4184,12 @@ function write_struct(value::Drawn, writer::WireWriter, path::AbstractString)::D
     )
 end
 
-function read_struct(::Type{Drawn}, @nospecialize(json), reader::WireReader, path::AbstractString)::Drawn
+Base.@nospecializeinfer function read_struct(
+    ::Type{Drawn},
+    @nospecialize(json),
+    reader::WireReader,
+    path::AbstractString,
+)::Drawn
     object = read_object(json, path, ("placement",), "Drawn")
     return Drawn(read_struct(Placement, object["placement"], reader, "$(path).placement"))
 end
@@ -4041,7 +4198,12 @@ function write_struct(value::Failed, ::WireWriter, path::AbstractString)::Dict{S
     return Dict{String, Any}("kind" => "Failed", "message" => write_string(value.message, "$(path).message"))
 end
 
-function read_struct(::Type{Failed}, @nospecialize(json), ::WireReader, path::AbstractString)::Failed
+Base.@nospecializeinfer function read_struct(
+    ::Type{Failed},
+    @nospecialize(json),
+    ::WireReader,
+    path::AbstractString,
+)::Failed
     object = read_object(json, path, ("message",), "Failed")
     return Failed(read_string(object["message"], "$(path).message"))
 end
@@ -4075,25 +4237,35 @@ const VALUES = Pair{String, Function}[
 ]
 
 # The case which writes the value that `build_value` builds to the wire, and the case which reads it back from its wire
-# form, written now. Each calls the API through `Core.invokelatest`, as a user's call is a dynamic call. A small API
-# function called directly is inlined into its caller. Then its own compiled code isn't cached, so a user's first call
-# compiles it. It runs only while the module precompiles, so the tests never compile it.
-function value_cases(name::String, build_value::Function)::Vector{CompileCase}  # NOT COMPILED
+# form, written now. There is no case which reads it back if the `read_messages` already hold its type and its wire
+# text, since reading it again compiles nothing new. Each case calls the API through `Core.invokelatest`, as a user's
+# call is a dynamic call. A small API function called directly is inlined into its caller. Then its own compiled code
+# isn't cached, so a user's first call compiles it. It runs only while the module precompiles, so the tests never
+# compile it.
+function value_cases(name::String, build_value::Function, read_messages::Set)::Vector{CompileCase}  # NOT COMPILED
     value = build_value()
     text, buffers = SomeGraphsSchema.to_wire(value)
     value_type = typeof(value)
-    return [
-        CompileCase("to_wire.$(name)", () -> Core.invokelatest(SomeGraphsSchema.to_wire, build_value())),
-        CompileCase(
-            "from_wire.$(name)",
-            () -> Core.invokelatest(SomeGraphsSchema.from_wire, value_type, text, buffers),
-        ),
-    ]
+    compile_cases = [CompileCase("to_wire.$(name)", () -> Core.invokelatest(SomeGraphsSchema.to_wire, build_value()))]
+    if !((value_type, text) in read_messages)
+        push!(read_messages, (value_type, text))
+        push!(
+            compile_cases,
+            CompileCase(
+                "from_wire.$(name)",
+                () -> Core.invokelatest(SomeGraphsSchema.from_wire, value_type, text, buffers),
+            ),
+        )
+    end
+    return compile_cases
 end
 
 # The cases of the workload: writing each of the `VALUES` to the wire, and reading it back.
-const COMPILE_CASES =
-    CompileCase[compile_case for (name, build_value) in VALUES for compile_case in value_cases(name, build_value)]
+const COMPILE_CASES = let read_messages = Set{Tuple{Type, String}}()
+    CompileCase[
+        compile_case for (name, build_value) in VALUES for compile_case in value_cases(name, build_value, read_messages)
+    ]
+end
 
 # Run every case of the workload.
 function run_workload()::Nothing

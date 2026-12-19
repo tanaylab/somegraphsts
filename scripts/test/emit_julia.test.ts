@@ -244,7 +244,8 @@ describe("julia_module emits", () => {
         });
         const conversion = (argument: string, result: string) =>
             new RegExp(
-                `^function Base\\.convert\\(\\n? *::Type\\{Line\\},\\n? *value::${argument},?\\n?\\)::${result}$`,
+                "^Base\\.@nospecializeinfer function Base\\.convert\\(\\n? *::Type\\{Line\\},\\n? *" +
+                    `@nospecialize\\(value::${argument}\\),?\\n?\\)::${result}$`,
                 "m",
             );
         assert.match(shorthands, conversion("AbstractVector\\{<:AbstractString\\}", "Texts"));
