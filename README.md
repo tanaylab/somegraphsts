@@ -42,8 +42,9 @@ The terms used for graphs, data sources and editors, in every language, are defi
   - `dist/` holds the published outputs, with one directory per language. `dist/wasm/` holds the WebAssembly module.
     `dist/js/` holds the npm package. Its entry is the JavaScript module `somegraphs.mjs`, with its TypeScript
     declarations `somegraphs.d.ts`. The minified bundle `somegraphs.js` is for direct use in a page and in Kaleido. Both
-    bundles embed the WebAssembly module. `dist/julia/`, `dist/python/` and
-    `dist/r/` hold the generated code of the language wrappers. Consumers only ever use this directory.
+    bundles embed the WebAssembly module. The classic script `somegraphs.pdf.js` holds the code which makes the PDF of
+    a figure in a page. `dist/julia/`, `dist/python/` and `dist/r/` hold the generated code of the language wrappers.
+    Consumers only ever use this directory.
 
   - `julia/` is a Julia package whose source is a link to the generated Julia code in `dist/julia/`. Its `deps/` holds
     the toolchain shared by the Julia packages, which checks the code as it checks every package.

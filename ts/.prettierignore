@@ -3,3 +3,5 @@ test-results/
 playwright-report/
 # wawoff2's WOFF2 decoder, as it ships.
 src/generated/woff2_decoder.cjs
+# svg-to-pdfkit's converter, as it ships with our fixes.
+src/generated/svg_to_pdfkit.cjs

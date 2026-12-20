@@ -46,7 +46,9 @@ PAGE_TEMPLATES_TS = ts/src/generated/page_templates.ts
 SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
 # wawoff2's WOFF2 decoder, which the export entry bundles (see scripts/woff2_decoder.ts).
 WOFF2_DECODER = ts/src/generated/woff2_decoder.cjs
-GENERATED_TS = $(WASM_TS) $(PAGE_TEMPLATES_TS) $(SCHEMA_TS) $(WOFF2_DECODER)
+# svg-to-pdfkit with our fixes, which the PDF entry bundles (see scripts/svg_to_pdfkit.ts).
+SVG_TO_PDFKIT = ts/src/generated/svg_to_pdfkit.cjs
+GENERATED_TS = $(WASM_TS) $(PAGE_TEMPLATES_TS) $(SCHEMA_TS) $(WOFF2_DECODER) $(SVG_TO_PDFKIT)
 WASM = dist/wasm/somegraphs.wasm
 # The npm package's entry is the unminified module, with its bundled declarations. The minified bundle beside them is
 # for direct use in a page and in Kaleido.
@@ -78,12 +80,15 @@ EXPORT_TEST_PAGE = dist/js/somegraphs.export_test.html
 EXPORT_TEST_ENTRY = dist/js/somegraphs.export_test.js
 EXPORT_TEST_FONT = dist/js/somegraphs.export_test.woff2
 LATO_REGULAR_WOFF2 = ts/node_modules/lato-webfont/fonts/Lato-Regular.woff2
+# The PDF code: a classic script which defines the global `SomeGraphsPdf` (see ts/src/render/pdf_code.ts). The bundle
+# loads it when it first makes a PDF.
+PDF_ENTRY = dist/js/somegraphs.pdf.js
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
 R_SCHEMA = dist/r/somegraphs_schema.R
 DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) $(PLOTLY) \
-    $(EXPORT_PAGE) $(EXPORT_ENTRY) $(EXPORT_TEST_PAGE) $(EXPORT_TEST_ENTRY) $(EXPORT_TEST_FONT) $(JULIA_SCHEMA) \
-    $(PYTHON_SCHEMA) $(R_SCHEMA)
+    $(EXPORT_PAGE) $(EXPORT_ENTRY) $(EXPORT_TEST_PAGE) $(EXPORT_TEST_ENTRY) $(EXPORT_TEST_FONT) $(PDF_ENTRY) \
+    $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
 # julia/ is SomeGraphsSchemaHarness, the Julia package of the real schema's module, with the Julia packages' toolchain
 # in julia/deps. Its source includes the module (`src/schema.jl`, a link to the module in dist/), re-exports it, and
 # runs the module's workload, as a package which uses the module does. The golden module of the fixture schema is
@@ -252,6 +257,10 @@ $(WOFF2_DECODER): ts/node_modules/wawoff2/build/decompress_binding.js scripts/wo
 	@mkdir -p $(dir $@)
 	$(NODE) scripts/woff2_decoder.ts $< $@
 
+$(SVG_TO_PDFKIT): ts/node_modules/svg-to-pdfkit/source.js scripts/svg_to_pdfkit.ts ts/package-lock.json
+	@mkdir -p $(dir $@)
+	$(NODE) scripts/svg_to_pdfkit.ts $< $@
+
 # The TypeScript code of the schema is committed, like the docs.
 $(SCHEMA_TS) &: $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) typescript ts/src/schema
@@ -279,9 +288,11 @@ ESBUILD = $(NPX) esbuild src/index.ts --bundle --platform=neutral --main-fields=
 BUNDLE_METAFILE = build/bundle/metafile.json
 LICENSE_BANNER = build/bundle/license_banner.js
 BANNER = --banner:js="$$(cat ../$(LICENSE_BANNER))"
-# The export entry holds other code, so it has its own metafile and license comment (see below).
+# The export entry holds other code, so it has its own metafile and license comment (see below). So does the PDF entry.
 EXPORT_METAFILE = build/bundle/export_metafile.json
 EXPORT_LICENSE_BANNER = build/bundle/export_license_banner.js
+PDF_METAFILE = build/bundle/pdf_metafile.json
+PDF_LICENSE_BANNER = build/bundle/pdf_license_banner.js
 
 $(BUNDLE_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json | build
 	@mkdir -p $(dir $@)
@@ -309,7 +320,8 @@ $(IIFE): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
 # holds no link to the map. The coverage checks that both builds of a bundle are the same.
 SOURCE_MAPS = build/maps
 SOURCE_MAP = --sourcemap=external
-MAPPED_BUNDLES = $(addprefix $(SOURCE_MAPS)/,$(notdir $(BUNDLE) $(MODULE) $(IIFE) $(EXPORT_ENTRY) $(EXPORT_TEST_ENTRY)))
+MAPPED_BUNDLES = $(addprefix $(SOURCE_MAPS)/,$(notdir $(BUNDLE) $(MODULE) $(IIFE) $(EXPORT_ENTRY) $(EXPORT_TEST_ENTRY) \
+    $(PDF_ENTRY)))
 
 $(SOURCE_MAPS)/$(notdir $(BUNDLE)): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
 	$(ESBUILD) $(BUNDLE_OPTIONS) $(SOURCE_MAP) --outfile=../$@
@@ -326,6 +338,10 @@ $(SOURCE_MAPS)/$(notdir $(EXPORT_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/packa
 
 $(SOURCE_MAPS)/$(notdir $(EXPORT_TEST_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
 	$(NPX) esbuild $(EXPORT_TEST_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
+
+$(SOURCE_MAPS)/$(notdir $(PDF_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package.json ts/package-lock.json \
+    $(PDF_LICENSE_BANNER)
+	$(NPX) esbuild $(PDF_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
 
 # The standalone page's template holds the integrity of the classic script, which the bundle gives the pages it writes.
 # Its build fails unless the classic script and plotly.js can be in its inline script elements.
@@ -374,6 +390,26 @@ $(EXPORT_TEST_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
 
 $(EXPORT_TEST_FONT): $(LATO_REGULAR_WOFF2) ts/package-lock.json
 	cp $< $@
+
+# The PDF entry holds PDFKit, svg-to-pdfkit, and fontkit with only its TrueType format (see
+# ts/src/render/fontkit_ttf.ts). PDFKit finds its color profile by `import.meta.url`, which a classic script has none
+# of, so the build gives it one.
+#
+# The entry starts with its own license comment. Its metafile lists the packages which it holds. The build copies
+# svg-to-pdfkit, so the comment names it explicitly.
+PDF_BUNDLE_OPTIONS = src/render/pdf_code.ts --bundle --format=iife --global-name=SomeGraphsPdf \
+    --define:import.meta.url='"pdfkit:/"' --alias:fontkit=./src/render/fontkit_ttf.ts
+PDF_ENTRY_OPTIONS = $(PDF_BUNDLE_OPTIONS) --minify --banner:js="$$(cat ../$(PDF_LICENSE_BANNER))"
+
+$(PDF_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package.json ts/package-lock.json | build
+	@mkdir -p $(dir $@)
+	$(NPX) esbuild $(PDF_BUNDLE_OPTIONS) --metafile=../$@ --outfile=../$(dir $@)pdf.js
+
+$(PDF_LICENSE_BANNER): $(PDF_METAFILE) LICENSE.md scripts/license_banner.ts
+	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/svg-to-pdfkit
+
+$(PDF_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package.json ts/package-lock.json $(PDF_LICENSE_BANNER)
+	$(NPX) esbuild $(PDF_ENTRY_OPTIONS) --outfile=../$@
 
 # The small page's template holds the jsDelivr URL and the integrity of each script it loads: plotly.js at the version
 # of the lockfile, and the classic script at the version of the package. It also holds the code of the error box, from
@@ -654,13 +690,14 @@ build/.did.exports: $(WASM) c/exports.txt scripts/wasm_exports.ts | build
 	$(NODE) scripts/wasm_exports.ts $(WASM) | diff c/exports.txt -
 	@touch $@
 
-pack: build/.did.pack build/.did.pack-consumer
+pack: build/.did.pack build/.did.pack-consumer build/.did.pdf-size
 
 # The npm package is dist/js: the module, its declarations, the minified bundle and the classic script (each with the
-# WebAssembly module embedded), the templates of the standalone and the small pages, and its package.json.
+# WebAssembly module embedded), the PDF code, the templates of the standalone and the small pages, and its
+# package.json.
 PACKED = build/pack/somegraphsts.tgz
-$(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) dist/js/package.json \
-    | build
+$(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(PDF_ENTRY) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) \
+    dist/js/package.json | build
 	rm -rf $(dir $@)
 	mkdir -p $(dir $@)
 	cd dist/js && npm pack --quiet --pack-destination ../../$(dir $@) > /dev/null
@@ -668,7 +705,16 @@ $(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(
 
 build/.did.pack: $(PACKED)
 	tar -tzf $(PACKED) | sort | diff - <(printf 'package/%s\n' package.json somegraphs.d.ts somegraphs.iife.js \
-	    somegraphs.js somegraphs.mjs somegraphs.small.html somegraphs.standalone.html)
+	    somegraphs.js somegraphs.mjs somegraphs.pdf.js somegraphs.small.html somegraphs.standalone.html)
+	@touch $@
+
+# A page which makes a PDF downloads the PDF code, which must stay within 300 KB gzipped.
+PDF_ENTRY_MAX_GZIPPED_BYTES = 300000
+build/.did.pdf-size: $(PDF_ENTRY) | build
+	n_bytes=$$(gzip -c $(PDF_ENTRY) | wc -c); \
+	if [ $$n_bytes -gt $(PDF_ENTRY_MAX_GZIPPED_BYTES) ]; then \
+	    echo "$(PDF_ENTRY) is $$n_bytes bytes gzipped, over $(PDF_ENTRY_MAX_GZIPPED_BYTES)" >&2; exit 1; \
+	fi
 	@touch $@
 
 # A consumer project installs the packed package, and imports it by its name. It is type-checked with the bundler and

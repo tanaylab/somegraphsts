@@ -5,6 +5,10 @@
     "description": "The development environment of somegraphsts. The published package is built into ../dist.",
     "type": "module",
     "license": "MIT",
+    "imports": {
+        "#fontkit-core": "fontkit/core",
+        "#fontkit-ttf-font": "fontkit/formats/TTFFont"
+    },
     "devDependencies": {
         "@bcoe/v8-coverage": "^1.0.2",
         "@eslint/js": "^10.0.1",
@@ -20,9 +24,11 @@
         "eslint-plugin-simple-import-sort": "^14.0.0",
         "harfbuzzjs": "1.6.4",
         "lato-webfont": "2.15.1",
+        "pdfkit": "0.21.0",
         "plotly.js": "^4.3.1",
         "plotly.js-dist-min": "4.3.1",
         "prettier": "^3.10.1",
+        "svg-to-pdfkit": "0.1.8",
         "typedoc": "^0.28.20",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.73.0",

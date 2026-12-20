@@ -6,7 +6,8 @@
 // of the positions which the map maps to it. The map maps nothing to some lines (e.g. comments, and the middle lines of
 // a statement). Such a line has the count of the innermost range which holds the lines around it. The lines before the
 // first line which the map maps to aren't listed, and neither are the lines after the last one. The lcov holds the
-// sources in src/, without the generated schema code, as the coverage of the Node tests does.
+// sources in src/, without the generated schema code, as the coverage of the Node tests does. It also leaves out the
+// code which the build copied from packages.
 //
 // Usage (in ts/): node browser_tests/coverage_lcov.ts <recorded directory> <bundles directory> <maps directory> <lcov>
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -92,6 +93,8 @@ if (recorded_by_bundle.size === 0) {
 
 const sources_directory = resolve("src") + sep;
 const generated_directory = resolve("src/schema") + sep;
+// The code which the build copied from packages (e.g. svg-to-pdfkit's) isn't ours, as node_modules' isn't.
+const copied_directory = resolve("src/generated") + sep;
 // The count of each line of each source, by the source's path.
 const counts_by_source = new Map<string, Map<number, number>>();
 for (const [bundle, recorded] of recorded_by_bundle) {
@@ -117,7 +120,11 @@ for (const [bundle, recorded] of recorded_by_bundle) {
             }
             const [column, source_index, source_line] = segment;
             const path = source_paths[source_index] ?? "";
-            if (!path.startsWith(sources_directory) || path.startsWith(generated_directory)) {
+            if (
+                !path.startsWith(sources_directory) ||
+                path.startsWith(generated_directory) ||
+                (path.startsWith(copied_directory) && path.endsWith(".cjs"))
+            ) {
                 continue;
             }
             const offsets_per_line = offsets_by_source.get(path) ?? new Map<number, number[]>();

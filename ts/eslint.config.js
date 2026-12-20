@@ -41,8 +41,9 @@ export default tseslint.config(
             ],
         },
     },
-    // The schema checks are code which ajv generated, and the WOFF2 decoder is wawoff2's. The consumer imports the
-    // packed package, which only its copy under ../build has, so the gate type-checks it there instead.
+    // The schema checks are code which ajv generated, the WOFF2 decoder is wawoff2's, and the SVG converter is
+    // svg-to-pdfkit's. The consumer imports the packed package, which only its copy under ../build has, so the gate
+    // type-checks it there instead.
     {
         ignores: [
             "eslint.config.js",
@@ -50,6 +51,7 @@ export default tseslint.config(
             "coverage",
             "**/check_schema.js",
             "src/generated/woff2_decoder.*",
+            "src/generated/svg_to_pdfkit.*",
             "test/consumer",
         ],
     },
