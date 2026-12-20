@@ -52,7 +52,7 @@ function names(listed: string[], counted: string): TemplateNames {
 function top_markers(count: number): TemplatePart {
     const text = "top {count} markers";
     return {
-        templates: { file_name: "top_{count}_markers", title: text, description: text },
+        templates: { FileNamePurpose: "top_{count}_markers", TitlePurpose: text, DescriptionPurpose: text },
         parameters: { count },
     };
 }
@@ -60,7 +60,7 @@ function top_markers(count: number): TemplatePart {
 // The genes with the `listed` names (`GeneList`).
 function listed_genes(listed: string[]): TemplatePart {
     return {
-        templates: { file_name: "listed_genes", title: "{names}", description: "{names:title}" },
+        templates: { FileNamePurpose: "listed_genes", TitlePurpose: "{names}", DescriptionPurpose: "{names:title}" },
         parameters: { names: names(listed, "genes") },
     };
 }
@@ -68,7 +68,7 @@ function listed_genes(listed: string[]): TemplatePart {
 // The entries of the `types` (`OfTypes`).
 function of_types(types: string[]): TemplatePart {
     return {
-        templates: { file_name: "{types}", title: "{types}", description: "{types}" },
+        templates: { FileNamePurpose: "{types}", TitlePurpose: "{types}", DescriptionPurpose: "{types}" },
         parameters: { types: names(types, "types") },
     };
 }
@@ -77,9 +77,9 @@ function of_types(types: string[]): TemplatePart {
 function in_neighborhood(block: string): TemplatePart {
     return {
         templates: {
-            file_name: "in_neighborhood_{block}",
-            title: "neighborhood of {block}",
-            description: "in the neighborhood of {block}",
+            FileNamePurpose: "in_neighborhood_{block}",
+            TitlePurpose: "neighborhood of {block}",
+            DescriptionPurpose: "in the neighborhood of {block}",
         },
         parameters: { block },
     };
@@ -88,7 +88,7 @@ function in_neighborhood(block: string): TemplatePart {
 // The entries with the `listed` names (`EntryList`).
 function entry_list(listed: string[]): TemplatePart {
     return {
-        templates: { file_name: "{names}", title: "{names}", description: "{names:title}" },
+        templates: { FileNamePurpose: "{names}", TitlePurpose: "{names}", DescriptionPurpose: "{names:title}" },
         parameters: { names: names(listed, "entries") },
     };
 }
@@ -109,7 +109,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{x_gene}_vs_{y_gene}",
                 parameters: { x_gene: "Foxa2", y_gene: "Eomes" },
-                purpose: "file_name",
+                purpose: "FileNamePurpose",
                 axis: "metacell",
             },
             expected: "Foxa2_vs_Eomes.metacells",
@@ -119,7 +119,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{x_gene}_vs_{y_gene}",
                 parameters: { x_gene: "H2-K1/b", y_gene: `Gene ${E_ACUTE}${GRINNING_FACE}` },
-                purpose: "file_name",
+                purpose: "FileNamePurpose",
                 axis: "block",
             },
             expected: "H2-K1_b_vs_Gene___.blocks",
@@ -129,7 +129,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{x_gene}_vs_{y_gene}",
                 parameters: { x_gene: "Foxa2", y_gene: "Eomes" },
-                purpose: "file_name",
+                purpose: "FileNamePurpose",
                 axis: null,
             },
             expected: "Foxa2_vs_Eomes",
@@ -139,7 +139,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{x_gene} vs. {y_gene}",
                 parameters: { x_gene: "H2-K1/b", y_gene: `Gene ${E_ACUTE}${GRINNING_FACE}` },
-                purpose: "title",
+                purpose: "TitlePurpose",
                 axis: null,
             },
             expected: `H2-K1/b vs. Gene ${E_ACUTE}${GRINNING_FACE}`,
@@ -149,7 +149,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: HEATMAP_FILE_NAME,
                 parameters: { genes: top_markers(100), entries: [in_neighborhood("B12")] },
-                purpose: "file_name",
+                purpose: "FileNamePurpose",
                 axis: "block",
             },
             expected: "top_100_markers_heatmap_in_neighborhood_B12.blocks",
@@ -162,7 +162,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
                     genes: top_markers(100),
                     entries: [of_types(["T1", "T2", "T3"]), in_neighborhood("B12")],
                 },
-                purpose: "file_name",
+                purpose: "FileNamePurpose",
                 axis: "metacell",
             },
             expected: "top_100_markers_heatmap_of_3_types_in_neighborhood_B12.metacells",
@@ -172,7 +172,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: HEATMAP_FILE_NAME,
                 parameters: { genes: listed_genes(["Foxa2", "Eomes"]), entries: [] },
-                purpose: "file_name",
+                purpose: "FileNamePurpose",
                 axis: "metacell",
             },
             expected: "listed_genes_heatmap.metacells",
@@ -186,7 +186,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
                     axis: "metacell",
                     entries: [of_types(["T1", "T2"]), in_neighborhood("B12")],
                 },
-                purpose: "description",
+                purpose: "DescriptionPurpose",
                 axis: null,
             },
             expected: "top 100 markers in metacells of types T1, T2 in the neighborhood of B12",
@@ -196,7 +196,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: HEATMAP_DESCRIPTION,
                 parameters: { genes: top_markers(100), axis: "metacell", entries: [] },
-                purpose: "description",
+                purpose: "DescriptionPurpose",
                 axis: null,
             },
             expected: "top 100 markers",
@@ -206,7 +206,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: HEATMAP_DESCRIPTION,
                 parameters: { genes: listed_genes(["Foxa2", "Eomes"]), axis: "block", entries: [entry_list(["B1"])] },
-                purpose: "description",
+                purpose: "DescriptionPurpose",
                 axis: null,
             },
             expected: "Foxa2, Eomes in blocks B1",
@@ -220,7 +220,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
                     axis: "metacell",
                     entries: [of_types(["T1", "T2", "T3"]), entry_list(["M1", "M2", "M3", "M4"])],
                 },
-                purpose: "description",
+                purpose: "DescriptionPurpose",
                 axis: null,
             },
             expected: "3 genes in metacells of 3 types 4 entries",
@@ -230,7 +230,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{x_entries}_vs_{y_entries}.differential_expression",
                 parameters: { x_entries: [of_types(["Endoderm"])], y_entries: [of_types(["Mesoderm", "Ectoderm"])] },
-                purpose: "file_name",
+                purpose: "FileNamePurpose",
                 axis: "metacell",
             },
             expected: "of_Endoderm_vs_of_Mesoderm_Ectoderm.differential_expression.metacells",
@@ -240,7 +240,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{x_entries}_vs_{y_entries}.differential_expression",
                 parameters: { x_entries: [], y_entries: [entry_list(["M1", "M2", "M3"])] },
-                purpose: "file_name",
+                purpose: "FileNamePurpose",
                 axis: "metacell",
             },
             expected: "_vs_of_3_entries.differential_expression.metacells",
@@ -250,7 +250,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{types} / {more}",
                 parameters: { types: names(["A", "B"], "types"), more: names(["A", "B", "C"], "types") },
-                purpose: "title",
+                purpose: "TitlePurpose",
                 axis: null,
             },
             expected: "A, B / 3 types",
@@ -260,7 +260,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{types:file_name} {types:title} {types:description} {types}",
                 parameters: { types: names(["A"], "types") },
-                purpose: "title",
+                purpose: "TitlePurpose",
                 axis: null,
             },
             expected: "of_A A of types A A",
@@ -270,7 +270,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "a[b]c[ {none}][ {some}]",
                 parameters: { none: names([], "types"), some: names(["A"], "types") },
-                purpose: "title",
+                purpose: "TitlePurpose",
                 axis: null,
             },
             expected: "abc A",
@@ -280,7 +280,7 @@ export function template_filler_cases(): TemplateFillerCase[] {
             inputs: {
                 template: "{count} {fold} {big} {small}",
                 parameters: { count: 100, fold: 1.5, big: 1e21, small: 0.1 + 0.2 },
-                purpose: "title",
+                purpose: "TitlePurpose",
                 axis: null,
             },
             expected: "100 1.5 1e+21 0.30000000000000004",
@@ -330,12 +330,12 @@ function refusal_cases(): TemplateFillerCase[] {
     ];
     const cases: TemplateFillerCase[] = refusals.map(([name, template, message]) => ({
         name: `refuses.${name}`,
-        inputs: { template, parameters: REFUSED_PARAMETERS, purpose: "title", axis: null },
+        inputs: { template, parameters: REFUSED_PARAMETERS, purpose: "TitlePurpose", axis: null },
         error: `${message} in the template: ${JSON.stringify(template)}`,
     }));
     cases.push({
         name: "refuses.axis_of_title",
-        inputs: { template: "{gene}", parameters: REFUSED_PARAMETERS, purpose: "title", axis: "metacell" },
+        inputs: { template: "{gene}", parameters: REFUSED_PARAMETERS, purpose: "TitlePurpose", axis: "metacell" },
         error: 'an axis for a title in the template: "{gene}"',
     });
     return cases;

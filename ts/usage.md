@@ -217,7 +217,9 @@ does for any page. `make page_fixture` records the fixture by {@link graph_to_ht
 ## Templates of names and titles
 
 A file name or a title of a graph is a template over the graph's parameters, such as `{x_gene}_vs_{y_gene}`.
-{@link fill_template} fills it for one of 3 purposes: a `file_name`, a `title` or a `description`. The rules:
+{@link fill_template} takes the template, then its options: the values of the parameters, the purpose, and the axis of
+a file name. There are 3 purposes (see {@link TemplatePurpose}): `FileNamePurpose`, `TitlePurpose` and
+`DescriptionPurpose`. A template names them `file_name`, `title` and `description`. The rules:
 
 - `{name}` puts in the value of the parameter `name`. Other text stays as it is.
 - A value is a string, a number, a list of names, a part, or a list of parts. A number is written in its shortest form
@@ -241,10 +243,10 @@ value which isn't a list of names. So is an axis for a title or a description.
 Every language's template filler passes the template filler's fixture. Its cases are the JSON files in
 `scripts/test/template_filler/` of this package's repository, one file per case. A case has its `inputs`, and its
 `expected` text or `"error": true`. A filler must refuse a case with `"error": true`, by an error whose message is its
-own. The inputs are the `template`, its `parameters`, the `purpose`, and the `axis` of a file name (or
-`null`). In the parameters, a list of names is `{"names": [...], "counted": "..."}`. A part is
-`{"templates": {"file_name": ..., "title": ..., "description": ...}, "parameters": {...}}`. A list of parts is an
-array. `make template_filler_fixture` records the fixture, and its tests fill each case.
+own. The inputs are the `template`, its `parameters`, the `purpose` (such as `"TitlePurpose"`), and the `axis` of a
+file name (or `null`). In the parameters, a list of names is `{"names": [...], "counted": "..."}`. A part is
+`{"templates": {"FileNamePurpose": ..., "TitlePurpose": ..., "DescriptionPurpose": ...}, "parameters": {...}}`. A
+list of parts is an array. `make template_filler_fixture` records the fixture, and its tests fill each case.
 
 ## Sinks and puts
 

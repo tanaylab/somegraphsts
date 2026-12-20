@@ -90471,6 +90471,11 @@ function matrix_hover_line_size(line) {
 }
 
 // src/template_filler.ts
+var PURPOSE_NAMES = {
+  FileNamePurpose: "file_name",
+  TitlePurpose: "title",
+  DescriptionPurpose: "description"
+};
 var TemplateError = class extends Error {
   /**
    * Construct the error of a problem.
@@ -90483,12 +90488,14 @@ var TemplateError = class extends Error {
     this.name = "TemplateError";
   }
 };
-function fill_template(template, parameters, purpose, axis = null) {
-  if (axis !== null && purpose !== "file_name") {
-    throw new TemplateError(template, `an axis for a ${purpose}`);
+function fill_template(template, options) {
+  const { parameters, purpose } = options;
+  const axis = options.axis ?? null;
+  if (axis !== null && purpose !== "FileNamePurpose") {
+    throw new TemplateError(template, `an axis for a ${PURPOSE_NAMES[purpose]}`);
   }
   const text = filled_text(template, parameters, purpose);
-  if (purpose !== "file_name") {
+  if (purpose !== "FileNamePurpose") {
     return text;
   }
   return (axis === null ? text : `${text}.${axis}s`).replace(/[^A-Za-z0-9_.-]/gu, "_");
@@ -90570,7 +90577,7 @@ function placeholder_text(template, placeholder2, parameters, purpose) {
     return [String(value), false];
   }
   if (is_parts(value)) {
-    const separator = purpose === "file_name" ? "_" : " ";
+    const separator = purpose === "FileNamePurpose" ? "_" : " ";
     const texts = value.map((part) => filled_text(part.templates[purpose], part.parameters, purpose));
     return [texts.join(separator), value.length === 0];
   }
@@ -90582,9 +90589,11 @@ function placeholder_text(template, placeholder2, parameters, purpose) {
 function form_of(template, form) {
   switch (form) {
     case "file_name":
+      return "FileNamePurpose";
     case "title":
+      return "TitlePurpose";
     case "description":
-      return form;
+      return "DescriptionPurpose";
     default:
       throw new TemplateError(template, `the unknown form ${form}`);
   }
@@ -90599,11 +90608,11 @@ function names_text(names, form) {
   const is_named = names.names.length <= 2;
   const count = String(names.names.length);
   switch (form) {
-    case "file_name":
+    case "FileNamePurpose":
       return is_named ? `of_${names.names.join("_")}` : `of_${count}_${names.counted}`;
-    case "title":
+    case "TitlePurpose":
       return is_named ? names.names.join(", ") : `${count} ${names.counted}`;
-    case "description":
+    case "DescriptionPurpose":
       return is_named ? `of ${names.counted} ${names.names.join(", ")}` : `of ${count} ${names.counted}`;
   }
 }

@@ -77,6 +77,7 @@ export {
 } from "./sources.ts";
 export {
     fill_template,
+    type FillTemplateOptions,
     TemplateError,
     type TemplateNames,
     type TemplateParameters,

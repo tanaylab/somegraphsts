@@ -12,7 +12,11 @@ import {
 
 // The text which the `inputs` fill.
 function filled(inputs: TemplateFillerInputs): string {
-    return fill_template(inputs.template, inputs.parameters, inputs.purpose, inputs.axis);
+    return fill_template(inputs.template, {
+        parameters: inputs.parameters,
+        purpose: inputs.purpose,
+        axis: inputs.axis,
+    });
 }
 
 describe("the template filler's fixture", () => {
@@ -53,7 +57,7 @@ describe("fill_template", () => {
     }
 
     it("refuses a number which isn't finite", () => {
-        assert.throws(() => fill_template("{count}", { count: Number.NaN }, "title"), {
+        assert.throws(() => fill_template("{count}", { parameters: { count: Number.NaN }, purpose: "TitlePurpose" }), {
             name: "TemplateError",
             message: 'the value NaN of the parameter count in the template: "{count}"',
         });

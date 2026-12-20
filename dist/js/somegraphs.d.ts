@@ -7131,8 +7131,14 @@ export declare function put_arrangement_data(sinks: Sinks, source: ArrangementDa
  * @throws {TypeError} If the `target` isn't a {@link HeatmapSide}.
  */
 export declare function put_placement(target: HeatmapSide, placement: SidePlacement): void;
-/** What a filled template is for. Each part has a template for each, and each list of names has a form for each. */
-export type TemplatePurpose = "file_name" | "title" | "description";
+/**
+ * What a filled template is for. Each part has a template for each, and each list of names has a form for each.
+ *
+ * - `FileNamePurpose` fills the file name of a graph.
+ * - `TitlePurpose` fills a title of a graph.
+ * - `DescriptionPurpose` fills the description of a graph.
+ */
+export type TemplatePurpose = "FileNamePurpose" | "TitlePurpose" | "DescriptionPurpose";
 /** A list of names, such as the types of the shown entries. Up to 2 are named, and more are counted. */
 export interface TemplateNames {
 	/** The names, in their order. */
@@ -7167,6 +7173,15 @@ export declare class TemplateError extends Error {
 	 */
 	constructor(template: string, message: string);
 }
+/** The options of {@link fill_template}. */
+export interface FillTemplateOptions {
+	/** The values of the parameters. */
+	readonly parameters: TemplateParameters;
+	/** What the text is for. */
+	readonly purpose: TemplatePurpose;
+	/** The axis of the entries of the graph, for a file name only. The default is none. */
+	readonly axis?: string | null;
+}
 /**
  * Fill a template with the values of its parameters, for a purpose.
  *
@@ -7180,13 +7195,11 @@ export declare class TemplateError extends Error {
  *   `-` becomes `_`. If an `axis` is given, `.<axis>s` is added first, as in `.metacells`.
  *
  * @param template The template, such as `{x_gene}_vs_{y_gene}`.
- * @param parameters The values of the parameters.
- * @param purpose What the text is for.
- * @param axis The axis of the entries of the graph, for a file name only.
+ * @param options The options: the values of the parameters, what the text is for, and the axis of a file name.
  * @returns The filled text.
  * @throws {TemplateError} If the template's syntax is wrong, or it names a parameter which isn't given.
  */
-export declare function fill_template(template: string, parameters: TemplateParameters, purpose: TemplatePurpose, axis?: string | null): string;
+export declare function fill_template(template: string, options: FillTemplateOptions): string;
 /** The version of the somegraphsts package. */
 export declare const VERSION = "0.1.0";
 

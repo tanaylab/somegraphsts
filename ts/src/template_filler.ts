@@ -1,8 +1,21 @@
 // The filler of the templates of file names and titles. Every language's wrapper fills templates the same way, and
 // passes the fixture set `scripts/test/template_filler/` (see "Templates of names and titles" in the usage page).
 
-/** What a filled template is for. Each part has a template for each, and each list of names has a form for each. */
-export type TemplatePurpose = "file_name" | "title" | "description";
+/**
+ * What a filled template is for. Each part has a template for each, and each list of names has a form for each.
+ *
+ * - `FileNamePurpose` fills the file name of a graph.
+ * - `TitlePurpose` fills a title of a graph.
+ * - `DescriptionPurpose` fills the description of a graph.
+ */
+export type TemplatePurpose = "FileNamePurpose" | "TitlePurpose" | "DescriptionPurpose";
+
+// The name of each purpose, as the form of a placeholder writes it.
+const PURPOSE_NAMES: Readonly<Record<TemplatePurpose, string>> = {
+    FileNamePurpose: "file_name",
+    TitlePurpose: "title",
+    DescriptionPurpose: "description",
+};
 
 /** A list of names, such as the types of the shown entries. Up to 2 are named, and more are counted. */
 export interface TemplateNames {
@@ -46,6 +59,16 @@ export class TemplateError extends Error {
     }
 }
 
+/** The options of {@link fill_template}. */
+export interface FillTemplateOptions {
+    /** The values of the parameters. */
+    readonly parameters: TemplateParameters;
+    /** What the text is for. */
+    readonly purpose: TemplatePurpose;
+    /** The axis of the entries of the graph, for a file name only. The default is none. */
+    readonly axis?: string | null;
+}
+
 /**
  * Fill a template with the values of its parameters, for a purpose.
  *
@@ -59,23 +82,18 @@ export class TemplateError extends Error {
  *   `-` becomes `_`. If an `axis` is given, `.<axis>s` is added first, as in `.metacells`.
  *
  * @param template The template, such as `{x_gene}_vs_{y_gene}`.
- * @param parameters The values of the parameters.
- * @param purpose What the text is for.
- * @param axis The axis of the entries of the graph, for a file name only.
+ * @param options The options: the values of the parameters, what the text is for, and the axis of a file name.
  * @returns The filled text.
  * @throws {TemplateError} If the template's syntax is wrong, or it names a parameter which isn't given.
  */
-export function fill_template(
-    template: string,
-    parameters: TemplateParameters,
-    purpose: TemplatePurpose,
-    axis: string | null = null,
-): string {
-    if (axis !== null && purpose !== "file_name") {
-        throw new TemplateError(template, `an axis for a ${purpose}`);
+export function fill_template(template: string, options: FillTemplateOptions): string {
+    const { parameters, purpose } = options;
+    const axis = options.axis ?? null;
+    if (axis !== null && purpose !== "FileNamePurpose") {
+        throw new TemplateError(template, `an axis for a ${PURPOSE_NAMES[purpose]}`);
     }
     const text = filled_text(template, parameters, purpose);
-    if (purpose !== "file_name") {
+    if (purpose !== "FileNamePurpose") {
         return text;
     }
     return (axis === null ? text : `${text}.${axis}s`).replace(/[^A-Za-z0-9_.-]/gu, "_");
@@ -168,7 +186,7 @@ function placeholder_text(
         return [String(value), false];
     }
     if (is_parts(value)) {
-        const separator = purpose === "file_name" ? "_" : " ";
+        const separator = purpose === "FileNamePurpose" ? "_" : " ";
         const texts = value.map((part) => filled_text(part.templates[purpose], part.parameters, purpose));
         return [texts.join(separator), value.length === 0];
     }
@@ -182,9 +200,11 @@ function placeholder_text(
 function form_of(template: string, form: string): TemplatePurpose {
     switch (form) {
         case "file_name":
+            return "FileNamePurpose";
         case "title":
+            return "TitlePurpose";
         case "description":
-            return form;
+            return "DescriptionPurpose";
         default:
             throw new TemplateError(template, `the unknown form ${form}`);
     }
@@ -205,11 +225,11 @@ function names_text(names: TemplateNames, form: TemplatePurpose): string {
     const is_named = names.names.length <= 2;
     const count = String(names.names.length);
     switch (form) {
-        case "file_name":
+        case "FileNamePurpose":
             return is_named ? `of_${names.names.join("_")}` : `of_${count}_${names.counted}`;
-        case "title":
+        case "TitlePurpose":
             return is_named ? names.names.join(", ") : `${count} ${names.counted}`;
-        case "description":
+        case "DescriptionPurpose":
             return is_named ? `of ${names.counted} ${names.names.join(", ")}` : `of ${count} ${names.counted}`;
     }
 }
