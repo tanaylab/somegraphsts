@@ -291,10 +291,11 @@ describe("python_module of views", () => {
 
     it("the views, their exported names, and the imports they use, only when the schema has views", () => {
         assert.match(python, /^class VectorFields\(_ReadOnly, Generic\[_Configuration\]\):$/m);
-        assert.match(python, /^def part_at\(/m);
-        assert.match(python, /^ {4}"part_at",$/m);
-        assert.match(python, /^def vector_fields\(/m);
-        assert.match(python, /^ {4}"vector_fields",$/m);
+        assert.match(python, /^ {4}"VectorFields",$/m);
+        assert.match(python, /^def _part_at\(/m);
+        assert.doesNotMatch(python, /^ {4}"_?part_at",$/m);
+        assert.match(python, /^def _vector_fields\(/m);
+        assert.doesNotMatch(python, /^ {4}"_?vector_fields",$/m);
         assert.match(python, /^from typing import Generic$/m);
         assert.match(python, /^from collections\.abc import Mapping$/m);
         const plain = python_of({ Box: struct({ x0: field(NUMBER, 0) }) });

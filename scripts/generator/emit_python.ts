@@ -92,13 +92,6 @@ const VIEW_NAMES = [
     "VectorConfigurationFields",
     "VectorDataFields",
     "VectorFields",
-    "axis_configuration_fields",
-    "colors_configuration_fields",
-    "matrix_fields",
-    "part_at",
-    "sizes_configuration_fields",
-    "vector_data_fields",
-    "vector_fields",
 ];
 const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // The words Python reserves, which can't name a class, a field or an enum value.
@@ -729,10 +722,10 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
         case "colors":
         case "sizes": {
             const kind = view.view.charAt(0).toUpperCase() + view.view.slice(1);
-            const configuration = `${view.view}_configuration_fields(${at(view.configuration)})`;
+            const configuration = `_${view.view}_configuration_fields(${at(view.configuration)})`;
             return [
                 method_text(get, [], [doc], `${kind}VectorFields`, [
-                    `return vector_fields(${at(view.values)}, ${at(view.entities)}, ${configuration})`,
+                    `return _vector_fields(${at(view.values)}, ${at(view.entities)}, ${configuration})`,
                 ]),
             ];
         }
@@ -751,14 +744,14 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
         case "vector_data":
             return [
                 method_text(get, [], [doc], "VectorDataFields", [
-                    `return vector_data_fields(${at(view.values)}, ${at(view.entities)})`,
+                    `return _vector_data_fields(${at(view.values)}, ${at(view.entities)})`,
                 ]),
             ];
         case "matrix": {
             const paths = [view.values, view.entities, view.rows, view.columns, view.configuration];
             return [
                 method_text(get, [], [doc], "MatrixFields", [
-                    `return matrix_fields(${paths.map((path) => at(path)).join(", ")})`,
+                    `return _matrix_fields(${paths.map((path) => at(path)).join(", ")})`,
                 ]),
             ];
         }
@@ -770,7 +763,7 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
             ];
         case "annotations": {
             const element = element_name(graph_name, view.array, model);
-            const colors = `colors_configuration_fields(${at(view.configuration, view.part)})`;
+            const colors = `_colors_configuration_fields(${at(view.configuration, view.part)})`;
             return [
                 method_text(
                     get,
@@ -783,8 +776,8 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
                     ],
                     "ColorsVectorFields",
                     [
-                        `${view.part} = part_at(${at(view.array)}, index, "${graph_name}.${view.array.join(".")}")`,
-                        `return vector_fields(${at(view.values, view.part)}, ${at(view.entities)}, ${colors})`,
+                        `${view.part} = _part_at(${at(view.array)}, index, "${graph_name}.${view.array.join(".")}")`,
+                        `return _vector_fields(${at(view.values, view.part)}, ${at(view.entities)}, ${colors})`,
                     ],
                 ),
                 add_method(
@@ -798,7 +791,7 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
             const element = element_name(graph_name, view.array, model);
             const shape = part_shape(graph_name, element, view, view_blocks);
             const fields_type = part_fields_class(graph_name, element, view, model, view_blocks);
-            const part = `part_at(${at(view.array)}, index, "${graph_name}.${view.array.join(".")}")`;
+            const part = `_part_at(${at(view.array)}, index, "${graph_name}.${view.array.join(".")}")`;
             return [
                 method_text(
                     get,
@@ -883,8 +876,8 @@ function part_shape(
                     [...PART_ROLES].join(", "),
             );
         }
-        const configuration = `axis_configuration_fields(${at(role.configuration, "graph")})`;
-        const fields = `vector_fields(${at(role.values, "part")}, ${entities}, ${configuration})`;
+        const configuration = `_axis_configuration_fields(${at(role.configuration, "graph")})`;
+        const fields = `_vector_fields(${at(role.values, "part")}, ${entities}, ${configuration})`;
         return `"${role.name}": lambda graph, part: ${fields},`;
     });
     view_blocks.push(
