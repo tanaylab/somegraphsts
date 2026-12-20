@@ -153,8 +153,11 @@ part, plus the format's extension. A host's save gives its own base path, so the
 saved file's name. A page whose base path is `null` uses the graph kind's default (see `DEFAULT_BASE_PATHS`). The
 JSON string is in the JSON form of a page (see below).
 
-A page whose placement is `null` places its heatmap graph itself when it shows it (see {@link place_heatmap}). A page
-written with the placement shows it without placing the graph again.
+Every host writes the placement of a heatmap graph, so the page doesn't place the graph each time it opens. A graph of
+another kind has `null`. {@link graph_to_html} places the graph itself (see {@link place_heatmap}). A host without
+placement code gets the placement from its driver's `place_heatmap` call (see below). Its first call starts Chrome,
+as a first static export does. So saving a heatmap's page needs the driver, and saving the page of any other graph
+doesn't. A page whose heatmap graph has the placement `null` places the graph itself when it shows it.
 
 A host which has no title of its own writes `<!--SOMEGRAPHS_TITLE-->` as nothing. Then the page titles itself when it
 opens, by the figure's title as plain text: Plotly's tags are removed (`<br>` becomes a space) and its entities are

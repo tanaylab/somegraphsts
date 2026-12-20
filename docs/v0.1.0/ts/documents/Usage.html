@@ -165,8 +165,11 @@ in both.</p>
 part, plus the format's extension. A host's save gives its own base path, so the downloads of a saved page have the
 saved file's name. A page whose base path is <code>null</code> uses the graph kind's default (see <code>DEFAULT_BASE_PATHS</code>). The
 JSON string is in the JSON form of a page (see below).</p>
-<p>A page whose placement is <code>null</code> places its heatmap graph itself when it shows it (see <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a>). A page
-written with the placement shows it without placing the graph again.</p>
+<p>Every host writes the placement of a heatmap graph, so the page doesn't place the graph each time it opens. A graph of
+another kind has <code>null</code>. <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> places the graph itself (see <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a>). A host without
+placement code gets the placement from its driver's <code>place_heatmap</code> call (see below). Its first call starts Chrome,
+as a first static export does. So saving a heatmap's page needs the driver, and saving the page of any other graph
+doesn't. A page whose heatmap graph has the placement <code>null</code> places the graph itself when it shows it.</p>
 <p>A host which has no title of its own writes <code>&lt;!--SOMEGRAPHS_TITLE--&gt;</code> as nothing. Then the page titles itself when it
 opens, by the figure's title as plain text: Plotly's tags are removed (<code>&lt;br&gt;</code> becomes a space) and its entities are
 decoded. A figure without a title gives &quot;SomeGraphs graph&quot;.</p>
