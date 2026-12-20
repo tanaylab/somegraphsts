@@ -391,24 +391,26 @@ $(EXPORT_TEST_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
 $(EXPORT_TEST_FONT): $(LATO_REGULAR_WOFF2) ts/package-lock.json
 	cp $< $@
 
-# The PDF entry holds PDFKit, svg-to-pdfkit, and fontkit with only its TrueType format (see
-# ts/src/render/fontkit_ttf.ts). PDFKit finds its color profile by `import.meta.url`, which a classic script has none
-# of, so the build gives it one.
+# The PDF entry holds PDFKit with the metrics of its standard fonts, svg-to-pdfkit, fontkit with only its TrueType
+# format (see ts/src/render/fontkit_ttf.ts), and the WOFF2 decoder which the export entry also holds. PDFKit finds its
+# color profile by `import.meta.url`, which a classic script has none of, so the build gives it one.
 #
 # The entry starts with its own license comment. Its metafile lists the packages which it holds. The build copies
-# svg-to-pdfkit, so the comment names it explicitly.
+# svg-to-pdfkit and the WOFF2 decoder, so the comment names them explicitly, with Brotli as the export entry's does.
 PDF_BUNDLE_OPTIONS = src/render/pdf_code.ts --bundle --format=iife --global-name=SomeGraphsPdf \
-    --define:import.meta.url='"pdfkit:/"' --alias:fontkit=./src/render/fontkit_ttf.ts
+    --define:import.meta.url='"pdfkit:/"' --alias:fontkit=./src/render/fontkit_ttf.ts --external:fs --external:path
 PDF_ENTRY_OPTIONS = $(PDF_BUNDLE_OPTIONS) --minify --banner:js="$$(cat ../$(PDF_LICENSE_BANNER))"
 
-$(PDF_METAFILE): $(TS_LIBRARY) $(SVG_TO_PDFKIT) ts/package.json ts/package-lock.json | build
+$(PDF_METAFILE): $(TS_LIBRARY) $(SVG_TO_PDFKIT) $(WOFF2_DECODER) ts/package.json ts/package-lock.json | build
 	@mkdir -p $(dir $@)
 	$(NPX) esbuild $(PDF_BUNDLE_OPTIONS) --metafile=../$@ --outfile=../$(dir $@)pdf.js
 
-$(PDF_LICENSE_BANNER): $(PDF_METAFILE) LICENSE.md scripts/license_banner.ts
-	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/svg-to-pdfkit
+$(PDF_LICENSE_BANNER): $(PDF_METAFILE) LICENSE.md licenses/brotli.txt scripts/license_banner.ts
+	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/svg-to-pdfkit ts/node_modules/wawoff2 \
+	    --notice "Brotli, which wawoff2 holds (MIT)" licenses/brotli.txt
 
-$(PDF_ENTRY): $(TS_LIBRARY) $(SVG_TO_PDFKIT) ts/package.json ts/package-lock.json $(PDF_LICENSE_BANNER)
+$(PDF_ENTRY): $(TS_LIBRARY) $(SVG_TO_PDFKIT) $(WOFF2_DECODER) ts/package.json ts/package-lock.json \
+    $(PDF_LICENSE_BANNER)
 	$(NPX) esbuild $(PDF_ENTRY_OPTIONS) --outfile=../$@
 
 # The small page's template holds the jsDelivr URL and the integrity of each script it loads: plotly.js at the version
@@ -709,8 +711,8 @@ build/.did.pack: $(PACKED)
 	    somegraphs.js somegraphs.mjs somegraphs.pdf.js somegraphs.small.html somegraphs.standalone.html)
 	@touch $@
 
-# A page which makes a PDF downloads the PDF code, which must stay within 300 KB gzipped.
-PDF_ENTRY_MAX_GZIPPED_BYTES = 300000
+# A page which makes a PDF downloads the PDF code, which must stay within 310 KB gzipped.
+PDF_ENTRY_MAX_GZIPPED_BYTES = 310000
 build/.did.pdf-size: $(PDF_ENTRY) | build
 	n_bytes=$$(gzip -c $(PDF_ENTRY) | wc -c); \
 	if [ $$n_bytes -gt $(PDF_ENTRY_MAX_GZIPPED_BYTES) ]; then \

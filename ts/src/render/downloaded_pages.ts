@@ -9,14 +9,8 @@ import {
     SMALL_PAGE_TEMPLATE_BASE64,
     STANDALONE_PAGE_TEMPLATE_BASE64,
 } from "../generated/page_templates.ts";
+import { bundle_script, PDF_FILE_NAME } from "./bundle_script.ts";
 import { base64_bytes, type PageAssets, PDF_ELEMENT_ID, PLOTLY_ELEMENT_ID } from "./pages.ts";
-
-// The script element which ran the bundle, kept when it ran: the classic-script bundle `somegraphs.iife.js`, either
-// loaded by its `src` or inline in a standalone page. A module has none.
-const bundle_script = typeof document === "undefined" ? null : document.currentScript;
-
-// The name of the file of the PDF code, which is beside the bundle's.
-const PDF_FILE_NAME = "somegraphs.pdf.js";
 
 /**
  * The assets of a page which the download button writes. The template is the bundle's own, with the integrity of the

@@ -298,8 +298,9 @@ also expects the <code>configuration</code> after the put. A get expects its <co
 the page, calls the page's functions, and reads their replies. This section is the contract of every driver.</p>
 <h3 id="the-export-page" class="tsd-anchor-link">The export page<a href="#the-export-page" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The export page is <code>somegraphs.export.html</code>. It loads 3 scripts from its own directory: <code>plotly.min.js</code> (of the pinned
-<code>plotly.js-dist-min</code>), <code>somegraphs.iife.js</code>, and the export entry <code>somegraphs.export.js</code>. A wrapper ships the 4 files
-in one directory, and the page loads them over <code>file://</code>. The npm package doesn't hold the export page. The page needs
+<code>plotly.js-dist-min</code>), <code>somegraphs.iife.js</code>, and the export entry <code>somegraphs.export.js</code>. The bundle loads the PDF code
+<code>somegraphs.pdf.js</code> from the same directory when the page first makes a PDF. A wrapper ships the 5 files in one
+directory, and the page loads them over <code>file://</code>. The npm package doesn't hold the export page. The page needs
 the network only for the fonts which a figure bundles.</p>
 <p>A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits,
 and replaces it only to recover from a crash or a hang (see &quot;Heartbeats&quot; below). Before the page loads, the driver
@@ -360,12 +361,12 @@ attributes <code>sg:data-left</code>, <code>sg:data-top</code>, <code>sg:data-wi
 keywords, right after its header. SomeGraphs.jl's images hold them the same way.</p>
 <p>An image draws its texts in the fonts which its figure bundles and uses. An SVG holds each such font in a <code>&lt;style&gt;</code>
 element, as a <code>@font-face</code> rule whose source is a data URL. The data URL holds a subset of the font. The subset has
-only the glyphs of the SVG's texts. The subset of a WOFF2 font is a TrueType or an OpenType font, without the WOFF2
-compression. A WOFF font is the exception: the SVG holds its whole file.</p>
-<p>The content of a PDF is empty. The call shows the drawing alone in the page, on a printed page of the figure's size.
-Then the driver prints the page to a PDF: page 1, the CSS page size, the backgrounds, and no margins. With the DevTools
-protocol, this is <code>Page.printToPDF</code> with <code>preferCSSPageSize</code>, <code>printBackground</code>, <code>pageRanges: &quot;1&quot;</code> and margins of 0.
-The next <code>render_graph</code> or <code>render_figure</code> shows the page's graph again.</p>
+only the glyphs of the SVG's texts. The subset of a WOFF2 or a WOFF font is a TrueType or an OpenType font, without
+the compression.</p>
+<p>The content of a PDF is its bytes in base64. The page makes the PDF from the drawing's SVG, with PDFKit (see
+<a href="../functions/svg_to_pdf.html" class="tsd-kind-function"> svg_to_pdf</a>). It has one page, of the figure's size, at 72 points per 96 pixels. It embeds the subset of each
+font for its texts. A text whose figure bundles no font of its families is drawn in the standard font of their
+generic family (e.g. Helvetica for <code>sans-serif</code>), which the PDF doesn't embed. Each PDF has its own creation date.</p>
 <p>A call never throws. A call which fails replies <code>{&quot;error&quot;: {&quot;kind&quot;: ..., &quot;message&quot;: ...}}</code>, and the wrapper raises the
 error of its kind:</p>
 <table>
@@ -421,10 +422,11 @@ other file gets a 404. The test page fetches its font from the URL in its fragme
 <ol>
 <li>Starts the font server, and the driver on the test page.</li>
 <li>Gets the cases from <code>cases()</code>. Each case has a <code>name</code>, a <code>call</code> of the export page, and the call's <code>arguments</code>.</li>
-<li>Makes each case's call. The case's reply is the call's reply. For a PDF, the reply also holds the printed PDF's
-bytes in base64, as its <code>pdf</code>. If the driver raises an error, the reply is <code>{&quot;error&quot;: {&quot;kind&quot;: ..., &quot;message&quot;: ...}}</code>, from the error.</li>
+<li>Makes each case's call. The case's reply is the call's reply. If the driver raises an error, the reply is
+<code>{&quot;error&quot;: {&quot;kind&quot;: ..., &quot;message&quot;: ...}}</code>, from the error.</li>
 <li>Passes the case's name and its reply to <code>check(case_name, reply)</code>. The page makes the call itself, and compares the
-replies. <code>check</code> replies with the problems it finds, and the test expects none.</li>
+replies. Two PDFs may differ only in their creation dates, and their file IDs. <code>check</code> replies with the problems it
+finds, and the test expects none.</li>
 </ol>
 <p>Then the test checks the driver's recovery. Each of these calls must make the driver warn once, make the call again,
 and raise an <code>internal</code> error. Give each one a time longer than the driver's limits (e.g. 10 s). After each one, the

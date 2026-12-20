@@ -163,6 +163,22 @@ function tampered_file(file: ServedFile): ServedFile {
     return { ...file, body };
 }
 
+// The first 5 characters of the PDF which the bundle of a loaded page makes of an SVG without texts, or the message of
+// the error if it makes none.
+async function made_pdf_start(page: Page): Promise<string> {
+    return page.evaluate(async () => {
+        const svg =
+            '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100"><rect width="50" height="50"/></svg>';
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+        const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+        try {
+            return atob(await bundle.svg_to_pdf(svg, { width: 200, height: 100 }, [])).slice(0, 5);
+        } catch (error) {
+            return (error as Error).message;
+        }
+    });
+}
+
 // The tag and the inline style of each node of the error box which the bundle's `show_error` shows for an error without
 // a path, in another page of the same browser context.
 async function bundle_error_box_nodes(page: Page): Promise<ErrorBox["nodes"]> {
@@ -321,6 +337,39 @@ test("a small page whose PDF code is tampered with shows an alert when it downlo
     await choose_download_entry(page, "Standalone HTML");
     await expect.poll(() => alerts).toEqual([["alert", "The graph can't be downloaded: Failed to fetch"]]);
     expect(opened.requests).toContain(PDF_FILE.url);
+    expect(opened.errors).toEqual([]);
+});
+
+test("a small page makes PDFs with the PDF code beside its bundle, loaded once and checked by its integrity", async ({
+    page,
+}) => {
+    const opened = await open_page(page, await write_page("pdf", fixture_graph("points")), [
+        ...CDN_FILES.values(),
+        PDF_FILE,
+    ]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    expect(await made_pdf_start(page)).toBe("%PDF-");
+    expect(await made_pdf_start(page)).toBe("%PDF-");
+    expect(opened.requests.filter((request_url) => request_url === PDF_FILE.url)).toHaveLength(1);
+    expect(opened.errors).toEqual([]);
+});
+
+test("a small page whose PDF code is tampered with makes no PDF, and loads the code again for the next PDF", async ({
+    page,
+}) => {
+    const url = await write_page("tampered_pdf_code", fixture_graph("points"));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), tampered_file(PDF_FILE)]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    expect(await made_pdf_start(page)).toBe(`can't load the PDF code: ${PDF_FILE.url}`);
+    // The latest route of a URL handles its requests.
+    await page.route(PDF_FILE.url, (route) =>
+        route.fulfill({
+            body: PDF_FILE.body,
+            contentType: PDF_FILE.content_type,
+            headers: { "Access-Control-Allow-Origin": "*" },
+        }),
+    );
+    expect(await made_pdf_start(page)).toBe("%PDF-");
     expect(opened.errors).toEqual([]);
 });
 

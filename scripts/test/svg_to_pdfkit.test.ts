@@ -28,6 +28,7 @@ describe("svg_to_pdfkit_module", () => {
         assert.ok(!module.includes("\r"));
         assert.ok(module.includes("doc.dash = function(lengths, dashOptions) {"));
         assert.ok(module.includes("for (const quoted of families.split(',')) {"));
+        assert.ok(module.includes("name === 'serif' || name === 'sans-serif' || name === 'monospace'"));
         assert.ok(module.includes("throw new Error('the PDF has no font of the families: ' + families);"));
         assert.ok(module.endsWith("module.exports = SVGtoPDF;\n}\n"));
     });

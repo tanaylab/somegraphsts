@@ -1,7 +1,8 @@
-// The static drawings of a figure: its SVG with the bytes of the fonts which it bundles, and a PNG of that SVG. An
-// image can't use the page's fonts, so the SVG of an image must hold its fonts.
+// The static drawings of a figure: its SVG with the bytes of the fonts which it bundles, a PNG of that SVG, and a PDF
+// of its SVG. An image can't use the page's fonts, so the SVG of an image must hold its fonts.
 
 import type { BundledFont } from "../schema/types.ts";
+import { loaded_pdf_code } from "./bundle_script.ts";
 import { fetched_font, FontLoadError } from "./bundled_fonts.ts";
 import { base64 } from "./pages.ts";
 
@@ -38,11 +39,8 @@ export async function svg_with_fonts(
     if (fonts.length === 0) {
         return svg;
     }
-    const svg_document = new DOMParser().parseFromString(svg, "image/svg+xml");
-    if (svg_document.documentElement.localName !== "svg") {
-        throw new Error(`an SVG which can't be parsed: ${svg.slice(0, 40)}`); // UNTESTED
-    }
-    const texts = [...svg_document.getElementsByTagNameNS(SVG_XML_NAMESPACE, "text")];
+    const root = parsed_svg(svg);
+    const texts = [...root.getElementsByTagNameNS(SVG_XML_NAMESPACE, "text")];
     const text = texts.map((element) => element.textContent).join("");
     const rules = await Promise.all(
         fonts.map(async (font) => {
@@ -59,10 +57,10 @@ export async function svg_with_fonts(
             );
         }),
     );
-    const style = svg_document.createElementNS(SVG_XML_NAMESPACE, "style");
+    const style = root.ownerDocument.createElementNS(SVG_XML_NAMESPACE, "style");
     style.textContent = rules.join("\n");
-    svg_document.documentElement.prepend(style);
-    return new XMLSerializer().serializeToString(svg_document);
+    root.prepend(style);
+    return new XMLSerializer().serializeToString(root.ownerDocument);
 }
 
 /**
@@ -93,6 +91,43 @@ export async function svg_to_png(
         throw new Error(`the canvas gave no PNG data URL: ${url.slice(0, 40)}`); // UNTESTED
     }
     return url.slice(PNG_DATA_URL_PREFIX.length);
+}
+
+/**
+ * A PDF of an SVG, made in the page by the PDF code, which the page loads when it first makes a PDF. Its one page has
+ * a size. Its texts are drawn in the fonts, and it embeds the subset of each font which they use. A text whose families
+ * have no font is drawn in the standard font of their generic family (e.g. Helvetica for `sans-serif`), which the PDF
+ * doesn't embed. The page fetches the file of a font once in its life, unless its bytes are given.
+ *
+ * @param svg The text of the SVG (e.g. as Plotly exports a figure). It needn't hold its fonts.
+ * @param size The size of the PDF's page, in pixels.
+ * @param fonts The fonts which the SVG's texts use.
+ * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
+ * holds). These fonts aren't fetched.
+ * @returns The bytes of the PDF, in base64.
+ * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
+ * @throws {Error} If the PDF code can't be loaded, or a text's families have no font and no generic family, or the SVG
+ * has something which the PDF can't hold.
+ */
+export async function svg_to_pdf(
+    svg: string,
+    size: { readonly width: number; readonly height: number },
+    fonts: readonly BundledFont[],
+    given_bytes?: ReadonlyMap<string, Uint8Array>,
+): Promise<string> {
+    const root = parsed_svg(svg);
+    const [pdf_code, pdf_fonts] = await Promise.all([
+        loaded_pdf_code(),
+        Promise.all(
+            fonts.map(async (font) => {
+                const bytes = given_bytes?.get(font.url) ?? (await font_bytes(font));
+                // Fail if the file isn't of a font, before the PDF code parses it.
+                font_type(bytes, font);
+                return { family: font.family, is_bold: font.is_bold, is_italic: font.is_italic, bytes };
+            }),
+        ),
+    ]);
+    return base64(await pdf_code.pdf_of_svg(root, size.width, size.height, pdf_fonts));
 }
 
 /**
@@ -159,6 +194,15 @@ function printed_document(url: string, size: { readonly width: number; readonly 
         `<body><img width="${width}" height="${height}" src="${url}" /></body>`,
         "</html>",
     ].join("\n");
+}
+
+// The root of the text of an SVG, parsed.
+function parsed_svg(svg: string): SVGSVGElement {
+    const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+    if (!(root instanceof SVGSVGElement)) {
+        throw new Error(`an SVG which can't be parsed: ${svg.slice(0, 40)}`); // UNTESTED
+    }
+    return root;
 }
 
 // The data URL of an SVG.

@@ -5,8 +5,9 @@
 //   with such an array (e.g. `0px, 0px, 9.6px, 16.1px`). So such an array is written as it is. An array of only zeros
 //   is no dash, as an SVG's is.
 // - The default font callback takes a CSS list of families (e.g. `Lato, sans-serif`) as one family. So it tries each
-//   family of the list in turn. If none of them is registered, it throws. PDFKit's browser build has no standard fonts
-//   to fall back to.
+//   family of the list in turn. If none of them is registered, it falls back to the standard font of the list's first
+//   generic family (`serif`, `sans-serif` or `monospace`), as it did for the whole list. If the list has no generic
+//   family, it throws, rather than falling back to Helvetica.
 //
 // Usage: node scripts/svg_to_pdfkit.ts <source.js> <output.cjs>
 // The declarations are written beside the module, as `<output>.d.cts`.
@@ -69,15 +70,18 @@ const FONT_CALLBACK_START_FIX =
 // The end of the checks of the registered fonts, and the fallback to standard fonts.
 const FONT_CALLBACK_FALLBACK = "        // Use standard fonts as fallback\n";
 
-// The end of the loop, and the error which replaces the fallback.
+// The end of the loop, and the list's first generic family, as the family of the fallback.
 const FONT_CALLBACK_FALLBACK_FIX =
     "        }\n" +
-    "        // somegraphsts: PDFKit's browser build has no standard fonts.\n" +
-    "        throw new Error('the PDF has no font of the families: ' + families);\n";
+    "        // somegraphsts: fall back by the list's first generic family, and throw if it has none.\n" +
+    "        const family = families.split(',').map((name) => name.trim())\n" +
+    "          .find((name) => name === 'serif' || name === 'sans-serif' || name === 'monospace');\n" +
+    "        if (family === undefined) {\n" +
+    "          throw new Error('the PDF has no font of the families: ' + families);\n" +
+    "        }\n";
 
 /**
- * The CommonJS module of svg-to-pdfkit's source, with our fixes. The fallback to standard fonts stays after the
- * thrown error, as dead code.
+ * The CommonJS module of svg-to-pdfkit's source, with our fixes.
  *
  * @param source The text of svg-to-pdfkit's `source.js`.
  * @returns The text of the module.

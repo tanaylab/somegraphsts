@@ -25,10 +25,10 @@ declare module "pdfkit" {
          * Register a font by a name.
          *
          * @param name The name.
-         * @param bytes The bytes of the font.
+         * @param font The font: the bytes of a font file, or a font which fontkit parsed.
          */
         // eslint-disable-next-line @typescript-eslint/naming-convention -- PDFKit's name.
-        registerFont(name: string, bytes: Uint8Array): this;
+        registerFont(name: string, font: object): this;
         /**
          * Listen to the chunks of the document's bytes.
          *
@@ -47,5 +47,25 @@ declare module "pdfkit" {
         end(): void;
     }
 
+    /** The metrics of a standard font, as a module of `pdfkit/standard-fonts/` gives them. */
+    export interface StandardFontData {
+        /** The font's name (e.g. `Helvetica-Bold`). */
+        readonly name: string;
+    }
+
+    /**
+     * Register the metrics of standard fonts, so a document draws in them by their names.
+     *
+     * @param fonts The metrics of the fonts.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- PDFKit's name.
+    export function registerStdFonts(...fonts: StandardFontData[]): void;
+
     export default PDFDocument;
+}
+
+// The metrics of a standard font.
+declare module "pdfkit/standard-fonts/*" {
+    const font: import("pdfkit").StandardFontData;
+    export default font;
 }

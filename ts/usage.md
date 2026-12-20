@@ -308,8 +308,9 @@ the page, calls the page's functions, and reads their replies. This section is t
 ### The export page
 
 The export page is `somegraphs.export.html`. It loads 3 scripts from its own directory: `plotly.min.js` (of the pinned
-`plotly.js-dist-min`), `somegraphs.iife.js`, and the export entry `somegraphs.export.js`. A wrapper ships the 4 files
-in one directory, and the page loads them over `file://`. The npm package doesn't hold the export page. The page needs
+`plotly.js-dist-min`), `somegraphs.iife.js`, and the export entry `somegraphs.export.js`. The bundle loads the PDF code
+`somegraphs.pdf.js` from the same directory when the page first makes a PDF. A wrapper ships the 5 files in one
+directory, and the page loads them over `file://`. The npm package doesn't hold the export page. The page needs
 the network only for the fonts which a figure bundles.
 
 A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits,
@@ -356,13 +357,13 @@ keywords, right after its header. SomeGraphs.jl's images hold them the same way.
 
 An image draws its texts in the fonts which its figure bundles and uses. An SVG holds each such font in a `<style>`
 element, as a `@font-face` rule whose source is a data URL. The data URL holds a subset of the font. The subset has
-only the glyphs of the SVG's texts. The subset of a WOFF2 font is a TrueType or an OpenType font, without the WOFF2
-compression. A WOFF font is the exception: the SVG holds its whole file.
+only the glyphs of the SVG's texts. The subset of a WOFF2 or a WOFF font is a TrueType or an OpenType font, without
+the compression.
 
-The content of a PDF is empty. The call shows the drawing alone in the page, on a printed page of the figure's size.
-Then the driver prints the page to a PDF: page 1, the CSS page size, the backgrounds, and no margins. With the DevTools
-protocol, this is `Page.printToPDF` with `preferCSSPageSize`, `printBackground`, `pageRanges: "1"` and margins of 0.
-The next `render_graph` or `render_figure` shows the page's graph again.
+The content of a PDF is its bytes in base64. The page makes the PDF from the drawing's SVG, with PDFKit (see
+{@link svg_to_pdf}). It has one page, of the figure's size, at 72 points per 96 pixels. It embeds the subset of each
+font for its texts. A text whose figure bundles no font of its families is drawn in the standard font of their
+generic family (e.g. Helvetica for `sans-serif`), which the PDF doesn't embed. Each PDF has its own creation date.
 
 A call never throws. A call which fails replies `{"error": {"kind": ..., "message": ...}}`, and the wrapper raises the
 error of its kind:
@@ -412,11 +413,11 @@ A driver's test:
 
 1. Starts the font server, and the driver on the test page.
 2. Gets the cases from `cases()`. Each case has a `name`, a `call` of the export page, and the call's `arguments`.
-3. Makes each case's call. The case's reply is the call's reply. For a PDF, the reply also holds the printed PDF's
-   bytes in base64, as its `pdf`. If the driver raises an error, the reply is `{"error": {"kind": ..., "message":
-...}}`, from the error.
+3. Makes each case's call. The case's reply is the call's reply. If the driver raises an error, the reply is
+   `{"error": {"kind": ..., "message": ...}}`, from the error.
 4. Passes the case's name and its reply to `check(case_name, reply)`. The page makes the call itself, and compares the
-   replies. `check` replies with the problems it finds, and the test expects none.
+   replies. Two PDFs may differ only in their creation dates, and their file IDs. `check` replies with the problems it
+   finds, and the test expects none.
 
 Then the test checks the driver's recovery. Each of these calls must make the driver warn once, make the call again,
 and raise an `internal` error. Give each one a time longer than the driver's limits (e.g. 10 s). After each one, the

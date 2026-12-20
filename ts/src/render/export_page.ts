@@ -17,8 +17,8 @@ declare global {
 }
 
 /**
- * The formats of a static drawing. Plotly makes a PNG or an SVG. A PDF takes 2 steps: the call shows the SVG alone in
- * the page, with a printed page of the figure's size, and then the driver prints the page.
+ * The formats of a static drawing. Plotly makes an SVG. The page draws a PNG of it, and the PDF code makes a PDF of it
+ * (see `svg_to_pdf`).
  */
 type DrawingFormat = "png" | "svg" | "pdf";
 
@@ -48,9 +48,8 @@ interface CompileReply {
 
 /**
  * The reply of a render of a graph: the drawing's format and content, and the text of the page message of its sizes.
- * The content of a PNG is its bytes in base64. The content of an SVG is its text. A PNG and an SVG hold where the
- * graph's data is drawn (the `used_data` of its sizes), as SomeGraphs.jl's images do. The content of a PDF is empty:
- * the page shows the drawing, and the driver prints the page.
+ * The content of a PNG or a PDF is its bytes in base64. The content of an SVG is its text. A PNG and an SVG hold where
+ * the graph's data is drawn (the `used_data` of its sizes), as SomeGraphs.jl's images do.
  */
 interface RenderGraphReply {
     readonly format: DrawingFormat;
@@ -165,12 +164,6 @@ const FONTS_META_KEY = "some_graphs_fonts";
 // The element of the page in which a graph is drawn.
 const GRAPH_ELEMENT_ID = "somegraphs-graph";
 
-// The image of the page which shows a drawing alone, for printing it to a PDF.
-const DRAWING_ELEMENT_ID = "somegraphs-drawing";
-
-// The style of the page which holds the size of its printed page.
-const PAGE_SIZE_ELEMENT_ID = "somegraphs-page-size";
-
 // Compile a graph (see `ExportCalls.compile`).
 async function compile(graph_message: unknown, size: CallSize): Promise<CompileReply | ExportError> {
     try {
@@ -199,7 +192,6 @@ async function render_graph(
 ): Promise<RenderGraphReply | ExportError> {
     try {
         check_format(format);
-        show_graph_element();
         const graph = message_graph(graph_message);
         const element = page_element(GRAPH_ELEMENT_ID, HTMLElement);
         element.style.width = `${String(size.width)}px`;
@@ -231,7 +223,6 @@ async function render_figure(
 ): Promise<RenderFigureReply | ExportError> {
     try {
         check_format(format);
-        show_graph_element();
         const wire = SomeGraphs.page_message_wire(JSON.parse(sizes), "sizes");
         const graph_sizes = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, "sizes");
         const parsed = JSON.parse(figure) as { readonly data: unknown; readonly layout: unknown };
@@ -316,52 +307,30 @@ function page_element<T extends HTMLElement>(id: string, element_class: new () =
     return element;
 }
 
-// Show the page's graph element, rather than a drawing alone (see `show_drawing_alone`).
-function show_graph_element(): void {
-    page_element(PAGE_SIZE_ELEMENT_ID, HTMLStyleElement).textContent = "";
-    const drawing = page_element(DRAWING_ELEMENT_ID, HTMLImageElement);
-    drawing.hidden = true;
-    drawing.removeAttribute("src");
-    page_element(GRAPH_ELEMENT_ID, HTMLElement).hidden = false;
-}
-
-// Show an SVG alone in the page, with a printed page of its size and no margins, for the driver to print it to a PDF.
-async function show_drawing_alone(svg: string, size: CallSize): Promise<void> {
-    page_element(GRAPH_ELEMENT_ID, HTMLElement).hidden = true;
-    page_element(PAGE_SIZE_ELEMENT_ID, HTMLStyleElement).textContent =
-        `@page { size: ${String(size.width)}px ${String(size.height)}px; margin: 0; }`;
-    const drawing = page_element(DRAWING_ELEMENT_ID, HTMLImageElement);
-    drawing.width = size.width;
-    drawing.height = size.height;
-    drawing.src = svg_data_url(svg);
-    drawing.hidden = false;
-    await drawing.decode();
-}
-
-// The data URL of an SVG.
-function svg_data_url(svg: string): string {
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-}
-
-// The content of a drawing, from the SVG which Plotly made for it: an SVG or a PNG with where the data is drawn, or
-// nothing for a PDF, whose SVG the page then shows alone. The SVG holds the subset of each font for its texts. An image
-// can't use the page's fonts, so the SVG of a PNG or a PDF needs them too.
+// The content of a drawing, from the SVG which Plotly made for it: an SVG or a PNG with where the data is drawn, or a
+// PDF. The SVG holds the subset of each font for its texts. An image can't use the page's fonts, so the SVG of a PNG
+// needs them too. The PDF embeds the subsets of the fonts itself.
 async function drawing_content(
     svg: string,
     format: DrawingFormat,
     sizes: SomeGraphsModule.GraphSizes,
     fonts: readonly SomeGraphsModule.BundledFont[],
 ): Promise<string> {
-    const svg_with_fonts = await SomeGraphs.svg_with_fonts(svg, fonts, undefined, subset_font);
     switch (format) {
         case "svg":
-            return with_svg_data_area(svg_with_fonts, sizes.used_data);
-        case "png":
-            return with_png_data_area(await SomeGraphs.svg_to_png(svg_with_fonts, sizes.figure), sizes.used_data);
+            return with_svg_data_area(await with_font_subsets(svg, fonts), sizes.used_data);
+        case "png": {
+            const png = await SomeGraphs.svg_to_png(await with_font_subsets(svg, fonts), sizes.figure);
+            return with_png_data_area(png, sizes.used_data);
+        }
         case "pdf":
-            await show_drawing_alone(svg_with_fonts, sizes.figure);
-            return "";
+            return SomeGraphs.svg_to_pdf(svg, sizes.figure, fonts);
     }
+}
+
+// An SVG which holds the subset of each of the fonts for its texts.
+function with_font_subsets(svg: string, fonts: readonly SomeGraphsModule.BundledFont[]): Promise<string> {
+    return SomeGraphs.svg_with_fonts(svg, fonts, undefined, subset_font);
 }
 
 // The names of the values which say where the data is drawn, and the values, as SomeGraphs.jl writes them.

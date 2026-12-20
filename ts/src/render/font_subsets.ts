@@ -1,9 +1,9 @@
 // The subsets of fonts which the export page embeds in the SVGs it exports (see `svg_with_fonts`). Only the export
-// entry bundles this, with HarfBuzz's subsetter and wawoff2's WOFF2 decoder, both in WebAssembly.
+// entry bundles this, with HarfBuzz's subsetter in WebAssembly.
 
 import harfbuzz_subset_wasm from "harfbuzzjs/dist/harfbuzz-subset.wasm";
 
-import woff2_decoder from "../generated/woff2_decoder.cjs";
+import { decoded_font } from "./woff_fonts.ts";
 
 // HarfBuzz's memory mode of a blob whose bytes it may change, and which doesn't own them.
 const HB_MEMORY_MODE_WRITABLE = 2;
@@ -31,25 +31,17 @@ interface HarfbuzzSubsetExports {
 // The subsetter, once it is ready. The page makes it once in its life.
 let harfbuzz_subset: Promise<HarfbuzzSubsetExports> | undefined;
 
-// The WOFF2 decoder, once it is ready.
-const woff2_ready = new Promise<void>((resolve) => {
-    if (woff2_decoder.calledRun === true) {
-        resolve(); // UNTESTED
-    } else {
-        woff2_decoder.onRuntimeInitialized = resolve;
-    }
-});
-
 /**
- * The subset of a font which holds only the glyphs of the characters of a text. A WOFF2 font is decoded first. A WOFF
- * font, or bytes which can't be decoded or subset, are given back as they are.
+ * The subset of a font which holds only the glyphs of the characters of a text. A WOFF2 or a WOFF font is decoded
+ * first. Bytes which can't be decoded or subset are given back as they are.
  *
  * @param bytes The bytes of the font's file.
  * @param text The text, whose characters the subset holds.
  * @returns The bytes of the subset, a TrueType (or OpenType) font.
+ * @throws {TypeError} If a table of a WOFF font can't be inflated.
  */
 export async function subset_font(bytes: Uint8Array, text: string): Promise<Uint8Array> {
-    const font = is_woff2(bytes) ? await decoded_woff2(bytes) : bytes;
+    const font = await decoded_font(bytes);
     const harfbuzz = await harfbuzz_exports();
     const font_pointer = harfbuzz.malloc(font.length);
     new Uint8Array(harfbuzz.memory.buffer).set(font, font_pointer);
@@ -84,16 +76,4 @@ function harfbuzz_exports(): Promise<HarfbuzzSubsetExports> {
         return exports;
     });
     return harfbuzz_subset;
-}
-
-// Whether the bytes are of a WOFF2 font: they start with `wOF2`.
-function is_woff2(bytes: Uint8Array): boolean {
-    return bytes[0] === 0x77 && bytes[1] === 0x4f && bytes[2] === 0x46 && bytes[3] === 0x32;
-}
-
-// The TrueType font of a WOFF2 font, or the bytes as they are if they can't be decoded.
-async function decoded_woff2(bytes: Uint8Array): Promise<Uint8Array> {
-    await woff2_ready;
-    const decoded = woff2_decoder.decompress(bytes);
-    return decoded === false ? bytes : decoded;
 }

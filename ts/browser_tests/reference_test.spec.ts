@@ -142,7 +142,7 @@ test.describe("the reference test of the export drivers", () => {
             expect(
                 await checked(driver, "render_graph_svg", { ...svg, content: `${String(svg["content"])} ` }),
             ).toHaveLength(1);
-            expect(await checked(driver, "render_graph_pdf", { ...pdf, pdf: undefined })).toHaveLength(1);
+            expect(await checked(driver, "render_graph_pdf", { ...pdf, content: png["content"] })).toHaveLength(1);
             expect(await checked(driver, "render_graph_png", error)).toHaveLength(1);
             expect(await checked(driver, "invalid_graph", png)).toHaveLength(1);
             expect(

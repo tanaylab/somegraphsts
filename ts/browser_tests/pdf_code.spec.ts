@@ -4,16 +4,34 @@ import { inflateSync } from "node:zlib";
 
 import type { Page } from "@playwright/test";
 
+import type * as somegraphs_module from "../src/index.ts";
 import type * as PdfCode from "../src/render/pdf_code.ts";
 import { expect, test } from "./coverage.ts";
 
 // The PDF code, as a page loads it.
 const PDF_CODE_URL = "/dist/js/somegraphs.pdf.js";
 
-// The bytes of Lato's regular and bold TrueType fonts.
-const LATO_FONTS = join(import.meta.dirname, "..", "node_modules", "lato-webfont", "fonts");
-const LATO_REGULAR = [...readFileSync(join(LATO_FONTS, "Lato-Regular.ttf"))];
-const LATO_BOLD = [...readFileSync(join(LATO_FONTS, "Lato-Bold.ttf"))];
+// A font which the tests give the PDF code, with the bytes of its file as numbers, so they pass into the page.
+interface TestFont {
+    readonly family: string;
+    readonly is_bold: boolean;
+    readonly is_italic: boolean;
+    readonly bytes: readonly number[];
+}
+
+// Lato's regular and bold faces, from the files of a format.
+function lato_fonts(extension: "ttf" | "woff2" | "woff"): readonly TestFont[] {
+    const directory = join(import.meta.dirname, "..", "node_modules", "lato-webfont", "fonts");
+    return (["Regular", "Bold"] as const).map((face) => ({
+        family: "Lato",
+        is_bold: face === "Bold",
+        is_italic: false,
+        bytes: [...readFileSync(join(directory, `Lato-${face}.${extension}`))],
+    }));
+}
+
+// Lato's regular and bold TrueType faces.
+const LATO_TTF_FONTS = lato_fonts("ttf");
 
 // The result of making a PDF in the page: its bytes, or the message of the error.
 type PdfResult = { readonly bytes: number[] } | { readonly error: string };
@@ -24,24 +42,22 @@ async function load_pdf_code(page: Page): Promise<void> {
     await page.addScriptTag({ url: PDF_CODE_URL });
 }
 
-// Make the PDF of an SVG of 200 x 100 pixels, with Lato's regular and bold faces, in the page.
-async function made_pdf(page: Page, svg_text: string): Promise<PdfResult> {
+// Make the PDF of an SVG of 200 x 100 pixels, with some fonts (by default, Lato's regular and bold TrueType faces), in
+// the page.
+async function made_pdf(page: Page, svg_text: string, fonts: readonly TestFont[] = LATO_TTF_FONTS): Promise<PdfResult> {
     return await page.evaluate(
-        async ([text, regular, bold]) => {
+        async ([text, test_fonts]) => {
             // eslint-disable-next-line @typescript-eslint/naming-convention -- the PDF code's global.
             const { pdf_of_svg } = (window as unknown as { SomeGraphsPdf: typeof PdfCode }).SomeGraphsPdf;
             const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
+            const pdf_fonts = test_fonts.map((font) => ({ ...font, bytes: new Uint8Array(font.bytes) }));
             try {
-                const bytes = await pdf_of_svg(svg as unknown as SVGSVGElement, 200, 100, [
-                    { family: "Lato", is_bold: false, is_italic: false, bytes: new Uint8Array(regular) },
-                    { family: "Lato", is_bold: true, is_italic: false, bytes: new Uint8Array(bold) },
-                ]);
-                return { bytes: [...bytes] };
+                return { bytes: [...(await pdf_of_svg(svg as unknown as SVGSVGElement, 200, 100, pdf_fonts))] };
             } catch (error) {
                 return { error: (error as Error).message };
             }
         },
-        [svg_text, LATO_REGULAR, LATO_BOLD] as const,
+        [svg_text, fonts] as const,
     );
 }
 
@@ -53,13 +69,18 @@ function pdf_bytes(result: PdfResult): Buffer {
     return Buffer.from(result.bytes);
 }
 
-// The text of the content streams of a PDF, inflated.
+// The text of the deflated streams of a PDF, inflated, except for the files of its fonts.
 function content_text(bytes: Buffer): string {
     const text = bytes.toString("latin1");
     const contents: string[] = [];
-    for (const match of text.matchAll(/stream\n([\s\S]*?)\nendstream/g)) {
+    const font_files = new Set([...text.matchAll(/\/FontFile2 (\d+) 0 R/g)].map(([, number]) => number));
+    const streams = text.matchAll(/(\d+) 0 obj\n<<(?:(?!obj)[\s\S])*?>>\nstream\n([\s\S]*?)\nendstream/g);
+    for (const [, number = "", stream = ""] of streams) {
+        if (font_files.has(number)) {
+            continue; // A font's file isn't content.
+        }
         try {
-            contents.push(inflateSync(Buffer.from(match[1] ?? "", "latin1")).toString("latin1"));
+            contents.push(inflateSync(Buffer.from(stream, "latin1")).toString("latin1"));
         } catch {
             // A stream which isn't deflated (e.g. a font's metrics) isn't content.
         }
@@ -80,6 +101,20 @@ function texts_in(families: string): string {
     );
 }
 
+// The first 5 characters of the PDF which the page's module bundle makes of an SVG without texts, or the message of the
+// error if it makes none.
+async function bundle_pdf_start(page: Page): Promise<string> {
+    await page.waitForFunction(() => "somegraphs" in window);
+    return page.evaluate(async (svg_text) => {
+        const bundle = (window as unknown as { somegraphs: typeof somegraphs_module }).somegraphs;
+        try {
+            return atob(await bundle.svg_to_pdf(svg_text, { width: 200, height: 100 }, [])).slice(0, 5);
+        } catch (error) {
+            return (error as Error).message;
+        }
+    }, svg_of('<rect width="50" height="50"/>'));
+}
+
 test("the PDF code makes a PDF of an SVG which embeds the subsets of its fonts", async ({ page }) => {
     await load_pdf_code(page);
     const bytes = pdf_bytes(await made_pdf(page, svg_of(texts_in("Lato, sans-serif"))));
@@ -91,6 +126,32 @@ test("the PDF code makes a PDF of an SVG which embeds the subsets of its fonts",
     expect(text).not.toContain("Helvetica");
 });
 
+test("the PDF code decodes WOFF2 and WOFF fonts, and draws as with their TrueType fonts", async ({ page }) => {
+    await load_pdf_code(page);
+    const svg = svg_of(texts_in("Lato"));
+    const ttf_pdf = pdf_bytes(await made_pdf(page, svg));
+    for (const extension of ["woff2", "woff"] as const) {
+        const pdf = pdf_bytes(await made_pdf(page, svg, lato_fonts(extension)));
+        expect(pdf.toString("latin1")).toMatch(/\/BaseFont \/[A-Z]{6}\+Lato-Regular/);
+        expect(pdf.toString("latin1")).toMatch(/\/BaseFont \/[A-Z]{6}\+Lato-Bold/);
+        expect(content_text(pdf)).toEqual(content_text(ttf_pdf));
+    }
+});
+
+test("the PDF code slants the upright face for an italic text without an italic face", async ({ page }) => {
+    await load_pdf_code(page);
+    const text = '<text x="10" y="30" style="font-family: Lato; font-size: 14px; font-style: italic">Slanted</text>';
+    const pdf = pdf_bytes(await made_pdf(page, svg_of(text)));
+    expect(pdf.toString("latin1")).toMatch(/\/BaseFont \/[A-Z]{6}\+Lato-Regular/);
+    expect(content_text(pdf)).toMatch(/1 0 0\.25 -1 [-\d.]+ [-\d.]+ Tm/);
+});
+
+test("the PDF code refuses a font which it can't parse", async ({ page }) => {
+    await load_pdf_code(page);
+    const fonts = [{ family: "Lato", is_bold: false, is_italic: false, bytes: [1, 2, 3, 4] }];
+    expect(await made_pdf(page, svg_of(texts_in("Lato")), fonts)).toEqual({ error: "Unknown font format" });
+});
+
 test("the PDF code takes the first family of a list which has a font", async ({ page }) => {
     await load_pdf_code(page);
     const text = pdf_bytes(await made_pdf(page, svg_of(texts_in("Nope, 'Lato'")))).toString("latin1");
@@ -98,10 +159,28 @@ test("the PDF code takes the first family of a list which has a font", async ({ 
     expect(text).toMatch(/\/BaseFont \/[A-Z]{6}\+Lato-Bold/);
 });
 
-test("the PDF code refuses a text without a font of its families", async ({ page }) => {
+test("the PDF code draws a text without a font in the standard font of its list's first generic family", async ({
+    page,
+}) => {
     await load_pdf_code(page);
-    expect(await made_pdf(page, svg_of(texts_in("Nope, sans-serif")))).toEqual({
-        error: "the PDF has no font of the families: Nope, sans-serif",
+    for (const [generic, regular, bold] of [
+        ["serif", "Times-Roman", "Times-Bold"],
+        ["sans-serif", "Helvetica", "Helvetica-Bold"],
+        ["monospace", "Courier", "Courier-Bold"],
+    ] as const) {
+        const text = pdf_bytes(await made_pdf(page, svg_of(texts_in(`Nope, ${generic}, serif`)), [])).toString(
+            "latin1",
+        );
+        expect(text).toContain(`/BaseFont /${regular}\n`);
+        expect(text).toContain(`/BaseFont /${bold}\n`);
+        expect(text).not.toContain("/FontFile2");
+    }
+});
+
+test("the PDF code refuses a text without a font of its families and without a generic family", async ({ page }) => {
+    await load_pdf_code(page);
+    expect(await made_pdf(page, svg_of(texts_in("Nope, 'sans-serif'")))).toEqual({
+        error: "the PDF has no font of the families: Nope, 'sans-serif'",
     });
 });
 
@@ -125,6 +204,18 @@ test("the PDF code draws a dash array without zeros as PDFKit does", async ({ pa
     const path = '<path d="M10 50 L190 50" stroke="black" stroke-dasharray="4, 2"/>';
     const content = content_text(pdf_bytes(await made_pdf(page, svg_of(path))));
     expect(content).toContain("[4 2] 0 d");
+});
+
+test("the bundle makes a PDF with the page's PDF code", async ({ page }) => {
+    await load_pdf_code(page);
+    expect(await bundle_pdf_start(page)).toBe("%PDF-");
+});
+
+test("the bundle as a module can't load the PDF code which the page lacks", async ({ page }) => {
+    await page.goto("/ts/browser_tests/page.html");
+    expect(await bundle_pdf_start(page)).toBe(
+        "SomeGraphs wasn't loaded by the src of a classic script element, so it can't load its PDF code",
+    );
 });
 
 test("the PDF code refuses an SVG which it can't draw", async ({ page }) => {

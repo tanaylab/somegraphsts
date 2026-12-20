@@ -43,12 +43,11 @@ interface ExportTestCalls {
     /**
      * Check the reply which a driver got for a case. The page makes the case's call itself, and compares its reply. A
      * PNG must be the same. An SVG must be the same but for Plotly's random id of its figure, and the order of its
-     * root's attributes. A PDF is checked by its pages, its page size and its fonts.
+     * root's attributes. A PDF must be the same but for its creation date, and its file ID, which derives from it.
      *
      * @param case_name The name of the case.
-     * @param reply The reply, as the driver got it. A PDF's reply also holds the printed PDF's bytes in base64, as its
-     *     `pdf`. The reply of a call which failed is `{"error": {"kind": ..., "message": ...}}`, from the error which
-     *     the driver raised.
+     * @param reply The reply, as the driver got it. The reply of a call which failed is
+     *     `{"error": {"kind": ..., "message": ...}}`, from the error which the driver raised.
      * @returns The problems of the reply, none if it is right.
      */
     check(case_name: string, reply: unknown): Promise<string[]>;
@@ -78,8 +77,6 @@ interface CaseDefinition {
     readonly make_arguments: () => unknown[] | Promise<unknown[]>;
     // The kind of the error of the call, or null if it succeeds.
     readonly error_kind: ExportError["error"]["kind"] | null;
-    // The names of the fonts which the printed PDF embeds, for a PDF.
-    readonly pdf_font_names?: readonly string[];
 }
 
 // The size of the free dimensions of the figures of the cases.
@@ -90,9 +87,6 @@ const SIZE: CallSize = { width: 640, height: 480 };
 // `missing_feature` fakes a missing feature, for a driver's test of an old browser.
 const PAGE_PARAMETERS = new URLSearchParams(window.location.hash.slice(1));
 
-// The name of the test page's font, as a PDF names it.
-const FONT_NAME = "Lato-Regular";
-
 // A font file which doesn't exist, beside the test page's font.
 const MISSING_FONT_FILE = "somegraphs.export_test.missing.woff2";
 
@@ -102,12 +96,16 @@ const SLOW_BEAT_WAIT = 250;
 // The token which replaces Plotly's random id of a figure in an SVG.
 const PLOTLY_UID_TOKEN = "PLOTLY-UID";
 
+// The tokens which replace the creation date of a PDF, and its file ID.
+const PDF_DATE_TOKEN = "(PDF-DATE)";
+const PDF_ID_TOKEN = "/ID [PDF-ID]";
+
 // The cases, by their names, in the order in which a driver makes them.
 const CASE_DEFINITIONS: ReadonlyMap<string, CaseDefinition> = new Map<string, CaseDefinition>([
     ["compile", { call: "compile", make_arguments: async () => [await points_message(), SIZE], error_kind: null }],
     ["render_graph_png", render_points_definition("png")],
     ["render_graph_svg", render_points_definition("svg")],
-    ["render_graph_pdf", { ...render_points_definition("pdf"), pdf_font_names: [FONT_NAME] }],
+    ["render_graph_pdf", render_points_definition("pdf")],
     [
         "render_heatmap_png",
         { call: "render_graph", make_arguments: () => [heatmap_message(), "png", SIZE], error_kind: null },
@@ -169,70 +167,42 @@ async function check(case_name: string, reply: unknown): Promise<string[]> {
     if ("error" in reply) {
         return [`the reply is an error: ${preview(reply["error"])}`];
     }
-    return reply_problems(expected, reply, definition);
+    return reply_problems(expected, reply);
 }
 
 // The problems of the reply of a call which succeeded, against the page's own reply.
 function reply_problems(
     expected: CompileReply | RenderGraphReply | RenderFigureReply | PlaceHeatmapReply,
     reply: Record<string, unknown>,
-    definition: CaseDefinition,
 ): string[] {
     const problems: string[] = [];
     for (const [key, expected_value] of Object.entries(expected)) {
         const value = reply[key];
         const is_same =
-            key === "content" && "format" in expected && expected.format === "svg"
-                ? typeof value === "string" && normalized_svg(value) === normalized_svg(String(expected_value))
+            key === "content" && "format" in expected
+                ? normalized_content(expected.format, value) === normalized_content(expected.format, expected_value)
                 : value === expected_value;
         if (!is_same) {
             problems.push(`the reply's ${key} is ${preview(value)}, not ${preview(expected_value)}`);
         }
     }
-    if ("format" in expected && expected.format === "pdf") {
-        problems.push(...pdf_problems(reply["pdf"], expected, definition.pdf_font_names ?? []));
-    }
     return problems;
 }
 
-// The problems of a printed PDF: it has one page, of the figure's size, and embeds exactly some fonts.
-function pdf_problems(
-    pdf: unknown,
-    expected: CompileReply | RenderGraphReply | RenderFigureReply,
-    font_names: readonly string[],
-): string[] {
-    if (typeof pdf !== "string") {
-        return [`the reply has no pdf: ${preview(pdf)}`];
+// The content of a drawing as any render of its figure gives it, so 2 renders give the same content (see
+// `normalized_svg` and `normalized_pdf`), or undefined if it isn't a string.
+function normalized_content(format: DrawingFormat, content: unknown): string | undefined {
+    if (typeof content !== "string") {
+        return undefined;
     }
-    if (!("sizes" in expected)) {
-        return ["a PDF case must render a graph, whose reply has its sizes"]; // UNTESTED
+    switch (format) {
+        case "png":
+            return content;
+        case "svg":
+            return normalized_svg(content);
+        case "pdf":
+            return normalized_pdf(content);
     }
-    // The PDF's structure is ASCII. Each other byte is read as one character.
-    const text = new TextDecoder("latin1").decode(SomeGraphs.base64_bytes(pdf));
-    if (!text.startsWith("%PDF-")) {
-        return [`the pdf doesn't start as a PDF: ${preview(text.slice(0, 8))}`]; // UNTESTED
-    }
-    const problems: string[] = [];
-    const n_pages = text.match(/\/Type\s*\/Page\b/g)?.length ?? 0;
-    if (n_pages !== 1) {
-        problems.push(`the pdf has ${String(n_pages)} pages, not 1`); // UNTESTED
-    }
-    const wire = SomeGraphs.page_message_wire(JSON.parse(expected.sizes), "sizes");
-    const figure = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, "sizes").figure;
-    // A pixel is 3/4 of a point.
-    const expected_box = [0, 0, (figure.width * 3) / 4, (figure.height * 3) / 4];
-    const box = /\/MediaBox\s*\[([^\]]*)\]/.exec(text)?.[1]?.trim().split(/\s+/).map(Number);
-    if (JSON.stringify(box) !== JSON.stringify(expected_box)) {
-        problems.push(`the pdf's MediaBox is ${preview(box)}, not ${preview(expected_box)}`); // UNTESTED
-    }
-    // A PDF names an embedded subset of a font by a tag of 6 capitals, a "+", and the font's name. A text in a face
-    // which the figure doesn't bundle (e.g. bold) is drawn in a synthesized face, which the PDF embeds as another font
-    // of the same name.
-    const names = [...new Set([...text.matchAll(/\/FontName\s*\/[A-Z]{6}\+([\w-]+)/g)].map(([, name]) => name))].sort();
-    if (JSON.stringify(names) !== JSON.stringify(font_names)) {
-        problems.push(`the pdf embeds the fonts ${preview(names)}, not ${preview(font_names)}`); // UNTESTED
-    }
-    return problems;
 }
 
 // The arguments of a case, made once in the page's life.
@@ -386,6 +356,16 @@ function normalized_svg(svg: string): string {
         const sorted = [...attributes.matchAll(attribute_pattern)].map(([attribute]) => attribute.trim()).sort();
         return `<svg ${sorted.join(" ")}>`;
     });
+}
+
+// The text of a PDF's bytes (in base64) as any render of its figure gives it, so 2 renders give the same text. Its
+// creation date, and its file ID, which PDFKit derives from the date, are replaced by tokens.
+function normalized_pdf(pdf: string): string {
+    // The PDF's structure is ASCII. Each other byte is read as one character.
+    const text = new TextDecoder("latin1").decode(SomeGraphs.base64_bytes(pdf));
+    return text
+        .replaceAll(/\(D:\d{14}Z\)/g, PDF_DATE_TOKEN)
+        .replaceAll(/\/ID \[<[0-9a-f]+> <[0-9a-f]+>\]/g, PDF_ID_TOKEN);
 }
 
 // Whether a value is a JSON object.

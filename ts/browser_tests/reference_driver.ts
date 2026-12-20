@@ -1,6 +1,6 @@
 // The reference driver of the export page: a driver as each language writes one (see the usage page's "Static
 // exports"), over the DevTools protocol. It starts Chrome, loads the page in a tab, checks the browser's features,
-// makes the page's calls, prints a PDF, and recovers from a tab which crashes or a call which hangs. The reference test
+// makes the page's calls, and recovers from a tab which crashes or a call which hangs. The reference test
 // runs its cases through it.
 
 import { type Browser, type CDPSession, chromium, type Page } from "@playwright/test";
@@ -108,9 +108,8 @@ export class ReferenceDriver {
     }
 
     /**
-     * Make a call of the page, and give its reply. A PDF's reply also holds the printed PDF's bytes in base64, as its
-     * `pdf`. If the tab crashes or the call hangs, the driver warns, kills Chrome, starts a new one, and makes the call
-     * again, once.
+     * Make a call of the page, and give its reply. If the tab crashes or the call hangs, the driver warns, kills
+     * Chrome, starts a new one, and makes the call again, once.
      *
      * @param call_name The name of the call.
      * @param call_arguments The arguments, as JSON values.
@@ -185,19 +184,6 @@ export class ReferenceDriver {
         if (typeof reply === "object" && reply !== null && "error" in reply) {
             const { kind, message } = (reply as { readonly error: { kind: string; message: string } }).error;
             throw new ExportCallError(kind, message);
-        }
-        const is_render = global_name === EXPORT_GLOBAL && call_name.startsWith("render_");
-        if (is_render && call_arguments[1] === "pdf") {
-            const printed = (await tab.session.send("Page.printToPDF", {
-                preferCSSPageSize: true,
-                printBackground: true,
-                pageRanges: "1",
-                marginTop: 0,
-                marginBottom: 0,
-                marginLeft: 0,
-                marginRight: 0,
-            })) as { readonly data: string };
-            return { ...(reply as object), pdf: printed.data };
         }
         return reply;
     }

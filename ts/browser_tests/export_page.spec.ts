@@ -101,11 +101,13 @@ function z_rows(trace: HeatmapTrace): number[][] {
     );
 }
 
-// The files of the local server of the fonts of the tests: the regular face of Lato, as a TTF, a WOFF2 and a WOFF.
+// The files of the local server of the fonts of the tests: the regular face of Lato, as a TTF, a WOFF2 and a WOFF, and
+// its bold face as a WOFF2.
 const SERVED_FONT_PATHS = {
     "lato.ttf": LATO_PATHS.regular,
     "lato.woff2": LATO_WOFF2_PATHS.regular,
     "lato.woff": LATO_PATHS.regular.replace(/\.ttf$/, ".woff"),
+    "lato-bold.woff2": LATO_WOFF2_PATHS.bold,
 } as const;
 
 // The name of a file of the font server.
@@ -122,7 +124,7 @@ function served_bytes(name: ServedFontName): Buffer {
     return readFileSync(SERVED_FONT_PATHS[name]);
 }
 
-// The regular face of Lato, from a file of the font server, as a font of a family.
+// A face of Lato, from a file of the font server, as a font of a family.
 function served_font(name: ServedFontName, family = "Lato"): BundledFont {
     if (font_server === undefined) {
         throw new Error("the font server isn't started");
@@ -347,36 +349,22 @@ test.describe("the export page", () => {
         });
     }
 
-    test("shows a graph's SVG alone on a printed page of its figure's size, and then draws again", async ({ page }) => {
+    test("renders a graph as a PDF of one page of its figure's size", async ({ page }) => {
         const message = graph_message(fixture_graph("points"));
-        const render = async (format: string): Promise<RenderGraphReply> =>
-            succeeded(
-                await page.evaluate(
-                    async ([message, format, size]) =>
-                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, format, size),
-                    [message, format, SIZE] as const,
-                ),
-            );
-        const reply = await render("pdf");
-        expect([reply.format, reply.content]).toEqual(["pdf", ""]);
-        await expect(page.locator("#somegraphs-graph")).toBeHidden();
-        await expect(page.locator("#somegraphs-drawing")).toBeVisible();
-        const pdf = await page.pdf({
-            preferCSSPageSize: true,
-            printBackground: true,
-            pageRanges: "1",
-            margin: { top: 0, right: 0, bottom: 0, left: 0 },
-        });
-        const text = pdf.toString("latin1");
+        const reply = succeeded(
+            await page.evaluate(
+                async ([message, size]) =>
+                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "pdf", size),
+                [message, SIZE] as const,
+            ),
+        );
+        expect(reply.format).toBe("pdf");
+        const text = Buffer.from(reply.content, "base64").toString("latin1");
         expect(text.startsWith("%PDF-")).toBe(true);
         expect(text.match(/\/Type\s*\/Page\b/g)?.length).toBe(1);
         // A pixel is 3/4 of a point.
         const media_box = /\/MediaBox\s*\[([^\]]*)\]/.exec(text)?.[1]?.trim().split(/\s+/).map(Number);
         expect(media_box).toEqual([0, 0, (SIZE.width * 3) / 4, (SIZE.height * 3) / 4]);
-        const png = await render("png");
-        expect(png_size(png.content)).toEqual([SIZE.width, SIZE.height]);
-        await expect(page.locator("#somegraphs-graph")).toBeVisible();
-        await expect(page.locator("#somegraphs-drawing")).toBeHidden();
     });
 
     test("draws PNGs and PDFs in the figure's bundled fonts, which an image can't take from the page", async ({
@@ -414,14 +402,8 @@ test.describe("the export page", () => {
             ),
         ).content;
         expect(figure_png).toEqual(png);
-        await render_graph(bundled, "pdf");
-        const pdf = await page.pdf({
-            preferCSSPageSize: true,
-            printBackground: true,
-            pageRanges: "1",
-            margin: { top: 0, right: 0, bottom: 0, left: 0 },
-        });
-        // Chrome embeds a subset of each font, named by a tag and the font's name.
+        const pdf = Buffer.from(await render_graph(bundled, "pdf"), "base64");
+        // The PDF embeds a subset of each font, named by a tag and the font's name.
         const font_names = [...pdf.toString("latin1").matchAll(/\/FontName\s*\/[A-Z]{6}\+([\w-]+)/g)].map(
             ([, name]) => name,
         );
@@ -463,6 +445,7 @@ test.describe("the export page", () => {
         for (const [name, type] of [
             ["lato.ttf", "font/ttf"],
             ["lato.woff2", "font/woff2"],
+            ["lato.woff", "font/woff"],
         ] as const) {
             const svg = await render_svg(name);
             const [subset_url = "", subset_type, subset_base64 = ""] = FONT_DATA_URL.exec(svg) ?? [];
@@ -475,12 +458,34 @@ test.describe("the export page", () => {
             expect(subset_png).toEqual(await drawn(whole_svg));
             expect(subset_png).not.toEqual(await drawn(unused_svg));
         }
+    });
 
-        // HarfBuzz can't subset a WOFF font, so the SVG holds it whole.
-        const svg = await render_svg("lato.woff");
-        const [, type, base64 = ""] = FONT_DATA_URL.exec(svg) ?? [];
-        expect(type).toBe("font/woff");
-        expect(Buffer.from(base64, "base64")).toEqual(served_bytes("lato.woff"));
+    test("embeds in an SVG of several WOFF2 fonts the subset of each, as of the font alone", async ({ page }) => {
+        // The bytes of the subsets of the fonts of an SVG of a graph which lists some of the font server's files, in
+        // base64, by their families.
+        const subsets_of = async (names: readonly ServedFontName[]): Promise<Record<string, string>> => {
+            const graph = fixture_graph("points");
+            graph.configuration.figure.font_family = "Regular Test, Bold Test, sans-serif";
+            graph.configuration.figure.fonts = names.map((name) =>
+                served_font(name, name === "lato-bold.woff2" ? "Bold Test" : "Regular Test"),
+            );
+            const svg = succeeded(
+                await page.evaluate(
+                    async ([message, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "svg", size),
+                    [graph_message(graph), SIZE] as const,
+                ),
+            ).content;
+            return Object.fromEntries(
+                [...svg.matchAll(/font-family: "([\w ]+)";[^}]*base64,([A-Za-z0-9+/=]+)/g)].map(
+                    ([, family = "", subset = ""]) => [family, subset],
+                ),
+            );
+        };
+        expect(await subsets_of(["lato.woff2", "lato-bold.woff2"])).toEqual({
+            ...(await subsets_of(["lato.woff2"])),
+            ...(await subsets_of(["lato-bold.woff2"])),
+        });
     });
 
     test("compiles a graph whose figure lists its bundled font, which the page fetches from its URL", async ({
