@@ -1,7 +1,8 @@
 # The conda environment for developing somegraphsts: Node for the TypeScript tooling, clang/LLVM for the C code (both
 # the WASM and the native test builds), SIMDe for compiling WASM SIMD intrinsics natively, Doxygen for the C docs, the
-# libraries the headless browser of the tests needs, and Python and R with their tools for the generated code.
-name: somegraphs-js
+# libraries the headless browser of the tests needs, Poppler for comparing PDFs, and Python and R with their tools for
+# the generated code.
+name: dev-somegraphsts
 channels:
   - conda-forge
 dependencies:
@@ -16,6 +17,8 @@ dependencies:
   - make
   - at-spi2-atk
   - libgbm
+  # Only for the tests: pdftotext and pdftocairo read the PDFs of the parity test.
+  - poppler
   # The oldest Python the generated code supports (as somegraphspy), so the tests run on it.
   - python=3.11
   - numpy

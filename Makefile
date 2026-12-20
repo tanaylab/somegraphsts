@@ -5,7 +5,7 @@
 SHELL := bash
 .SHELLFLAGS := -e -u -o pipefail -c
 
-CONDA_ENV ?= $(HOME)/anaconda3/envs/somegraphs-js
+CONDA_ENV ?= $(HOME)/anaconda3/envs/dev-somegraphsts
 # Julia is from juliaup, without the variables a conda environment may set for its own Julia. This holds for every
 # Julia, including those which the generator and the Julia packages' scripts run.
 export PATH := $(CONDA_ENV)/bin:$(HOME)/.juliaup/bin:$(PATH)
