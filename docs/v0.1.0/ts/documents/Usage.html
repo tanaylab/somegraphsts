@@ -78,7 +78,8 @@ resized. The page's <code>&lt;body&gt;</code> holds where the graph's data is dr
 or small:</p>
 <ul>
 <li>A standalone page holds plotly.js, the classic-script bundle <code>somegraphs.iife.js</code> (which defines the global
-<code>SomeGraphs</code>) and the graph. So it works offline, e.g. from a <code>file://</code> URL.</li>
+<code>SomeGraphs</code>), the PDF code <code>somegraphs.pdf.js</code> (which defines the global <code>SomeGraphsPdf</code>) and the graph. So it works
+offline, e.g. from a <code>file://</code> URL.</li>
 <li>A small page (<code>is_standalone: false</code>) holds only the graph. It loads plotly.js and <code>somegraphs.iife.js</code> from
 jsDelivr, each at an exact version. The browser checks each file by its subresource integrity. Without these files
 (e.g. offline, or if a file was changed), the page shows an error box which says &quot;This graph needs an internet
@@ -102,7 +103,9 @@ bundled fonts, the browser draws the texts with the machine's fonts, and the lay
 holds both templates for this. It takes its own integrity from the script element which loaded it: the <code>integrity</code> of
 a script loaded by its <code>src</code>, or the <code>data-integrity</code> which the build writes in the standalone template. So a page
 which loads <code>somegraphs.iife.js</code> by its <code>src</code> gives it its <code>integrity</code>. A page which loads this package as a module
-can't write pages, and the download shows an alert.</p>
+can't write pages, and the download shows an alert. A standalone page which the button writes also holds the PDF code.
+The bundle takes its text from the shown page, or else fetches <code>somegraphs.pdf.js</code> from beside <code>somegraphs.iife.js</code>
+and checks its integrity.</p>
 <h3 id="errors" class="tsd-anchor-link">Errors<a href="#errors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> shows any failure in its element, in an error box, then throws it. The box has the title &quot;This graph
 can't be drawn&quot;. Then it says the kind of the error: an invalid graph (<a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>), a font which can't
@@ -142,6 +145,10 @@ in both.</p>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_BUNDLE--&gt;</code></td>
 <td>The text of <code>somegraphs.iife.js</code>, as is.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_PDF--&gt;</code></td>
+<td>The text of <code>somegraphs.pdf.js</code>, as is.</td>
 </tr>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_FONTS--&gt;</code></td>
@@ -197,8 +204,8 @@ language. It has no spaces. A string escapes only <code>&quot;</code> and <code>
 <code>\t</code> as these, and any other as a backslash, <code>u</code> and 4 lowercase hex digits. Any other character is written as it is,
 including <code>/</code> and the characters outside ASCII. Then every <code>&lt;</code> is written as its JSON escape, as in a page message.</p>
 <p>A script is in a standalone page as is, inside a <code>&lt;script&gt;</code> element. So it must not hold <code>&lt;/script</code> (in any case), nor
-<code>&lt;!--</code> followed by <code>&lt;script</code>. The build checks that <code>somegraphs.iife.js</code> and <code>plotly.min.js</code> of the pinned version hold
-neither. So a host inlines them as they are, without checking them. A page is written as UTF-8.</p>
+<code>&lt;!--</code> followed by <code>&lt;script</code>. The build checks that <code>somegraphs.iife.js</code>, <code>somegraphs.pdf.js</code> and <code>plotly.min.js</code> of
+the pinned version hold neither. So a host inlines them as they are, without checking them. A page is written as UTF-8.</p>
 <h3 id="the-page-fixture" class="tsd-anchor-link">The page fixture<a href="#the-page-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Every language's page writer passes the page fixture. Its cases are the JSON files in <code>scripts/test/pages/</code> of this
 package's repository, one file per case. A case has its <code>inputs</code> and its <code>expected</code> page text. The inputs are:</p>
@@ -210,7 +217,7 @@ package's repository, one file per case. A case has its <code>inputs</code> and 
 <li><code>graph</code>: the wire form of the graph, as its JSON text <code>json</code> and its <code>buffers</code> in base64.</li>
 <li><code>placement</code>: the wire form of a heatmap graph's placement in the same way, or <code>null</code> for a graph of another kind.</li>
 <li><code>fonts</code>: the bytes of each font which the figure bundles, in base64, by its URL. It is <code>{}</code> for a small page.</li>
-<li><code>plotly</code> and <code>bundle</code>: short stand-ins for the texts of the scripts, or <code>null</code> for a small page.</li>
+<li><code>plotly</code>, <code>bundle</code> and <code>pdf</code>: short stand-ins for the texts of the scripts, or <code>null</code> for a small page.</li>
 </ul>
 <p>From these inputs, a page writer writes exactly the <code>expected</code> text. It writes the graph's <code>json</code> as it is, since the
 wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it

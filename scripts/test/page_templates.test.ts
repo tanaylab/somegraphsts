@@ -17,6 +17,7 @@ const TEMPLATES: PageTemplates = {
     standalone: '<script data-integrity="{{BUNDLE_INTEGRITY}}"><!--SOMEGRAPHS_BUNDLE--></script>\n',
     plotly: { url: "https://p/plotly.min.js", integrity: "sha384-p" },
     bundle_url: "https://s/somegraphs.iife.js",
+    pdf_integrity: "sha384-d",
 };
 
 // The value of a string constant of a module.
@@ -38,15 +39,13 @@ let root = "";
 
 before(() => {
     root = mkdtempSync(join(tmpdir(), "page-templates-"));
-    for (const [directory, manifest, file] of [
-        ["plotly", { name: "plotly.js-dist-min", version: "4.3.1" }, "plotly.min.js"],
-        ["somegraphs", { name: "somegraphs", version: "0.1.0" }, null],
+    for (const [directory, manifest, file, text] of [
+        ["plotly", { name: "plotly.js-dist-min", version: "4.3.1" }, "plotly.min.js", "plotly"],
+        ["somegraphs", { name: "somegraphs", version: "0.1.0" }, "somegraphs.pdf.js", "pdf"],
     ] as const) {
         mkdirSync(join(root, directory));
         writeFileSync(join(root, directory, "package.json"), JSON.stringify(manifest));
-        if (file !== null) {
-            writeFileSync(join(root, directory, file), "plotly");
-        }
+        writeFileSync(join(root, directory, file), text);
     }
 });
 
@@ -65,6 +64,7 @@ describe("page_templates_module", () => {
         assert.equal(constant(module, "BUNDLE_URL"), TEMPLATES.bundle_url);
         assert.equal(constant(module, "PLOTLY_URL"), TEMPLATES.plotly.url);
         assert.equal(constant(module, "PLOTLY_INTEGRITY"), TEMPLATES.plotly.integrity);
+        assert.equal(constant(module, "PDF_INTEGRITY"), TEMPLATES.pdf_integrity);
     });
 });
 
@@ -96,9 +96,10 @@ describe("page_templates.ts", () => {
             await error_box_code(),
             "",
         ].join("\n");
+        const pdf_integrity = `sha384-${createHash("sha384").update("pdf").digest("base64")}`;
         assert.equal(
             readFileSync(output_path, "utf8"),
-            await page_templates_module({ small, standalone: TEMPLATES.standalone, plotly, bundle_url }),
+            await page_templates_module({ small, standalone: TEMPLATES.standalone, plotly, bundle_url, pdf_integrity }),
         );
     });
 

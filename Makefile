@@ -344,10 +344,10 @@ $(SOURCE_MAPS)/$(notdir $(PDF_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package.
 	$(NPX) esbuild $(PDF_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
 
 # The standalone page's template holds the integrity of the classic script, which the bundle gives the pages it writes.
-# Its build fails unless the classic script and plotly.js can be in its inline script elements.
+# Its build fails unless plotly.js, the classic script and the PDF code can be in its inline script elements.
 $(STANDALONE_TEMPLATE): $(STANDALONE_TEMPLATE_SOURCE) scripts/standalone_page.ts scripts/small_page.ts \
-    scripts/license_banner.ts scripts/typescript_tools.ts ts/src/render/error_box.ts $(IIFE) dist/js/package.json \
-    $(PLOTLY_PACKAGE)/plotly.min.js
+    scripts/license_banner.ts scripts/typescript_tools.ts ts/src/render/error_box.ts $(IIFE) $(PDF_ENTRY) \
+    dist/js/package.json $(PLOTLY_PACKAGE)/plotly.min.js
 	$(NODE) scripts/standalone_page.ts $< dist/js $(PLOTLY_PACKAGE)/plotly.min.js $@
 
 $(PLOTLY): $(PLOTLY_PACKAGE)/plotly.min.js ts/package-lock.json
@@ -401,14 +401,14 @@ PDF_BUNDLE_OPTIONS = src/render/pdf_code.ts --bundle --format=iife --global-name
     --define:import.meta.url='"pdfkit:/"' --alias:fontkit=./src/render/fontkit_ttf.ts
 PDF_ENTRY_OPTIONS = $(PDF_BUNDLE_OPTIONS) --minify --banner:js="$$(cat ../$(PDF_LICENSE_BANNER))"
 
-$(PDF_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package.json ts/package-lock.json | build
+$(PDF_METAFILE): $(TS_LIBRARY) $(SVG_TO_PDFKIT) ts/package.json ts/package-lock.json | build
 	@mkdir -p $(dir $@)
 	$(NPX) esbuild $(PDF_BUNDLE_OPTIONS) --metafile=../$@ --outfile=../$(dir $@)pdf.js
 
 $(PDF_LICENSE_BANNER): $(PDF_METAFILE) LICENSE.md scripts/license_banner.ts
 	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/svg-to-pdfkit
 
-$(PDF_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package.json ts/package-lock.json $(PDF_LICENSE_BANNER)
+$(PDF_ENTRY): $(TS_LIBRARY) $(SVG_TO_PDFKIT) ts/package.json ts/package-lock.json $(PDF_LICENSE_BANNER)
 	$(NPX) esbuild $(PDF_ENTRY_OPTIONS) --outfile=../$@
 
 # The small page's template holds the jsDelivr URL and the integrity of each script it loads: plotly.js at the version
@@ -418,10 +418,11 @@ $(SMALL_TEMPLATE): $(SMALL_TEMPLATE_SOURCE) scripts/small_page.ts scripts/typesc
     ts/src/render/error_box.ts $(IIFE) dist/js/package.json ts/package-lock.json
 	$(NODE) scripts/small_page.ts $< $(PLOTLY_PACKAGE) dist/js $@
 
-# Both templates for the bundle, which keep the token of the classic script's integrity.
+# Both templates for the bundle, which keep the token of the classic script's integrity, and the integrity of the PDF
+# code.
 $(PAGE_TEMPLATES_TS): $(SMALL_TEMPLATE_SOURCE) $(STANDALONE_TEMPLATE_SOURCE) scripts/page_templates.ts \
     scripts/small_page.ts scripts/standalone_page.ts scripts/typescript_tools.ts ts/src/render/error_box.ts \
-    dist/js/package.json ts/package-lock.json
+    $(PDF_ENTRY) dist/js/package.json ts/package-lock.json
 	@mkdir -p $(dir $@)
 	$(NODE) scripts/page_templates.ts $(SMALL_TEMPLATE_SOURCE) $(STANDALONE_TEMPLATE_SOURCE) $(PLOTLY_PACKAGE) dist/js $@
 

@@ -83,7 +83,8 @@ resized. The page's `<body>` holds where the graph's data is drawn as its `data-
 or small:
 
 - A standalone page holds plotly.js, the classic-script bundle `somegraphs.iife.js` (which defines the global
-  `SomeGraphs`) and the graph. So it works offline, e.g. from a `file://` URL.
+  `SomeGraphs`), the PDF code `somegraphs.pdf.js` (which defines the global `SomeGraphsPdf`) and the graph. So it works
+  offline, e.g. from a `file://` URL.
 - A small page (`is_standalone: false`) holds only the graph. It loads plotly.js and `somegraphs.iife.js` from
   jsDelivr, each at an exact version. The browser checks each file by its subresource integrity. Without these files
   (e.g. offline, or if a file was changed), the page shows an error box which says "This graph needs an internet
@@ -109,7 +110,9 @@ The download button of {@link show_graph} also writes the shown graph as a small
 holds both templates for this. It takes its own integrity from the script element which loaded it: the `integrity` of
 a script loaded by its `src`, or the `data-integrity` which the build writes in the standalone template. So a page
 which loads `somegraphs.iife.js` by its `src` gives it its `integrity`. A page which loads this package as a module
-can't write pages, and the download shows an alert.
+can't write pages, and the download shows an alert. A standalone page which the button writes also holds the PDF code.
+The bundle takes its text from the shown page, or else fetches `somegraphs.pdf.js` from beside `somegraphs.iife.js`
+and checks its integrity.
 
 ### Errors
 
@@ -143,6 +146,7 @@ in both.
 | `<!--SOMEGRAPHS_TITLE-->`     | The title as plain text, with `&`, `<`, `>` as `&amp;`, `&lt;`, `&gt;`; or nothing. |
 | `<!--SOMEGRAPHS_PLOTLY-->`    | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.        |
 | `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                            |
+| `<!--SOMEGRAPHS_PDF-->`       | The text of `somegraphs.pdf.js`, as is.                                             |
 | `<!--SOMEGRAPHS_FONTS-->`     | The fonts text of the figure's bundled fonts.                                       |
 | `<!--SOMEGRAPHS_BASE_PATH-->` | The base path of the page's downloads as a JSON string, or `null`.                  |
 | `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                      |
@@ -193,8 +197,8 @@ language. It has no spaces. A string escapes only `"` and `\`, and the control c
 including `/` and the characters outside ASCII. Then every `<` is written as its JSON escape, as in a page message.
 
 A script is in a standalone page as is, inside a `<script>` element. So it must not hold `</script` (in any case), nor
-`<!--` followed by `<script`. The build checks that `somegraphs.iife.js` and `plotly.min.js` of the pinned version hold
-neither. So a host inlines them as they are, without checking them. A page is written as UTF-8.
+`<!--` followed by `<script`. The build checks that `somegraphs.iife.js`, `somegraphs.pdf.js` and `plotly.min.js` of
+the pinned version hold neither. So a host inlines them as they are, without checking them. A page is written as UTF-8.
 
 ### The page fixture
 
@@ -208,7 +212,7 @@ package's repository, one file per case. A case has its `inputs` and its `expect
 - `graph`: the wire form of the graph, as its JSON text `json` and its `buffers` in base64.
 - `placement`: the wire form of a heatmap graph's placement in the same way, or `null` for a graph of another kind.
 - `fonts`: the bytes of each font which the figure bundles, in base64, by its URL. It is `{}` for a small page.
-- `plotly` and `bundle`: short stand-ins for the texts of the scripts, or `null` for a small page.
+- `plotly`, `bundle` and `pdf`: short stand-ins for the texts of the scripts, or `null` for a small page.
 
 From these inputs, a page writer writes exactly the `expected` text. It writes the graph's `json` as it is, since the
 wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it

@@ -32,6 +32,12 @@ export const FONTS_ELEMENT_ID = "somegraphs-fonts";
 export const PLOTLY_ELEMENT_ID = "somegraphs-plotly";
 
 /**
+ * The id of the script element of a standalone page which holds the text of the PDF code. A small page has no such
+ * element.
+ */
+export const PDF_ELEMENT_ID = "somegraphs-pdf";
+
+/**
  * The id of the element of a page which holds the base path of the files which its download button writes (see
  * `ShowGraphOptions.base_path`), as a JSON string, or `null` for the graph kind's default.
  */
@@ -41,7 +47,16 @@ export const BASE_PATH_ELEMENT_ID = "somegraphs-base-path";
  * The names of the placeholders of the page templates, each in a comment `<!--SOMEGRAPHS_<name>-->`. The standalone
  * template holds them all. The small template holds only `TITLE`, `BASE_PATH`, `GRAPH` and `PLACEMENT`.
  */
-export const PLACEHOLDER_NAMES = ["TITLE", "PLOTLY", "BUNDLE", "FONTS", "BASE_PATH", "GRAPH", "PLACEMENT"] as const;
+export const PLACEHOLDER_NAMES = [
+    "TITLE",
+    "PLOTLY",
+    "BUNDLE",
+    "PDF",
+    "FONTS",
+    "BASE_PATH",
+    "GRAPH",
+    "PLACEMENT",
+] as const;
 
 // The name of a placeholder of the page templates.
 type PlaceholderName = (typeof PLACEHOLDER_NAMES)[number];
@@ -96,6 +111,12 @@ export interface PageAssets {
      * page requires it. The page holds it as it is, in a script element, and the build checks that it can be there.
      */
     readonly somegraphs?: string;
+    /**
+     * The text of `somegraphs.pdf.js`, the PDF code of this package which defines the global `SomeGraphsPdf`. A
+     * standalone page requires it. The page holds it as it is, in a script element, and the build checks that it can be
+     * there.
+     */
+    readonly pdf?: string;
     /**
      * The bytes of the files of some of the fonts which the graph's figure bundles (see `FigureConfiguration.fonts`),
      * by their URLs. A standalone page fetches those which aren't given.
@@ -184,6 +205,7 @@ export async function graph_to_html(
     if (is_standalone) {
         values.PLOTLY = needed_asset("plotly", assets.plotly);
         values.BUNDLE = needed_asset("somegraphs", assets.somegraphs);
+        values.PDF = needed_asset("pdf", assets.pdf);
         values.FONTS = page_fonts(await font_bytes(graph, assets.fonts));
     }
     const kind = is_standalone ? "standalone" : "small";

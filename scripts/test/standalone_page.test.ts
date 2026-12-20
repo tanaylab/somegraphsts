@@ -25,6 +25,7 @@ before(() => {
     mkdirSync(join(root, "somegraphs"));
     writeFileSync(join(root, "somegraphs", "package.json"), JSON.stringify({ name: "somegraphs", version: "0.1.0" }));
     writeFileSync(join(root, "somegraphs", "somegraphs.iife.js"), "somegraphs\r\n");
+    writeFileSync(join(root, "somegraphs", "somegraphs.pdf.js"), "pdf\n");
     writeFileSync(join(root, "plotly.min.js"), "plotly\n");
 });
 
@@ -92,21 +93,29 @@ describe("standalone_page.ts", () => {
         assert.equal(readFileSync(join(root, "standalone.html"), "utf8"), standalone_page(SOURCE, integrity));
     });
 
-    it("fails unless plotly.js and the bundle can be in inline script elements", () => {
+    it("fails unless plotly.js, the bundle and the PDF code can be in inline script elements", () => {
         const plotly_path = script_file("bad_plotly.min.js", "a('</script>')");
         let result = run(plotly_path);
         assert.notEqual(result.status, 0);
         assert.match(result.stderr, /the script .*bad_plotly\.min\.js can't be in an inline script element/);
 
-        const bundle_path = join(root, "somegraphs", "somegraphs.iife.js");
-        writeFileSync(bundle_path, "a('</script>')");
-        try {
-            result = run(join(root, "plotly.min.js"));
-        } finally {
-            writeFileSync(bundle_path, "somegraphs\r\n");
+        for (const [name, text] of [
+            ["somegraphs.iife.js", "somegraphs\r\n"],
+            ["somegraphs.pdf.js", "pdf\n"],
+        ] as const) {
+            const path = join(root, "somegraphs", name);
+            writeFileSync(path, "a('</script>')");
+            try {
+                result = run(join(root, "plotly.min.js"));
+            } finally {
+                writeFileSync(path, text);
+            }
+            assert.notEqual(result.status, 0);
+            assert.match(
+                result.stderr,
+                new RegExp(`the script .*${name.replaceAll(".", "\\.")} can't be in an inline`),
+            );
         }
-        assert.notEqual(result.status, 0);
-        assert.match(result.stderr, /the script .*somegraphs\.iife\.js can't be in an inline script element/);
     });
 
     it("fails without its arguments", () => {

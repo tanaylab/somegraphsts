@@ -6504,6 +6504,12 @@ export interface PageAssets {
 	 */
 	readonly somegraphs?: string;
 	/**
+	 * The text of `somegraphs.pdf.js`, the PDF code of this package which defines the global `SomeGraphsPdf`. A
+	 * standalone page requires it. The page holds it as it is, in a script element, and the build checks that it can be
+	 * there.
+	 */
+	readonly pdf?: string;
+	/**
 	 * The bytes of the files of some of the fonts which the graph's figure bundles (see `FigureConfiguration.fonts`),
 	 * by their URLs. A standalone page fetches those which aren't given.
 	 */

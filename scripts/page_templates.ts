@@ -1,7 +1,7 @@
 // Write a generated TypeScript module which holds the page templates for the bundle, so the bundle writes a graph as a
 // small page or as a standalone page (see scripts/small_page.ts and scripts/standalone_page.ts). A file can't hold its
 // own integrity, so both templates keep the token `{{BUNDLE_INTEGRITY}}`, and the bundle's file isn't read. The module
-// also holds the jsDelivr URL and the integrity of plotly.js, and the URL of the bundle.
+// also holds the jsDelivr URL and the integrity of plotly.js, the URL of the bundle, and the integrity of the PDF code.
 //
 // Usage: node scripts/page_templates.ts <small.html> <standalone.html> <plotly.js-dist-min> <somegraphs> <output.ts>
 // The HTML files are the sources of the templates. Each package is the directory of an npm package, with its
@@ -22,6 +22,8 @@ export interface PageTemplates {
     readonly plotly: CdnFile;
     /** The URL of the bundle, which a small page loads. */
     readonly bundle_url: string;
+    /** The integrity of the PDF code, which is beside the bundle. */
+    readonly pdf_integrity: string;
 }
 
 /**
@@ -52,6 +54,9 @@ export async function page_templates_module(templates: PageTemplates): Promise<s
         "",
         "/** The integrity of plotly.js. */",
         `export const PLOTLY_INTEGRITY = ${JSON.stringify(templates.plotly.integrity)};`,
+        "",
+        "/** The integrity of the PDF code, which is beside the bundle. */",
+        `export const PDF_INTEGRITY = ${JSON.stringify(templates.pdf_integrity)};`,
         "",
     ].join("\n");
     return formatted(source, "page_templates.ts");
@@ -88,5 +93,6 @@ if (import.meta.main) {
     );
     // Checks that the source holds the token once.
     const standalone = standalone_page(readFileSync(standalone_path, "utf8"), BUNDLE_INTEGRITY_TOKEN);
-    writeFileSync(output_path, await page_templates_module({ small, standalone, plotly, bundle_url }));
+    const pdf_integrity = cdn_file(somegraphs_directory, "somegraphs.pdf.js").integrity;
+    writeFileSync(output_path, await page_templates_module({ small, standalone, plotly, bundle_url, pdf_integrity }));
 }

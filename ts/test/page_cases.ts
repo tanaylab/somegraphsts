@@ -53,6 +53,8 @@ export interface PageFixtureInputs {
     readonly plotly: string | null;
     /** The text of the bundle, or null for a small page. */
     readonly bundle: string | null;
+    /** The text of the PDF code, or null for a small page. */
+    readonly pdf: string | null;
 }
 
 // The page templates, as the sources hold them. The filling doesn't depend on their URLs and integrities.
@@ -66,6 +68,7 @@ const SMALL_TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "rend
 // expands, so a filling which expands them fails.
 const PLOTLY = "window.Plotly = { name: 'plotly $& $1 $$' };";
 const BUNDLE = 'var SomeGraphs = { show_page() { return "a $\' $` replacement"; } };';
+const PDF = 'var SomeGraphsPdf = { pdf_of_svg() { return "a $<name> $0 replacement"; } };';
 
 // A character outside ASCII, which the sources write as an escape.
 const E_ACUTE = String.fromCodePoint(0xe9);
@@ -118,6 +121,7 @@ const STANDALONE_ASSETS: PageAssets = {
     template: STANDALONE_TEMPLATE,
     plotly: PLOTLY,
     somegraphs: BUNDLE,
+    pdf: PDF,
     fonts: new Map([
         [ITALIC_FONT.url, ITALIC_BYTES],
         [BOLD_FONT.url, BOLD_BYTES],
@@ -199,6 +203,7 @@ export function page_fixture_inputs(page_case: PageCase): PageFixtureInputs {
         fonts: Object.fromEntries(fonts.map(([url, bytes]) => [url, base64(bytes)])),
         plotly: is_standalone ? (page_case.assets.plotly ?? null) : null,
         bundle: is_standalone ? (page_case.assets.somegraphs ?? null) : null,
+        pdf: is_standalone ? (page_case.assets.pdf ?? null) : null,
     };
 }
 
@@ -229,6 +234,7 @@ export function page_case_of_inputs(name: string, inputs: PageFixtureInputs): Pa
         template: inputs.template,
         ...(inputs.plotly === null ? {} : { plotly: inputs.plotly }),
         ...(inputs.bundle === null ? {} : { somegraphs: inputs.bundle }),
+        ...(inputs.pdf === null ? {} : { pdf: inputs.pdf }),
         fonts: new Map(Object.entries(inputs.fonts).map(([url, text]) => [url, base64_bytes(text)])),
     };
     return { name, graph, assets, options };

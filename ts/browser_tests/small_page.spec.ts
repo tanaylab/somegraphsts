@@ -73,6 +73,9 @@ const CDN_FILES: ReadonlyMap<string, ServedFile> = new Map([
     ["somegraphs", served_file(join(ROOT, "dist", "js"), "somegraphs.iife.js", SCRIPT_TYPE)],
 ]);
 
+// The PDF code, beside the bundle, which a page fetches only to download a standalone page.
+const PDF_FILE = served_file(join(ROOT, "dist", "js"), "somegraphs.pdf.js", SCRIPT_TYPE);
+
 // The WOFF2 of the regular face of Lato 2.015, served at its jsDelivr URL.
 const LATO_FILE: ServedFile = {
     url: LATO_FONTS.regular.url,
@@ -244,7 +247,7 @@ test("a small page downloads itself as a small page and as a standalone page, fe
     const graph = fixture_graph("points");
     const options = { base_path: "figures/umap" };
     const url = await write_page("download_pages", graph, options);
-    const opened = await open_page(page, url, [...CDN_FILES.values()]);
+    const opened = await open_page(page, url, [...CDN_FILES.values(), PDF_FILE]);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
 
     expect(await downloaded_text(page, "HTML")).toEqual({
@@ -255,12 +258,13 @@ test("a small page downloads itself as a small page and as a standalone page, fe
         template: STANDALONE_TEMPLATE,
         plotly: cdn_named_file("plotly").body.toString("utf8"),
         somegraphs: cdn_named_file("somegraphs").body.toString("utf8"),
+        pdf: PDF_FILE.body.toString("utf8"),
     };
     expect(await downloaded_text(page, "Standalone HTML")).toEqual({
         name: "umap.standalone.html",
         text: await graph_to_html(graph, standalone_assets, options),
     });
-    expect(new Set(opened.requests)).toEqual(new Set([...CDN_FILES.values()].map((file) => file.url)));
+    expect(new Set(opened.requests)).toEqual(new Set([...CDN_FILES.values(), PDF_FILE].map((file) => file.url)));
     expect(opened.errors).toEqual([]);
     expect(opened.logged_errors).toEqual([]);
 });
@@ -304,6 +308,19 @@ test("a small page whose bundle can't be fetched again shows an alert when it do
     const alerts = recorded_alerts(page);
     await choose_download_entry(page, "Standalone HTML");
     await expect.poll(() => alerts).toEqual([["alert", "The graph can't be downloaded: Failed to fetch"]]);
+    expect(opened.errors).toEqual([]);
+});
+
+test("a small page whose PDF code is tampered with shows an alert when it downloads a standalone page", async ({
+    page,
+}) => {
+    const url = await write_page("tampered_pdf", fixture_graph("points"));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), tampered_file(PDF_FILE)]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const alerts = recorded_alerts(page);
+    await choose_download_entry(page, "Standalone HTML");
+    await expect.poll(() => alerts).toEqual([["alert", "The graph can't be downloaded: Failed to fetch"]]);
+    expect(opened.requests).toContain(PDF_FILE.url);
     expect(opened.errors).toEqual([]);
 });
 
