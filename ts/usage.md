@@ -52,7 +52,10 @@ Every graph class has 3 methods. `flip_axes` returns a new graph with the axes f
 `flip_axes_in_place` flips the graph's own axes and returns the graph. `clone_sharing_data` returns a clone of the
 graph, with new structs, which shares the graph's arrays and matrices.
 
-A points, line or lines graph swaps X and Y: their values, axes and bands. A points graph also swaps the X and Y of
+A points, line or lines graph swaps X and Y: their values, their axes, and their vertical and horizontal bands. Its
+diagonal bands flip across the X = Y line. A diagonal band's line is Y = X + offset, with the low band below it and
+the high band above it. So the low and the high bands swap, in both the data and the configuration. Each offset is
+negated on a linear scale, and inverted on a log scale, where it is a fold. A points graph also swaps the X and Y of
 its selection, and mirrors the directions of its labels (e.g. `UpDirection` becomes `RightDirection`). A heatmap graph
 swaps its rows and its columns, and transposes its entries, the hover lines of its cells, and the `arrange_by` of each
 side. The other graphs have no axes to flip, so their flips throw a `TypeError`.

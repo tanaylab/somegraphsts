@@ -3,6 +3,8 @@
 // where an array changes, and never changes an array in place. So a graph's `flip_axes` flips a clone which shares the
 // graph's data (`clone_sharing_data`), and the graph stays as it was.
 import type {
+    BandsConfiguration,
+    BandsData,
     HeatmapGraph,
     LabelDirection,
     LineGraph,
@@ -59,9 +61,8 @@ export function flip_graph_axes_in_place<Graph extends { readonly kind: string }
 
 // Flip X and Y of a points graph: its values, axes and bands, the directions of its labels, and its selection.
 function flip_points_graph(graph: PointsGraph): void {
-    const { data, configuration } = graph;
+    const { data } = graph;
     [data.x, data.y] = [data.y, data.x];
-    [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
     flip_selection(data.selection);
     const directions = data.points.label_directions;
     if (directions !== null) {
@@ -69,37 +70,57 @@ function flip_points_graph(graph: PointsGraph): void {
             direction === null ? null : (FLIPPED_LABEL_DIRECTIONS.get(direction) ?? direction),
         );
     }
-    [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
-    [configuration.vertical_bands, configuration.horizontal_bands] = [
-        configuration.horizontal_bands,
-        configuration.vertical_bands,
-    ];
+    flip_axes_and_bands(graph);
 }
 
 // Flip X and Y of a line graph: its values, axes and bands.
 function flip_line_graph(graph: LineGraph): void {
-    const { data, configuration } = graph;
+    const { data } = graph;
     [data.x, data.y] = [data.y, data.x];
-    [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
-    [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
-    [configuration.vertical_bands, configuration.horizontal_bands] = [
-        configuration.horizontal_bands,
-        configuration.vertical_bands,
-    ];
+    flip_axes_and_bands(graph);
 }
 
 // Flip X and Y of a lines graph: the values of each line, its axes and its bands.
 function flip_lines_graph(graph: LinesGraph): void {
-    const { data, configuration } = graph;
-    for (const line of data.lines) {
+    for (const line of graph.data.lines) {
         [line.x, line.y] = [line.y, line.x];
     }
-    [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
+    flip_axes_and_bands(graph);
+}
+
+// Flip the axes and the bands of a points, line or lines graph: its X and Y axes swap, its vertical and horizontal
+// bands swap, and its diagonal bands flip across the X = Y line.
+function flip_axes_and_bands(graph: PointsGraph | LineGraph | LinesGraph): void {
+    const { data, configuration } = graph;
     [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
+    [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
     [configuration.vertical_bands, configuration.horizontal_bands] = [
         configuration.horizontal_bands,
         configuration.vertical_bands,
     ];
+    flip_diagonal_bands(
+        data.diagonal_bands,
+        configuration.diagonal_bands,
+        configuration.x_axis.scale.log_base !== null,
+    );
+}
+
+// Flip diagonal bands across the X = Y line. A band's line is Y = X + offset. The low band is below its line, and the
+// high band above it, so the two swap. Each offset is negated on a linear scale, and inverted on a log scale, where it
+// is a fold. Both axes have the same scale.
+function flip_diagonal_bands(data: BandsData, configuration: BandsConfiguration, is_log: boolean): void {
+    // `0 - offset` rather than `-offset`, so an offset of 0 stays 0 rather than -0.
+    const flipped = (offset: number | null): number | null =>
+        offset === null ? null : is_log ? 1 / offset : 0 - offset;
+    [data.low_offset, data.middle_offset, data.high_offset] = [
+        flipped(data.high_offset),
+        flipped(data.middle_offset),
+        flipped(data.low_offset),
+    ];
+    [configuration.low, configuration.high] = [configuration.high, configuration.low];
+    for (const band of [configuration.low, configuration.middle, configuration.high]) {
+        band.offset = flipped(band.offset);
+    }
 }
 
 // Flip the rows and the columns of a heatmap graph: its sides, and the transpose of its entries, of the hover lines of

@@ -1464,9 +1464,8 @@ function flip_graph_axes_in_place(graph) {
   return graph;
 }
 function flip_points_graph(graph) {
-  const { data, configuration } = graph;
+  const { data } = graph;
   [data.x, data.y] = [data.y, data.x];
-  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
   flip_selection(data.selection);
   const directions = data.points.label_directions;
   if (directions !== null) {
@@ -1474,33 +1473,44 @@ function flip_points_graph(graph) {
       (direction) => direction === null ? null : FLIPPED_LABEL_DIRECTIONS.get(direction) ?? direction
     );
   }
-  [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
-  [configuration.vertical_bands, configuration.horizontal_bands] = [
-    configuration.horizontal_bands,
-    configuration.vertical_bands
-  ];
+  flip_axes_and_bands(graph);
 }
 function flip_line_graph(graph) {
-  const { data, configuration } = graph;
+  const { data } = graph;
   [data.x, data.y] = [data.y, data.x];
-  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
-  [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
-  [configuration.vertical_bands, configuration.horizontal_bands] = [
-    configuration.horizontal_bands,
-    configuration.vertical_bands
-  ];
+  flip_axes_and_bands(graph);
 }
 function flip_lines_graph(graph) {
-  const { data, configuration } = graph;
-  for (const line of data.lines) {
+  for (const line of graph.data.lines) {
     [line.x, line.y] = [line.y, line.x];
   }
-  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
+  flip_axes_and_bands(graph);
+}
+function flip_axes_and_bands(graph) {
+  const { data, configuration } = graph;
   [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
+  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
   [configuration.vertical_bands, configuration.horizontal_bands] = [
     configuration.horizontal_bands,
     configuration.vertical_bands
   ];
+  flip_diagonal_bands(
+    data.diagonal_bands,
+    configuration.diagonal_bands,
+    configuration.x_axis.scale.log_base !== null
+  );
+}
+function flip_diagonal_bands(data, configuration, is_log) {
+  const flipped = (offset) => offset === null ? null : is_log ? 1 / offset : 0 - offset;
+  [data.low_offset, data.middle_offset, data.high_offset] = [
+    flipped(data.high_offset),
+    flipped(data.middle_offset),
+    flipped(data.low_offset)
+  ];
+  [configuration.low, configuration.high] = [configuration.high, configuration.low];
+  for (const band of [configuration.low, configuration.middle, configuration.high]) {
+    band.offset = flipped(band.offset);
+  }
 }
 function flip_heatmap_graph(graph) {
   const { data, configuration } = graph;

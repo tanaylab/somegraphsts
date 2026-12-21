@@ -40,19 +40,22 @@ export interface FlipsCase {
     readonly error?: string;
 }
 
-// The bands of a points or line graph, whose vertical and horizontal bands differ in their data and configuration.
+// The bands of a points or line graph on a linear scale, whose vertical and horizontal bands differ in their data and
+// configuration. The low and high diagonal bands differ too, and one diagonal offset is 0.
 const BANDS = {
     data: {
         vertical_bands: { low_offset: 1, high_offset: 3 },
         horizontal_bands: { middle_offset: 5 },
+        diagonal_bands: { low_offset: -1, middle_offset: 0, high_offset: 2 },
     },
     configuration: {
         x_axis: { title: "X" },
         y_axis: { title: "Y" },
         vertical_bands: { middle: { offset: 2 } },
         horizontal_bands: { low: { offset: 4 } },
+        diagonal_bands: { low: { offset: -0.5, line: { style: "DashLine" } }, high: { offset: 1.5 } },
     },
-};
+} as const;
 
 /**
  * The cases of the fixture.
@@ -72,6 +75,21 @@ export function flips_cases(): FlipsCase[] {
                     selection: { box: { x0: 1, x1: 2, y0: 4, y1: 6 } },
                 },
                 configuration: BANDS.configuration,
+            }),
+        ),
+        flip_case(
+            "points_log_diagonal_bands",
+            new PointsGraph({
+                data: {
+                    x: { vector: [1, 10, 100] },
+                    y: { vector: [2, 20, 200] },
+                    diagonal_bands: { low_offset: 0.5, high_offset: 4 },
+                },
+                configuration: {
+                    x_axis: { scale: { log_base: "Log10Base" } },
+                    y_axis: { scale: { log_base: "Log10Base" } },
+                    diagonal_bands: { middle: { offset: 0.25 } },
+                },
             }),
         ),
         flip_case(

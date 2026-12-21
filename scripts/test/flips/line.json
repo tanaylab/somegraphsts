@@ -30,9 +30,9 @@
                     "high_offset": null
                 },
                 "diagonal_bands": {
-                    "low_offset": null,
-                    "middle_offset": null,
-                    "high_offset": null
+                    "low_offset": -1,
+                    "middle_offset": 0,
+                    "high_offset": 2
                 }
             },
             "configuration": {
@@ -194,10 +194,10 @@
                 },
                 "diagonal_bands": {
                     "low": {
-                        "offset": null,
+                        "offset": -0.5,
                         "line": {
                             "width": null,
-                            "style": "DotLine",
+                            "style": "DashLine",
                             "is_filled": false,
                             "color": null
                         }
@@ -212,10 +212,10 @@
                         }
                     },
                     "high": {
-                        "offset": null,
+                        "offset": 1.5,
                         "line": {
                             "width": null,
-                            "style": "DashLine",
+                            "style": "SolidLine",
                             "is_filled": false,
                             "color": null
                         }
@@ -255,9 +255,9 @@
                     "high_offset": 3
                 },
                 "diagonal_bands": {
-                    "low_offset": null,
-                    "middle_offset": null,
-                    "high_offset": null
+                    "low_offset": -2,
+                    "middle_offset": 0,
+                    "high_offset": 1
                 }
             },
             "configuration": {
@@ -419,10 +419,10 @@
                 },
                 "diagonal_bands": {
                     "low": {
-                        "offset": null,
+                        "offset": -1.5,
                         "line": {
                             "width": null,
-                            "style": "DotLine",
+                            "style": "SolidLine",
                             "is_filled": false,
                             "color": null
                         }
@@ -437,7 +437,7 @@
                         }
                     },
                     "high": {
-                        "offset": null,
+                        "offset": 0.5,
                         "line": {
                             "width": null,
                             "style": "DashLine",

@@ -966,7 +966,7 @@
                         "offset": null,
                         "line": {
                             "width": null,
-                            "style": "DotLine",
+                            "style": "DashLine",
                             "is_filled": false,
                             "color": null
                         }
@@ -984,7 +984,7 @@
                         "offset": null,
                         "line": {
                             "width": null,
-                            "style": "DashLine",
+                            "style": "DotLine",
                             "is_filled": false,
                             "color": null
                         }

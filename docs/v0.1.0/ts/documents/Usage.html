@@ -50,7 +50,10 @@ right after the call, and the render doesn't see it.</p>
 <p>Every graph class has 3 methods. <code>flip_axes</code> returns a new graph with the axes flipped, and the graph stays as it was.
 <code>flip_axes_in_place</code> flips the graph's own axes and returns the graph. <code>clone_sharing_data</code> returns a clone of the
 graph, with new structs, which shares the graph's arrays and matrices.</p>
-<p>A points, line or lines graph swaps X and Y: their values, axes and bands. A points graph also swaps the X and Y of
+<p>A points, line or lines graph swaps X and Y: their values, their axes, and their vertical and horizontal bands. Its
+diagonal bands flip across the X = Y line. A diagonal band's line is Y = X + offset, with the low band below it and
+the high band above it. So the low and the high bands swap, in both the data and the configuration. Each offset is
+negated on a linear scale, and inverted on a log scale, where it is a fold. A points graph also swaps the X and Y of
 its selection, and mirrors the directions of its labels (e.g. <code>UpDirection</code> becomes <code>RightDirection</code>). A heatmap graph
 swaps its rows and its columns, and transposes its entries, the hover lines of its cells, and the <code>arrange_by</code> of each
 side. The other graphs have no axes to flip, so their flips throw a <code>TypeError</code>.</p>
