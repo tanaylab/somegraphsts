@@ -6,7 +6,6 @@
 
 import type * as SomeGraphsModule from "../index.ts";
 import type {
-    CallSize,
     CompileReply,
     ExportError,
     PlaceHeatmapReply,
@@ -80,7 +79,7 @@ interface CaseDefinition {
 }
 
 // The size of the free dimensions of the figures of the cases.
-const SIZE: CallSize = { width: 640, height: 480 };
+const SIZE: SomeGraphsModule.MaybePixelSizeOptions = { width: 640, height: 480 };
 
 // The parameters of the test page, in its fragment (e.g. `#font_url=http://127.0.0.1:8000/font.woff2`). The
 // `font_url` is the URL of the test page's font, Lato's regular face, which the driver's test serves. The
@@ -226,12 +225,15 @@ async function made_call(
 ): Promise<CompileReply | RenderGraphReply | RenderFigureReply | PlaceHeatmapReply | ExportError> {
     switch (call) {
         case "compile":
-            return SomeGraphsExport.compile(call_arguments[0], call_arguments[1] as CallSize);
+            return SomeGraphsExport.compile(
+                call_arguments[0],
+                call_arguments[1] as SomeGraphsModule.MaybePixelSizeOptions,
+            );
         case "render_graph":
             return SomeGraphsExport.render_graph(
                 call_arguments[0],
                 call_arguments[1] as StaticFormat,
-                call_arguments[2] as CallSize,
+                call_arguments[2] as SomeGraphsModule.MaybePixelSizeOptions,
             );
         case "render_figure":
             return SomeGraphsExport.render_figure(

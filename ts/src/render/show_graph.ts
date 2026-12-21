@@ -540,7 +540,7 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
  * names the PDF by the host's page instead.
  *
- * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (see {@link graph_to_html}), with
+ * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (as an HTML `render` does), with
  * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which
  * loads the classic-script bundle `somegraphs.iife.js` by a script element can write them: by its `src` with its
  * `integrity`, or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the

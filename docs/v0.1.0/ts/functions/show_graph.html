@@ -88,7 +88,7 @@ opens the browser's print dialog, where &quot;Save as PDF&quot; saves a PDF of t
 the bundled fonts. The dialog names the PDF by the page's title, so the page's title is the file's name until the
 dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
 names the PDF by the host's page instead.</p>
-<p>&quot;HTML&quot; and &quot;Standalone HTML&quot; write the graph as a small page or a standalone page (see <a href="graph_to_html.html" class="tsd-kind-function">graph_to_html</a>), with
+<p>&quot;HTML&quot; and &quot;Standalone HTML&quot; write the graph as a small page or a standalone page (as an HTML <code>render</code> does), with
 its placement and the <code>base_path</code> option. The page shows the graph afresh, without the user's view. Only a page which
 loads the classic-script bundle <code>somegraphs.iife.js</code> by a script element can write them: by its <code>src</code> with its
 <code>integrity</code>, or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the

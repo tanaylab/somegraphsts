@@ -317,6 +317,15 @@ export declare function is_relevant_field(configuration: AbstractGraphConfigurat
 export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): GraphFigure;
 /** The name of the kind of a graph, as the wire's tag has it (e.g. `"HeatmapGraph"`). */
 export type GraphKind = DrawnGraph["kind"];
+/**
+ * The kind of the graph of a figure's layout, as a graph's `compile` writes it in the layout's `meta`, under
+ * `some_graphs_kind`. The export page reads it to render a figure which a wrapper gives as JSON.
+ *
+ * @param layout The figure's layout.
+ * @returns The kind of the compiled graph.
+ * @throws {Error} If the layout holds no kind of a graph.
+ */
+export declare function figure_graph_kind(layout: unknown): GraphKind;
 /** The fields of a new {@link GraphFigure}. */
 export interface GraphFigureOptions {
 	/** The figure. */
@@ -348,6 +357,17 @@ export declare class GraphFigure {
 	 * @throws {Error} If the figure holds another typed array.
 	 */
 	to_json(): string;
+	/**
+	 * Render the figure as a static drawing, at its own size (the `figure` of its sizes), as Plotly exports it. The
+	 * drawing's texts are in the fonts which the figure's `layout.meta` lists (see a graph's `compile`). A PNG and an
+	 * SVG hold where the graph's data is drawn.
+	 *
+	 * @param options The options: the format, which is a PNG, an SVG or a PDF.
+	 * @returns The drawing.
+	 * @throws {InvalidGraphError} If the format is HTML, since HTML renders only from a graph.
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: FigureRenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link Drawing}. */
 export interface DrawingOptions {
@@ -391,6 +411,21 @@ export interface CompileOptions {
 	 * dimension which the configuration fixes is an error.
 	 */
 	size?: MaybePixelSize | MaybePixelSizeOptions;
+}
+/** The options of a graph's `render`. */
+export interface RenderOptions {
+	/** The format of the drawing. */
+	format: DrawingFormat;
+	/**
+	 * The size of the figure's free dimensions, as {@link CompileOptions.size} gives it. An HTML page takes no length,
+	 * since it lays out the graph at each size it is shown at.
+	 */
+	size?: MaybePixelSize | MaybePixelSizeOptions;
+}
+/** The options of a figure's `render`. */
+export interface FigureRenderOptions {
+	/** The format of the drawing: a PNG, an SVG or a PDF, since HTML renders only from a graph. */
+	format: DrawingFormat;
 }
 /**
  * The data half of a view (see {@link VectorFields}): the values of one role of a graph (the X coordinates of its
@@ -3221,6 +3256,21 @@ export declare class PointsGraph {
 	 * graph's configuration fixes.
 	 */
 	compile(options?: CompileOptions): Promise<GraphFigure>;
+	/**
+	 * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+	 * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+	 * page shows the graph at each size it is shown at.
+	 *
+	 * @param options The options: the format, and the size of the figure's free dimensions.
+	 *
+	 * @returns The drawing.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes, or any length for an HTML page.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: RenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
 export interface PointsGraphOptions {
@@ -3466,6 +3516,21 @@ export declare class LineGraph {
 	 * graph's configuration fixes.
 	 */
 	compile(options?: CompileOptions): Promise<GraphFigure>;
+	/**
+	 * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+	 * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+	 * page shows the graph at each size it is shown at.
+	 *
+	 * @param options The options: the format, and the size of the figure's free dimensions.
+	 *
+	 * @returns The drawing.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes, or any length for an HTML page.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: RenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link LineGraph}. A field which isn't given has its default. */
 export interface LineGraphOptions {
@@ -3795,6 +3860,21 @@ export declare class LinesGraph {
 	 * graph's configuration fixes.
 	 */
 	compile(options?: CompileOptions): Promise<GraphFigure>;
+	/**
+	 * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+	 * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+	 * page shows the graph at each size it is shown at.
+	 *
+	 * @param options The options: the format, and the size of the figure's free dimensions.
+	 *
+	 * @returns The drawing.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes, or any length for an HTML page.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: RenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
 export interface LinesGraphOptions {
@@ -4088,6 +4168,21 @@ export declare class BarsGraph {
 	 * graph's configuration fixes.
 	 */
 	compile(options?: CompileOptions): Promise<GraphFigure>;
+	/**
+	 * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+	 * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+	 * page shows the graph at each size it is shown at.
+	 *
+	 * @param options The options: the format, and the size of the figure's free dimensions.
+	 *
+	 * @returns The drawing.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes, or any length for an HTML page.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: RenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link BarsGraph}. A field which isn't given has its default. */
 export interface BarsGraphOptions {
@@ -4425,6 +4520,21 @@ export declare class SeriesBarsGraph {
 	 * graph's configuration fixes.
 	 */
 	compile(options?: CompileOptions): Promise<GraphFigure>;
+	/**
+	 * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+	 * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+	 * page shows the graph at each size it is shown at.
+	 *
+	 * @param options The options: the format, and the size of the figure's free dimensions.
+	 *
+	 * @returns The drawing.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes, or any length for an HTML page.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: RenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link SeriesBarsGraph}. A field which isn't given has its default. */
 export interface SeriesBarsGraphOptions {
@@ -4905,6 +5015,21 @@ export declare class DistributionGraph {
 	 * graph's configuration fixes.
 	 */
 	compile(options?: CompileOptions): Promise<GraphFigure>;
+	/**
+	 * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+	 * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+	 * page shows the graph at each size it is shown at.
+	 *
+	 * @param options The options: the format, and the size of the figure's free dimensions.
+	 *
+	 * @returns The drawing.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes, or any length for an HTML page.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: RenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
 export interface DistributionGraphOptions {
@@ -5002,6 +5127,21 @@ export declare class DistributionsGraph {
 	 * graph's configuration fixes.
 	 */
 	compile(options?: CompileOptions): Promise<GraphFigure>;
+	/**
+	 * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+	 * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+	 * page shows the graph at each size it is shown at.
+	 *
+	 * @param options The options: the format, and the size of the figure's free dimensions.
+	 *
+	 * @returns The drawing.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes, or any length for an HTML page.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: RenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link DistributionsGraph}. A field which isn't given has its default. */
 export interface DistributionsGraphOptions {
@@ -5768,6 +5908,21 @@ export declare class HeatmapGraph {
 	 * graph's configuration fixes.
 	 */
 	compile(options?: CompileOptions): Promise<GraphFigure>;
+	/**
+	 * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+	 * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+	 * page shows the graph at each size it is shown at.
+	 *
+	 * @param options The options: the format, and the size of the figure's free dimensions.
+	 *
+	 * @returns The drawing.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes, or any length for an HTML page.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	render(options: RenderOptions): Promise<Drawing>;
 }
 /** The fields of a new {@link HeatmapGraph}. A field which isn't given has its default. */
 export interface HeatmapGraphOptions {
@@ -6872,27 +7027,6 @@ export declare function fetched_font(font: BundledFont): Promise<Uint8Array<Arra
  *     loaded its face from another URL (unless it is replacing such faces).
  */
 export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined, is_replacing_changed_faces?: boolean): Promise<void>;
-/** The formats of a static drawing: an SVG which Plotly exports, and a PNG and a PDF made of it. */
-export type StaticFormat = Extract<DrawingFormat, "PngFormat" | "SvgFormat" | "PdfFormat">;
-/**
- * The content of a static drawing of a figure, from the SVG which Plotly exports of it. An SVG holds the subset of each
- * font for its texts. A PNG is drawn from the SVG with the whole fonts, since only its pixels are kept. A PDF embeds
- * the subsets of the fonts itself. A PNG and an SVG hold where the graph's data is drawn (the `used_data` of its
- * sizes), as SomeGraphs.jl's images do: as attributes of the SVG's root, and as text (`tEXt`) chunks of the PNG. The
- * page loads the subsetter code and the PDF code once, when it first needs them, unless it has them.
- *
- * @param svg The text of the SVG which Plotly exports of the figure.
- * @param format The format of the drawing.
- * @param sizes The sizes of the figure.
- * @param fonts The fonts which the figure bundles and uses.
- * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
- * holds). These fonts aren't fetched.
- * @returns The bytes of a PNG or a PDF, or the text of an SVG.
- * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
- * @throws {Error} If the subsetter code or the PDF code can't be loaded, or the SVG has something which a PDF can't
- * hold.
- */
-export declare function drawing_content(svg: string, format: StaticFormat, sizes: GraphSizes, fonts: readonly BundledFont[], given_bytes?: ReadonlyMap<string, Uint8Array>): Promise<Uint8Array | string>;
 /**
  * An SVG which holds the bytes of the files of some fonts, in `@font-face` rules of a `<style>` at the start of its
  * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life,
@@ -6904,7 +7038,7 @@ export declare function drawing_content(svg: string, format: StaticFormat, sizes
  * holds). These fonts aren't fetched.
  * @param subset_font Makes the subset of a font which holds only the glyphs of the characters of a text. If given, the
  * SVG holds the subset of each font for the characters of its texts, rather than the whole font. A static drawing
- * gives it for an SVG (see {@link drawing_content}).
+ * gives it for an SVG.
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */
@@ -7047,107 +7181,6 @@ export interface ShownModeBar {
  * @throws {Error} If a name of a host's button isn't unique, or is `download`.
  */
 export declare function show_mode_bar(element: HTMLElement, options: ModeBarOptions): ShownModeBar;
-/**
- * The files of a page. A standalone page holds them all, so it shows its graph offline, e.g. from a `file://` URL. A
- * small page needs only its template, and ignores the other files: it loads them from jsDelivr.
- */
-export interface PageAssets {
-	/**
-	 * The page template: the text of `somegraphs.standalone.html` for a standalone page, or of `somegraphs.small.html`
-	 * for a small page. Both are beside the bundles in the package.
-	 */
-	readonly template: string;
-	/**
-	 * The text of a plotly.js 4.x bundle which defines the global `Plotly`, e.g. `plotly.min.js` of the
-	 * `plotly.js-dist-min` package. A standalone page requires it. The page holds it as it is, in a script element (see
-	 * the usage page). The build checks that `plotly.min.js` of the pinned version can be there.
-	 */
-	readonly plotly?: string;
-	/**
-	 * The text of `somegraphs.iife.js`, the bundle of this package which defines the global `SomeGraphs`. A standalone
-	 * page requires it. The page holds it as it is, in a script element, and the build checks that it can be there.
-	 */
-	readonly somegraphs?: string;
-	/**
-	 * The text of `somegraphs.pdf.js`, the PDF code of this package which defines the global `SomeGraphsPdf`. A
-	 * standalone page requires it. The page holds it as it is, in a script element, and the build checks that it can be
-	 * there.
-	 */
-	readonly pdf?: string;
-	/**
-	 * The text of `somegraphs.subset.js`, the subsetter code of this package which defines the global
-	 * `SomeGraphsSubset`. A standalone page requires it. The page holds it as it is, in a script element, and the build
-	 * checks that it can be there.
-	 */
-	readonly subset?: string;
-	/**
-	 * The bytes of the files of some of the fonts which the graph's figure bundles (see `FigureConfiguration.fonts`),
-	 * by their URLs. A standalone page fetches those which aren't given.
-	 */
-	readonly fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
-}
-/** The options of {@link graph_to_html}. */
-export interface GraphToHtmlOptions {
-	/**
-	 * The placement of the rows and the columns of a heatmap graph (see {@link show_graph}). Without it, a heatmap
-	 * graph is placed by {@link place_heatmap}.
-	 */
-	placement?: HeatmapGraphPlacement;
-	/**
-	 * Whether the page is standalone (the default): it holds all its assets, so it works offline. Otherwise, the page
-	 * is small: it loads plotly.js and the bundle from jsDelivr, so it needs an internet connection.
-	 */
-	is_standalone?: boolean;
-	/**
-	 * The title of the page, as plain text. By default, the page has none, and titles itself when it opens (see
-	 * {@link show_page}): by the figure's title as plain text (see `plain_text`), or "SomeGraphs graph" if it has none.
-	 */
-	title?: string;
-	/**
-	 * The base path of the files which the page's download button writes (see `ShowGraphOptions.base_path`). A
-	 * wrapper's save gives its own base path, so the downloads of a saved page have the saved file's name. By default,
-	 * the graph kind's default base path.
-	 */
-	base_path?: string;
-}
-/**
- * Write a graph as an HTML page, which shows it filling the window. When the page loads, it calls {@link show_page},
- * which shows the graph through {@link show_graph}. Any error (e.g. an {@link InvalidGraphError}) is shown in the
- * page, in the error box of {@link show_error}.
- *
- * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
- * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`). They are fetched, unless they are
- * given. Fetched bytes are checked against the font's integrity, and given ones aren't. The page checks the bytes of
- * each font against its integrity when it loads them (see {@link show_graph}).
- *
- * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
- * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
- * for the standalone page instead. The box looks as that of {@link show_error}, since the template holds a copy of its
- * code. A small page holds no font: it loads the figure's used fonts from their URLs when it shows the graph (see
- * {@link show_graph}).
- *
- * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
- * fonts.
- *
- * A heatmap graph without a placement in the options is placed by {@link place_heatmap}, which validates it first. The
- * page holds the placement, so it doesn't place the graph again.
- *
- * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
- * and its placement are checked as {@link to_wire} checks them, and the fonts of a standalone page as
- * {@link show_graph} checks them. The page validates the graph when it shows it.
- *
- * @param graph The graph.
- * @param assets The files of the page. A small page needs only the template.
- * @param options The options: the placement of a heatmap graph, whether the page is standalone, its title, and the
- * base path of its downloads.
- * @returns The page's HTML, to be written as UTF-8.
- * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
- * @throws {FontLoadError} If a font of a standalone page can't be fetched, or its fetched bytes aren't of its
- * integrity.
- * @throws {Error} If a standalone page lacks a script of its assets, or the template doesn't hold each placeholder of
- * its kind once (and none of the other kind). Also if the memory of WebAssembly can't grow to place a heatmap graph.
- */
-export declare function graph_to_html(graph: DrawnGraph, assets: PageAssets, options?: GraphToHtmlOptions): Promise<string>;
 /**
  * The text of a message of a page: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`, holding the JSON of a
  * value's wire form as is, and its binary buffers in base64. Each `<` is written as its JSON escape (a backslash, then
@@ -7378,7 +7411,7 @@ export interface ShownGraph {
  * dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
  * names the PDF by the host's page instead.
  *
- * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (see {@link graph_to_html}), with
+ * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (as an HTML `render` does), with
  * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which
  * loads the classic-script bundle `somegraphs.iife.js` by a script element can write them: by its `src` with its
  * `integrity`, or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the
@@ -7462,7 +7495,7 @@ export declare function show_graph(element: HTMLElement, graph: DrawnGraph, opti
  */
 export declare function show_error(element: HTMLElement, error: unknown): void;
 /**
- * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
+ * Show the graph of a page which an HTML `render` wrote, in the element which fills the window. The page calls
  * this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
  * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses,
  * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.

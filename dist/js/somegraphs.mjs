@@ -67655,6 +67655,23 @@ var PointsGraph = class {
   compile(options = {}) {
     return renderer().compile(this, options);
   }
+  /**
+   * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+   * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+   * page shows the graph at each size it is shown at.
+   *
+   * @param options The options: the format, and the size of the figure's free dimensions.
+   *
+   * @returns The drawing.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+   * graph's configuration fixes, or any length for an HTML page.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render(this, options);
+  }
 };
 var LineGraphConfiguration = class {
   /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -68086,6 +68103,23 @@ var LineGraph = class {
    */
   compile(options = {}) {
     return renderer().compile(this, options);
+  }
+  /**
+   * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+   * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+   * page shows the graph at each size it is shown at.
+   *
+   * @param options The options: the format, and the size of the figure's free dimensions.
+   *
+   * @returns The drawing.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+   * graph's configuration fixes, or any length for an HTML page.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render(this, options);
   }
 };
 var LinesGraphConfiguration = class {
@@ -68694,6 +68728,23 @@ var LinesGraph = class {
   compile(options = {}) {
     return renderer().compile(this, options);
   }
+  /**
+   * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+   * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+   * page shows the graph at each size it is shown at.
+   *
+   * @param options The options: the format, and the size of the figure's free dimensions.
+   *
+   * @returns The drawing.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+   * graph's configuration fixes, or any length for an HTML page.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render(this, options);
+  }
 };
 var BarsConfiguration = class {
   #gap;
@@ -69170,6 +69221,23 @@ var BarsGraph = class {
    */
   compile(options = {}) {
     return renderer().compile(this, options);
+  }
+  /**
+   * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+   * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+   * page shows the graph at each size it is shown at.
+   *
+   * @param options The options: the format, and the size of the figure's free dimensions.
+   *
+   * @returns The drawing.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+   * graph's configuration fixes, or any length for an HTML page.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render(this, options);
   }
 };
 var SeriesBarsGraphConfiguration = class {
@@ -69714,6 +69782,23 @@ var SeriesBarsGraph = class {
    */
   compile(options = {}) {
     return renderer().compile(this, options);
+  }
+  /**
+   * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+   * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+   * page shows the graph at each size it is shown at.
+   *
+   * @param options The options: the format, and the size of the figure's free dimensions.
+   *
+   * @returns The drawing.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+   * graph's configuration fixes, or any length for an HTML page.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render(this, options);
   }
 };
 var DistributionConfiguration = class {
@@ -70456,6 +70541,23 @@ var DistributionGraph = class {
   compile(options = {}) {
     return renderer().compile(this, options);
   }
+  /**
+   * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+   * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+   * page shows the graph at each size it is shown at.
+   *
+   * @param options The options: the format, and the size of the figure's free dimensions.
+   *
+   * @returns The drawing.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+   * graph's configuration fixes, or any length for an HTML page.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render(this, options);
+  }
 };
 var DistributionsGraph = class {
   /** Identifies this member of {@link Graph}. */
@@ -70595,6 +70697,23 @@ var DistributionsGraph = class {
    */
   compile(options = {}) {
     return renderer().compile(this, options);
+  }
+  /**
+   * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+   * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+   * page shows the graph at each size it is shown at.
+   *
+   * @param options The options: the format, and the size of the figure's free dimensions.
+   *
+   * @returns The drawing.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+   * graph's configuration fixes, or any length for an HTML page.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render(this, options);
   }
 };
 var HeatmapSideConfiguration = class {
@@ -71451,6 +71570,23 @@ var HeatmapGraph = class {
    */
   compile(options = {}) {
     return renderer().compile(this, options);
+  }
+  /**
+   * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
+   * size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the graph's data is drawn. An HTML
+   * page shows the graph at each size it is shown at.
+   *
+   * @param options The options: the format, and the size of the figure's free dimensions.
+   *
+   * @returns The drawing.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+   * graph's configuration fixes, or any length for an HTML page.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render(this, options);
   }
 };
 var PixelRectangle = class {
@@ -86993,6 +87129,20 @@ function decoded_entity(entity, name) {
 }
 
 // src/render/results.ts
+var KIND_META_KEY = "some_graphs_kind";
+function figure_with_kind(figure, graph_kind) {
+  const meta = { ...figure.layout["meta"] };
+  meta[KIND_META_KEY] = graph_kind;
+  return { ...figure, layout: { ...figure.layout, meta } };
+}
+function figure_graph_kind(layout) {
+  const meta = layout?.meta;
+  const kind = meta?.[KIND_META_KEY];
+  if (typeof kind !== "string" || !Object.hasOwn(DEFAULT_BASE_PATHS, kind)) {
+    throw new Error(`the figure's layout.meta.${KIND_META_KEY} isn't the kind of a graph: ${String(kind)}`);
+  }
+  return kind;
+}
 var GraphFigure = class {
   /** The figure. */
   figure;
@@ -87028,6 +87178,19 @@ var GraphFigure = class {
       }
       return value;
     });
+  }
+  /**
+   * Render the figure as a static drawing, at its own size (the `figure` of its sizes), as Plotly exports it. The
+   * drawing's texts are in the fonts which the figure's `layout.meta` lists (see a graph's `compile`). A PNG and an
+   * SVG hold where the graph's data is drawn.
+   *
+   * @param options The options: the format, which is a PNG, an SVG or a PDF.
+   * @returns The drawing.
+   * @throws {InvalidGraphError} If the format is HTML, since HTML renders only from a graph.
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  render(options) {
+    return renderer().render_figure(this, options);
   }
 };
 var Drawing = class {
@@ -89421,7 +89584,8 @@ async function compile_graph(graph, options) {
     figure_options.placement = await place_heatmap(drawn_graph);
   }
   const { figure, sizes, graph_kind } = graph_to_figure(drawn_graph, figure_options);
-  return new GraphFigure({ figure: figure_with_fonts(figure, used_fonts(drawn_graph)), sizes, graph_kind });
+  const figure_with_meta = figure_with_kind(figure_with_fonts(figure, used_fonts(drawn_graph)), graph_kind);
+  return new GraphFigure({ figure: figure_with_meta, sizes, graph_kind });
 }
 function compile_free_size(graph, size) {
   const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
@@ -89661,6 +89825,44 @@ async function load_code(loaded) {
 }
 function global_code(loaded) {
   return globalThis[loaded.global_name];
+}
+
+// src/render/downloaded_pages.ts
+async function downloaded_page_assets(is_standalone, fonts) {
+  if (!(bundle_script instanceof HTMLScriptElement)) {
+    throw new Error("SomeGraphs wasn't loaded by a classic script element, so it can't write a page");
+  }
+  const is_inline = bundle_script.src === "";
+  const integrity = is_inline ? bundle_script.dataset.integrity : bundle_script.integrity;
+  if (integrity === void 0 || integrity === "") {
+    throw new Error("the script element which loaded SomeGraphs has no integrity, so it can't write a page");
+  }
+  const template_base64 = is_standalone ? STANDALONE_PAGE_TEMPLATE_BASE64 : SMALL_PAGE_TEMPLATE_BASE64;
+  const template = new TextDecoder().decode(base64_bytes(template_base64)).split(BUNDLE_INTEGRITY_TOKEN).join(integrity);
+  if (!is_standalone) {
+    return { template };
+  }
+  const plotly_element = document.getElementById(PLOTLY_ELEMENT_ID);
+  const [plotly, somegraphs, pdf, subset] = await Promise.all([
+    plotly_element instanceof HTMLScriptElement ? plotly_element.text : fetched_text(PLOTLY_URL, PLOTLY_INTEGRITY),
+    is_inline ? bundle_script.text : fetched_text(bundle_script.src, integrity),
+    beside_bundle_text(bundle_script, PDF_ELEMENT_ID, PDF_FILE_NAME, PDF_INTEGRITY),
+    beside_bundle_text(bundle_script, SUBSET_ELEMENT_ID, SUBSET_FILE_NAME, SUBSET_INTEGRITY)
+  ]);
+  const assets = { template, plotly, somegraphs, pdf, subset };
+  return fonts === void 0 ? assets : { ...assets, fonts };
+}
+function beside_bundle_text(bundle_element, element_id, file_name, integrity) {
+  const element = document.getElementById(element_id);
+  return element instanceof HTMLScriptElement ? element.text : fetched_text(new URL(file_name, bundle_element.src).href, integrity);
+}
+async function fetched_text(url, integrity) {
+  const response = await fetch(url, { integrity, mode: "cors" });
+  if (!response.ok) {
+    throw new Error(`can't fetch the script: ${url}
+its status is ${String(response.status)}`);
+  }
+  return response.text();
 }
 
 // src/render/drawings.ts
@@ -89957,6 +90159,38 @@ function menu_item(label, choose) {
   return item;
 }
 
+// src/render/error_box.ts
+function error_box(kind, path, message) {
+  const monospace = "ui-monospace, Menlo, Consolas, monospace";
+  const box = document.createElement("div");
+  box.setAttribute(
+    "style",
+    "box-sizing: border-box; max-width: 100%; max-height: 100%; overflow: auto; padding: 12px 16px; border-left: 4px solid #d93025; color-scheme: light dark; background-color: Canvas; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; text-align: left; user-select: text;"
+  );
+  const title = document.createElement("div");
+  title.setAttribute("style", "font-size: 16px; font-weight: bold;");
+  title.textContent = "This graph can't be drawn";
+  const kind_line = document.createElement("div");
+  kind_line.textContent = kind;
+  box.append(title, kind_line);
+  if (path !== null) {
+    const path_code = document.createElement("code");
+    path_code.setAttribute("style", `font-family: ${monospace};`);
+    path_code.textContent = path;
+    const path_line = document.createElement("div");
+    path_line.append("Field: ", path_code);
+    box.append(path_line);
+  }
+  const message_block = document.createElement("pre");
+  message_block.setAttribute(
+    "style",
+    `margin: 8px 0 0; padding: 8px; overflow: auto; white-space: pre; border: 1px solid GrayText; font: 13px/1.4 ${monospace};`
+  );
+  message_block.textContent = message;
+  box.append(message_block);
+  return box;
+}
+
 // src/render/mode_bar.ts
 var DOWNLOAD_BUTTON_NAME = "download";
 var DOWNLOAD_BUTTON_TITLE = "Download plot";
@@ -90083,76 +90317,6 @@ function position_element(element) {
   return () => {
     element.style.position = own_position;
   };
-}
-
-// src/render/downloaded_pages.ts
-async function downloaded_page_assets(is_standalone, fonts) {
-  if (!(bundle_script instanceof HTMLScriptElement)) {
-    throw new Error("SomeGraphs wasn't loaded by a classic script element, so it can't write a page");
-  }
-  const is_inline = bundle_script.src === "";
-  const integrity = is_inline ? bundle_script.dataset.integrity : bundle_script.integrity;
-  if (integrity === void 0 || integrity === "") {
-    throw new Error("the script element which loaded SomeGraphs has no integrity, so it can't write a page");
-  }
-  const template_base64 = is_standalone ? STANDALONE_PAGE_TEMPLATE_BASE64 : SMALL_PAGE_TEMPLATE_BASE64;
-  const template = new TextDecoder().decode(base64_bytes(template_base64)).split(BUNDLE_INTEGRITY_TOKEN).join(integrity);
-  if (!is_standalone) {
-    return { template };
-  }
-  const plotly_element = document.getElementById(PLOTLY_ELEMENT_ID);
-  const [plotly, somegraphs, pdf, subset] = await Promise.all([
-    plotly_element instanceof HTMLScriptElement ? plotly_element.text : fetched_text(PLOTLY_URL, PLOTLY_INTEGRITY),
-    is_inline ? bundle_script.text : fetched_text(bundle_script.src, integrity),
-    beside_bundle_text(bundle_script, PDF_ELEMENT_ID, PDF_FILE_NAME, PDF_INTEGRITY),
-    beside_bundle_text(bundle_script, SUBSET_ELEMENT_ID, SUBSET_FILE_NAME, SUBSET_INTEGRITY)
-  ]);
-  const assets = { template, plotly, somegraphs, pdf, subset };
-  return fonts === void 0 ? assets : { ...assets, fonts };
-}
-function beside_bundle_text(bundle_element, element_id, file_name, integrity) {
-  const element = document.getElementById(element_id);
-  return element instanceof HTMLScriptElement ? element.text : fetched_text(new URL(file_name, bundle_element.src).href, integrity);
-}
-async function fetched_text(url, integrity) {
-  const response = await fetch(url, { integrity, mode: "cors" });
-  if (!response.ok) {
-    throw new Error(`can't fetch the script: ${url}
-its status is ${String(response.status)}`);
-  }
-  return response.text();
-}
-
-// src/render/error_box.ts
-function error_box(kind, path, message) {
-  const monospace = "ui-monospace, Menlo, Consolas, monospace";
-  const box = document.createElement("div");
-  box.setAttribute(
-    "style",
-    "box-sizing: border-box; max-width: 100%; max-height: 100%; overflow: auto; padding: 12px 16px; border-left: 4px solid #d93025; color-scheme: light dark; background-color: Canvas; color: CanvasText; font: 14px/1.4 system-ui, sans-serif; text-align: left; user-select: text;"
-  );
-  const title = document.createElement("div");
-  title.setAttribute("style", "font-size: 16px; font-weight: bold;");
-  title.textContent = "This graph can't be drawn";
-  const kind_line = document.createElement("div");
-  kind_line.textContent = kind;
-  box.append(title, kind_line);
-  if (path !== null) {
-    const path_code = document.createElement("code");
-    path_code.setAttribute("style", `font-family: ${monospace};`);
-    path_code.textContent = path;
-    const path_line = document.createElement("div");
-    path_line.append("Field: ", path_code);
-    box.append(path_line);
-  }
-  const message_block = document.createElement("pre");
-  message_block.setAttribute(
-    "style",
-    `margin: 8px 0 0; padding: 8px; overflow: auto; white-space: pre; border: 1px solid GrayText; font: 13px/1.4 ${monospace};`
-  );
-  message_block.textContent = message;
-  box.append(message_block);
-  return box;
 }
 
 // src/render/show_graph.ts
@@ -90937,6 +91101,93 @@ function show_hover_label(plotly, element, point, hover) {
   );
 }
 
+// src/render/rendering.ts
+var SVG_DATA_URL_PREFIX2 = "data:image/svg+xml,";
+async function render_graph(graph, options) {
+  const drawn_graph = graph;
+  const { format } = options;
+  if (is_html_format(format)) {
+    refuse_html_size(options.size ?? {});
+    const is_standalone = format === "StandaloneHtmlFormat";
+    const assets = await downloaded_page_assets(is_standalone, void 0);
+    const html = await graph_to_html(drawn_graph, assets, { is_standalone });
+    return new Drawing({ format, content: html, sizes: null, graph_kind: drawn_graph.kind });
+  }
+  const size = compile_free_size(drawn_graph, options.size ?? {}) ?? new PixelSize({ width: PLOTLY_DEFAULT_WIDTH, height: PLOTLY_DEFAULT_HEIGHT });
+  const element = document.createElement("div");
+  element.style.position = "fixed";
+  element.style.left = "0";
+  element.style.top = "0";
+  element.style.width = `${String(size.width)}px`;
+  element.style.height = `${String(size.height)}px`;
+  element.style.visibility = "hidden";
+  element.style.pointerEvents = "none";
+  document.body.append(element);
+  try {
+    const shown = await show_graph(element, drawn_graph);
+    let sizes;
+    let svg;
+    try {
+      sizes = shown.sizes;
+      svg = await exported_svg2(element, sizes.figure);
+    } finally {
+      shown.close();
+    }
+    const content = await drawing_content(svg, format, sizes, used_fonts(drawn_graph));
+    return new Drawing({ format, content, sizes, graph_kind: drawn_graph.kind });
+  } finally {
+    element.remove();
+  }
+}
+async function render_figure(figure, options) {
+  const { format } = options;
+  if (is_html_format(format)) {
+    throw new InvalidGraphError([], `HTML renders only from a graph, not from a figure: ${format}`);
+  }
+  const fonts = figure_fonts(figure.figure.layout);
+  await load_fonts(fonts, void 0);
+  const svg = await exported_svg2(figure.figure, figure.sizes.figure);
+  const content = await drawing_content(svg, format, figure.sizes, fonts);
+  return new Drawing({ format, content, sizes: figure.sizes, graph_kind: figure.graph_kind });
+}
+function is_html_format(format) {
+  return format === "HtmlFormat" || format === "StandaloneHtmlFormat";
+}
+function refuse_html_size(size) {
+  const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
+  for (const dimension of ["width", "height"]) {
+    const length = given[dimension];
+    if (length !== null) {
+      throw new InvalidGraphError(
+        [],
+        `can't specify the ${dimension} of the size of an HTML render: ${String(length)}
+(the page lays out the graph at each size it is shown at)`
+      );
+    }
+  }
+}
+async function exported_svg2(figure_or_element, size) {
+  announce_draw(
+    figure_or_element instanceof HTMLElement ? { data: figure_or_element.data } : figure_or_element
+  );
+  const url = await global_plotly2().toImage(figure_or_element, {
+    format: "svg",
+    width: size.width,
+    height: size.height
+  });
+  if (!url.startsWith(SVG_DATA_URL_PREFIX2)) {
+    throw new Error(`Plotly gave no SVG data URL: ${url.slice(0, 40)}`);
+  }
+  return decodeURIComponent(url.slice(SVG_DATA_URL_PREFIX2.length));
+}
+function global_plotly2() {
+  const plotly = globalThis.Plotly;
+  if (plotly === void 0) {
+    throw new Error("can't render a graph without plotly.js: the page has no global Plotly");
+  }
+  return plotly;
+}
+
 // src/render/show_page.ts
 var DEFAULT_TITLE = "SomeGraphs graph";
 async function show_page() {
@@ -91523,7 +91774,7 @@ function names_text(names, form) {
 
 // src/index.ts
 var VERSION = "0.1.0";
-set_renderer({ compile: compile_graph, place_heatmap });
+set_renderer({ compile: compile_graph, render: render_graph, render_figure, place_heatmap });
 export {
   AnnotationData,
   AnnotationSize,
@@ -91633,15 +91884,14 @@ export {
   copy_entities,
   copy_side,
   count_work,
-  drawing_content,
   fetched_font,
   figure_fonts,
+  figure_graph_kind,
   fill_template,
   from_wire,
   get_matrix_names_data,
   get_vector_names_data,
   graph_to_figure,
-  graph_to_html,
   is_relevant_field,
   is_specified_field,
   load_fonts,

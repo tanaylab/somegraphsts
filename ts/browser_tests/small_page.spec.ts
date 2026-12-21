@@ -12,6 +12,7 @@ import { cdn_file } from "../../scripts/small_page.ts";
 import type * as somegraphs_module from "../src/index.ts";
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { graph_to_html, type GraphToHtmlOptions } from "../src/render/pages.ts";
+import { PointsGraph } from "../src/schema/types.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
 import { LATO_FONTS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
 import { expect, save_coverage, start_coverage, test } from "./coverage.ts";
@@ -290,6 +291,76 @@ test("a small page downloads itself as a small page and as a standalone page, fe
     );
     expect(opened.errors).toEqual([]);
     expect(opened.logged_errors).toEqual([]);
+});
+
+test("a graph's HTML render in a small page writes the pages which its downloads write", async ({ page }) => {
+    const url = await write_page("render_pages", fixture_graph("points"));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const rendered = await page.evaluate(async () => {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+        const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+        const graph = new bundle.PointsGraph({ data: { x: { vector: [1, 2] }, y: { vector: [3, 4] } } });
+        const small = await graph.render({ format: "HtmlFormat" });
+        const standalone = await graph.render({ format: "StandaloneHtmlFormat" });
+        return [
+            [small.format, small.sizes, small.content],
+            [standalone.format, standalone.sizes, standalone.content],
+        ];
+    });
+    const graph = new PointsGraph({ data: { x: { vector: [1, 2] }, y: { vector: [3, 4] } } });
+    const standalone_assets = {
+        template: STANDALONE_TEMPLATE,
+        plotly: cdn_named_file("plotly").body.toString("utf8"),
+        somegraphs: cdn_named_file("somegraphs").body.toString("utf8"),
+        pdf: PDF_FILE.body.toString("utf8"),
+        subset: SUBSET_FILE.body.toString("utf8"),
+    };
+    expect(rendered).toEqual([
+        ["HtmlFormat", null, await graph_to_html(graph, { template: TEMPLATE }, { is_standalone: false })],
+        ["StandaloneHtmlFormat", null, await graph_to_html(graph, standalone_assets)],
+    ]);
+    expect(opened.errors).toEqual([]);
+    expect(opened.logged_errors).toEqual([]);
+});
+
+test("a graph's HTML render refuses a length, a figure's render refuses HTML, and a render needs plotly.js", async ({
+    page,
+}) => {
+    const url = await write_page("render_refusals", fixture_graph("points"));
+    await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const messages = await page.evaluate(async () => {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+        const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+        const graph = new bundle.PointsGraph({ data: { x: { vector: [1, 2] }, y: { vector: [3, 4] } } });
+        const figure = await graph.compile();
+        const renders = [
+            async () => await graph.render({ format: "HtmlFormat", size: { height: 300 } }),
+            async () => await figure.render({ format: "StandaloneHtmlFormat" }),
+            async () => {
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's global.
+                delete (window as { Plotly?: unknown }).Plotly;
+                return await figure.render({ format: "SvgFormat" });
+            },
+        ];
+        const failures: string[] = [];
+        for (const render of renders) {
+            try {
+                await render();
+                failures.push("rendered");
+            } catch (error) {
+                failures.push((error as Error).message);
+            }
+        }
+        return failures;
+    });
+    expect(messages).toEqual([
+        "can't specify the height of the size of an HTML render: 300\n" +
+            "(the page lays out the graph at each size it is shown at)",
+        "HTML renders only from a graph, not from a figure: StandaloneHtmlFormat",
+        "can't render a graph without plotly.js: the page has no global Plotly",
+    ]);
 });
 
 test("a small page whose bundle has no integrity shows an alert when it downloads a page", async ({ page }) => {

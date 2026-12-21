@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 
 import { graph_to_figure } from "../src/render/graphs.ts";
 import { base64 } from "../src/render/pages.ts";
-import { Drawing, GraphFigure } from "../src/render/results.ts";
+import { Drawing, figure_graph_kind, figure_with_kind, GraphFigure } from "../src/render/results.ts";
 import { type DrawingFormat, type GraphSizes, PointsGraph } from "../src/schema/types.ts";
 
 // The sizes of a small points graph's figure.
@@ -38,6 +38,22 @@ describe("GraphFigure", () => {
             config: {},
             frames: [],
         });
+    });
+});
+
+describe("figure_graph_kind", () => {
+    it("reads the graph's kind which figure_with_kind wrote, and refuses a layout without one", () => {
+        const figure = graph_to_figure(new PointsGraph({ data: { x: { vector: [1, 2] }, y: { vector: [3, 4] } } }));
+        assert.equal(figure_graph_kind(figure_with_kind(figure.figure, "PointsGraph").layout), "PointsGraph");
+        for (const [layout, kind] of [
+            [{}, "undefined"],
+            [{ meta: { some_graphs_kind: "PieGraph" } }, "PieGraph"],
+        ] as const) {
+            assert.throws(
+                () => figure_graph_kind(layout),
+                new Error(`the figure's layout.meta.some_graphs_kind isn't the kind of a graph: ${kind}`),
+            );
+        }
     });
 });
 

@@ -2,13 +2,48 @@
 // graph gives.
 
 import { count_work } from "../heartbeats.ts";
-import type { DrawingFormat, GraphSizes } from "../schema/types.ts";
+import { type FigureRenderOptions, renderer } from "../renderer.ts";
+import { DEFAULT_BASE_PATHS, type DrawingFormat, type GraphSizes } from "../schema/types.ts";
 import type { PlotlyFigure } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { base64 } from "./pages.ts";
 
 /** The name of the kind of a graph, as the wire's tag has it (e.g. `"HeatmapGraph"`). */
 export type GraphKind = DrawnGraph["kind"];
+
+// The key of a compiled figure's `layout.meta` which holds the kind of its graph.
+const KIND_META_KEY = "some_graphs_kind";
+
+/**
+ * A figure whose layout's `meta` holds the kind of its graph, under `some_graphs_kind`. So a figure read back from its
+ * JSON knows its graph's kind (see {@link figure_graph_kind}).
+ *
+ * @param figure The figure.
+ * @param graph_kind The kind of the compiled graph.
+ * @returns The figure with the kind.
+ */
+export function figure_with_kind(figure: PlotlyFigure, graph_kind: GraphKind): PlotlyFigure {
+    const meta = { ...(figure.layout["meta"] as Record<string, unknown> | undefined) };
+    meta[KIND_META_KEY] = graph_kind;
+    return { ...figure, layout: { ...figure.layout, meta } };
+}
+
+/**
+ * The kind of the graph of a figure's layout, as a graph's `compile` writes it in the layout's `meta`, under
+ * `some_graphs_kind`. The export page reads it to render a figure which a wrapper gives as JSON.
+ *
+ * @param layout The figure's layout.
+ * @returns The kind of the compiled graph.
+ * @throws {Error} If the layout holds no kind of a graph.
+ */
+export function figure_graph_kind(layout: unknown): GraphKind {
+    const meta = (layout as { readonly meta?: Record<string, unknown> } | null)?.meta;
+    const kind = meta?.[KIND_META_KEY];
+    if (typeof kind !== "string" || !Object.hasOwn(DEFAULT_BASE_PATHS, kind)) {
+        throw new Error(`the figure's layout.meta.${KIND_META_KEY} isn't the kind of a graph: ${String(kind)}`);
+    }
+    return kind as GraphKind;
+}
 
 /** The fields of a new {@link GraphFigure}. */
 export interface GraphFigureOptions {
@@ -58,6 +93,20 @@ export class GraphFigure {
             }
             return value;
         });
+    }
+
+    /**
+     * Render the figure as a static drawing, at its own size (the `figure` of its sizes), as Plotly exports it. The
+     * drawing's texts are in the fonts which the figure's `layout.meta` lists (see a graph's `compile`). A PNG and an
+     * SVG hold where the graph's data is drawn.
+     *
+     * @param options The options: the format, which is a PNG, an SVG or a PDF.
+     * @returns The drawing.
+     * @throws {InvalidGraphError} If the format is HTML, since HTML renders only from a graph.
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    render(options: FigureRenderOptions): Promise<Drawing> {
+        return renderer().render_figure(this, options);
     }
 }
 

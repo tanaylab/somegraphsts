@@ -20,15 +20,14 @@
 
 import { compile_graph } from "./render/graphs.ts";
 import { place_heatmap } from "./render/heatmap_placement.ts";
+import { render_figure, render_graph } from "./render/rendering.ts";
 import { set_renderer } from "./renderer.ts";
 
 export { announce_draw, beat, count_work } from "./heartbeats.ts";
 export { sum_float32 } from "./numerics.ts";
-// TODOX: `figure_fonts`, `drawing_content` and `StaticFormat` stay exported only for the export page, until it renders
-// by the graph's and the figure's `render`.
 export { fetched_font, figure_fonts, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
 export { is_specified_field, type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
-export { drawing_content, type StaticFormat, svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
+export { svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
 // TODOX: `graph_to_figure` and its options stay exported only for the browser specs, which check by it what
 // `show_graph` draws.
 export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions, is_relevant_field } from "./render/graphs.ts";
@@ -40,18 +39,11 @@ export {
     type ShownGraphButton,
     type ShownModeBar,
 } from "./render/mode_bar.ts";
-export {
-    base64,
-    base64_bytes,
-    graph_to_html,
-    type GraphToHtmlOptions,
-    page_message,
-    page_message_wire,
-    type PageAssets,
-} from "./render/pages.ts";
+export { base64, base64_bytes, page_message, page_message_wire } from "./render/pages.ts";
 export {
     Drawing,
     type DrawingOptions,
+    figure_graph_kind,
     GraphFigure,
     type GraphFigureOptions,
     type GraphKind,
@@ -66,7 +58,7 @@ export {
 export { show_page } from "./render/show_page.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";
-export { type CompileOptions } from "./renderer.ts";
+export { type CompileOptions, type FigureRenderOptions, type RenderOptions } from "./renderer.ts";
 export * from "./schema/types.ts";
 export {
     type IntegerArray,
@@ -149,4 +141,4 @@ export { type Wire, type WireOptions } from "./wire.ts";
 export const VERSION = "0.1.0";
 
 // The graph objects call the renderer through the renderer module.
-set_renderer({ compile: compile_graph, place_heatmap });
+set_renderer({ compile: compile_graph, render: render_graph, render_figure, place_heatmap });

@@ -116,19 +116,20 @@ browser would.
 
 ## Pages
 
-{@link graph_to_html} writes a graph as an HTML page. It is asynchronous, since it may fetch fonts. When the page
-loads, it calls {@link show_page}. This shows the graph filling the window, and draws it again when the window is
-resized. The page's `<body>` holds where the graph's data is drawn as its `data-left`, `data-top`, `data-width` and
-`data-height` attributes, in whole pixels from the figure's top-left corner. They follow the window's size. Any error
-(e.g. an invalid graph) is shown in the page, in an error box (see "Errors" below). A page is standalone (the default)
-or small:
+A graph's `render` in the format `"StandaloneHtmlFormat"` or `"HtmlFormat"` writes it as an HTML page. It takes the
+files of the page from the bundle, so it needs `somegraphs.iife.js` loaded by a classic `<script>` element. When the
+page loads, it calls {@link show_page}. This shows the graph filling the window, and draws it again when the window
+is resized. The page's `<body>` holds where the graph's data is drawn as its `data-left`, `data-top`, `data-width`
+and `data-height` attributes, in whole pixels from the figure's top-left corner. They follow the window's size. Any
+error (e.g. an invalid graph) is shown in the page, in an error box (see "Errors" below). A page is standalone or
+small:
 
-- A standalone page holds plotly.js, the classic-script bundle `somegraphs.iife.js` (which defines the global
-  `SomeGraphs`), the PDF code `somegraphs.pdf.js` (which defines the global `SomeGraphsPdf`), the subsetter code
-  `somegraphs.subset.js` (which defines the global `SomeGraphsSubset`) and the graph. So it works offline, e.g. from a
-  `file://` URL.
-- A small page (`is_standalone: false`) holds only the graph. It loads plotly.js and `somegraphs.iife.js` from
-  jsDelivr, each at an exact version. The browser checks each file by its subresource integrity. Without these files
+- A standalone page (`"StandaloneHtmlFormat"`) holds plotly.js, the classic-script bundle `somegraphs.iife.js`
+  (which defines the global `SomeGraphs`), the PDF code `somegraphs.pdf.js` (which defines the global
+  `SomeGraphsPdf`), the subsetter code `somegraphs.subset.js` (which defines the global `SomeGraphsSubset`) and the
+  graph. So it works offline, e.g. from a `file://` URL.
+- A small page (`"HtmlFormat"`) holds only the graph. It loads plotly.js and `somegraphs.iife.js` from jsDelivr,
+  each at an exact version. The browser checks each file by its subresource integrity. Without these files
   (e.g. offline, or if a file was changed), the page shows an error box which says "This graph needs an internet
   connection; use the standalone HTML export instead." The page logs the errors in the browser's console.
 
@@ -206,7 +207,7 @@ saved file's name. A page whose base path is `null` uses the graph kind's defaul
 JSON string is in the JSON form of a page (see below).
 
 Every host writes the placement of a heatmap graph, so the page doesn't place the graph each time it opens. A graph of
-another kind has `null`. {@link graph_to_html} places the graph itself (see {@link place_heatmap}). A host without
+another kind has `null`. An HTML `render` places the graph itself (see {@link place_heatmap}). A host without
 placement code gets the placement from its driver's `place_heatmap` call (see below). Its first call starts Chrome,
 as a first static export does. So saving a heatmap's page needs the driver, and saving the page of any other graph
 doesn't. A page whose heatmap graph has the placement `null` places the graph itself when it shows it.
@@ -237,7 +238,7 @@ them, and each URL is there once. A figure without fonts gives `{}`. The text is
 below). To get the bytes, a host fetches each font. A host fails if it can't get the bytes of a font. It needn't
 check them. The page checks the bytes of each font against its `integrity` when it opens, and shows an error if they
 aren't of it. The integrity is `sha256-`, `sha384-` or `sha512-`, then the base64 of that hash of the bytes.
-{@link graph_to_html} fetches the fonts itself, unless the assets give their bytes (their `fonts`, by URL).
+An HTML `render` fetches the fonts itself.
 
 The JSON form of a page is the form which JavaScript's `JSON.stringify` writes, so a page has the same bytes in every
 language. It has no spaces. A string escapes only `"` and `\`, and the control characters: `\b`, `\f`, `\n`, `\r` and
@@ -265,7 +266,7 @@ package's repository, one file per case. A case has its `inputs` and its `expect
 
 From these inputs, a page writer writes exactly the `expected` text. It writes the graph's `json` as it is, since the
 wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it
-does for any page. `make page_fixture` records the fixture by {@link graph_to_html}, and its tests check each case.
+does for any page. `make page_fixture` records the fixture by TS's page writer, and its tests check each case.
 
 ## Templates of names and titles
 
@@ -413,10 +414,12 @@ of a static drawing: `"PngFormat"`, `"SvgFormat"` or `"PdfFormat"`. A graph is t
   given length for a dimension which the configuration fixes is an `invalid_graph` error. The figure's JSON writes
   each typed array as Plotly's `{"dtype": ..., "bdata": ...}`, and the rows of a matrix as one, with its `"shape"`.
   Its `layout.meta.some_graphs_fonts` lists the fonts which the figure bundles and uses, with the fields of a
-  {@link BundledFont}. The sizes text is the page message of a {@link GraphSizes}.
-- `render_graph` draws a graph as a page shows it, then exports the drawing. The size is of the figure's free
-  dimensions.
-- `render_figure` exports a figure which `compile` gave. It takes the sizes text which `compile` gave with it.
+  {@link BundledFont}. Its `layout.meta.some_graphs_kind` names the kind of its graph (e.g. `"HeatmapGraph"`). The
+  sizes text is the page message of a {@link GraphSizes}.
+- `render_graph` renders a graph as a graph's `render` does: it draws the graph as a page shows it, then exports the
+  drawing. The size is as for `compile`.
+- `render_figure` renders a figure which `compile` gave, as a figure's `render` does. It takes the sizes text which
+  `compile` gave with it.
 - `place_heatmap` places the rows and the columns of a heatmap graph, as `compile` and `render_graph` do. The
   placement text is the page message of a {@link HeatmapGraphPlacement}, whose orders are 0-based. The page keeps the
   placements of the sides it placed last. So placing a graph which the page just compiled or rendered clusters

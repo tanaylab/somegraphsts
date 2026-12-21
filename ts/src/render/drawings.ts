@@ -74,7 +74,7 @@ const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
  * holds). These fonts aren't fetched.
  * @param subset_font Makes the subset of a font which holds only the glyphs of the characters of a text. If given, the
  * SVG holds the subset of each font for the characters of its texts, rather than the whole font. A static drawing
- * gives it for an SVG (see {@link drawing_content}).
+ * gives it for an SVG.
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */

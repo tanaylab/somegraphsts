@@ -60,11 +60,17 @@ type RenderReply =
     | { readonly format: string; readonly content: string; readonly sizes: string }
     | { readonly error: { readonly kind: string; readonly message: string } };
 
+// The lengths of a size which a graph's configuration leaves free, in pixels.
+interface FreeSize {
+    readonly width?: number;
+    readonly height?: number;
+}
+
 // The calls of the export page, as the tests make them.
 interface ExportWindow {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the page's global.
     readonly SomeGraphsExport: {
-        render_graph(graph_message: unknown, format: string, size: typeof SIZE): Promise<RenderReply>;
+        render_graph(graph_message: unknown, format: string, size: FreeSize): Promise<RenderReply>;
     };
 }
 
@@ -134,10 +140,16 @@ async function rendered(page: Page, parity_case: ParityCase, format: string): Pr
     parity_case.graph.configuration.figure.font_family = "Lato, sans-serif";
     parity_case.graph.configuration.figure.fonts = lato_fonts(parity_case.has_italic_faces);
     const graph_message: unknown = JSON.parse(page_message(to_wire(parity_case.graph, { name: "graph" })));
+    // The size gives only the lengths which the graph's configuration leaves free.
+    const fixed_size = parity_case.graph.configuration.figure.size;
+    const free_size: FreeSize = {
+        ...(fixed_size.width === null ? { width: SIZE.width } : {}),
+        ...(fixed_size.height === null ? { height: SIZE.height } : {}),
+    };
     const reply = await page.evaluate(
         async ([message, call_format, size]) =>
             await (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, call_format, size),
-        [graph_message, format, SIZE] as const,
+        [graph_message, format, free_size] as const,
     );
     if ("error" in reply) {
         throw new Error(`the render failed (${reply.error.kind}): ${reply.error.message}`);

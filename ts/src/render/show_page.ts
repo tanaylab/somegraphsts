@@ -28,7 +28,7 @@ interface PageGraph {
 }
 
 /**
- * Show the graph of a page which {@link graph_to_html} wrote, in the element which fills the window. The page calls
+ * Show the graph of a page which an HTML `render` wrote, in the element which fills the window. The page calls
  * this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
  * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses,
  * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.

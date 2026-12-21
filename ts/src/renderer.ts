@@ -1,9 +1,15 @@
 // The renderer, as the graph objects reach it. The renderer's modules import the generated graph classes, so the
 // classes can't import the renderer back. The package sets the renderer when it loads (see index.ts).
-import type { GraphFigure } from "./render/results.ts";
-import type { HeatmapGraph, HeatmapGraphPlacement, MaybePixelSize, MaybePixelSizeOptions } from "./schema/types.ts";
+import type { Drawing, GraphFigure } from "./render/results.ts";
+import type {
+    DrawingFormat,
+    HeatmapGraph,
+    HeatmapGraphPlacement,
+    MaybePixelSize,
+    MaybePixelSizeOptions,
+} from "./schema/types.ts";
 
-export type { GraphFigure };
+export type { Drawing, GraphFigure };
 
 /** The options of a graph's `compile`. */
 export interface CompileOptions {
@@ -16,6 +22,23 @@ export interface CompileOptions {
     size?: MaybePixelSize | MaybePixelSizeOptions;
 }
 
+/** The options of a graph's `render`. */
+export interface RenderOptions {
+    /** The format of the drawing. */
+    format: DrawingFormat;
+    /**
+     * The size of the figure's free dimensions, as {@link CompileOptions.size} gives it. An HTML page takes no length,
+     * since it lays out the graph at each size it is shown at.
+     */
+    size?: MaybePixelSize | MaybePixelSizeOptions;
+}
+
+/** The options of a figure's `render`. */
+export interface FigureRenderOptions {
+    /** The format of the drawing: a PNG, an SVG or a PDF, since HTML renders only from a graph. */
+    format: DrawingFormat;
+}
+
 /** What the graph objects call of the renderer. */
 export interface Renderer {
     /**
@@ -26,6 +49,22 @@ export interface Renderer {
      * @returns The figure.
      */
     compile(graph: { readonly kind: string }, options: CompileOptions): Promise<GraphFigure>;
+    /**
+     * Render a graph as a drawing in a format. A graph is known by its `kind`.
+     *
+     * @param graph The graph.
+     * @param options The options.
+     * @returns The drawing.
+     */
+    render(graph: { readonly kind: string }, options: RenderOptions): Promise<Drawing>;
+    /**
+     * Render a figure as a static drawing, at its own size.
+     *
+     * @param figure The figure.
+     * @param options The options.
+     * @returns The drawing.
+     */
+    render_figure(figure: GraphFigure, options: FigureRenderOptions): Promise<Drawing>;
     /**
      * Place the rows and the columns of a heatmap graph.
      *

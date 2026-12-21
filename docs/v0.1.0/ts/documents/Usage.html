@@ -103,19 +103,20 @@ browser would.</p>
 </code><button type="button">Copy</button></pre>
 
 <h2 id="pages" class="tsd-anchor-link">Pages<a href="#pages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p><a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> writes a graph as an HTML page. It is asynchronous, since it may fetch fonts. When the page
-loads, it calls <a href="../functions/show_page.html" class="tsd-kind-function"> show_page</a>. This shows the graph filling the window, and draws it again when the window is
-resized. The page's <code>&lt;body&gt;</code> holds where the graph's data is drawn as its <code>data-left</code>, <code>data-top</code>, <code>data-width</code> and
-<code>data-height</code> attributes, in whole pixels from the figure's top-left corner. They follow the window's size. Any error
-(e.g. an invalid graph) is shown in the page, in an error box (see &quot;Errors&quot; below). A page is standalone (the default)
-or small:</p>
+<p>A graph's <code>render</code> in the format <code>&quot;StandaloneHtmlFormat&quot;</code> or <code>&quot;HtmlFormat&quot;</code> writes it as an HTML page. It takes the
+files of the page from the bundle, so it needs <code>somegraphs.iife.js</code> loaded by a classic <code>&lt;script&gt;</code> element. When the
+page loads, it calls <a href="../functions/show_page.html" class="tsd-kind-function"> show_page</a>. This shows the graph filling the window, and draws it again when the window
+is resized. The page's <code>&lt;body&gt;</code> holds where the graph's data is drawn as its <code>data-left</code>, <code>data-top</code>, <code>data-width</code>
+and <code>data-height</code> attributes, in whole pixels from the figure's top-left corner. They follow the window's size. Any
+error (e.g. an invalid graph) is shown in the page, in an error box (see &quot;Errors&quot; below). A page is standalone or
+small:</p>
 <ul>
-<li>A standalone page holds plotly.js, the classic-script bundle <code>somegraphs.iife.js</code> (which defines the global
-<code>SomeGraphs</code>), the PDF code <code>somegraphs.pdf.js</code> (which defines the global <code>SomeGraphsPdf</code>), the subsetter code
-<code>somegraphs.subset.js</code> (which defines the global <code>SomeGraphsSubset</code>) and the graph. So it works offline, e.g. from a
-<code>file://</code> URL.</li>
-<li>A small page (<code>is_standalone: false</code>) holds only the graph. It loads plotly.js and <code>somegraphs.iife.js</code> from
-jsDelivr, each at an exact version. The browser checks each file by its subresource integrity. Without these files
+<li>A standalone page (<code>&quot;StandaloneHtmlFormat&quot;</code>) holds plotly.js, the classic-script bundle <code>somegraphs.iife.js</code>
+(which defines the global <code>SomeGraphs</code>), the PDF code <code>somegraphs.pdf.js</code> (which defines the global
+<code>SomeGraphsPdf</code>), the subsetter code <code>somegraphs.subset.js</code> (which defines the global <code>SomeGraphsSubset</code>) and the
+graph. So it works offline, e.g. from a <code>file://</code> URL.</li>
+<li>A small page (<code>&quot;HtmlFormat&quot;</code>) holds only the graph. It loads plotly.js and <code>somegraphs.iife.js</code> from jsDelivr,
+each at an exact version. The browser checks each file by its subresource integrity. Without these files
 (e.g. offline, or if a file was changed), the page shows an error box which says &quot;This graph needs an internet
 connection; use the standalone HTML export instead.&quot; The page logs the errors in the browser's console.</li>
 </ul>
@@ -215,7 +216,7 @@ part, plus the format's extension. A host's save gives its own base path, so the
 saved file's name. A page whose base path is <code>null</code> uses the graph kind's default (see <code>DEFAULT_BASE_PATHS</code>). The
 JSON string is in the JSON form of a page (see below).</p>
 <p>Every host writes the placement of a heatmap graph, so the page doesn't place the graph each time it opens. A graph of
-another kind has <code>null</code>. <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> places the graph itself (see <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a>). A host without
+another kind has <code>null</code>. An HTML <code>render</code> places the graph itself (see <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a>). A host without
 placement code gets the placement from its driver's <code>place_heatmap</code> call (see below). Its first call starts Chrome,
 as a first static export does. So saving a heatmap's page needs the driver, and saving the page of any other graph
 doesn't. A page whose heatmap graph has the placement <code>null</code> places the graph itself when it shows it.</p>
@@ -240,7 +241,7 @@ them, and each URL is there once. A figure without fonts gives <code>{}</code>. 
 below). To get the bytes, a host fetches each font. A host fails if it can't get the bytes of a font. It needn't
 check them. The page checks the bytes of each font against its <code>integrity</code> when it opens, and shows an error if they
 aren't of it. The integrity is <code>sha256-</code>, <code>sha384-</code> or <code>sha512-</code>, then the base64 of that hash of the bytes.
-<a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a> fetches the fonts itself, unless the assets give their bytes (their <code>fonts</code>, by URL).</p>
+An HTML <code>render</code> fetches the fonts itself.</p>
 <p>The JSON form of a page is the form which JavaScript's <code>JSON.stringify</code> writes, so a page has the same bytes in every
 language. It has no spaces. A string escapes only <code>&quot;</code> and <code>\</code>, and the control characters: <code>\b</code>, <code>\f</code>, <code>\n</code>, <code>\r</code> and
 <code>\t</code> as these, and any other as a backslash, <code>u</code> and 4 lowercase hex digits. Any other character is written as it is,
@@ -264,7 +265,7 @@ package's repository, one file per case. A case has its <code>inputs</code> and 
 </ul>
 <p>From these inputs, a page writer writes exactly the <code>expected</code> text. It writes the graph's <code>json</code> as it is, since the
 wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it
-does for any page. <code>make page_fixture</code> records the fixture by <a href="../functions/graph_to_html.html" class="tsd-kind-function"> graph_to_html</a>, and its tests check each case.</p>
+does for any page. <code>make page_fixture</code> records the fixture by TS's page writer, and its tests check each case.</p>
 <h2 id="templates-of-names-and-titles" class="tsd-anchor-link">Templates of names and titles<a href="#templates-of-names-and-titles" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A file name or a title of a graph is a template over the graph's parameters, such as <code>{x_gene}_vs_{y_gene}</code>.
 <a href="../functions/fill_template.html" class="tsd-kind-function"> fill_template</a> takes the template, then its options: the values of the parameters, the purpose, and the axis of
@@ -409,10 +410,12 @@ graph's <code>compile</code> takes it (see &quot;Drawing a graph&quot; above). E
 given length for a dimension which the configuration fixes is an <code>invalid_graph</code> error. The figure's JSON writes
 each typed array as Plotly's <code>{&quot;dtype&quot;: ..., &quot;bdata&quot;: ...}</code>, and the rows of a matrix as one, with its <code>&quot;shape&quot;</code>.
 Its <code>layout.meta.some_graphs_fonts</code> lists the fonts which the figure bundles and uses, with the fields of a
-<a href="../classes/BundledFont.html" class="tsd-kind-class"> BundledFont</a>. The sizes text is the page message of a <a href="../classes/GraphSizes.html" class="tsd-kind-class"> GraphSizes</a>.</li>
-<li><code>render_graph</code> draws a graph as a page shows it, then exports the drawing. The size is of the figure's free
-dimensions.</li>
-<li><code>render_figure</code> exports a figure which <code>compile</code> gave. It takes the sizes text which <code>compile</code> gave with it.</li>
+<a href="../classes/BundledFont.html" class="tsd-kind-class"> BundledFont</a>. Its <code>layout.meta.some_graphs_kind</code> names the kind of its graph (e.g. <code>&quot;HeatmapGraph&quot;</code>). The
+sizes text is the page message of a <a href="../classes/GraphSizes.html" class="tsd-kind-class"> GraphSizes</a>.</li>
+<li><code>render_graph</code> renders a graph as a graph's <code>render</code> does: it draws the graph as a page shows it, then exports the
+drawing. The size is as for <code>compile</code>.</li>
+<li><code>render_figure</code> renders a figure which <code>compile</code> gave, as a figure's <code>render</code> does. It takes the sizes text which
+<code>compile</code> gave with it.</li>
 <li><code>place_heatmap</code> places the rows and the columns of a heatmap graph, as <code>compile</code> and <code>render_graph</code> do. The
 placement text is the page message of a <a href="../classes/HeatmapGraphPlacement.html" class="tsd-kind-class"> HeatmapGraphPlacement</a>, whose orders are 0-based. The page keeps the
 placements of the sides it placed last. So placing a graph which the page just compiled or rendered clusters

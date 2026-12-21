@@ -14,7 +14,7 @@
 // objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a part. The
 // views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also a field.
 // Each graph class also has `flip_axes` and `flip_axes_in_place`, which call the hand-written flips (see flip_axes.ts),
-// `clone_sharing_data`, `to_wire`, and `compile`, which calls the renderer (see renderer.ts).
+// `clone_sharing_data`, `to_wire`, and `compile` and `render`, which call the renderer (see renderer.ts).
 //
 // The module also has the wire form of the values (wire.ts has its shared part). `to_wire` writes a value through a
 // writer of each struct, which checks each field (as `check` does) while it writes it. `from_wire` checks a message
@@ -568,7 +568,7 @@ function check_text(definition: StructDefinition, context: Context, is_tree: boo
 const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
 
 // The methods of every graph class: the flips of its axes (by the flips module), its clone which shares its data, its
-// wire message, and its compile (by the renderer).
+// wire message, and its compile and its render (by the renderer).
 function graph_methods(context: Context): string[] {
     const flip = use_flip(context, "flip_graph_axes_in_place", false);
     const refusal = "@throws {TypeError} If the graph is of a kind which has no axes to flip.";
@@ -634,6 +634,22 @@ function graph_methods(context: Context): string[] {
             ],
             `Promise<${use_renderer(context, "GraphFigure", true)}>`,
             [`return ${use_renderer(context, "renderer", false)}().compile(this, options);`],
+        ),
+        method_text(
+            "render",
+            [`options: ${use_renderer(context, "RenderOptions", true)}`],
+            [
+                "Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows " +
+                    "it, at the size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the " +
+                    "graph's data is drawn. An HTML page shows the graph at each size it is shown at.",
+                "@param options The options: the format, and the size of the figure's free dimensions.",
+                "@returns The drawing.",
+                "@throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a " +
+                    "dimension which the graph's configuration fixes, or any length for an HTML page.",
+                "@throws {FontLoadError} If a font can't be fetched or loaded.",
+            ],
+            `Promise<${use_renderer(context, "Drawing", true)}>`,
+            [`return ${use_renderer(context, "renderer", false)}().render(this, options);`],
         ),
     ];
 }

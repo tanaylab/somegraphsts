@@ -65,12 +65,6 @@ interface PlaceHeatmapReply {
     readonly placement: string;
 }
 
-/** The size of a figure in pixels, as the calls take it. */
-interface CallSize {
-    readonly width: number;
-    readonly height: number;
-}
-
 /**
  * The calls of the export page. A call carries only the URLs of the fonts which a graph or a figure bundles, never
  * their bytes: the page loads each font from its URL, once in its life. It replaces a face whose font changed (see
@@ -86,21 +80,22 @@ interface ExportCalls {
      */
     compile(graph_message: unknown, size: SomeGraphsModule.MaybePixelSizeOptions): Promise<CompileReply | ExportError>;
     /**
-     * Render a graph as a static drawing, as a page shows it: drawn by `show_graph` in the page's graph element, at
-     * the size of the figure's free dimensions, then exported by Plotly.
+     * Render a graph as a static drawing, as a graph's `render` does: as a page shows it, at the size of the figure's
+     * free dimensions, as Plotly exports it.
      *
      * @param graph_message The page message of the graph, parsed.
      * @param format The drawing's format, which must be a static one.
-     * @param size The size of the figure's free dimensions.
+     * @param size The size of the figure's free dimensions, as for {@link ExportCalls.compile}.
      */
     render_graph(
         graph_message: unknown,
         format: SomeGraphsModule.DrawingFormat,
-        size: CallSize,
+        size: SomeGraphsModule.MaybePixelSizeOptions,
     ): Promise<RenderGraphReply | ExportError>;
     /**
-     * Render a figure which {@link ExportCalls.compile} gave as a static drawing, at the size of the whole figure (the
-     * `figure` of its sizes).
+     * Render a figure which {@link ExportCalls.compile} gave as a static drawing, as a figure's `render` does: at the
+     * size of the whole figure (the `figure` of its sizes). The figure's `layout.meta.some_graphs_kind` names the kind
+     * of its graph.
      *
      * @param figure The JSON text of the figure.
      * @param format The drawing's format, which must be a static one.
@@ -121,26 +116,8 @@ interface ExportCalls {
     place_heatmap(graph_message: unknown): Promise<PlaceHeatmapReply | ExportError>;
 }
 
-// A figure as Plotly's `toImage` takes it, or the element in which it is drawn.
-type ExportedFigure = HTMLElement | { readonly data: unknown; readonly layout: unknown };
-
-// The part of plotly.js which the calls use.
-interface PlotlyExporter {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-    toImage(
-        figure_or_element: ExportedFigure,
-        options: { readonly format: "svg"; readonly width: number; readonly height: number },
-    ): Promise<string>;
-}
-
 // The formats of a static drawing.
 const STATIC_FORMATS: ReadonlySet<string> = new Set<StaticFormat>(["PngFormat", "SvgFormat", "PdfFormat"]);
-
-// The start of the data URL of an SVG which Plotly's `toImage` gives.
-const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
-
-// The element of the page in which a graph is drawn.
-const GRAPH_ELEMENT_ID = "somegraphs-graph";
 
 // Compile a graph (see `ExportCalls.compile`).
 async function compile(
@@ -164,28 +141,19 @@ async function compile(
 async function render_graph(
     graph_message: unknown,
     format: SomeGraphsModule.DrawingFormat,
-    size: CallSize,
+    size: SomeGraphsModule.MaybePixelSizeOptions,
 ): Promise<RenderGraphReply | ExportError> {
     try {
         check_format(format);
         const graph = message_graph(graph_message);
-        const element = page_element(GRAPH_ELEMENT_ID, HTMLElement);
-        element.style.width = `${String(size.width)}px`;
-        element.style.height = `${String(size.height)}px`;
-        // `show_graph` loads the fonts too, but it never replaces a face.
-        const fonts = SomeGraphs.used_fonts(graph);
-        await load_replacing_fonts(fonts);
-        const shown = await SomeGraphs.show_graph(element, graph);
-        let sizes: SomeGraphsModule.GraphSizes;
-        let svg: string;
-        try {
-            sizes = shown.sizes;
-            svg = await exported_svg(element, sizes.figure);
-        } finally {
-            shown.close();
-        }
-        const content = reply_content(await SomeGraphs.drawing_content(svg, format, sizes, fonts));
-        return { format, content, sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, { name: "sizes" })) };
+        // A graph's `render` loads the fonts too, but it never replaces a face.
+        await load_replacing_fonts(SomeGraphs.used_fonts(graph));
+        const drawing = await graph.render({ format, size });
+        return {
+            format,
+            content: reply_content(drawing.content),
+            sizes: SomeGraphs.page_message(SomeGraphs.to_wire(drawing_sizes(drawing), { name: "sizes" })),
+        };
     } catch (error) {
         return export_error(error);
     }
@@ -201,11 +169,16 @@ async function render_figure(
         check_format(format);
         const wire = SomeGraphs.page_message_wire(JSON.parse(sizes), { name: "sizes" });
         const graph_sizes = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, { name: "sizes" });
-        const parsed = JSON.parse(figure) as { readonly data: unknown; readonly layout: unknown };
-        const fonts = SomeGraphs.figure_fonts(parsed.layout);
-        await load_replacing_fonts(fonts);
-        const svg = await exported_svg(parsed, graph_sizes.figure);
-        return { format, content: reply_content(await SomeGraphs.drawing_content(svg, format, graph_sizes, fonts)) };
+        const parsed = JSON.parse(figure) as SomeGraphsModule.PlotlyFigure;
+        const graph_figure = new SomeGraphs.GraphFigure({
+            figure: parsed,
+            sizes: graph_sizes,
+            graph_kind: SomeGraphs.figure_graph_kind(parsed.layout),
+        });
+        // A figure's `render` loads the fonts too, but it never replaces a face.
+        await load_replacing_fonts(SomeGraphs.figure_fonts(parsed.layout));
+        const drawing = await graph_figure.render({ format });
+        return { format, content: reply_content(drawing.content) };
     } catch (error) {
         return export_error(error);
     }
@@ -243,47 +216,17 @@ function check_format(format: string): asserts format is StaticFormat {
     }
 }
 
-// An element of the page, of a class.
-function page_element<T extends HTMLElement>(id: string, element_class: new () => T): T {
-    const element = document.getElementById(id);
-    if (!(element instanceof element_class)) {
-        throw new Error(`the export page has no ${element_class.name} #${id}`); // UNTESTED
-    }
-    return element;
-}
-
 // The content of a drawing in a reply: the bytes of a PNG or a PDF in base64, or the text of an SVG.
 function reply_content(content: Uint8Array | string): string {
     return typeof content === "string" ? content : SomeGraphs.base64(content);
 }
 
-// The text of the SVG which Plotly exports: from a drawn element, or from a figure, at a size.
-async function exported_svg(figure_or_element: ExportedFigure, size: CallSize): Promise<string> {
-    // Plotly draws the figure again to export it, so the draw is announced. A drawn element holds its figure's `data`.
-    SomeGraphs.announce_draw(
-        figure_or_element instanceof HTMLElement
-            ? { data: (figure_or_element as unknown as { readonly data?: unknown }).data }
-            : figure_or_element,
-    );
-    const url = await global_plotly().toImage(figure_or_element, {
-        format: "svg",
-        width: size.width,
-        height: size.height,
-    });
-    if (!url.startsWith(SVG_DATA_URL_PREFIX)) {
-        throw new Error(`Plotly gave no SVG data URL: ${url.slice(0, 40)}`); // UNTESTED
+// The sizes of a static drawing.
+function drawing_sizes(drawing: SomeGraphsModule.Drawing): SomeGraphsModule.GraphSizes {
+    if (drawing.sizes === null) {
+        throw new Error(`a drawing of ${drawing.format} has no sizes`); // UNTESTED
     }
-    return decodeURIComponent(url.slice(SVG_DATA_URL_PREFIX.length));
-}
-
-// The global plotly.js, which the page loads.
-function global_plotly(): PlotlyExporter {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
-    const plotly = (globalThis as { Plotly?: PlotlyExporter }).Plotly;
-    if (plotly === undefined) {
-        throw new Error("the export page has no global Plotly"); // UNTESTED
-    }
-    return plotly;
+    return drawing.sizes;
 }
 
 // The reply of a call which failed with an error.
@@ -301,12 +244,4 @@ function export_error(error: unknown): ExportError {
 globalThis.SomeGraphsExport = { compile, render_graph, render_figure, place_heatmap };
 
 // The types of the calls, for the test page's script.
-export type {
-    CallSize,
-    CompileReply,
-    ExportError,
-    PlaceHeatmapReply,
-    RenderFigureReply,
-    RenderGraphReply,
-    StaticFormat,
-};
+export type { CompileReply, ExportError, PlaceHeatmapReply, RenderFigureReply, RenderGraphReply, StaticFormat };

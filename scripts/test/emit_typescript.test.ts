@@ -106,7 +106,14 @@ describe("typescript_types and typescript_keys emit", () => {
         assert.match(graphs, /^import \{ flip_graph_axes_in_place \} from "\.\/flip_axes\.ts";$/m);
         assert.match(
             graphs,
-            /^import \{ type CompileOptions, type GraphFigure, renderer \} from "\.\/renderer\.ts";$/m,
+            new RegExp(
+                [
+                    String.raw`^import \{ type CompileOptions, type Drawing, type GraphFigure,`,
+                    String.raw` renderer, type RenderOptions \}`,
+                    String.raw` from "\.\/renderer\.ts";$`,
+                ].join(""),
+                "m",
+            ),
         );
         assert.match(graphs, /flip_axes\(\): this \{\s*return flip_graph_axes_in_place\(clone_sharing_data\(this\)\);/);
         assert.match(graphs, /flip_axes_in_place\(\): this \{\s*return flip_graph_axes_in_place\(this\);/);
@@ -117,6 +124,10 @@ describe("typescript_types and typescript_keys emit", () => {
             /compile\(options: CompileOptions = \{\}\): Promise<GraphFigure> \{\s*return renderer\(\)/,
         );
         assert.match(graphs, /return renderer\(\)\.compile\(this, options\);/);
+        assert.match(
+            graphs,
+            /render\(options: RenderOptions\): Promise<Drawing> \{\s*return renderer\(\)\.render\(this, options\);/,
+        );
         assert.equal(graphs.match(/\n {4}flip_axes\(\): /g)?.length, 1);
         assert.doesNotMatch(typescript, /flip_axes|renderer/);
     });

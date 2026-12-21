@@ -40,7 +40,7 @@ import {
 import { place_heatmap } from "./heatmap_placement.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { KeyBuilder, type KeyScalar } from "./keys.ts";
-import { GraphFigure } from "./results.ts";
+import { figure_with_kind, GraphFigure } from "./results.ts";
 import {
     type AxisLine,
     type PointLabels,
@@ -288,7 +288,7 @@ export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions
  * Compile a graph to its Plotly figure, as a graph's `compile` does (see {@link graph_to_figure}). A heatmap graph is
  * placed first (see {@link place_heatmap}). The generated graph classes call it. A graph is known by its `kind`. The
  * figure's `layout.meta` lists the fonts which it bundles and uses (see `figure_with_fonts`), so rendering it loads
- * them.
+ * them. It also holds the graph's kind (see `figure_with_kind`).
  *
  * @param graph The graph.
  * @param options The options: the size of the figure's free dimensions.
@@ -307,13 +307,21 @@ export async function compile_graph(graph: { readonly kind: string }, options: C
         figure_options.placement = await place_heatmap(drawn_graph);
     }
     const { figure, sizes, graph_kind } = graph_to_figure(drawn_graph, figure_options);
-    return new GraphFigure({ figure: figure_with_fonts(figure, used_fonts(drawn_graph)), sizes, graph_kind });
+    const figure_with_meta = figure_with_kind(figure_with_fonts(figure, used_fonts(drawn_graph)), graph_kind);
+    return new GraphFigure({ figure: figure_with_meta, sizes, graph_kind });
 }
 
-// The size of the free dimensions of a graph's figure, given the size of a compile, or `null` if it gives neither
-// length. A length left out is Plotly's default. Fail if a given length is for a dimension which the configuration
-// fixes, by its `size` or its `data_size`.
-function compile_free_size(graph: DrawnGraph, size: MaybePixelSize | MaybePixelSizeOptions): PixelSize | null {
+/**
+ * The size of the free dimensions of a graph's figure, given the size of a compile or a render. A length left out is
+ * Plotly's default.
+ *
+ * @param graph The graph.
+ * @param size The size of the call.
+ * @returns The size, or `null` if the call gives neither length.
+ * @throws {InvalidGraphError} If a given length is for a dimension which the configuration fixes, by its `size` or its
+ * `data_size`.
+ */
+export function compile_free_size(graph: DrawnGraph, size: MaybePixelSize | MaybePixelSizeOptions): PixelSize | null {
     const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
     const figure = graph.configuration.figure;
     for (const dimension of ["width", "height"] as const) {
