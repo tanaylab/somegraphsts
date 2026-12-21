@@ -395,18 +395,6 @@
     },
     {
         "language": "julia",
-        "name": "AxisConfigurationFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
-        "name": "ColorsConfigurationFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
         "name": "GenericRange",
         "aspect": "only theirs",
         "reason": "A renderer helper: a range of values, possibly partly given. No graph field uses it."
@@ -419,57 +407,9 @@
     },
     {
         "language": "julia",
-        "name": "HeatmapSide",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
         "name": "HoverFormat",
         "aspect": "only theirs",
         "reason": "A struct of a Julia function, JavaScript source and a Plotly template. Ours is a union of formats."
-    },
-    {
-        "language": "julia",
-        "name": "MatrixConfigurationFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
-        "name": "MatrixDataFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
-        "name": "MatrixFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
-        "name": "PartFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
-        "name": "SizesConfigurationFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
-        "name": "VectorDataFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
-    },
-    {
-        "language": "julia",
-        "name": "VectorFields",
-        "aspect": "only theirs",
-        "reason": "A view of the data-filling API (SomeGraphs.Sources). It isn't a part of a graph."
     },
     {
         "language": "julia",

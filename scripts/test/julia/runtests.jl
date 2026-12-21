@@ -7,6 +7,7 @@ import Clustering
 # from running out of file watchers on a busy machine.
 ENV["JULIA_REVISE_POLL"] = "1"
 
+import Base64
 import CategoricalArrays
 import JET
 using JSON
@@ -1136,6 +1137,53 @@ end
             @test SomeGraphsSchemaHarness.SomeGraphsSchema.read_number(big(2)^70, "x") == 2.0^70
             @test SomeGraphsSchemaHarness.SomeGraphsSchema.read_field_index(3, "x") === 4
         end
+    end
+
+    @testset "driver" begin
+        schema = SomeGraphsSchemaHarness.SomeGraphsSchema
+        no_driver = "no driver is set to make the call some_call of the SomeGraphs page (using SomeGraphs)"
+        @test_throws no_driver schema.call_driver("some_call", Any[])
+        calls = Tuple{String, Vector{Any}}[]
+        @test set_driver((call_name, call_arguments) -> (push!(calls, (call_name, call_arguments)); "reply")) ===
+              nothing
+        try
+            @test schema.call_driver("some_call", Any[1, "two"]) == "reply"
+            @test calls == [("some_call", Any[1, "two"])]
+        finally
+            set_driver(nothing)
+        end
+        @test_throws no_driver schema.call_driver("some_call", Any[])
+    end
+
+    @testset "page messages" begin
+        schema = SomeGraphsSchemaHarness.SomeGraphsSchema
+        data = PointsGraphData(; xs = Float64[1, 2])
+        text = schema.page_message(data, "data")
+        message = message_json(text)
+        @test sort!(collect(keys(message))) == ["buffers", "message"]
+        _, buffers = to_wire(data; name = "data")
+        @test [Base64.base64decode(buffer) for buffer in message["buffers"]] == buffers
+        @test schema.page_message_value(text, PointsGraphData, "data").xs == [1, 2]
+        sizes = SizesConfiguration(; title = "a <b>")
+        sizes_text = schema.page_message(sizes, "sizes")
+        @test !occursin("<", sizes_text)
+        @test schema.page_message_value(sizes_text, SizesConfiguration, "sizes").title == "a <b>"
+        for text in (
+            nothing,
+            "[]",
+            "{\"message\": {}}",
+            "{\"message\": {}, \"buffers\": {}}",
+            "{\"message\": {}, \"buffers\": [1]}",
+            "{\"message\": {}, \"buffers\": [], \"other\": 1}",
+        )
+            error_message = "sizes: expected the text of {\"message\": ..., \"buffers\": [<base64>, ...]}"
+            @test_throws error_message schema.page_message_value(text, SizesConfiguration, "sizes")
+        end
+        @test_throws "sizes: expected {version, buffers, value}" schema.page_message_value(
+            "{\"message\": [], \"buffers\": []}",
+            SizesConfiguration,
+            "sizes",
+        )
     end
 
     @testset "compiling" begin

@@ -15,6 +15,8 @@ import {
     matrix,
     member,
     NUMBER,
+    real_model_with_views,
+    real_views_with,
     ref,
     STRING,
     struct,
@@ -192,6 +194,10 @@ describe("julia_module emits", () => {
 
     it("defines the version of the schema", () => {
         assert.match(julia, /^const SCHEMA_VERSION = "1\.0"$/m);
+    });
+
+    it("exports the setter of the driver", () => {
+        assert.match(julia, /^export set_driver$/m);
     });
 
     it("defines and exports the default base paths and the file suffixes, if the schema has graph kinds", () => {
@@ -404,4 +410,88 @@ describe("julia_module rejects", () => {
             /a tree default must be null/,
         );
     });
+});
+
+describe("julia_module of views", () => {
+    // The Julia module of the real schema files, with a changed copy of the real views file.
+    function julia_with_views(change: Parameters<typeof real_views_with>[0]): string {
+        return julia_module(real_model_with_views(real_views_with(change)));
+    }
+
+    const julia = julia_with_views(() => {
+        // The real views.
+    });
+
+    it("the views and their exported names, only when the schema has views", () => {
+        assert.match(julia, /^struct VectorFields\{Configuration\} <: AbstractFields$/m);
+        assert.match(julia, /^export VectorFields$/m);
+        assert.match(julia, /^export side_placement$/m);
+        assert.doesNotMatch(julia, /^export (entities_field|part_role_fields)$/m);
+        assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /VectorFields|side_placement/);
+    });
+
+    it("a documented function per view of each graph kind, which the module exports", () => {
+        assert.match(julia, /^function x_axis_vector_fields\(graph::PointsGraph\)::AxisVectorFields$/m);
+        assert.match(julia, /^function x_axis_vector_fields\(graph::LineGraph\)::AxisVectorFields$/m);
+        assert.match(julia, /^ {4}x_axis_vector_fields\(graph::PointsGraph\)::AxisVectorFields\n\nThe X coordinates/m);
+        assert.match(julia, /^export x_axis_vector_fields$/m);
+        assert.match(julia, /^function points_colors_vector_fields\(graph::PointsGraph\)::ColorsVectorFields$/m);
+        assert.match(julia, /^ {8}ColorsConfigurationFields\(graph\.configuration\.points\.colors\),$/m);
+        assert.match(julia, /^function points_entities\(graph::PointsGraph\)::VectorEntitiesData$/m);
+        assert.match(julia, /^function rows_arrangement\(graph::HeatmapGraph\)::ArrangementData$/m);
+        assert.match(julia, /^function rows_groups_vector_data_fields\(graph::HeatmapGraph\)::VectorDataFields$/m);
+        assert.match(julia, /^function entries_matrix_fields\(graph::HeatmapGraph\)::MatrixFields$/m);
+        assert.match(julia, /^ {4}return HeatmapSide\(graph, true\)$/m);
+        assert.match(julia, /^ {4}return HeatmapSide\(graph, false\)$/m);
+    });
+
+    it("the views of the annotations, and the functions which append them and return their indices", () => {
+        const get = "rows_annotations_colors_vector_fields(graph::HeatmapGraph, index::Integer)::ColorsVectorFields";
+        assert.ok(
+            julia.includes(
+                `\nfunction ${get}\n    rows_annotation::AnnotationData = graph.data.rows.annotations[index]\n`,
+            ),
+        );
+        const add =
+            "add_rows_annotation!(graph::HeatmapGraph, rows_annotation::AnnotationData = AnnotationData())::Int";
+        assert.ok(julia.includes(`\nfunction ${add}\n`));
+        assert.ok(julia.includes("\n    add_rows_annotation!(graph::HeatmapGraph, [rows_annotation::AnnotationData"));
+        assert.match(julia, /^export add_rows_annotation!$/m);
+    });
+
+    it("the views of the parts, their entities and roles, and the functions which append them", () => {
+        const part = "PartFields{LinesGraph, LineData}";
+        assert.match(
+            julia,
+            /^function line_part_fields\(graph::LinesGraph, index::Integer\)::PartFields\{LinesGraph, LineData\}$/m,
+        );
+        assert.ok(julia.includes(`\nfunction add_line!(graph::LinesGraph, line::LineData = LineData())::${part}\n`));
+        assert.match(julia, /^export add_line!$/m);
+        assert.ok(julia.includes(`\nfunction entities_field(::${part})::Symbol\n    return :points\nend\n`));
+        assert.ok(julia.includes(`\nfunction part_role_fields(part::${part}, ::Val{:y})::AxisVectorFields\n`));
+        assert.ok(julia.includes("AxisConfigurationFields(part.graph.configuration.y_axis)"));
+    });
+
+    const cases: { name: string; change: Parameters<typeof real_views_with>[0]; message: RegExp }[] = [
+        {
+            name: "a side view which isn't the rows or the columns",
+            change: (views) => {
+                (views.HeatmapGraph?.rows_side as Json).configuration = "configuration.columns";
+            },
+            message: /cannot generate Julia: the side view HeatmapGraph\.rows_side isn't the rows or the columns/,
+        },
+        {
+            name: "a role of a part which isn't an axis role",
+            change: (views) => {
+                const roles = (views.LinesGraph?.lines as Json).roles as Record<string, Json>;
+                (roles.x as Json).view = "colors";
+            },
+            message: /cannot generate Julia: the role LinesGraph\.lines\.x isn't an axis role named x, y, values/,
+        },
+    ];
+    for (const { name, change, message } of cases) {
+        it(`rejects ${name}`, () => {
+            assert.throws(() => julia_with_views(change), message);
+        });
+    }
 });

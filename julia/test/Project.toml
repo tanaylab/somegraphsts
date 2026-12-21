@@ -1,6 +1,10 @@
 [deps]
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 SomeGraphsSchemaHarness = "3e9395c5-0c0f-47da-855e-4de951ba0155"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [sources]
 SomeGraphsSchemaHarness = {path = ".."}
+
+[compat]
+JSON = "0.21, 1"

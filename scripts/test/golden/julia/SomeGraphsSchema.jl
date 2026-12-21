@@ -63,9 +63,11 @@ export fast
 export from_wire
 export partial
 export precompile_wire
+export set_driver
 export slow
 export to_wire
 
+import Base64
 import CategoricalArrays
 import Clustering.Hclust
 import JSON
@@ -1861,8 +1863,17 @@ function from_wire(
     buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
     name::AbstractString = "value",
 )::T where {T}
-    path = String(name)
     json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})
+    return wire_value(type, json, buffers, String(name))
+end
+
+# The value of a `type` of the schema, from the parsed JSON of its wire form (see `from_wire`).
+Base.@nospecializeinfer function wire_value(
+    type::Type{T},
+    @nospecialize(json),
+    buffers::AbstractVector{<:AbstractVector{UInt8}},
+    path::String,
+)::T where {T}
     if !(json isa Dict{String, Any}) ||
        length(json) != 3 ||
        !haskey(json, "version") ||
@@ -1897,6 +1908,61 @@ function precompile_wire(values...)::Nothing
         from_wire(typeof(value), text, buffers)
     end
     return nothing
+end
+
+# The driver which makes the calls of the SomeGraphs page (see `set_driver`), or `nothing` before one is set.
+const DRIVER = Ref{Any}(nothing)
+
+"""
+    set_driver(driver)::Nothing
+
+Set the driver which makes the calls of the SomeGraphs page, or clear it with `nothing`. SomeGraphs.jl sets its driver
+when it is loaded. A driver takes the name of a call and a vector of its arguments (JSON values, in which a
+`JSON.JSONText` is JSON text as is), and returns the reply (a parsed JSON value). For an error of the page, it throws an
+`ArgumentError` if the graph is invalid, an `IOError` if a font failed to load, and another error otherwise.
+"""
+Base.@nospecializeinfer function set_driver(@nospecialize(driver))::Nothing
+    DRIVER[] = driver
+    return nothing
+end
+
+# The reply of a call of the SomeGraphs page, which the driver makes. Fails if no driver is set.
+Base.@nospecializeinfer function call_driver(
+    call_name::AbstractString,
+    @nospecialize(call_arguments::AbstractVector),
+)::Any
+    driver = DRIVER[]
+    if driver === nothing
+        error("no driver is set to make the call $(call_name) of the SomeGraphs page (using SomeGraphs)")
+    end
+    return driver(call_name, call_arguments)
+end
+
+# The text of the message of a page of a value: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`. Each `<` is
+# written as its JSON escape, so the text can be in a script element.
+Base.@nospecializeinfer function page_message(@nospecialize(value), name::AbstractString)::String
+    message, buffers = to_wire(value; name)
+    buffers_json = join(("\"$(Base64.base64encode(buffer))\"" for buffer in buffers), ",")
+    return replace("{\"message\":$(message),\"buffers\":[$(buffers_json)]}", "<" => "\\u003c")
+end
+
+# The value of a `type` of the schema, given the text of its message of a page (see `page_message`).
+Base.@nospecializeinfer function page_message_value(
+    @nospecialize(text),
+    type::Type{T},
+    name::AbstractString,
+)::T where {T}
+    path = String(name)
+    message = text isa AbstractString ? Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any}) : nothing
+    if !(message isa Dict{String, Any}) ||
+       length(message) != 2 ||
+       !haskey(message, "message") ||
+       !(get(message, "buffers", nothing) isa Vector{Any}) ||
+       !all(buffer -> buffer isa String, message["buffers"])
+        wire_error(path, "expected the text of {\"message\": ..., \"buffers\": [<base64>, ...]}")
+    end
+    buffers = Vector{UInt8}[Base64.base64decode(buffer::String) for buffer in message["buffers"]::Vector{Any}]
+    return wire_value(type, message["message"], buffers, path)
 end
 
 # The binary buffers of a value being written to the wire: their bytes, their descriptions, and the buffer of each
