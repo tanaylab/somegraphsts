@@ -35,9 +35,15 @@ export function doc_text(
  *
  * @param text The markdown text.
  * @param width The maximal width of a line.
+ * @param can_break_after Whether a wrapped line may end after the given start of the text of a line, up to the end of
+ * one of its words (by default, it may end after any word).
  * @returns The lines.
  */
-export function wrapped_lines(text: string, width: number): string[] {
+export function wrapped_lines(
+    text: string,
+    width: number,
+    can_break_after: (start: string) => boolean = () => true,
+): string[] {
     const lines: string[] = [];
     let is_in_fence = false;
     for (const line of text.split("\n")) {
@@ -54,9 +60,22 @@ export function wrapped_lines(text: string, width: number): string[] {
         if (prefix === undefined) {
             throw new Error(`internal error: no prefix for the line: ${line}`); // UNTESTED
         }
+        // The words, with each word after which the line can't break joined with the word after it.
+        const words: string[] = [];
+        const line_words = line.slice(prefix.length).split(/ +/);
+        let start = "";
+        let joined = "";
+        line_words.forEach((word, index) => {
+            start = index === 0 ? word : `${start} ${word}`;
+            joined = joined.length === 0 ? word : `${joined} ${word}`;
+            if (index === line_words.length - 1 || can_break_after(start)) {
+                words.push(joined);
+                joined = "";
+            }
+        });
         const continuation = " ".repeat(prefix.length);
         let current = prefix;
-        for (const word of line.slice(prefix.length).split(/ +/)) {
+        for (const word of words) {
             if (current.length > prefix.length && current.length + 1 + word.length > width) {
                 lines.push(current);
                 current = continuation + word;

@@ -18,6 +18,7 @@ from collections.abc import Callable
 from collections.abc import Mapping
 from collections.abc import Sequence
 from enum import Enum
+from json import dumps
 from json import loads
 from types import EllipsisType
 from typing import Any
@@ -227,13 +228,13 @@ class SchemaStruct:
     # The check of each plain field (that isn't a property), by its name.
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
-    # The tag of a union member on the wire (its name), or `None` for a struct which isn't a union member.
+    # The tag of a union member on the wire (its name), or ``None`` for a struct which isn't a union member.
     _KIND: ClassVar[str | None] = None
 
     # The name of each field, with how to write it to the wire and read it back, in schema order.
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
 
-    # Whether this is a union (or this base class), which can't be constructed. Each struct sets it to `False`.
+    # Whether this is a union (or this base class), which can't be constructed. Each struct sets it to ``False``.
     _IS_ABSTRACT: ClassVar[bool] = True
 
     def __new__(cls, *_arguments: Any, **_keyword_arguments: Any) -> Self:
@@ -329,7 +330,7 @@ def _check_scalar_float(value: Any, path: str) -> float:
     return _check_float32_range(_check_float(value, path), path)
 
 
-# The largest magnitude of an integer of R (whose integers are int32s, except for -2**31, which is its `NA`).
+# The largest magnitude of an integer of R (whose integers are int32s, except for -2**31, which is its ``NA``).
 _R_INTEGER_LIMIT = 2**31 - 1
 
 
@@ -392,13 +393,13 @@ def _is_sequence(value: Any) -> bool:
     return isinstance(value, (Sequence, np.ndarray)) and not isinstance(value, (str, bytes))
 
 
-# Whether a value is an array of another library (such as a pandas `Series`, `DataFrame` or `Categorical`), which numpy
-# converts through its `__array__`.
+# Whether a value is an array of another library (such as a pandas ``Series``, ``DataFrame`` or ``Categorical``), which
+# numpy converts through its ``__array__``.
 def _is_array_like(value: Any) -> bool:
     return hasattr(value, "__array__") and not isinstance(value, np.ndarray)
 
 
-# The path of an element of a sequence. Consecutive indices share the brackets, as in `matrix[0, 1]`.
+# The path of an element of a sequence. Consecutive indices share the brackets, as in ``matrix[0, 1]``.
 def _element_path(path: str, index: int) -> str:
     if path.endswith("]"):
         return f"{path[:-1]}, {index}]"
@@ -430,26 +431,26 @@ def _check_maybe(check_value: Callable[[Any, str], Value]) -> Callable[[Any, str
     return check
 
 
-# Whether a value is pandas' `NA`. pandas isn't imported: only a loaded pandas can have made one.
+# Whether a value is pandas' ``NA``. pandas isn't imported: only a loaded pandas can have made one.
 def _is_pandas_na(value: Any) -> bool:
     pandas = sys.modules.get("pandas")
     return pandas is not None and value is pandas.NA
 
 
-# Whether a value is a missing element of a sequence. A float NaN and pandas' `NA` are missing too: pandas 3 holds a
-# missing string as NaN, pandas 2 as `None`, and pandas' `string` dtype as `NA`.
+# Whether a value is a missing element of a sequence. A float NaN and pandas' ``NA`` are missing too: pandas 3 holds
+# a missing string as NaN, pandas 2 as ``None``, and pandas' ``string`` dtype as ``NA``.
 def _is_missing(value: Any) -> bool:
     return value is None or (isinstance(value, (float, np.floating)) and math.isnan(value)) or _is_pandas_na(value)
 
 
-# The check of a nullable string element of a sequence, which may be missing (see `_is_missing`).
+# The check of a nullable string element of a sequence, which may be missing (see ``_is_missing``).
 def _check_maybe_str(value: Any, path: str) -> str | None:
     if _is_missing(value):
         return None
     return _check_str(value, path)
 
 
-# The (little-endian) numpy dtype of each dtype of a buffer, except for `string`.
+# The (little-endian) numpy dtype of each dtype of a buffer, except for ``string``.
 _DTYPES: dict[str, np.dtype[Any]] = {
     "float32": np.dtype("<f4"),
     "float64": np.dtype("<f8"),
@@ -463,7 +464,7 @@ _DTYPES: dict[str, np.dtype[Any]] = {
 }
 
 # The (little-endian) numpy dtype of each 64-bit integer dtype. No buffer has one, since JS holds every number as a
-# double, so a field converts an array of them when it is set (see `_narrowed_array`).
+# double, so a field converts an array of them when it is set (see ``_narrowed_array``).
 _WIDE_DTYPES: dict[str, np.dtype[Any]] = {
     "int64": np.dtype("<i8"),
     "uint64": np.dtype("<u8"),
@@ -473,7 +474,7 @@ _INTEGER_DTYPES = ("int8", "int16", "int32", "uint8", "uint16", "uint32")
 
 _FLOAT_DTYPES = ("float32", "float64")
 
-# The numpy dtype of an array of strings, numpy's `StringDType`.
+# The numpy dtype of an array of strings, numpy's ``StringDType``.
 _STRING_DTYPE = np.dtype("T")
 
 
@@ -497,7 +498,7 @@ class _Elements:
         self.read_element = read_element
 
 
-# The name of the dtype of a numpy dtype (of any byte order), or `None` if it is neither a dtype of a buffer nor a
+# The name of the dtype of a numpy dtype (of any byte order), or ``None`` if it is neither a dtype of a buffer nor a
 # 64-bit integer dtype.
 def _dtype_name(dtype: np.dtype[Any]) -> str | None:
     if dtype.kind == "T":
@@ -509,8 +510,8 @@ def _dtype_name(dtype: np.dtype[Any]) -> str | None:
 
 
 # The vector of a value: a 1-dimensional array of a dtype of the elements as it is, an array of 64-bit integers
-# converted (see `_narrowed_array`), and otherwise (another array, or a sequence) an array of the default dtype of the
-# elements. An array of another library is converted by numpy first.
+# converted (see ``_narrowed_array``), and otherwise (another array, or a sequence) an array of the default dtype of
+# the elements. An array of another library is converted by numpy first.
 def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     if _is_array_like(value):
         value = np.asarray(value)
@@ -537,8 +538,8 @@ def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     return _default_array(values, path, elements)
 
 
-# An array of 64-bit integers, which no buffer holds, as one of `int32` for integers and indices, or of `float64` for
-# numbers, which holds integers exactly up to 2**53. A value which doesn't fit fails.
+# An array of 64-bit integers, which no buffer holds, as one of ``int32`` for integers and indices, or of ``float64``
+# for numbers, which holds integers exactly up to 2**53. A value which doesn't fit fails.
 def _narrowed_array(array: npt.NDArray[Any], path: str, elements: _Elements) -> npt.NDArray[Any]:
     if elements.default == "int32":
         outside = np.argwhere((array < -(2**31)) | (array >= 2**31))
@@ -559,7 +560,7 @@ def _check_indices(array: npt.NDArray[Any], path: str) -> None:
 
 
 # The matrix of a value: a 2-dimensional array of a dtype of the elements as it is, an array of 64-bit integers
-# converted (see `_narrowed_array`), and otherwise (another array, or a sequence of rows) a C-ordered array of the
+# converted (see ``_narrowed_array``), and otherwise (another array, or a sequence of rows) a C-ordered array of the
 # default dtype of the elements. An array of another library is converted by numpy first.
 def _to_matrix(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     if _is_array_like(value):
@@ -683,8 +684,8 @@ def _check_union(
 
 
 # Whether a value is an array of a number of dimensions (1 for a vector, 2 for a matrix), whose first element passes one
-# of the `is_elements`. A sequence of sequences has 2 dimensions. A `str` isn't an array. Neither is an empty array,
-# which has no first element.
+# of the ``is_elements``. A sequence of sequences has 2 dimensions. A ``str`` isn't an array. Neither is an empty
+# array, which has no first element.
 def _is_array_of(value: Any, n_dimensions: int, is_elements: Sequence[Callable[[Any], bool]]) -> bool:
     if isinstance(value, np.ndarray):
         if value.ndim != n_dimensions or value.size == 0:
@@ -701,7 +702,7 @@ def _is_array_of(value: Any, n_dimensions: int, is_elements: Sequence[Callable[[
     return any(is_element(first) for is_element in is_elements)
 
 
-# The leaves of each union, by their `kind`.
+# The leaves of each union, by their ``kind``.
 _UNION_MEMBERS: dict[type[SchemaStruct], dict[str, type[SchemaStruct]]] = {}
 
 
@@ -709,14 +710,14 @@ def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], l
     """
     Convert a value of a type of the schema to its wire form: JSON-able data (to give to ``json.dumps``), and the binary
     buffers it refers to. The data is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
-    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and ``{"dtype": ...,
-    "rows": ..., "columns": ..., "layout": ...}`` for a matrix). Each array which may be a buffer is a buffer of its own
-    dtype, with little-endian values. A matrix keeps its own layout: a C-ordered array is ``row_major``, and a
-    Fortran-ordered one is ``column_major``. Indices are written 0-based. A contiguous little-endian array isn't copied:
-    its buffer is a view of its memory. The same array in several fields is written once, and its references share the
-    buffer. Raises a ``ValueError`` naming the path (starting with the ``name``) of a value which can't be on the wire,
-    such as an empty array of scalars, a non-finite number, a string holding a NUL, or an invalid tree, and a
-    ``TypeError`` for a value of the wrong type.
+    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and
+    ``{"dtype": ..., "rows": ..., "columns": ..., "layout": ...}`` for a matrix). Each array which may be a buffer is a
+    buffer of its own dtype, with little-endian values. A matrix keeps its own layout: a C-ordered array is
+    ``row_major``, and a Fortran-ordered one is ``column_major``. Indices are written 0-based. A contiguous
+    little-endian array isn't copied: its buffer is a view of its memory. The same array in several fields is written
+    once, and its references share the buffer. Raises a ``ValueError`` naming the path (starting with the ``name``) of a
+    value which can't be on the wire, such as an empty array of scalars, a non-finite number, a string holding a NUL, or
+    an invalid tree, and a ``TypeError`` for a value of the wrong type.
     """
     writer = _WireWriter()
     json = _write_struct(SchemaStruct)(value, writer, name)
@@ -732,14 +733,14 @@ def from_wire(
     """
     Build a value of a ``struct_type`` of the schema from its wire form: parsed JSON (e.g. by ``json.loads``), and the
     binary buffers it refers to. The JSON is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
-    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and ``{"dtype": ...,
-    "rows": ..., "columns": ..., "layout": ...}`` for a matrix). An array given as a buffer becomes an array of the
-    buffer's dtype, and a matrix keeps the buffer's layout. An inline array (a matrix is a list of rows) becomes a
-    C-ordered array of the default dtype of its elements (``float32`` for floats, ``int32`` for ints, ``bool``, and
-    ``StringDType`` for strings). A reference to a buffer of indices may give their ``base`` (0 or 1), and they become
-    0-based. The references which read a buffer the same way share one (read-only) array. Raises a ``ValueError``
-    naming the path (starting with the ``name``) of anything which doesn't fit the type, of another version, and if a
-    buffer isn't referenced.
+    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and
+    ``{"dtype": ..., "rows": ..., "columns": ..., "layout": ...}`` for a matrix). An array given as a buffer becomes an
+    array of the buffer's dtype, and a matrix keeps the buffer's layout. An inline array (a matrix is a list of rows)
+    becomes a C-ordered array of the default dtype of its elements (``float32`` for floats, ``int32`` for ints,
+    ``bool``, and ``StringDType`` for strings). A reference to a buffer of indices may give their ``base`` (0 or 1), and
+    they become 0-based. The references which read a buffer the same way share one (read-only) array. Raises a
+    ``ValueError`` naming the path (starting with the ``name``) of anything which doesn't fit the type, of another
+    version, and if a buffer isn't referenced.
     """
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
         raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
@@ -748,9 +749,9 @@ def from_wire(
         or set(json) != {"version", "buffers", "value"}
         or not isinstance(json["buffers"], list)
     ):
-        raise _wire_error(name, "expected {version, buffers, value}")
+        raise _wire_error(name, "expected {version, buffers, value}")  # NOT F-STRING
     if json["version"] != SCHEMA_VERSION:
-        raise _wire_error(name, f'has the schema version "{json["version"]}", not "{SCHEMA_VERSION}"')
+        raise _wire_error(name, f"has the schema version {dumps(json['version'])}, not {dumps(SCHEMA_VERSION)}")
     reader = _WireReader(_read_descriptions(json["buffers"], len(buffers), name), buffers)
     read = _read_union(struct_type) if struct_type in _UNION_MEMBERS else _read_struct(struct_type)
     value = read(json["value"], reader, name)
@@ -760,7 +761,7 @@ def from_wire(
     return value
 
 
-# The driver which makes the calls of the SomeGraphs page (see `set_driver`), or `None` before one is set.
+# The driver which makes the calls of the SomeGraphs page (see ``set_driver``), or ``None`` before one is set.
 _DRIVER: Callable[[str, list[Any]], Any] | None = None
 
 
@@ -784,13 +785,13 @@ def _call_driver(call_name: str, call_arguments: list[Any]) -> Any:
     return _DRIVER(call_name, call_arguments)
 
 
-# The parsed message of a page of a value: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`.
+# The parsed message of a page of a value: ``{"message": <wire JSON>, "buffers": [<base64>, ...]}``.
 def _page_message(value: SchemaStruct, name: str) -> dict[str, Any]:
     wire_json, buffers = to_wire(value, name)
     return {"message": wire_json, "buffers": [b64encode(buffer).decode("ascii") for buffer in buffers]}
 
 
-# The value of a type of the schema, given the text of its message of a page (see `_page_message`).
+# The value of a type of the schema, given the text of its message of a page (see ``_page_message``).
 def _page_message_value(text: Any, struct_type: type[Struct], name: str) -> Struct:
     message = loads(text) if isinstance(text, str) else None
     if (
@@ -804,7 +805,7 @@ def _page_message_value(text: Any, struct_type: type[Struct], name: str) -> Stru
 
 
 # The description of a binary buffer: its dtype, its shape (its length, or its rows and columns), and the layout of a
-# matrix (`None` for a vector).
+# matrix (``None`` for a vector).
 _Description: TypeAlias = tuple[str, tuple[int, ...], str | None]
 
 # The layouts of a matrix buffer, and the numpy order of each.
@@ -836,12 +837,12 @@ def _read_descriptions(json: list[Any], n_buffers: int, path: str) -> list[_Desc
             )
         dtype = description["dtype"]
         if dtype not in _DTYPES and dtype != "string":
-            raise _wire_error(path, f'the buffer {index} has an unknown dtype: "{dtype}"')
+            raise _wire_error(path, f"the buffer {index} has an unknown dtype: {dumps(dtype)}")
         descriptions.append((dtype, shape, layout))
     return descriptions
 
 
-# Whether JSON is a positive whole number (such as `3` or `3.0`).
+# Whether JSON is a positive whole number (such as ``3`` or ``3.0``).
 def _is_size(json: Any) -> bool:
     if isinstance(json, float):
         return math.isfinite(json) and json.is_integer() and json >= 1
@@ -875,7 +876,7 @@ def _wire_error(path: str, message: str) -> ValueError:
     return ValueError(f"{path}: {message}")
 
 
-# The error of a number which isn't finite. Every language spells it `NaN`, `Inf` or `-Inf`.
+# The error of a number which isn't finite. Every language spells it ``NaN``, ``Inf`` or ``-Inf``.
 def _non_finite_error(path: str, number: float) -> ValueError:
     text = "NaN" if math.isnan(number) else "Inf" if number > 0 else "-Inf"
     return _wire_error(path, f"is not finite: {text}")
@@ -946,7 +947,7 @@ def _write_maybe(write_value: _Writer) -> _Writer:
     return write
 
 
-# A writer of a vector as a buffer of its own dtype (see `_write_buffer`).
+# A writer of a vector as a buffer of its own dtype (see ``_write_buffer``).
 def _write_array(elements: _Elements) -> _Writer:
     def write(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
         _check_not_wide(value, path)
@@ -955,7 +956,7 @@ def _write_array(elements: _Elements) -> _Writer:
     return write
 
 
-# A writer of a matrix as a buffer of its own dtype (see `_write_buffer`).
+# A writer of a matrix as a buffer of its own dtype (see ``_write_buffer``).
 def _write_matrix(elements: _Elements) -> _Writer:
     def write(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
         _check_not_wide(value, path)
@@ -965,17 +966,17 @@ def _write_matrix(elements: _Elements) -> _Writer:
 
 
 # Fail if the value of a field is an array of 64-bit integers. The field converts one when it is set (see
-# `_narrowed_array`), so this one got into the field around its check.
+# ``_narrowed_array``), so this one got into the field around its check.
 def _check_not_wide(value: Any, path: str) -> None:
     if isinstance(value, np.ndarray) and _dtype_name(value.dtype) in _WIDE_DTYPES:
         raise _wire_error(path, "has 64-bit integers, which its field converts when it is set")
 
 
 # Write the array of a value as a buffer of its own dtype, and return its reference. A contiguous little-endian array is
-# the buffer itself. A matrix is written in its own layout: `row_major` if it is C-contiguous, `column_major` if it is
-# only F-contiguous, and otherwise copied to `row_major`. Floats must be finite. The same array is written (and checked)
-# once: an array is identified by its memory (its data pointer, shape, strides and dtype), and any other value by its
-# identity.
+# the buffer itself. A matrix is written in its own layout: ``row_major`` if it is C-contiguous, ``column_major`` if it
+# is only F-contiguous, and otherwise copied to ``row_major``. Floats must be finite. The same array is written (and
+# checked) once: an array is identified by its memory (its data pointer, shape, strides and dtype), and any other value
+# by its identity.
 def _write_buffer(array: npt.NDArray[Any], value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
     if array.size == 0:
         raise _wire_error(path, "is empty")
@@ -1021,7 +1022,7 @@ def _array_bytes(array: npt.NDArray[Any], dtype: str | None, order: Literal["C",
     return little_endian.ravel(order=order).data.cast("B")
 
 
-# Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
+# Fail unless the JSON is an object with exactly the ``names`` (and the ``kind``, if given).
 def _read_object(json: Any, path: str, names: Sequence[str], kind: str | None) -> dict[str, Any]:
     if not isinstance(json, dict):
         raise _wire_error(path, "expected an object")
@@ -1032,7 +1033,7 @@ def _read_object(json: Any, path: str, names: Sequence[str], kind: str | None) -
         if name not in json:
             raise _wire_error(f"{path}.{name}", "is missing")
     if kind is not None and json.get("kind") != kind:
-        raise _wire_error(f"{path}.kind", f'expected "{kind}"')
+        raise _wire_error(f"{path}.kind", f"expected {dumps(kind)}")
     return json
 
 
@@ -1042,7 +1043,7 @@ def _read_bool(json: Any, _reader: _WireReader, path: str) -> bool:
     return json
 
 
-# As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
+# As in JSON Schema, a number without a fraction (such as ``300.0``) is an integer.
 def _read_int(json: Any, _reader: _WireReader, path: str) -> int:
     if isinstance(json, float) and math.isfinite(json) and json.is_integer():
         return int(json)
@@ -1102,7 +1103,7 @@ def _read_enum(enum_type: type[Enumerated]) -> Callable[[Any, _WireReader, str],
         for value in enum_type:
             if value.value == text:
                 return value
-        raise _wire_error(path, f'is not a {enum_type.__name__}: "{text}"')
+        raise _wire_error(path, f"is not a {enum_type.__name__}: {dumps(text)}")
 
     return read
 
@@ -1123,7 +1124,7 @@ def _read_union(union_type: type[Struct]) -> Callable[[Any, _WireReader, str], S
         kind = _read_str(json.get("kind"), reader, f"{path}.kind")
         member = _UNION_MEMBERS[union_type].get(kind)
         if member is None:
-            raise _wire_error(f"{path}.kind", f'is not a kind of {union_type.__name__}: "{kind}"')
+            raise _wire_error(f"{path}.kind", f"is not a kind of {union_type.__name__}: {dumps(kind)}")
         return cast(Struct, _read_struct(member)(json, reader, path))
 
     return read
@@ -1201,7 +1202,7 @@ def _read_buffer(
     if len(shape) != n_dimensions:
         raise _wire_error(path, f"refers to the buffer {index}, which is a {'vector' if len(shape) == 1 else 'matrix'}")
     if dtype not in elements.dtypes:
-        raise _wire_error(path, f'is not a dtype of {elements.name}: "{dtype}"')
+        raise _wire_error(path, f"is not a dtype of {elements.name}: {dumps(dtype)}")
     array = reader.arrays[index]
     if array is None:
         array = _decoded_buffer(reader.buffers[index], index, description, path)
@@ -1270,7 +1271,7 @@ _INTEGERS = _Elements("integers", _INTEGER_DTYPES, "int32", _check_int, _read_in
 _INDICES = _Elements("integers", _INTEGER_DTYPES, "int32", _check_index, _read_index)
 _BOOLEANS = _Elements("booleans", ("bool",), "bool", _check_bool, _read_bool)
 _STRINGS = _Elements("strings", ("string",), "string", _check_str, _read_str)
-# Numbers or strings are written and read as `_NUMBERS` or `_STRINGS` (see `_default_array`).
+# Numbers or strings are written and read as ``_NUMBERS`` or ``_STRINGS`` (see ``_default_array``).
 _NUMBERS_OR_STRINGS = _Elements(
     "numbers or strings",
     (*_FLOAT_DTYPES, *_INTEGER_DTYPES, "string"),
@@ -1282,10 +1283,10 @@ _NUMBERS_OR_STRINGS = _Elements(
 
 class Tree:
     """
-    A hierarchical clustering of some entries, in the layout of SciPy's linkage. The leaf `i` is the node `i`, and the
-    merge `k` is the node `n_leaves + k`. Each merge joins two earlier nodes, which no other merge joins. The Julia
-    wrapper converts it to and from a `Clustering.Hclust`, the Python wrapper to and from a SciPy linkage matrix, and
-    the R wrapper to and from an `hclust`.
+    A hierarchical clustering of some entries, in the layout of SciPy's linkage. The leaf ``i`` is the node ``i``, and
+    the merge ``k`` is the node ``n_leaves + k``. Each merge joins two earlier nodes, which no other merge joins. The
+    Julia wrapper converts it to and from a ``Clustering.Hclust``, the Python wrapper to and from a SciPy linkage
+    matrix, and the R wrapper to and from an ``hclust``.
     """
 
     __slots__ = ("linkage_matrix", "order", "linkage")
@@ -1350,7 +1351,7 @@ def _is_tree_size(n_merges: int, n_leaves: int) -> bool:
 
 # Fail unless a tree in SciPy's linkage layout is valid: each merge joins two earlier nodes which no other merge joins,
 # its size is the number of leaves under it, and the order is the left-first order of the merges' leaves (SciPy's
-# `leaves_list`), so a permutation of the leaves.
+# ``leaves_list``), so a permutation of the leaves.
 def _check_tree(
     *,
     lefts: Sequence[int],
@@ -1458,8 +1459,8 @@ class ValuesOrientation(SchemaEnum):
     """
     The orientation of the values axis in a distribution(s) or bars graph:
 
-      - `HorizontalValues` shows the values in the horizontal (X) axis.
-      - `VerticalValues` shows the values in the vertical (Y) axis.
+      - ``HorizontalValues`` shows the values in the horizontal (X) axis.
+      - ``VerticalValues`` shows the values in the vertical (Y) axis.
 
     The default depends on the graph (see its configuration).
     """
@@ -1473,10 +1474,10 @@ class LogBase(SchemaEnum):
     """
     Supported bases for taking the log of values (when log scaling is enabled):
 
-      - `Log10Base` converts values to their log (base 10). The ticks show the real values (such as 1, 10, 100 or 1, 2,
-        5, 10), using SI suffixes (such as 10k or 1M). Plotly picks the ticks, so they adapt to the size of the graph
+      - ``Log10Base`` converts values to their log (base 10). The ticks show the real values (such as 1, 10, 100 or 1,
+        2, 5, 10), using SI suffixes (such as 10k or 1M). Plotly picks the ticks, so they adapt to the size of the graph
         and to zooming.
-      - `Log2Base` converts values to their log (base 2). The ticks show the log values, with a subscript 2 prefix.
+      - ``Log2Base`` converts values to their log (base 2). The ticks show the log values, with a subscript 2 prefix.
 
     Stacking can't be combined with a log scale.
     """
@@ -1490,11 +1491,11 @@ class AxisPosition(SchemaEnum):
     """
     Where the line of an axis is drawn, with its ticks and their labels, across the other axis:
 
-      - `EdgePosition` draws no line. The ticks and labels are at the edge of the plot.
-      - `MinimumPosition` draws it at the minimum of the other axis' values.
-      - `ZeroPosition` draws it at the other axis' 0, which is forced into its range. If 0 can't be shown (a log axis,
+      - ``EdgePosition`` draws no line. The ticks and labels are at the edge of the plot.
+      - ``MinimumPosition`` draws it at the minimum of the other axis' values.
+      - ``ZeroPosition`` draws it at the other axis' 0, which is forced into its range. If 0 can't be shown (a log axis,
         or an explicit range which excludes it), it is drawn at the minimum of the other axis' values.
-      - `ValuePosition` draws it at the `position_value` of the other axis, which must be in its range.
+      - ``ValuePosition`` draws it at the ``position_value`` of the other axis, which must be in its range.
     """
 
     # pylint: disable=invalid-name
@@ -1508,10 +1509,10 @@ class LineStyle(SchemaEnum):
     """
     Styles of drawing a line:
 
-      - `SolidLine` draws a solid line (the default).
-      - `DashLine` draws a dashed line.
-      - `DotLine` draws a dotted line.
-      - `DashDotLine` draws a dash-dotted line.
+      - ``SolidLine`` draws a solid line (the default).
+      - ``DashLine`` draws a dashed line.
+      - ``DotLine`` draws a dotted line.
+      - ``DashDotLine`` draws a dash-dotted line.
     """
 
     # pylint: disable=invalid-name
@@ -1525,10 +1526,10 @@ class Stacking(SchemaEnum):
     """
     If stacking elements, how to do so:
 
-      - `StackValues` just adds the raw values on top of each other. In a series bars graph, only the lowest series of
+      - ``StackValues`` just adds the raw values on top of each other. In a series bars graph, only the lowest series of
         each value axis may have negative values.
-      - `StackFractions` normalizes the values so their sum is 1. This can be combined with setting the `percent` of the
-        `scale` of the relevant :py:obj:`AxisConfiguration` to display percents.
+      - ``StackFractions`` normalizes the values so their sum is 1. This can be combined with setting the ``percent`` of
+        the ``scale`` of the relevant :py:obj:`AxisConfiguration` to display percents.
     """
 
     # pylint: disable=invalid-name
@@ -1541,21 +1542,21 @@ class LabelDirection(SchemaEnum):
     The general direction of a point's label from the point (see :py:obj:`LabelsConfiguration`). The label is placed
     near this direction, as far as it fits without hiding other labels or points. All directions are on the screen.
 
-    `AnyDirection` is for a label whose direction doesn't matter. It is placed wherever it fits best. Among places which
-    fit equally well, it prefers those closer to above its point.
+    ``AnyDirection`` is for a label whose direction doesn't matter. It is placed wherever it fits best. Among places
+    which fit equally well, it prefers those closer to above its point.
 
-    `UpDirection`, `UpRightDirection`, `RightDirection`, `DownRightDirection`, `DownDirection`, `DownLeftDirection`,
-    `LeftDirection` and `UpLeftDirection` are the same for every point.
+    ``UpDirection``, ``UpRightDirection``, ``RightDirection``, ``DownRightDirection``, ``DownDirection``,
+    ``DownLeftDirection``, ``LeftDirection`` and ``UpLeftDirection`` are the same for every point.
 
-    The rest depend on where the point is in the rectangle of the shown values. `AwayFromCenterDirection` and
-    `TowardsCenterDirection` are relative to the rectangle's center. `AwayFromRisingDiagonalDirection` and
-    `TowardsRisingDiagonalDirection` are perpendicular (on the screen) to the rectangle's rising diagonal, from its
-    bottom left corner to its top right corner. `AwayFromFallingDiagonalDirection` and `TowardsFallingDiagonalDirection`
-    are perpendicular to its falling diagonal, from its top left corner to its bottom right corner.
-    `AwayFromTopLeftDirection`, `TowardsTopLeftDirection`, `AwayFromTopRightDirection`, `TowardsTopRightDirection`,
-    `AwayFromBottomLeftDirection`, `TowardsBottomLeftDirection`, `AwayFromBottomRightDirection` and
-    `TowardsBottomRightDirection` are relative to one of the rectangle's corners. A point exactly at the center, on the
-    diagonal, or at the corner, has its label above it.
+    The rest depend on where the point is in the rectangle of the shown values. ``AwayFromCenterDirection`` and
+    ``TowardsCenterDirection`` are relative to the rectangle's center. ``AwayFromRisingDiagonalDirection`` and
+    ``TowardsRisingDiagonalDirection`` are perpendicular (on the screen) to the rectangle's rising diagonal, from its
+    bottom left corner to its top right corner. ``AwayFromFallingDiagonalDirection`` and
+    ``TowardsFallingDiagonalDirection`` are perpendicular to its falling diagonal, from its top left corner to its
+    bottom right corner. ``AwayFromTopLeftDirection``, ``TowardsTopLeftDirection``, ``AwayFromTopRightDirection``,
+    ``TowardsTopRightDirection``, ``AwayFromBottomLeftDirection``, ``TowardsBottomLeftDirection``,
+    ``AwayFromBottomRightDirection`` and ``TowardsBottomRightDirection`` are relative to one of the rectangle's corners.
+    A point exactly at the center, on the diagonal, or at the corner, has its label above it.
     """
 
     # pylint: disable=invalid-name
@@ -1588,14 +1589,14 @@ class DistributionStyle(SchemaEnum):
     """
     Possible styles for visualizing a distribution:
 
-      - `CurveDistribution` draws a density curve (the default).
-      - `ViolinDistribution` draws a density curve, mirrored below the values axis.
-      - `BoxDistribution` draws a box with whiskers to show important distribution values.
-      - `BoxOutliersDistribution` draws a box with outlier points and whiskers to show important distribution values.
-      - `CurveBoxDistribution` combines a curve and a box.
-      - `ViolinBoxDistribution` combines a violin and a box.
-      - `HistogramDistribution` draws a histogram of the distribution.
-      - `CumulativeDistribution` draws a cumulative distribution (aka "CDF"). This one allows for additional
+      - ``CurveDistribution`` draws a density curve (the default).
+      - ``ViolinDistribution`` draws a density curve, mirrored below the values axis.
+      - ``BoxDistribution`` draws a box with whiskers to show important distribution values.
+      - ``BoxOutliersDistribution`` draws a box with outlier points and whiskers to show important distribution values.
+      - ``CurveBoxDistribution`` combines a curve and a box.
+      - ``ViolinBoxDistribution`` combines a violin and a box.
+      - ``HistogramDistribution`` draws a histogram of the distribution.
+      - ``CumulativeDistribution`` draws a cumulative distribution (aka "CDF"). This one allows for additional
         configuration options.
     """
 
@@ -1614,15 +1615,15 @@ class TreeSource(SchemaEnum):
     """
     Specify where the tree of a heatmap side comes from.
 
-      - `GivenTree` uses the `hclust` of the arrangement.
-      - `ClusteredTree` clusters the data (using the `linkage` and `metric`, and the `groups` and `arrange_by` of the
-        arrangement).
-      - `OrderTree` builds a tree around the target order, so the leaves are exactly the target order.
-      - `SameTree` uses the tree of the other side. This can only be applied to square matrices and can't be specified
+      - ``GivenTree`` uses the ``hclust`` of the arrangement.
+      - ``ClusteredTree`` clusters the data (using the ``linkage`` and ``metric``, and the ``groups`` and ``arrange_by``
+        of the arrangement).
+      - ``OrderTree`` builds a tree around the target order, so the leaves are exactly the target order.
+      - ``SameTree`` uses the tree of the other side. This can only be applied to square matrices and can't be specified
         for both sides.
 
-    A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is specified, the
-    `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given. Otherwise no tree is built.
+    A tree is needed when any field depends on one: the dendogram is shown, a ``tree_source`` is specified, the
+    ``order_source`` is ``GivenTreeOrder`` or a tree-reorder, or an ``hclust`` is given. Otherwise no tree is built.
     """
 
     # pylint: disable=invalid-name
@@ -1636,38 +1637,39 @@ class OrderSource(SchemaEnum):
     """
     Specify where the order of a heatmap side comes from.
 
-      - `GivenTreeOrder` uses the leaves of the given tree, as they are.
-      - `BandedAntiRobinsonTreeReorder`, `GruvaeusWainerTreeReorder` and `RCompatibleTreeReorder` are tree-reorders.
-        They reorder the branches of the tree and use its leaves.
-      - `GruvaeusWainerTreeReorder` uses the heuristic of Gruvaeus and Wainer (1972), as R's `gclus::reorder.hclust`
+      - ``GivenTreeOrder`` uses the leaves of the given tree, as they are.
+      - ``BandedAntiRobinsonTreeReorder``, ``GruvaeusWainerTreeReorder`` and ``RCompatibleTreeReorder`` are
+        tree-reorders. They reorder the branches of the tree and use its leaves.
+      - ``GruvaeusWainerTreeReorder`` uses the heuristic of Gruvaeus and Wainer (1972), as R's ``gclus::reorder.hclust``
         does. At each merge, it flips the branches so the two leaves where they meet are the nearest of the 4 choices.
-        It starts from the order `RCompatibleTreeReorder` gives, so switching between the two never mirrors the side.
-        This is the order of Slanter's `ehclust` with `branchorder = :optimal`. It is not the exact optimal leaf order.
-      - `BandedAntiRobinsonTreeReorder` improves the order `GruvaeusWainerTreeReorder` gives by the banded anti-Robinson
-        method of Earle and Hurley (2015), as R's `DendSer` does. It reverses and swaps the branches of merges to lower
-        the cost of the whole order. The cost adds the distance of each 2 leaves at most a fifth of the leaves apart,
-        weighted more the nearer they are. This is the order of Slanter's `ehclust` with `branchorder =
-        :banded_anti_robinson`. It is slower than `GruvaeusWainerTreeReorder`.
-      - `RCompatibleTreeReorder` orders the branches the way R's `hclust` does. The tighter branch of each merge goes
-        first: a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is also
-        Julia's `Clustering.hclust` with `branchorder = :r`.
-      - `GivenOrder` uses the `order` of the entities.
-      - `EntryOrder` uses the entries as they are.
-      - `SlantedOrder` and `SlantedPreSquaredOrder` slant the data. The data is the `arrange_by` of the arrangement, or
-        the entries. A slant orders the data so its mass lies near the diagonal. Under `SlantedOrder` the data is
-        squared, so negative values count as mass. `SlantedPreSquaredOrder` uses the data itself as the mass, so it must
-        be at least 0. With a log color scale, the entries are taken as their logs (see :py:obj:`ArrangementData`).
-        Entries far from the diagonal are discounted in a second pass. A one-sided slant of the entries follows the
-        other side's displayed order. A slant with a `SameOrder` on the other side gives both sides one order, so it
-        must slant the entries. When both sides slant the entries, they slant them together, so they can't mix
-        `SlantedOrder` and `SlantedPreSquaredOrder`.
-      - `SameOrder` uses the order of the other side. This can only be applied to square matrices and can't be specified
-        for both sides.
+        It starts from the order ``RCompatibleTreeReorder`` gives, so switching between the two never mirrors the side.
+        This is the order of Slanter's ``ehclust`` with ``branchorder = :optimal``. It is not the exact optimal leaf
+        order.
+      - ``BandedAntiRobinsonTreeReorder`` improves the order ``GruvaeusWainerTreeReorder`` gives by the banded
+        anti-Robinson method of Earle and Hurley (2015), as R's ``DendSer`` does. It reverses and swaps the branches of
+        merges to lower the cost of the whole order. The cost adds the distance of each 2 leaves at most a fifth of the
+        leaves apart, weighted more the nearer they are. This is the order of Slanter's ``ehclust`` with
+        ``branchorder = :banded_anti_robinson``. It is slower than ``GruvaeusWainerTreeReorder``.
+      - ``RCompatibleTreeReorder`` orders the branches the way R's ``hclust`` does. The tighter branch of each merge
+        goes first: a leaf before a merge, the lower index of two leaves, and the lower height of two merges. This is
+        also Julia's ``Clustering.hclust`` with ``branchorder = :r``.
+      - ``GivenOrder`` uses the ``order`` of the entities.
+      - ``EntryOrder`` uses the entries as they are.
+      - ``SlantedOrder`` and ``SlantedPreSquaredOrder`` slant the data. The data is the ``arrange_by`` of the
+        arrangement, or the entries. A slant orders the data so its mass lies near the diagonal. Under ``SlantedOrder``
+        the data is squared, so negative values count as mass. ``SlantedPreSquaredOrder`` uses the data itself as the
+        mass, so it must be at least 0. With a log color scale, the entries are taken as their logs (see
+        :py:obj:`ArrangementData`). Entries far from the diagonal are discounted in a second pass. A one-sided slant of
+        the entries follows the other side's displayed order. A slant with a ``SameOrder`` on the other side gives both
+        sides one order, so it must slant the entries. When both sides slant the entries, they slant them together, so
+        they can't mix ``SlantedOrder`` and ``SlantedPreSquaredOrder``.
+      - ``SameOrder`` uses the order of the other side. This can only be applied to square matrices and can't be
+        specified for both sides.
 
     The last five name a target order. When a tree is needed, the branches of a given, same or clustered tree are
     reordered toward the target, so the final order only approximates the target. On a clustered side, numbered groups
     and subgroups still come in the order of their numbers. The target orders only the entries inside each of them. An
-    `OrderTree` is built around the target, so the final order is the target.
+    ``OrderTree`` is built around the target, so the final order is the target.
     """
 
     # pylint: disable=invalid-name
@@ -1684,7 +1686,7 @@ class OrderSource(SchemaEnum):
 
 class HeatmapLinkage(SchemaEnum):
     """
-    Specify the linkage to use when performing hierarchical clustering. The default is `WardLinkage`.
+    Specify the linkage to use when performing hierarchical clustering. The default is ``WardLinkage``.
     """
 
     # pylint: disable=invalid-name
@@ -1699,15 +1701,15 @@ class HeatmapMetric(SchemaEnum):
     """
     Specify the distance metric to use when clustering a heatmap side:
 
-      - `EuclideanMetric` is the straight-line distance (the default).
-      - `CorrelationMetric` is 1 minus the Pearson correlation.
-      - `CosineMetric` is 1 minus the cosine similarity.
-      - `ManhattanMetric` is the sum of the absolute differences.
+      - ``EuclideanMetric`` is the straight-line distance (the default).
+      - ``CorrelationMetric`` is 1 minus the Pearson correlation.
+      - ``CosineMetric`` is 1 minus the cosine similarity.
+      - ``ManhattanMetric`` is the sum of the absolute differences.
 
     A constant entry has no correlation, and an all-zero entry has no cosine similarity. Two constant entries (for
-    `CorrelationMetric`), or two all-zero entries (for `CosineMetric`), are at distance 0. Such an entry is at distance
-    1 from any other entry. So these entries cluster together. Only the values which take part in the placement count:
-    when the other side is cut, its hidden entries are left out (see :py:obj:`HeatmapSideConfiguration`).
+    ``CorrelationMetric``), or two all-zero entries (for ``CosineMetric``), are at distance 0. Such an entry is at
+    distance 1 from any other entry. So these entries cluster together. Only the values which take part in the placement
+    count: when the other side is cut, its hidden entries are left out (see :py:obj:`HeatmapSideConfiguration`).
     """
 
     # pylint: disable=invalid-name
@@ -1719,7 +1721,7 @@ class HeatmapMetric(SchemaEnum):
 
 class HeatmapOrigin(SchemaEnum):
     """
-    Specify where the origin (row 1 column 1) should be displayed. The Plotly default is `HeatmapBottomLeft`.
+    Specify where the origin (row 1 column 1) should be displayed. The Plotly default is ``HeatmapBottomLeft``.
     """
 
     # pylint: disable=invalid-name
@@ -1733,9 +1735,9 @@ class TicksSource(SchemaEnum):
     """
     Specify what the tick labels of a heatmap side show.
 
-      - `EntriesTicks` shows the name of each shown entry, if the entries have names (the default).
-      - `GroupsTicks` shows the group of the entries, by its name or number.
-      - `SubgroupsTicks` shows the subgroup of the entries, by its name or number.
+      - ``EntriesTicks`` shows the name of each shown entry, if the entries have names (the default).
+      - ``GroupsTicks`` shows the group of the entries, by its name or number.
+      - ``SubgroupsTicks`` shows the subgroup of the entries, by its name or number.
 
     A group (or a subgroup) gets a label for each run of its entries in the shown order. The label is at the middle
     between the centers of the first and the last entries of the run. A clustered side keeps each group in one run, and
@@ -1754,11 +1756,11 @@ class DrawingFormat(SchemaEnum):
     """
     The format of a drawing of a graph:
 
-      - `PngFormat` is a PNG image.
-      - `SvgFormat` is an SVG image.
-      - `PdfFormat` is a PDF document.
-      - `HtmlFormat` is a small page, which loads its scripts from the web.
-      - `StandaloneHtmlFormat` is a standalone page, which holds its scripts.
+      - ``PngFormat`` is a PNG image.
+      - ``SvgFormat`` is an SVG image.
+      - ``PdfFormat`` is a PDF document.
+      - ``HtmlFormat`` is a small page, which loads its scripts from the web.
+      - ``StandaloneHtmlFormat`` is a standalone page, which holds its scripts.
     """
 
     # pylint: disable=invalid-name
@@ -1822,10 +1824,10 @@ class AbstractGraphData(SchemaStruct):
 class AbstractPartData(SchemaStruct):
     """
     One of the several parts a graph can be built from: a series of bars, a line, a distribution. Every part has its own
-    `name` (shown in the legend), a `hover` prefixed to the hover of each of its entries, an `is_shown` which leaves it
-    out of the graph, and a `color`. It also holds the `entities` of its entries (the `bars` of a series of bars, the
-    `points` of a line). In addition it holds whatever other data is needed for the part - `values` or `x` and `y`
-    coordinates, `width`, etc.
+    ``name`` (shown in the legend), a ``hover`` prefixed to the hover of each of its entries, an ``is_shown`` which
+    leaves it out of the graph, and a ``color``. It also holds the ``entities`` of its entries (the ``bars`` of a series
+    of bars, the ``points`` of a line). In addition it holds whatever other data is needed for the part - ``values`` or
+    ``x`` and ``y`` coordinates, ``width``, etc.
     """
 
     __slots__ = ()
@@ -2099,11 +2101,11 @@ class MarginsConfiguration(SchemaStruct):
 
 class FontConfiguration(SchemaStruct):
     """
-    Configure the font of some text of the graph: its `size` in pixels (1/96th of an inch), and whether it `is_bold` and
-    whether it `is_italic`. Every text is written in the figure's `font_family` (see :py:obj:`FigureConfiguration`). Its
-    width is measured in the face it is drawn in. Each field holding a font has its own default `size`. By default the
-    titles (of the figure, the axes, the legends and the annotations) and the labels of points are bold, and the tick
-    labels, the names of entries and the entries of legends are not.
+    Configure the font of some text of the graph: its ``size`` in pixels (1/96th of an inch), and whether it ``is_bold``
+    and whether it ``is_italic``. Every text is written in the figure's ``font_family`` (see
+    :py:obj:`FigureConfiguration`). Its width is measured in the face it is drawn in. Each field holding a font has its
+    own default ``size``. By default the titles (of the figure, the axes, the legends and the annotations) and the
+    labels of points are bold, and the tick labels, the names of entries and the entries of legends are not.
     """
 
     __slots__ = ("size", "is_bold", "is_italic")
@@ -2147,14 +2149,14 @@ class FontConfiguration(SchemaStruct):
 
 class BundledFont(SchemaStruct):
     """
-    A font face which a figure bundles, so its texts look the same on every machine. The `family` is the name the
-    figure's `font_family` uses for it. The `url` is where the font file is: an `http:` or an `https:` URL. The
-    `integrity` is a Subresource Integrity hash of the file (e.g. `sha384-...`, with a `sha256`, `sha384` or `sha512`
-    digest in base64).
+    A font face which a figure bundles, so its texts look the same on every machine. The ``family`` is the name the
+    figure's ``font_family`` uses for it. The ``url`` is where the font file is: an ``http:`` or an ``https:`` URL. The
+    ``integrity`` is a Subresource Integrity hash of the file (e.g. ``sha384-...``, with a ``sha256``, ``sha384`` or
+    ``sha512`` digest in base64).
 
-    The file holds one face of the family: whether it `is_bold` and whether it `is_italic`, as in a
+    The file holds one face of the family: whether it ``is_bold`` and whether it ``is_italic``, as in a
     :py:obj:`FontConfiguration`. A family with several faces is bundled as one font per face, all with the same
-    `family`. Bundling the same face of a family (ignoring the case of its name) from two different URLs is an error.
+    ``family``. Bundling the same face of a family (ignoring the case of its name) from two different URLs is an error.
     The figure loads only the faces its texts use. A text in a face which the figure doesn't bundle is drawn in a face
     which the browser synthesizes from the nearest bundled face.
     """
@@ -2219,33 +2221,33 @@ class BundledFont(SchemaStruct):
 class FigureConfiguration(SchemaStruct):
     """
     Generic configuration that applies to the whole figure. Each complete :py:obj:`AbstractGraphConfiguration` contains
-    a `figure` field of this type.
+    a ``figure`` field of this type.
 
-    The optional `width` and `height` of the `size` are in pixels, that is, 1/96 of an inch. The `margins` are specified
-    in the same units.
+    The optional ``width`` and ``height`` of the ``size`` are in pixels, that is, 1/96 of an inch. The ``margins`` are
+    specified in the same units.
 
-    Instead of the figure's size, you can specify the size of its data area, by the `width` and `height` of the
-    `data_size` (see :py:obj:`GraphSizes`). The figure's size is then whatever holds this data area, beside the margins,
-    annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of the same
-    size, so they can be compared on the same page. Specifying both the `size` and the `data_size` of the same dimension
-    is an error.
+    Instead of the figure's size, you can specify the size of its data area, by the ``width`` and ``height`` of the
+    ``data_size`` (see :py:obj:`GraphSizes`). The figure's size is then whatever holds this data area, beside the
+    margins, annotations and dendrograms. This gives graphs whose margins, legends or annotations differ data areas of
+    the same size, so they can be compared on the same page. Specifying both the ``size`` and the ``data_size`` of the
+    same dimension is an error.
 
-    You can also manually change the `background_color` (inside the graph's area) and `paper_color` (outside the graph's
-    area, that is, the margins).
+    You can also manually change the ``background_color`` (inside the graph's area) and ``paper_color`` (outside the
+    graph's area, that is, the margins).
 
-    The `title_font` is the font of the figure's title (if the graph's data has one). The title may have several lines,
-    joined by `<br>`, and the top margin grows to hold them.
+    The ``title_font`` is the font of the figure's title (if the graph's data has one). The title may have several
+    lines, joined by ``<br>``, and the top margin grows to hold them.
 
-    All the figure's texts, hover labels included, are in the `font_family`. This is a CSS font-family list:
-    comma-separated names, each quoted or a sequence of plain words, or a generic family such as `sans-serif`. The
+    All the figure's texts, hover labels included, are in the ``font_family``. This is a CSS font-family list:
+    comma-separated names, each quoted or a sequence of plain words, or a generic family such as ``sans-serif``. The
     browser draws each text in the first of these it has. The layout is measured in that same font, so it fits whatever
     font is drawn. The default list prefers fonts with Arial's metrics, which most machines have, so the figure looks
-    about the same everywhere. For an identical look, the figure can bundle its `fonts` (see :py:obj:`BundledFont`), and
-    name their families in the `font_family`.
+    about the same everywhere. For an identical look, the figure can bundle its ``fonts`` (see :py:obj:`BundledFont`),
+    and name their families in the ``font_family``.
 
     The legends and color scales of a graph (see :py:obj:`LegendConfiguration`) are in a side panel to the right of the
     plot. The panel is placed in columns, each as wide as its widest legend, and the right margin is the panel's width
-    plus the `margins.right`. The `legends_gap` (in pixels) separates the plot from the panel, the columns from each
+    plus the ``margins.right``. The ``legends_gap`` (in pixels) separates the plot from the panel, the columns from each
     other, and the legends of a column from each other. Widths are in pixels, but heights are fractions of the plot's
     height, so the legends follow the plot's height when an interactive graph is resized. When the height isn't
     specified, the fractions are computed for Plotly's default height (450 pixels).
@@ -2256,10 +2258,10 @@ class FigureConfiguration(SchemaStruct):
     the entries of each column.
 
     A size too small for the graph's content is an error. The net data area (see :py:obj:`GraphSizes`) must be at least
-    the `minimal_net_data_size`, and a side of a heatmap must not have more than its `max_entries_per_pixel`. A scatter
-    graph with the `same_scale` and explicit ranges on both axes draws its data in a part of the net data area, whose
-    sides have the ratio of the axes' spans. This part must also be at least the `minimal_net_data_size`. A size which
-    isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
+    the ``minimal_net_data_size``, and a side of a heatmap must not have more than its ``max_entries_per_pixel``. A
+    scatter graph with the ``same_scale`` and explicit ranges on both axes draws its data in a part of the net data
+    area, whose sides have the ratio of the axes' spans. This part must also be at least the ``minimal_net_data_size``.
+    A size which isn't specified is Plotly's default size (700 by 450 pixels), grown if needed to fit.
     """
 
     __slots__ = (
@@ -2450,20 +2452,20 @@ class ScaleConfiguration(SchemaStruct):
     How to map data values to the range they are shown in. This is the numeric half of an :py:obj:`AxisConfiguration`,
     and is also what colors and sizes are mapped through, since neither of these is a drawn axis.
 
-    Everything is optional; by default, the `minimum` and `maximum` are computed automatically from the data. Entities
-    hidden by a mask (see :py:obj:`VectorEntitiesData`) still take part in this computation, so hiding some of them does
-    not move the range. Set `include_hidden` to ``False`` to compute the range from the shown entities only.
+    Everything is optional; by default, the ``minimum`` and ``maximum`` are computed automatically from the data.
+    Entities hidden by a mask (see :py:obj:`VectorEntitiesData`) still take part in this computation, so hiding some of
+    them does not move the range. Set ``include_hidden`` to ``False`` to compute the range from the shown entities only.
 
-    If `log_base` is specified, then the `log_regularization` is added to the value to avoid zero values, and the values
-    are shown according to the :py:obj:`LogBase`. Otherwise, `log_regularization` must be 0.
+    If ``log_base`` is specified, then the ``log_regularization`` is added to the value to avoid zero values, and the
+    values are shown according to the :py:obj:`LogBase`. Otherwise, ``log_regularization`` must be 0.
 
-    If `percent` is set, then the values are multiplied by 100 and a `%` suffix is added to the tick labels.
+    If ``percent`` is set, then the values are multiplied by 100 and a ``%`` suffix is added to the tick labels.
 
-    If `ticks_digits` is set, the tick labels show that many digits after the decimal point (e.g., `0.100` with 3
-    digits). On a linear scale, this applies to every tick. On a `Log10Base` scale, it applies only to the powers of 10
-    from 0.001 to 1000 (as far as the digits can show them). The digits between them, and the smaller and larger powers
-    (shown with SI prefixes, e.g. `10k`), are labeled as usual. On a `Log2Base` scale, it applies to the exponents the
-    ticks show (e.g., an exponent of `-3.0` with 1 digit). It can't be used for sizes.
+    If ``ticks_digits`` is set, the tick labels show that many digits after the decimal point (e.g., ``0.100`` with 3
+    digits). On a linear scale, this applies to every tick. On a ``Log10Base`` scale, it applies only to the powers of
+    10 from 0.001 to 1000 (as far as the digits can show them). The digits between them, and the smaller and larger
+    powers (shown with SI prefixes, e.g. ``10k``), are labeled as usual. On a ``Log2Base`` scale, it applies to the
+    exponents the ticks show (e.g., an exponent of ``-3.0`` with 1 digit). It can't be used for sizes.
 
     The minimum/maximum, data values, color palette values etc. are all in the original scale. That is, you should be
     able to control log scale and/or percent scaling without changing anything else.
@@ -2553,34 +2555,34 @@ class ScaleConfiguration(SchemaStruct):
 
 class AxisConfiguration(SchemaStruct):
     """
-    Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown
-    in (see :py:obj:`ScaleConfiguration`); the rest says how the axis is drawn.
+    Generic configuration for a drawn graph axis. The ``scale`` says how the values are mapped to the range they are
+    shown in (see :py:obj:`ScaleConfiguration`); the rest says how the axis is drawn.
 
-    The plot spans exactly the range of the values, after the `minimum` and `maximum` of the `scale` are applied.
+    The plot spans exactly the range of the values, after the ``minimum`` and ``maximum`` of the ``scale`` are applied.
     Markers of points at the ends of the range aren't clipped: they extend past the plot's border, and the margins grow
     to hold them.
 
-    The `position` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
-    :py:obj:`AxisPosition`); the `position_value` is given only with `ValuePosition`, in the other axis' values. The
+    The ``position`` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
+    :py:obj:`AxisPosition`); the ``position_value`` is given only with ``ValuePosition``, in the other axis' values. The
     title of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are
     positioned, at the minimum of the other axis by default, and the bar axis of bars graphs, at zero by default. Each
     graph configuration says whether its axes are positioned. A field of an axis which the graph doesn't draw (e.g., the
-    `position` of an axis which isn't positioned, or the `ticks_font` if the `show_ticks` isn't set) has no effect, and
-    specifying it is an error.
+    ``position`` of an axis which isn't positioned, or the ``ticks_font`` if the ``show_ticks`` isn't set) has no
+    effect, and specifying it is an error.
 
-    The `show_ticks` and the `show_grid` (the lines across the plot at the ticks) can be disabled, for a cleaner (though
-    less informative) graph appearance. By default the grid lines are shown in `lightgrey`. The `ticks_angle` rotates
-    the tick labels and is measured relative to the axis (between -90 and 90): 0 keeps the text parallel to the axis and
-    90 or -90 stands it perpendicular, positive being clockwise. By default (``None``) the labels are horizontal, which
-    is the readable orientation for numbers regardless of the axis direction. The titles of the annotations next to the
-    tick labels (in a bars graph) follow a set `ticks_angle`. By default, a title below an annotation stands up, so the
-    titles of neighbouring annotations don't overlap.
+    The ``show_ticks`` and the ``show_grid`` (the lines across the plot at the ticks) can be disabled, for a cleaner
+    (though less informative) graph appearance. By default the grid lines are shown in ``lightgrey``. The
+    ``ticks_angle`` rotates the tick labels and is measured relative to the axis (between -90 and 90): 0 keeps the text
+    parallel to the axis and 90 or -90 stands it perpendicular, positive being clockwise. By default (``None``) the
+    labels are horizontal, which is the readable orientation for numbers regardless of the axis direction. The titles of
+    the annotations next to the tick labels (in a bars graph) follow a set ``ticks_angle``. By default, a title below an
+    annotation stands up, so the titles of neighbouring annotations don't overlap.
 
-    The `ticks_font` is the font of the tick labels. A small digit between the powers of 10 of a log scale is 3/4 of its
-    size.
+    The ``ticks_font`` is the font of the tick labels. A small digit between the powers of 10 of a log scale is 3/4 of
+    its size.
 
-    If `title` is specified, it will be shown next to the axis, in the `title_font`. However, in some cases the correct
-    title depends on the data set, so you can override this in the data.
+    If ``title`` is specified, it will be shown next to the axis, in the ``title_font``. However, in some cases the
+    correct title depends on the data set, so you can override this in the data.
     """
 
     __slots__ = (
@@ -2641,7 +2643,7 @@ class AxisConfiguration(SchemaStruct):
 
     position_value: float | None
     """
-    The value of the other axis where the line of the axis is drawn, for a `ValuePosition`.
+    The value of the other axis where the line of the axis is drawn, for a ``ValuePosition``.
     """
 
     show_ticks: bool
@@ -2745,11 +2747,11 @@ class LineConfiguration(SchemaStruct):
     """
     Configure a line in a graph.
 
-    If `style` is ``None`` no line is drawn. If `is_filled` then the region defined by the line (below it in a lines
+    If ``style`` is ``None`` no line is drawn. If ``is_filled`` then the region defined by the line (below it in a lines
     graph) is filled. A line with no style and no fill is not drawn but can still be used to define a region (e.g., for
     a :py:obj:`BandsConfiguration`).
 
-    By default, the `color` is chosen automatically.
+    By default, the ``color`` is chosen automatically.
     """
 
     __slots__ = ("width", "style", "is_filled", "color")
@@ -2810,11 +2812,11 @@ class BandConfiguration(SchemaStruct):
     """
     Configure a region of the graph defined by some band of values.
 
-    The `offset` specifies the band's defining line position. We allow up to three bands in a complete
-    :py:obj:`BandsConfiguration`. A band exists only if its `offset` is specified, in which case the `line` specifies
-    how to render its defining line. The low and high bands are defined the region below and above their defining line's
-    `offset`. If both are defined, the middle band `offset` defines the center line of the band; the band can still be
-    filled even if this offset is not specified.
+    The ``offset`` specifies the band's defining line position. We allow up to three bands in a complete
+    :py:obj:`BandsConfiguration`. A band exists only if its ``offset`` is specified, in which case the ``line``
+    specifies how to render its defining line. The low and high bands are defined the region below and above their
+    defining line's ``offset``. If both are defined, the middle band ``offset`` defines the center line of the band; the
+    band can still be filled even if this offset is not specified.
     """
 
     __slots__ = ("offset", "_line")
@@ -2860,9 +2862,9 @@ class BandConfiguration(SchemaStruct):
 
 class BandsConfiguration(SchemaStruct):
     """
-    Configure the partition of the graph up to three band regions. The `low` and `high` bands are for the "outer"
-    regions (so their lines are at their border, dotted and dashed by default) and the `middle` band is for the "inner"
-    region between them (so its line is inside it, solid by default).
+    Configure the partition of the graph up to three band regions. The ``low`` and ``high`` bands are for the "outer"
+    regions (so their lines are at their border, dotted and dashed by default) and the ``middle`` band is for the
+    "inner" region between them (so its line is inside it, solid by default).
     """
 
     __slots__ = ("_low", "_middle", "_high")
@@ -2997,10 +2999,10 @@ class BandsData(SchemaStruct):
 
 class AutomaticColors(Palette):
     """
-    The `palette` of a :py:obj:`ColorsConfiguration` specifying that string color values are categorical keys (rather
+    The ``palette`` of a :py:obj:`ColorsConfiguration` specifying that string color values are categorical keys (rather
     than explicit color names), to be shown as separate series whose colors are picked automatically (the same way
     colors are picked for any other series). This is the only way to have separate auto-colored series without
-    specifying the colors at all. An entity whose value is empty is drawn in the `empty_color`. The empty value takes
+    specifying the colors at all. An entity whose value is empty is drawn in the ``empty_color``. The empty value takes
     none of the automatic colors. The legend has no entry for it.
     """
 
@@ -3022,7 +3024,7 @@ class AutomaticColors(Palette):
 
     empty_color: str | None
     """
-    The color of the entities whose value is empty. The default `grey` is none of the automatic colors. If it is
+    The color of the entities whose value is empty. The default ``grey`` is none of the automatic colors. If it is
     ``None``, the value of a shown entity can't be empty.
     """
 
@@ -3032,33 +3034,33 @@ class AutomaticColors(Palette):
 
 class NamedPalette(Palette):
     """
-    A named color scale. The builtin color scales are from [Plotly](https://plotly.com/python/builtin-colorscales/),
-    both linear: `Blackbody`, `Bluered`, `Blues`, `Cividis`, `Earth`, `Electric`, `Greens`, `Greys`, `Hot`, `Jet`,
-    `Picnic`, `Portland`, `Rainbow`, `RdBu`, `Reds`, `Viridis`, `YlGnBu`, `YlOrRd` and cyclical: `Twilight`, `IceFire`,
-    `Edge`, `Phase`, `HSV`, `mrybm`, `mygbm`. In addition, `BuWtRd` is useful for showing +/- diff values and
-    `WtYlOrRdDm` is useful for showing absolute values.
+    A named color scale. The builtin color scales are from `Plotly <https://plotly.com/python/builtin-colorscales/>`_,
+    both linear: ``Blackbody``, ``Bluered``, ``Blues``, ``Cividis``, ``Earth``, ``Electric``, ``Greens``, ``Greys``,
+    ``Hot``, ``Jet``, ``Picnic``, ``Portland``, ``Rainbow``, ``RdBu``, ``Reds``, ``Viridis``, ``YlGnBu``, ``YlOrRd`` and
+    cyclical: ``Twilight``, ``IceFire``, ``Edge``, ``Phase``, ``HSV``, ``mrybm``, ``mygbm``. In addition, ``BuWtRd`` is
+    useful for showing +/- diff values and ``WtYlOrRdDm`` is useful for showing absolute values.
 
-    A `_r` suffix specifies reversing the order of the scale.
+    A ``_r`` suffix specifies reversing the order of the scale.
 
-    You can also append a final `_z:<value_fraction>:<color_fraction>` suffix to the name. This will map values in the
-    bottom 0..`value_fraction` of the range to white, and map the rest of the values to the top `color_fraction`..1
-    range of the scale. For example, `Blues_z:0.3:0.2` will color the bottom 30% of the values in white, and color the
-    top 70% of the values to the top 80% of the `Blues` scale.
+    You can also append a final ``_z:<value_fraction>:<color_fraction>`` suffix to the name. This will map values in the
+    bottom 0..``value_fraction`` of the range to white, and map the rest of the values to the top ``color_fraction``..1
+    range of the scale. For example, ``Blues_z:0.3:0.2`` will color the bottom 30% of the values in white, and color the
+    top 70% of the values to the top 80% of the ``Blues`` scale.
 
-    A `_c:<value_fraction>:<color_fraction>` works similarly to the `_z` suffix, except that the fractions are centered
-    on 0.5 (the middle) of the values and color ranges. This is meant to be applied when the values range is +/-Diff,
-    and the scale has white in the middle. For example `RdBu_c:0.3:0.2` will color the 30% of the values near the 0
-    middle in white, and color the rest of the values using the top and bottom 40% of the `RdBu` scale.
+    A ``_c:<value_fraction>:<color_fraction>`` works similarly to the ``_z`` suffix, except that the fractions are
+    centered on 0.5 (the middle) of the values and color ranges. This is meant to be applied when the values range is
+    +/-Diff, and the scale has white in the middle. For example ``RdBu_c:0.3:0.2`` will color the 30% of the values near
+    the 0 middle in white, and color the rest of the values using the top and bottom 40% of the ``RdBu`` scale.
 
-    An `_o:<value_fraction>:<color>` suffix maps the scale to the range 0..`1-value_fraction`, and all the values above
-    this to the `color`, to denote overflow (too high) values. For example, `Blues_o:0.01:magenta` will color all the
-    values in the bottom 99% of the values range to `Blues`, and the top 1% of the range to magenta. A `_u` suffix works
-    similarly but applies to the bottom range of the values.
+    An ``_o:<value_fraction>:<color>`` suffix maps the scale to the range 0..``1-value_fraction``, and all the values
+    above this to the ``color``, to denote overflow (too high) values. For example, ``Blues_o:0.01:magenta`` will color
+    all the values in the bottom 99% of the values range to ``Blues``, and the top 1% of the range to magenta. A ``_u``
+    suffix works similarly but applies to the bottom range of the values.
 
-    You can combine multiple suffixes together, for example `Reds_z:0.2:0.2_o:0.01:magenta` or
-    `RdBu_r_c:0.2:0.2_o:0.01:magenta_u:0.01:darkgreen`.
+    You can combine multiple suffixes together, for example ``Reds_z:0.2:0.2_o:0.01:magenta`` or
+    ``RdBu_r_c:0.2:0.2_o:0.01:magenta_u:0.01:darkgreen``.
 
-    The suffixes use `1e-6` as a color difference "too small to matter". Don't use fractions this small in them.
+    The suffixes use ``1e-6`` as a color difference "too small to matter". Don't use fractions this small in them.
     """
 
     __slots__ = ("name",)
@@ -3195,23 +3197,23 @@ class CategoricalPalette(Palette):
 
 class LegendConfiguration(SchemaStruct):
     """
-    Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other
+    Configure the legend (or color scale) of something shown in a graph. It is shown only if ``show`` is set. The other
     fields control its place in the side panel to the right of the graph and its text, and can only be specified (or
-    changed from their defaults) if `show` is set.
+    changed from their defaults) if ``show`` is set.
 
-    The `width` is in pixels. By default it is computed from the legend's content. The `height` is a fraction of the
-    plot's height. A legend with a specified `height` isn't split into columns (see :py:obj:`FigureConfiguration`), so
-    Plotly scrolls the entries that don't fit. The `column` is the index of the side panel's column the legend is placed
-    in, where 1 is the column next to the plot. A legend split into columns takes this column and the ones after it. By
-    default the legends are packed into columns automatically.
+    The ``width`` is in pixels. By default it is computed from the legend's content. The ``height`` is a fraction of the
+    plot's height. A legend with a specified ``height`` isn't split into columns (see :py:obj:`FigureConfiguration`), so
+    Plotly scrolls the entries that don't fit. The ``column`` is the index of the side panel's column the legend is
+    placed in, where 1 is the column next to the plot. A legend split into columns takes this column and the ones after
+    it. By default the legends are packed into columns automatically.
 
-    The legends of a column are placed from the top by their `order`. By default this is 1 for a categorical legend, 2
-    for a color scale and 3 for a legend of sizes, and legends of the same `order` keep the order of the graph's parts.
-    For example, an `order` of 0 places a legend at the top of its column, and 1.5 between the categorical legends and
-    the color scales.
+    The legends of a column are placed from the top by their ``order``. By default this is 1 for a categorical legend, 2
+    for a color scale and 3 for a legend of sizes, and legends of the same ``order`` keep the order of the graph's
+    parts. For example, an ``order`` of 0 places a legend at the top of its column, and 1.5 between the categorical
+    legends and the color scales.
 
-    The `font` is the font of the legend's entries (or of the color scale's tick labels), and the `title_font` is the
-    font of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the `font`'s size.
+    The ``font`` is the font of the legend's entries (or of the color scale's tick labels), and the ``title_font`` is
+    the font of its title. A small digit between the powers of 10 of a log color scale is 3/4 of the ``font``'s size.
     """
 
     __slots__ = ("show", "width", "height", "column", "order", "_font", "_title_font")
@@ -3317,21 +3319,21 @@ class LegendConfiguration(SchemaStruct):
 
 class SizesConfiguration(SchemaStruct):
     """
-    Configure how to map sizes data to a size in pixels (1/96th of an inch). If `fixed` is specified, it is the size to
-    be used, the `scale` and `legend` must be left at their defaults, the `smallest` and `span` are not used, and no
-    sizes data may be specified. Otherwise, sizes data must be specified. The `scale` maps the sizes data: values at
-    most its `minimum` (or the minimal value) are mapped to the `smallest` size in pixels, values at least its `maximum`
-    (or the maximal value) are mapped to a size with an additional `span` in pixels, and if `log_base` is set the log of
-    the values (plus the `log_regularization`) is used instead. The `percent` and `ticks_digits` of the `scale` do not
-    apply to sizes and must be left unset.
+    Configure how to map sizes data to a size in pixels (1/96th of an inch). If ``fixed`` is specified, it is the size
+    to be used, the ``scale`` and ``legend`` must be left at their defaults, the ``smallest`` and ``span`` are not used,
+    and no sizes data may be specified. Otherwise, sizes data must be specified. The ``scale`` maps the sizes data:
+    values at most its ``minimum`` (or the minimal value) are mapped to the ``smallest`` size in pixels, values at least
+    its ``maximum`` (or the maximal value) are mapped to a size with an additional ``span`` in pixels, and if
+    ``log_base`` is set the log of the values (plus the ``log_regularization``) is used instead. The ``percent`` and
+    ``ticks_digits`` of the ``scale`` do not apply to sizes and must be left unset.
 
-    If the `legend` is shown, it is to the side of the graph and shows some sizes and the values they stand for (it
-    requires sizes data, so it can't be combined with `fixed`). The entries are chosen automatically. The legend takes
+    If the ``legend`` is shown, it is to the side of the graph and shows some sizes and the values they stand for (it
+    requires sizes data, so it can't be combined with ``fixed``). The entries are chosen automatically. The legend takes
     its place in the side panel (see :py:obj:`FigureConfiguration`). It is a Plotly legend, which can only draw a point
     up to 21 pixels, a border up to 10 pixels, and an edge up to 10 pixels; larger sizes are drawn at these limits (with
     the right labels).
 
-    If `title` is specified, it will be used when showing the legend. However, in some cases the correct title depends
+    If ``title`` is specified, it will be used when showing the legend. However, in some cases the correct title depends
     on the data set, so you can override this in the data.
     """
 
@@ -3369,7 +3371,7 @@ class SizesConfiguration(SchemaStruct):
 
     span: float
     """
-    Added to the `smallest` size for the largest data value.
+    Added to the ``smallest`` size for the largest data value.
     """
 
     title: str | None
@@ -3427,52 +3429,99 @@ class ColorsConfiguration(SchemaStruct):
     """
     Configure how to color some data. Supported combinations of configuration and data are:
 
-    | `fixed` | `palette` | colors data | `scale` | `legend.show` | Behavior |
-    |:--- |:--- |:--- |:--- |:--- |:--- |
-    | color name | ``None`` | ``None`` | Restricted(S) | ``False`` | Named fixed (1) |
-    | ``None`` | ``None`` | ``None`` | Restricted(S) | ``False`` | Auto fixed (2) |
-    | ``None`` | ``None`` | str[] | Restricted(S) | ``False`` | Named data (3) |
-    | ``None`` | ``None`` | num[] | Any | Any | Auto scale (4) |
-    | ``None`` | :py:obj:`NamedPalette` | num[] | Any | Any | Named scale (5) |
-    | ``None`` | :py:obj:`ContinuousPalette` | num[] | Any | Any | Manual scale (6) |
-    | ``None`` | :py:obj:`CategoricalPalette` | str[] | Restricted(S) | Any | Categorical (7) |
-    | ``None`` | :py:obj:`AutomaticColors` | str[] | Restricted(S) | Any | Automatic (8) |
+    .. list-table::
+       :header-rows: 1
+
+       * - ``fixed``
+         - ``palette``
+         - colors data
+         - ``scale``
+         - ``legend.show``
+         - Behavior
+       * - color name
+         - ``None``
+         - ``None``
+         - Restricted(S)
+         - ``False``
+         - Named fixed (1)
+       * - ``None``
+         - ``None``
+         - ``None``
+         - Restricted(S)
+         - ``False``
+         - Auto fixed (2)
+       * - ``None``
+         - ``None``
+         - str[]
+         - Restricted(S)
+         - ``False``
+         - Named data (3)
+       * - ``None``
+         - ``None``
+         - num[]
+         - Any
+         - Any
+         - Auto scale (4)
+       * - ``None``
+         - :py:obj:`NamedPalette`
+         - num[]
+         - Any
+         - Any
+         - Named scale (5)
+       * - ``None``
+         - :py:obj:`ContinuousPalette`
+         - num[]
+         - Any
+         - Any
+         - Manual scale (6)
+       * - ``None``
+         - :py:obj:`CategoricalPalette`
+         - str[]
+         - Restricted(S)
+         - Any
+         - Categorical (7)
+       * - ``None``
+         - :py:obj:`AutomaticColors`
+         - str[]
+         - Restricted(S)
+         - Any
+         - Automatic (8)
 
     Any other combination of configuration is not allowed.
 
-    **Restricted Scale:** The `scale` can't specify `log_base`, `percent`, `minimum`, `maximum` as they make no sense in
-    this case.
+    **Restricted Scale:** The ``scale`` can't specify ``log_base``, ``percent``, ``minimum``, ``maximum`` as they make
+    no sense in this case.
 
-    **Named fixed (1):** All the data entities will be given the same `fixed` color.
+    **Named fixed (1):** All the data entities will be given the same ``fixed`` color.
 
     **Auto fixed (2):** All the data entities will be given the same color, chosen automatically by Plotly.
 
     **Named data (3):** The colors data contains explicit color names. Each name of a shown entity must be a valid
     color, so it can't be empty.
 
-    **Auto scale (4):** The colors data (transformed by the `scale`) will be shown in a color scale chosen by Plotly.
+    **Auto scale (4):** The colors data (transformed by the ``scale``) will be shown in a color scale chosen by Plotly.
 
-    **Named scale (5):** The colors data (transformed by the `scale`) will be shown using the named color scale (see
+    **Named scale (5):** The colors data (transformed by the ``scale``) will be shown using the named color scale (see
     :py:obj:`NamedPalette`).
 
-    **Manual scale (6):** The colors data (transformed by the `scale`) will be shown using the specified palette (whose
-    values will also be transformed by the `scale`). The values must be in non-decreasing order, and the overall range
-    of values must not be empty.
+    **Manual scale (6):** The colors data (transformed by the ``scale``) will be shown using the specified palette
+    (whose values will also be transformed by the ``scale``). The values must be in non-decreasing order, and the
+    overall range of values must not be empty.
 
     **Categorical (7):** The colors data contains values of the categorical palette. Each value of a shown entity must
     be a key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend
     has no entry for the empty value.
 
     **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
-    :py:obj:`AutomaticColors`). An entity whose value is empty is drawn in the `empty_color` of the
-    :py:obj:`AutomaticColors`, which is `grey` by default. The empty value takes none of the automatic colors. The
-    legend has no entry for it. A ``None`` `empty_color` rejects an empty value of a shown entity.
+    :py:obj:`AutomaticColors`). An entity whose value is empty is drawn in the ``empty_color`` of the
+    :py:obj:`AutomaticColors`, which is ``grey`` by default. The empty value takes none of the automatic colors. The
+    legend has no entry for it. A ``None`` ``empty_color`` rejects an empty value of a shown entity.
 
-    If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
-    be shown in a color scale. Either takes its place in the side panel (see :py:obj:`FigureConfiguration`). A color
-    scale is half the plot's height by default.
+    If the ``legend`` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors
+    will be shown in a color scale. Either takes its place in the side panel (see :py:obj:`FigureConfiguration`). A
+    color scale is half the plot's height by default.
 
-    If `title` is specified, it will be used when showing the legend (whatever it is). However, in some cases the
+    If ``title`` is specified, it will be used when showing the legend (whatever it is). However, in some cases the
     correct title depends on the data set, so you can override this in the data.
     """
 
@@ -3577,7 +3626,7 @@ class VectorValuesData(SchemaStruct):
     """
     A value per entity for one role of a graph (the X coordinates of points, their colors, the names of bars, ...), and
     the title of these values (which becomes the axis title, the colors title, ...). A role that is not in use has no
-    `vector`. Whether string values are allowed depends on the role.
+    ``vector``. Whether string values are allowed depends on the role.
     """
 
     __slots__ = ("title", "_vector")
@@ -3621,9 +3670,9 @@ class VectorValuesData(SchemaStruct):
 
 class NumberFormat(BaseHoverFormat):
     """
-    Show each value as a decimal number with these fields. Exactly one of `digits` and `sigdigits` must be given. A
-    fixed number of `digits` suits a linear scale, and `sigdigits` suits a log scale. If `separated`, the digits are
-    grouped by 3. The same holds for the other formats.
+    Show each value as a decimal number with these fields. Exactly one of ``digits`` and ``sigdigits`` must be given. A
+    fixed number of ``digits`` suits a linear scale, and ``sigdigits`` suits a log scale. If ``separated``, the digits
+    are grouped by 3. The same holds for the other formats.
     """
 
     __slots__ = ("digits", "sigdigits", "separated")
@@ -3669,8 +3718,8 @@ class NumberFormat(BaseHoverFormat):
 
 class PercentFormat(BaseHoverFormat):
     """
-    Show each value (a fraction) as a percent with these fields (e.g., `25.0%` for `0.25` with 1 digit, or `0.123%` for
-    `0.00123` with 3 significant digits). This matches an axis whose `scale.percent` is set.
+    Show each value (a fraction) as a percent with these fields (e.g., ``25.0%`` for ``0.25`` with 1 digit, or
+    ``0.123%`` for ``0.00123`` with 3 significant digits). This matches an axis whose ``scale.percent`` is set.
     """
 
     __slots__ = ("digits", "sigdigits", "separated")
@@ -3716,7 +3765,7 @@ class PercentFormat(BaseHoverFormat):
 
 class ScientificFormat(BaseHoverFormat):
     """
-    Show each value in scientific notation with these fields (e.g., `1.23e-02` for `0.012345` with 2 digits).
+    Show each value in scientific notation with these fields (e.g., ``1.23e-02`` for ``0.012345`` with 2 digits).
     """
 
     __slots__ = ("digits", "separated")
@@ -3754,10 +3803,11 @@ class ScientificFormat(BaseHoverFormat):
 
 class LogFormat(HoverFormat):
     """
-    Show each value by the `format`, followed by its exponent in the `log_base`, marked as the ticks of a `Log2Base`
-    axis are. This matches an axis or a color scale with this `log_base`. If `percent`, the exponent is of the percent
-    (`100` times the value), as for an axis whose `scale.percent` is set. The exponent has 2 digits after the decimal
-    point. A value which isn't positive has no exponent. Without a `log_base`, this is just the `format`.
+    Show each value by the ``format``, followed by its exponent in the ``log_base``, marked as the ticks of a
+    ``Log2Base`` axis are. This matches an axis or a color scale with this ``log_base``. If ``percent``, the exponent is
+    of the percent (``100`` times the value), as for an axis whose ``scale.percent`` is set. The exponent has 2 digits
+    after the decimal point. A value which isn't positive has no exponent. Without a ``log_base``, this is just the
+    ``format``.
     """
 
     __slots__ = ("log_base", "percent", "_format")
@@ -3850,10 +3900,10 @@ class VectorHoverTexts(VectorHoverLine):
 
 class VectorHoverValues(VectorHoverLine):
     """
-    A line of the hover of each of some :py:obj:`VectorEntitiesData`: its entry of the `values` as text, by the
-    `hover_format` (if any), prefixed by the `title` (if any) as `title: value`. Without a `hover_format`, a floating
-    point value is shown with 3 significant digits, an integer value is shown in full, and a string is shown as is. The
-    text is made when the figure is built, so the line holds the `values` themselves.
+    A line of the hover of each of some :py:obj:`VectorEntitiesData`: its entry of the ``values`` as text, by the
+    ``hover_format`` (if any), prefixed by the ``title`` (if any) as ``title: value``. Without a ``hover_format``, a
+    floating point value is shown with 3 significant digits, an integer value is shown in full, and a string is shown as
+    is. The text is made when the figure is built, so the line holds the ``values`` themselves.
     """
 
     __slots__ = ("title", "_values", "_hover_format")
@@ -4034,26 +4084,26 @@ class VectorEntitiesData(SchemaStruct):
     The names, hovers, mask and order of one set of entities of a graph (the points of a points graph, the bars of a
     bars graph, ...), shared by all the roles of these entities.
 
-    The `names` identify the entities. Where the graph has room to label them, they are shown as the tick labels of
-    their axis. They are also the first line of the hover of each entity, so the `hover_lines` are whatever you wish to
-    say about an entity *in addition* to its name. Each line is a :py:obj:`VectorHoverLine`, with an entry per entity.
-    They are joined when the figure is built, in their order, and a line which the hover of an entity already has is not
-    repeated. Putting values into the graph adds a line. Hovers are only shown in interactive graphs (or when saving an
-    HTML file). Without any hover lines or names, an entity has no hover at all.
+    The ``names`` identify the entities. Where the graph has room to label them, they are shown as the tick labels of
+    their axis. They are also the first line of the hover of each entity, so the ``hover_lines`` are whatever you wish
+    to say about an entity *in addition* to its name. Each line is a :py:obj:`VectorHoverLine`, with an entry per
+    entity. They are joined when the figure is built, in their order, and a line which the hover of an entity already
+    has is not repeated. Putting values into the graph adds a line. Hovers are only shown in interactive graphs (or when
+    saving an HTML file). Without any hover lines or names, an entity has no hover at all.
 
-    The name line of a hover is titled by the graph's configuration, as `title: name`. Entities which are laid out along
-    an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of that
-    axis. Points (of a scatter or of a distribution) are titled by the `points_title` of the graph's configuration.
-    Without a title, the name line is just the name.
+    The name line of a hover is titled by the graph's configuration, as ``title: name``. Entities which are laid out
+    along an axis of their own (the bars of a bars graph, the rows and columns of a heatmap) are titled by the title of
+    that axis. Points (of a scatter or of a distribution) are titled by the ``points_title`` of the graph's
+    configuration. Without a title, the name line is just the name.
 
     The mask hides an arbitrary subset of the entities. Hidden entities are still part of the data: they take part in
     whatever is computed from it (axis ranges, clustering), unless the relevant configuration says otherwise (see
-    `include_hidden` in :py:obj:`ScaleConfiguration`). They are just not drawn.
+    ``include_hidden`` in :py:obj:`ScaleConfiguration`). They are just not drawn.
 
-    The `order` is a permutation of the entities. What it means depends on the graph: the order the points of a scatter
-    graph are drawn in, the order of the bars of a bars graph along the bar axis, or the layout of an axis of a heatmap.
-    It describes all the entities, hidden ones included. A graph which has no use for an order of some entities rejects
-    it rather than ignoring it.
+    The ``order`` is a permutation of the entities. What it means depends on the graph: the order the points of a
+    scatter graph are drawn in, the order of the bars of a bars graph along the bar axis, or the layout of an axis of a
+    heatmap. It describes all the entities, hidden ones included. A graph which has no use for an order of some entities
+    rejects it rather than ignoring it.
     """
 
     __slots__ = ("_names", "_hover_lines", "_mask", "_order")
@@ -4153,35 +4203,35 @@ class VectorEntitiesData(SchemaStruct):
 
 class ArrangementData(SchemaStruct):
     """
-    The inputs to arranging the entries of one axis of a heatmap, other than the `order` of its entities: a clustering
+    The inputs to arranging the entries of one axis of a heatmap, other than the ``order`` of its entities: a clustering
     tree, the groups of the entries, the values to order them by, and the matrix to cluster them by.
 
-    By default, if reordering the entries, this is based on the `entries.matrix` of the graph, as its colors show it. If
-    the colors `scale` has a `log_base`, the entries are reordered by the log (in that base) of each value plus the
-    `log_regularization`. This way, entries which look alike are placed near each other.
+    By default, if reordering the entries, this is based on the ``entries.matrix`` of the graph, as its colors show it.
+    If the colors ``scale`` has a ``log_base``, the entries are reordered by the log (in that base) of each value plus
+    the ``log_regularization``. This way, entries which look alike are placed near each other.
 
-    You can override this by specifying an `arrange_by` matrix, which is used as is. Only the reordered dimension needs
-    to match the `entries.matrix` (the rows `arrange_by` must have the same number of rows, and the columns `arrange_by`
-    the same number of columns); the other dimension holds whatever features you want to cluster by, and need not match.
-    For example, to reorder the entries of a log-scaled matrix by its linear values, specify the `entries.matrix` itself
-    as the `arrange_by`.
+    You can override this by specifying an ``arrange_by`` matrix, which is used as is. Only the reordered dimension
+    needs to match the ``entries.matrix`` (the rows ``arrange_by`` must have the same number of rows, and the columns
+    ``arrange_by`` the same number of columns); the other dimension holds whatever features you want to cluster by, and
+    need not match. For example, to reorder the entries of a log-scaled matrix by its linear values, specify the
+    ``entries.matrix`` itself as the ``arrange_by``.
 
-    Alternatively you can give the tree of the entries as an `hclust`, and/or the `order` of the entities; see
+    Alternatively you can give the tree of the entries as an ``hclust``, and/or the ``order`` of the entities; see
     :py:obj:`HeatmapSideConfiguration` for how they take part in the layout.
 
-    If `groups` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
-    different groups. Groups can also be used to constrain the computed clustering. The `subgroups` are a second, finer
-    level of grouping nested in the groups. Neither has a title.
+    If ``groups`` values (numbers or strings, one per entry) are specified, then a gap can be added between entries of
+    different groups. Groups can also be used to constrain the computed clustering. The ``subgroups`` are a second,
+    finer level of grouping nested in the groups. Neither has a title.
 
-    The `order_by` values (numbers, one per entry) give the order of the entities instead of their `order`. The entries
-    are ordered by ascending value, and entries with the same value keep their order. Specifying both `order_by` and the
-    `order` of the entities is an error. The `order_by` has no title.
+    The ``order_by`` values (numbers, one per entry) give the order of the entities instead of their ``order``. The
+    entries are ordered by ascending value, and entries with the same value keep their order. Specifying both
+    ``order_by`` and the ``order`` of the entities is an error. The ``order_by`` has no title.
 
-    The `arrange_by` matrix and the `order_by` values do different things. The matrix holds the features the entries are
-    clustered by, so it decides which entries end up next to each other. The values say where the entries should go.
+    The ``arrange_by`` matrix and the ``order_by`` values do different things. The matrix holds the features the entries
+    are clustered by, so it decides which entries end up next to each other. The values say where the entries should go.
     When the side is clustered, the tree is built from the matrix, and then its branches are reordered to be as close as
-    possible to the `order_by` order. Otherwise the `order_by` order is the final order. The matrix then only shapes the
-    tree built around that order (an `OrderTree`), if there is one.
+    possible to the ``order_by`` order. Otherwise the ``order_by`` order is the final order. The matrix then only shapes
+    the tree built around that order (an ``OrderTree``), if there is one.
     """
 
     __slots__ = ("hclust", "_groups", "_subgroups", "_order_by", "_arrange_by")
@@ -4204,7 +4254,7 @@ class ArrangementData(SchemaStruct):
 
     hclust: Tree | None
     """
-    A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph).
+    A clustering tree of the entries (for example, from the ``SidePlacement`` of a previously generated graph).
     """
 
     def __init__(
@@ -4259,7 +4309,7 @@ class ArrangementData(SchemaStruct):
     @property
     def order_by(self) -> VectorValuesData:
         """
-        The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with
+        The numbers to order the entries by, in ascending order, instead of the ``order`` of the entities. Entries with
         the same number keep their order. The values have no title.
         """
         return self._order_by
@@ -4267,7 +4317,7 @@ class ArrangementData(SchemaStruct):
     @order_by.setter
     def order_by(self, value: VectorValuesData | tuple[Any, ...]) -> None:
         """
-        The numbers to order the entries by, in ascending order, instead of the `order` of the entities. Entries with
+        The numbers to order the entries by, in ascending order, instead of the ``order`` of the entities. Entries with
         the same number keep their order. The values have no title.
         """
         self._order_by = _to_struct(value, "ArrangementData.order_by", VectorValuesData)
@@ -4383,19 +4433,19 @@ class MatrixEntitiesData(SchemaStruct):
 class AnnotationData(SchemaStruct):
     """
     An annotation to attach to an axis. This applies to discrete axes (bars axis for a :py:obj:`BarsGraph` or the rows
-    and/or columns of a :py:obj:`HeatmapGraph`). The `values` are required, one per entry of the axis. Hovering an
-    annotation shows the hovers of the axis entries, as hovering the entries does. Putting the `values` through the
-    annotation's view adds a line of the value to these hovers. Setting the `values` directly adds no such line. An
-    annotation which is not `is_shown` is left out of the graph, and gives up its place in the row of annotations.
+    and/or columns of a :py:obj:`HeatmapGraph`). The ``values`` are required, one per entry of the axis. Hovering an
+    annotation shows the hovers of the axis entries, as hovering the entries does. Putting the ``values`` through the
+    annotation's view adds a line of the value to these hovers. Setting the ``values`` directly adds no such line. An
+    annotation which is not ``is_shown`` is left out of the graph, and gives up its place in the row of annotations.
 
-    The title of the annotation is the title of the `values`, falling back to the title of the `colors`. It names the
-    annotation next to the axis, and titles its legend or color scale.
+    The title of the annotation is the title of the ``values``, falling back to the title of the ``colors``. It names
+    the annotation next to the axis, and titles its legend or color scale.
 
-    The `colors` configuration is part of the data, because the color of annotations (in particular, categorical ones)
+    The ``colors`` configuration is part of the data, because the color of annotations (in particular, categorical ones)
     is tightly coupled with the data.
 
-    If you want to show the color scale of some annotation(s) using `legend.show`, keep in mind Plotly places a limit of
-    at most two color scales in a graph, because "reasons".
+    If you want to show the color scale of some annotation(s) using ``legend.show``, keep in mind Plotly places a limit
+    of at most two color scales in a graph, because "reasons".
     """
 
     __slots__ = ("is_shown", "_values", "_colors")
@@ -4499,11 +4549,11 @@ class AnnotationSize(SchemaStruct):
 
 class SubGraphsConfiguration(SchemaStruct):
     """
-    Specify whether the parts of a graph (e.g., its series or distributions) are shown in `separate` sub-graphs, next to
-    each other. If so, the `gap` between the sub-graphs is in pixels; if zero, they are adjacent. Each sub-graph is at
-    least `minimal_size` pixels along the axis they are laid out on. That is, the least net data area along that axis
-    (see :py:obj:`FigureConfiguration`) is at least the number of sub-graphs times the `minimal_size`. If not
-    `separate`, the `gap` and `minimal_size` must be left at their defaults.
+    Specify whether the parts of a graph (e.g., its series or distributions) are shown in ``separate`` sub-graphs, next
+    to each other. If so, the ``gap`` between the sub-graphs is in pixels; if zero, they are adjacent. Each sub-graph is
+    at least ``minimal_size`` pixels along the axis they are laid out on. That is, the least net data area along that
+    axis (see :py:obj:`FigureConfiguration`) is at least the number of sub-graphs times the ``minimal_size``. If not
+    ``separate``, the ``gap`` and ``minimal_size`` must be left at their defaults.
     """
 
     __slots__ = ("separate", "gap", "minimal_size")
@@ -4552,9 +4602,9 @@ class ScattersConfiguration(SchemaStruct):
     width of the lines. Points without size data are drawn in the middle of their range of sizes (12 pixels by default).
     Borders and edges without size data are drawn at the smallest size.
 
-    Each point, border or edge is drawn with an outline of the `outline_width` (in pixels) and the `outline_color`. The
-    outline separates overlapping points: each point's outline is drawn over the points drawn before it. An outline of
-    an edge is a solid line under it, even if the edge is dashed. An `outline_width` of 0 draws no outlines.
+    Each point, border or edge is drawn with an outline of the ``outline_width`` (in pixels) and the ``outline_color``.
+    The outline separates overlapping points: each point's outline is drawn over the points drawn before it. An outline
+    of an edge is a solid line under it, even if the edge is dashed. An ``outline_width`` of 0 draws no outlines.
     """
 
     __slots__ = ("outline_width", "outline_color", "_colors", "_sizes")
@@ -4629,18 +4679,19 @@ class ScattersConfiguration(SchemaStruct):
 
 class LabelsConfiguration(SchemaStruct):
     """
-    Configure the labels of the points of a :py:obj:`PointsGraphData` which have a direction in its `label_directions`.
-    Each label is the name of its point, shown next to the point in the general direction given for it (see
-    :py:obj:`LabelDirection`), and connected to it by a `line`. SomeGraphs places the labels so they hide each other and
-    the points as little as possible. An interactive figure places them again whenever it is resized or zoomed. Labels
-    of points outside the shown range of a zoomed figure are hidden.
+    Configure the labels of the points of a :py:obj:`PointsGraphData` which have a direction in its
+    ``label_directions``. Each label is the name of its point, shown next to the point in the general direction given
+    for it (see :py:obj:`LabelDirection`), and connected to it by a ``line``. SomeGraphs places the labels so they hide
+    each other and the points as little as possible. An interactive figure places them again whenever it is resized or
+    zoomed. Labels of points outside the shown range of a zoomed figure are hidden.
 
-    The text is in the `font`, in the `color`. If the `color` is ``None``, each label is in the color of its point.
+    The text is in the ``font``, in the ``color``. If the ``color`` is ``None``, each label is in the color of its
+    point.
 
-    If the `background_color` is specified, it fills the box of each label. If the `border` has a `style`, it is drawn
-    around the box. The `line` connects each label to its point, up to the point's edge. If its `color` is ``None``,
-    each line is in the color of its point. If its `style` is ``None``, no line is drawn. The `border` and the `line`
-    can only be solid, and their `is_filled` must not be set.
+    If the ``background_color`` is specified, it fills the box of each label. If the ``border`` has a ``style``, it is
+    drawn around the box. The ``line`` connects each label to its point, up to the point's edge. If its ``color`` is
+    ``None``, each line is in the color of its point. If its ``style`` is ``None``, no line is drawn. The ``border`` and
+    the ``line`` can only be solid, and their ``is_filled`` must not be set.
 
     The labels are drawn over the plot. Unlike the points, they are not hidden by clicking on a legend.
     """
@@ -4736,38 +4787,38 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
     """
     Configure a graph for showing a scatter of points and/or edges.
 
-    The `points_title` (if any) titles the names of the points in their hovers, as `title: name`.
+    The ``points_title`` (if any) titles the names of the points in their hovers, as ``title: name``.
 
-    The `labels` configure how the labels of the points are shown (see :py:obj:`LabelsConfiguration`).
+    The ``labels`` configure how the labels of the points are shown (see :py:obj:`LabelsConfiguration`).
 
-    The sizes of the `borders` and of the `edges` are 2 to 10 pixels by default, which is the most the legend of their
-    sizes can draw.
+    The sizes of the ``borders`` and of the ``edges`` are 2 to 10 pixels by default, which is the most the legend of
+    their sizes can draw.
 
-    If `edges_over_points` is set, the edges will be plotted above the points; otherwise, the points will be plotted
-    above the edges. Edges are plotted using the `edges_style` unless the styles are specified in the data.
+    If ``edges_over_points`` is set, the edges will be plotted above the points; otherwise, the points will be plotted
+    above the edges. Edges are plotted using the ``edges_style`` unless the styles are specified in the data.
 
-    The `borders` is used if the :py:obj:`PointsGraphData` contains the `borders` colors, sizes and/or mask, or if the
-    `borders` specifies a `fixed` color or size. This allows displaying some additional data per point.
+    The ``borders`` is used if the :py:obj:`PointsGraphData` contains the ``borders`` colors, sizes and/or mask, or if
+    the ``borders`` specifies a ``fixed`` color or size. This allows displaying some additional data per point.
 
-    Using the `vertical_bands`, `horizontal_bands` and/or `diagonal_bands` you can partition the graph into regions. The
-    `diagonal_bands` can only be used if both axes are linear or both axes are in (the same) log scale, and both axes
-    have the same `percent`. They are parallel to the X = Y line. For linear axes, the offset is additive, (Y = X +
-    offset). For log scale axes, the offset is multiplicative (Y = X * offset), and the offset must be positive. This is
-    a rare case where we must break orthogonality between flags, as switching between linear and log scales must be
-    accompanied by patching the diagonal band offsets to match.
+    Using the ``vertical_bands``, ``horizontal_bands`` and/or ``diagonal_bands`` you can partition the graph into
+    regions. The ``diagonal_bands`` can only be used if both axes are linear or both axes are in (the same) log scale,
+    and both axes have the same ``percent``. They are parallel to the X = Y line. For linear axes, the offset is
+    additive, (Y = X + offset). For log scale axes, the offset is multiplicative (Y = X * offset), and the offset must
+    be positive. This is a rare case where we must break orthogonality between flags, as switching between linear and
+    log scales must be accompanied by patching the diagonal band offsets to match.
 
-    If `same_scale` is set, one unit has the same length on both axes, also when the figure is resized interactively.
+    If ``same_scale`` is set, one unit has the same length on both axes, also when the figure is resized interactively.
     Plotly keeps it by widening the range of an axis without an explicit range (only its computed side, if one bound is
     given), or else by shrinking the plot area along an axis with an explicit range (wasting space to the left, or at
-    the bottom). If both axes have explicit ranges and the figure's `size` gives both a width and a height, the plot
+    the bottom). If both axes have explicit ranges and the figure's ``size`` gives both a width and a height, the plot
     area is laid out at its final size instead, so the space is wasted to the right of the legends and color scales, or
     at the bottom. An HTML page of the graph does the same whatever its width. With explicit ranges on both axes, the
-    part of the plot area which the data is drawn in must be at least the `minimal_net_data_size` (see
-    :py:obj:`FigureConfiguration`). Like `diagonal_bands`, `same_scale` requires both axes to have the same `log_base`
-    and `percent`.
+    part of the plot area which the data is drawn in must be at least the ``minimal_net_data_size`` (see
+    :py:obj:`FigureConfiguration`). Like ``diagonal_bands``, ``same_scale`` requires both axes to have the same
+    ``log_base`` and ``percent``.
 
-    A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
-    real place.
+    A point outside an explicit ``minimum`` or ``maximum`` of an axis is drawn at the edge, as an arrow pointing toward
+    its real place.
 
     The points at the extreme values aren't clipped by the plot's border: they extend past it, and the margins grow to
     hold them. The arrow of a point outside an explicit range ends at the plot's border, inside the plot.
@@ -4775,8 +4826,8 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
     Both axes are positioned (see :py:obj:`AxisConfiguration`). By default, the line of each axis is at the minimum of
     the other axis' values.
 
-    There is no `legend` here. Instead you probably want to show the `legend` of the colors and/or sizes of the
-    `points`, `borders` and/or `edges`. There's no way to create a legend for edge styles.
+    There is no ``legend`` here. Instead you probably want to show the ``legend`` of the colors and/or sizes of the
+    ``points``, ``borders`` and/or ``edges``. There's no way to create a legend for edge styles.
 
     Continuous colors for edges are not implemented due to the difficulty of getting Plotly to render them, and given we
     didn't find (m)any use cases for them.
@@ -4851,7 +4902,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
 
     points_title: str | None
     """
-    The title of the names of the points in their hovers, as `title: name`.
+    The title of the names of the points in their hovers, as ``title: name``.
     """
 
     edges_style: LineStyle
@@ -5072,11 +5123,11 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
 
 class PointsData(SchemaStruct):
     """
-    The per-point data of a :py:obj:`PointsGraphData`, other than the coordinates: the `colors` and `sizes` values, and
-    the names, hovers, mask and order of the points (`entities`). The order is the order the points are drawn in. It
-    mirrors the `points` of the :py:obj:`PointsGraphConfiguration`.
+    The per-point data of a :py:obj:`PointsGraphData`, other than the coordinates: the ``colors`` and ``sizes`` values,
+    and the names, hovers, mask and order of the points (``entities``). The order is the order the points are drawn in.
+    It mirrors the ``points`` of the :py:obj:`PointsGraphConfiguration`.
 
-    The `label_directions` give the points shown with a label (see :py:obj:`LabelsConfiguration`). Each is the general
+    The ``label_directions`` give the points shown with a label (see :py:obj:`LabelsConfiguration`). Each is the general
     direction of the label of its point (see :py:obj:`LabelDirection`), or ``None`` for no label. The label is the
     point's name, so specifying any direction requires the names. Hidden points have no labels.
     """
@@ -5165,8 +5216,8 @@ class PointsData(SchemaStruct):
 
 class BordersData(SchemaStruct):
     """
-    The per-point data of the borders of a :py:obj:`PointsGraphData`: the `colors` and `sizes` values, and the `mask` of
-    the borders. Borders share the hovers and order of the points. It mirrors the `borders` of the
+    The per-point data of the borders of a :py:obj:`PointsGraphData`: the ``colors`` and ``sizes`` values, and the
+    ``mask`` of the borders. Borders share the hovers and order of the points. It mirrors the ``borders`` of the
     :py:obj:`PointsGraphConfiguration`.
     """
 
@@ -5276,9 +5327,9 @@ class Edge(SchemaStruct):
 
 class EdgesData(SchemaStruct):
     """
-    The edges of a :py:obj:`PointsGraphData`: straight lines between pairs of `points` (given by their indices). The
-    `colors` and `sizes` (widths) override the `edges`, and the `styles` override the `edges_style`, of the
-    :py:obj:`PointsGraphConfiguration` per edge. The `entities` hold the names, mask and order of the edges; the order
+    The edges of a :py:obj:`PointsGraphData`: straight lines between pairs of ``points`` (given by their indices). The
+    ``colors`` and ``sizes`` (widths) override the ``edges``, and the ``styles`` override the ``edges_style``, of the
+    :py:obj:`PointsGraphConfiguration` per edge. The ``entities`` hold the names, mask and order of the edges; the order
     is the order the edges are drawn in. The hovers of the edges are ignored. Plotly hovers an edge only at its ends,
     where its points hide it.
 
@@ -5379,8 +5430,8 @@ class EdgesData(SchemaStruct):
 
 class Box(SchemaStruct):
     """
-    A box in the units of the `x` and `y` data of a graph: its X range (`x0` to `x1`), then its Y range (`y0` to `y1`).
-    Its lower left corner is (`x0`, `y0`), and its upper right corner is (`x1`, `y1`).
+    A box in the units of the ``x`` and ``y`` data of a graph: its X range (``x0`` to ``x1``), then its Y range (``y0``
+    to ``y1``). Its lower left corner is (``x0``, ``y0``), and its upper right corner is (``x1``, ``y1``).
     """
 
     __slots__ = ("x0", "x1", "y0", "y1")
@@ -5432,7 +5483,7 @@ class Box(SchemaStruct):
 
 class Point(SchemaStruct):
     """
-    A point in the units of the `x` and `y` data of a graph.
+    A point in the units of the ``x`` and ``y`` data of a graph.
     """
 
     __slots__ = ("x", "y")
@@ -5468,9 +5519,9 @@ class Point(SchemaStruct):
 
 class SelectionData(SchemaStruct):
     """
-    The selection of a :py:obj:`PointsGraphData`: an area of the graph. The area is either a `box` (a :py:obj:`Box`), or
-    a `polygon` (a :py:obj:`Point` per vertex), but not both. The coordinates are in the same units as the `x` and `y`
-    data, like the offsets of :py:obj:`BandsData`.
+    The selection of a :py:obj:`PointsGraphData`: an area of the graph. The area is either a ``box`` (a :py:obj:`Box`),
+    or a ``polygon`` (a :py:obj:`Point` per vertex), but not both. The coordinates are in the same units as the ``x``
+    and ``y`` data, like the offsets of :py:obj:`BandsData`.
 
     The area is rendered as a Plotly selection, so Plotly draws its outline and highlights the points inside it. A
     polygon's edges are straight lines in the drawn graph, which they wouldn't be in the original units if an axis is in
@@ -5501,7 +5552,7 @@ class SelectionData(SchemaStruct):
 
     polygon: Sequence[Point] | None
     """
-    A selected polygon, in the units of the `x` and `y` data.
+    A selected polygon, in the units of the ``x`` and ``y`` data.
     """
 
     def __init__(self, *, box: Box | tuple[Any, ...] | None = None, polygon: Sequence[Point] | None = None) -> None:
@@ -5511,14 +5562,14 @@ class SelectionData(SchemaStruct):
     @property
     def box(self) -> Box | None:
         """
-        A selected box, in the units of the `x` and `y` data.
+        A selected box, in the units of the ``x`` and ``y`` data.
         """
         return self._box
 
     @box.setter
     def box(self, value: Box | tuple[Any, ...] | None) -> None:
         """
-        A selected box, in the units of the `x` and `y` data.
+        A selected box, in the units of the ``x`` and ``y`` data.
         """
         self._box = None if value is None else _to_struct(value, "SelectionData.box", Box)
 
@@ -5527,18 +5578,18 @@ class PointsGraphData(AbstractGraphData):
     """
     The data for a scatter graph of points.
 
-    The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
-    titles. If specified, the `points` and `borders` colors and sizes values must also be of the same size, as must the
-    hovers and masks. Colors can be explicit color names if no `palette` is specified in the configuration; otherwise,
-    they are either numeric values or category names depending on the type of palette specified. Sizes are the diameter
-    in pixels (1/96th of an inch); border sizes are added to the point sizes. The colors titles are used for the
-    legends, if the `legend` of the relevant colors configuration is shown (you can't show it if the colors data
-    contains explicit color names). Similarly, the sizes titles are used for the legends of sizes, if the `legend` of
-    the relevant sizes configuration is shown.
+    The ``x`` and ``y`` values are required, numeric, and of the same size (the number of points); their titles are the
+    axis titles. If specified, the ``points`` and ``borders`` colors and sizes values must also be of the same size, as
+    must the hovers and masks. Colors can be explicit color names if no ``palette`` is specified in the
+    configuration; otherwise, they are either numeric values or category names depending on the type of palette
+    specified. Sizes are the diameter in pixels (1/96th of an inch); border sizes are added to the point sizes. The
+    colors titles are used for the legends, if the ``legend`` of the relevant colors configuration is shown (you can't
+    show it if the colors data contains explicit color names). Similarly, the sizes titles are used for the legends of
+    sizes, if the ``legend`` of the relevant sizes configuration is shown.
 
-    The `edges` draw straight lines between pairs of points; see :py:obj:`EdgesData`.
+    The ``edges`` draw straight lines between pairs of points; see :py:obj:`EdgesData`.
 
-    The `selection` marks an area of the graph and the points inside it; see :py:obj:`SelectionData`.
+    The ``selection`` marks an area of the graph and the points inside it; see :py:obj:`SelectionData`.
 
     The masks of the points, borders and edges allow disabling an arbitrary subset of them. This is often more
     convenient than excluding the data from the arrays. This is also useful for defining points which are only used to
@@ -5546,7 +5597,7 @@ class PointsGraphData(AbstractGraphData):
     coordinates, are ignored (e.g., the colors of masked points need not be valid color names). Numeric values are the
     exception: they must be finite whether the entity is drawn or not.
 
-    If the points and/or edges `order` is specified, we reorder the points and/or edges accordingly. This allows
+    If the points and/or edges ``order`` is specified, we reorder the points and/or edges accordingly. This allows
     controlling which points and/or edges will appear on top of the others. Due to Plotly limitations, when using
     categorical colors, all the points (or edges) of one category must all be either above or below all the points of
     each other category. We therefore compute an overall priority for each category as the mean reordered index of all
@@ -5823,7 +5874,7 @@ class PointsGraph(Graph):
 
     def x_axis_vector_fields(self) -> AxisVectorFields:
         """
-        The X coordinates of the points, along the `x_axis`.
+        The X coordinates of the points, along the ``x_axis``.
         """
         return _vector_fields(
             self.data.x, self.data.points.entities, _axis_configuration_fields(self.configuration.x_axis)
@@ -5831,7 +5882,7 @@ class PointsGraph(Graph):
 
     def y_axis_vector_fields(self) -> AxisVectorFields:
         """
-        The Y coordinates of the points, along the `y_axis`.
+        The Y coordinates of the points, along the ``y_axis``.
         """
         return _vector_fields(
             self.data.y, self.data.points.entities, _axis_configuration_fields(self.configuration.y_axis)
@@ -5913,9 +5964,9 @@ class LineGraphConfiguration(AbstractGraphConfiguration):
     """
     Configure a graph for showing a single line.
 
-    If `show_points` is set, each point is drawn, using the `points_size` and/or `points_color` if specified. The
-    `points_title` (if any) titles the names of the points in their hovers, as `title: name`. The bands and `same_scale`
-    are similar to :py:obj:`PointsGraphConfiguration`.
+    If ``show_points`` is set, each point is drawn, using the ``points_size`` and/or ``points_color`` if specified. The
+    ``points_title`` (if any) titles the names of the points in their hovers, as ``title: name``. The bands and
+    ``same_scale`` are similar to :py:obj:`PointsGraphConfiguration`.
 
     Both axes are positioned, as in :py:obj:`PointsGraphConfiguration`.
     """
@@ -5999,7 +6050,7 @@ class LineGraphConfiguration(AbstractGraphConfiguration):
 
     points_title: str | None
     """
-    The title of the names of the points in their hovers, as `title: name`.
+    The title of the names of the points in their hovers, as ``title: name``.
     """
 
     def __init__(
@@ -6150,9 +6201,9 @@ class LineGraphData(AbstractGraphData):
     """
     The data for a single line graph.
 
-    The `x` and `y` values are required, numeric, and of the same size (the number of points); their titles are the axis
-    titles. The `points` hold the hovers and mask of the points, which must be of the same size if specified. Masked
-    points are left out of the line.
+    The ``x`` and ``y`` values are required, numeric, and of the same size (the number of points); their titles are the
+    axis titles. The ``points`` hold the hovers and mask of the points, which must be of the same size if specified.
+    Masked points are left out of the line.
     """
 
     __slots__ = ("figure_title", "_x", "_y", "_points", "_vertical_bands", "_horizontal_bands", "_diagonal_bands")
@@ -6351,13 +6402,13 @@ class LineGraph(Graph):
 
     def x_axis_vector_fields(self) -> AxisVectorFields:
         """
-        The X coordinates of the points of the line, along the `x_axis`.
+        The X coordinates of the points of the line, along the ``x_axis``.
         """
         return _vector_fields(self.data.x, self.data.points, _axis_configuration_fields(self.configuration.x_axis))
 
     def y_axis_vector_fields(self) -> AxisVectorFields:
         """
-        The Y coordinates of the points of the line, along the `y_axis`.
+        The Y coordinates of the points of the line, along the ``y_axis``.
         """
         return _vector_fields(self.data.y, self.data.points, _axis_configuration_fields(self.configuration.y_axis))
 
@@ -6372,12 +6423,12 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
     """
     Configure a graph for showing multiple lines.
 
-    This is similar to :py:obj:`LineGraphConfiguration`, with the addition of the `legend`. If it is shown, then the
-    data must specify the `name` of each shown line.
+    This is similar to :py:obj:`LineGraphConfiguration`, with the addition of the ``legend``. If it is shown, then the
+    data must specify the ``name`` of each shown line.
 
-    If `stacking` is specified, we stack the values on top of each other. Stacking can't be combined with a log
-    `y_axis`. Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With
-    `StackFractions`, the (scaled) values must not be negative.
+    If ``stacking`` is specified, we stack the values on top of each other. Stacking can't be combined with a log
+    ``y_axis``. Stacking inserts points into the lines, so the points of the lines can't have names or hovers. With
+    ``StackFractions``, the (scaled) values must not be negative.
 
     Both axes are positioned, as in :py:obj:`PointsGraphConfiguration`.
     """
@@ -6468,7 +6519,7 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
 
     points_title: str | None
     """
-    The title of the names of the points in their hovers, as `title: name`.
+    The title of the names of the points in their hovers, as ``title: name``.
     """
 
     stacking: Stacking | None
@@ -6640,11 +6691,12 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
 
 class LineData(AbstractPartData):
     """
-    One line of a :py:obj:`LinesGraphData`. The `x` and `y` values are required, numeric, and of the same size (the
-    number of points of this line). The `points` hold the hovers and mask of these points; masked points are left out of
-    the line. The `name` is shown in the legend. The `hover` (if any) is prefixed to the hover of each point. A line
-    which is not `is_shown` is left out of the graph. The `color`, `width`, `style`, `points_size` and `points_color`
-    override the :py:obj:`LinesGraphConfiguration` for this line; a ``None`` means the configuration default is used.
+    One line of a :py:obj:`LinesGraphData`. The ``x`` and ``y`` values are required, numeric, and of the same size (the
+    number of points of this line). The ``points`` hold the hovers and mask of these points; masked points are left out
+    of the line. The ``name`` is shown in the legend. The ``hover`` (if any) is prefixed to the hover of each point. A
+    line which is not ``is_shown`` is left out of the graph. The ``color``, ``width``, ``style``, ``points_size`` and
+    ``points_color`` override the :py:obj:`LinesGraphConfiguration` for this line; a ``None`` means the configuration
+    default is used.
     """
 
     __slots__ = (
@@ -6818,11 +6870,12 @@ class LinesGraphData(AbstractGraphData):
     """
     The data for a multi-line graph, a :py:obj:`LineData` per line.
 
-    The axes titles are the titles of the `x` (and `y`) values of the lines: all the lines that give one must give the
-    same. The `name` of every shown line is required if the `legend` of the :py:obj:`LinesGraphConfiguration` is shown.
+    The axes titles are the titles of the ``x`` (and ``y``) values of the lines: all the lines that give one must give
+    the same. The ``name`` of every shown line is required if the ``legend`` of the :py:obj:`LinesGraphConfiguration` is
+    shown.
 
-    If `order` is specified, we draw the lines in that order, so later lines appear on top of (or, when stacking, above)
-    earlier ones.
+    If ``order`` is specified, we draw the lines in that order, so later lines appear on top of (or, when stacking,
+    above) earlier ones.
     """
 
     __slots__ = ("figure_title", "lines", "_order", "_vertical_bands", "_horizontal_bands", "_diagonal_bands")
@@ -7023,7 +7076,7 @@ class LinesGraph(Graph):
 
 class BarsConfiguration(SchemaStruct):
     """
-    Configure the bars of a bars graph. The `gap` is the pixels between adjacent bars. The gaps are part of the data
+    Configure the bars of a bars graph. The ``gap`` is the pixels between adjacent bars. The gaps are part of the data
     area, so many bars need a wide enough plot (see :py:obj:`FigureConfiguration`).
     """
 
@@ -7052,22 +7105,22 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
     """
     Configure a graph for showing a single series of bars.
 
-    By default the values are the `y` axis (`VerticalValues`). You can flip the axes using the `values_orientation`. You
-    can specify bands for this axis using `value_bands`. The `bars` configure the bars themselves (see
-    :py:obj:`BarsConfiguration`). The `colors` is used to control the color of the bars (if not specified, chosen
-    automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no legend, so the
-    colors' `legend` can only be shown for continuous colors (in a color scale). The `annotations` are the sizes of the
-    annotations shown next to the bars, and the `annotations_font` is the font of their titles.
+    By default the values are the ``y`` axis (``VerticalValues``). You can flip the axes using the
+    ``values_orientation``. You can specify bands for this axis using ``value_bands``. The ``bars`` configure the bars
+    themselves (see :py:obj:`BarsConfiguration`). The ``colors`` is used to control the color of the bars (if not
+    specified, chosen automatically by Plotly), in combination with the data bar colors (if any). A bars graph has no
+    legend, so the colors' ``legend`` can only be shown for continuous colors (in a color scale). The ``annotations``
+    are the sizes of the annotations shown next to the bars, and the ``annotations_font`` is the font of their titles.
 
-    The `bar_axis` shows the names of the bars. It isn't numeric, so its `scale`, `show_grid` and `grid_color` have no
-    effect, and specifying them is an error. The names are always at the plot's edge. Its `position` (see
-    :py:obj:`AxisPosition`) draws a line across the bars: by default (`ZeroPosition`) at the zero of the values, which
-    is where a bar is measured from. Then the `value_axis` always shows zero, however far from it the values are, so the
-    bars show their sizes rather than their differences. Setting an explicit `value_axis.scale.minimum` (or `maximum`)
-    overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value shown, and the
-    line is drawn there. A `MinimumPosition` draws the line at the plot's edge, under the bars, and an `EdgePosition`
-    draws none. A `ValuePosition` isn't supported. The `value_axis` isn't positioned, so its `position` and
-    `position_value` have no effect.
+    The ``bar_axis`` shows the names of the bars. It isn't numeric, so its ``scale``, ``show_grid`` and ``grid_color``
+    have no effect, and specifying them is an error. The names are always at the plot's edge. Its ``position`` (see
+    :py:obj:`AxisPosition`) draws a line across the bars: by default (``ZeroPosition``) at the zero of the values, which
+    is where a bar is measured from. Then the ``value_axis`` always shows zero, however far from it the values are, so
+    the bars show their sizes rather than their differences. Setting an explicit ``value_axis.scale.minimum`` (or
+    ``maximum``) overrides this. A log scale never reaches zero, so there a bar is measured from the smallest value
+    shown, and the line is drawn there. A ``MinimumPosition`` draws the line at the plot's edge, under the bars, and an
+    ``EdgePosition`` draws none. A ``ValuePosition`` isn't supported. The ``value_axis`` isn't positioned, so its
+    ``position`` and ``position_value`` have no effect.
     """
 
     __slots__ = (
@@ -7271,14 +7324,14 @@ class BarsGraphData(AbstractGraphData):
     """
     The data for a graph of a single series of bars.
 
-    The `values` are required and numeric, one per bar; their title is the value axis title. The `bars` hold the names,
-    hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of the
-    graph, and the order (if any) is the order of the bars along the bar axis. The `colors` are optional (typically all
-    bars have the same color); their title is the title of the color scale. You can even add annotations to the bars.
-    They are shown in reading order: left to right, or top to bottom.
+    The ``values`` are required and numeric, one per bar; their title is the value axis title. The ``bars`` hold the
+    names, hovers, mask and order of the bars; their names are shown as the bar axis ticks, masked bars are left out of
+    the graph, and the order (if any) is the order of the bars along the bar axis. The ``colors`` are optional
+    (typically all bars have the same color); their title is the title of the color scale. You can even add annotations
+    to the bars. They are shown in reading order: left to right, or top to bottom.
 
-    If `annotations_order` is specified, the annotations are shown in that order. It describes all the annotations,
-    including the ones that are not `is_shown`.
+    If ``annotations_order`` is specified, the annotations are shown in that order. It describes all the annotations,
+    including the ones that are not ``is_shown``.
     """
 
     __slots__ = ("figure_title", "annotations", "_values", "_bars", "_colors", "_annotations_order", "_value_bands")
@@ -7469,7 +7522,7 @@ class BarsGraph(Graph):
 
     def values_axis_vector_fields(self) -> AxisVectorFields:
         """
-        The values of the bars, along the `value_axis`.
+        The values of the bars, along the ``value_axis``.
         """
         return _vector_fields(
             self.data.values, self.data.bars, _axis_configuration_fields(self.configuration.value_axis)
@@ -7518,22 +7571,22 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
     """
     Configure a graph for showing multiple series of bars.
 
-    This is similar to :py:obj:`BarsGraphConfiguration`, without the `colors` and `value_bands` (the colors of the bars
-    are those of their series), and with an optional `stacking` for stacking the bars of the different series on top of
-    each other. Alternatively, setting `sub_graphs.separate` will plot each series in its own separate sub-graph (see
-    :py:obj:`SubGraphsConfiguration`); stacking can't be combined with separate sub-graphs. If neither is specified,
-    then the bars will be shown in groups (adjacent to each other) with the `bars.gap` between the groups. Stacking
-    can't be combined with a log `value_axis`.
+    This is similar to :py:obj:`BarsGraphConfiguration`, without the ``colors`` and ``value_bands`` (the colors of the
+    bars are those of their series), and with an optional ``stacking`` for stacking the bars of the different series on
+    top of each other. Alternatively, setting ``sub_graphs.separate`` will plot each series in its own separate
+    sub-graph (see :py:obj:`SubGraphsConfiguration`); stacking can't be combined with separate sub-graphs. If neither is
+    specified, then the bars will be shown in groups (adjacent to each other) with the ``bars.gap`` between the groups.
+    Stacking can't be combined with a log ``value_axis``.
 
-    The `bar_axis` and the `value_axis` are as in :py:obj:`BarsGraphConfiguration`. With a `ZeroPosition` of the
-    `bar_axis`, the line is drawn at zero in each value axis.
+    The ``bar_axis`` and the ``value_axis`` are as in :py:obj:`BarsGraphConfiguration`. With a ``ZeroPosition`` of the
+    ``bar_axis``, the line is drawn at zero in each value axis.
 
-    If `mirrored`, the series are read in pairs, so their number must be even. The 1st series of each pair grows to the
-    left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each pair
-    therefore needs a value axis per side, and both of them show the same range, so the two sides are drawn to the same
-    scale. Without separate sub-graphs all the pairs share the same two value axes and are shown as groups (or stacked,
-    given `stacking`). With them, each pair is a sub-graph, with two value axes of its own, and the `sub_graphs.gap`
-    separates the pairs.
+    If ``mirrored``, the series are read in pairs, so their number must be even. The 1st series of each pair grows to
+    the left (or down) and the 2nd to the right (or up), away from the bar axis they share - a butterfly graph. Each
+    pair therefore needs a value axis per side, and both of them show the same range, so the two sides are drawn to the
+    same scale. Without separate sub-graphs all the pairs share the same two value axes and are shown as groups (or
+    stacked, given ``stacking``). With them, each pair is a sub-graph, with two value axes of its own, and the
+    ``sub_graphs.gap`` separates the pairs.
     """
 
     __slots__ = (
@@ -7738,12 +7791,12 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
 
 class SeriesData(AbstractPartData):
     """
-    One series of a :py:obj:`SeriesBarsGraphData`. The `values` are required and numeric, one per bar; their title is
-    the value axis title shared by all the series. The `bars` hold the hovers and mask of the bars of this series alone.
-    The `name` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the names
-    can't then be combined with a title of the values). The `hover` (if any) is prefixed to the hover of each bar of the
-    series. A series which is not `is_shown` is left out of the graph. All the bars of a series have the same `color`; a
-    ``None`` means the color is chosen automatically by Plotly.
+    One series of a :py:obj:`SeriesBarsGraphData`. The ``values`` are required and numeric, one per bar; their title is
+    the value axis title shared by all the series. The ``bars`` hold the hovers and mask of the bars of this series
+    alone. The ``name`` is shown in the legend (or, with separate sub-graphs, as the title of the series' own axis; the
+    names can't then be combined with a title of the values). The ``hover`` (if any) is prefixed to the hover of each
+    bar of the series. A series which is not ``is_shown`` is left out of the graph. All the bars of a series have the
+    same ``color``; a ``None`` means the color is chosen automatically by Plotly.
     """
 
     __slots__ = ("name", "hover", "is_shown", "color", "_values", "_bars")
@@ -7841,20 +7894,20 @@ class SeriesBarsGraphData(AbstractGraphData):
     The data for a graph of multiple series of bars, a :py:obj:`SeriesData` per series.
 
     All the series must have the same number of bars. The value axis title is the title of the series' values: all the
-    series that give one must give the same. The `bars` hold the names, hovers, mask and order shared by the bars of all
-    the series; their names are shown as the bar axis ticks, masked bars are left out of every series, and the order (if
-    any) is the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their own,
-    but not an order, as they line up with the shared bars. When stacking, a series can't have a mask of its own, and
-    with `StackFractions` the (scaled) values must not be negative. At least one series must be `is_shown`. You can even
-    add annotations to the bars. They are shown in reading order: left to right, or top to bottom.
+    series that give one must give the same. The ``bars`` hold the names, hovers, mask and order shared by the bars of
+    all the series; their names are shown as the bar axis ticks, masked bars are left out of every series, and the order
+    (if any) is the order of the bars along the bar axis. The bars of each series may add hovers and a mask of their
+    own, but not an order, as they line up with the shared bars. When stacking, a series can't have a mask of its own,
+    and with ``StackFractions`` the (scaled) values must not be negative. At least one series must be ``is_shown``. You
+    can even add annotations to the bars. They are shown in reading order: left to right, or top to bottom.
 
-    If `order` is specified, we draw the series in that order. Stacked, this is the order of the stack from its base;
-    with separate sub-graphs, this is the order of the series' own axes. The `order` describes all the series, including
-    the ones that are not `is_shown`; these are then left out, so hiding a series shifts the rest rather than leaving a
-    gap.
+    If ``order`` is specified, we draw the series in that order. Stacked, this is the order of the stack from its
+    base; with separate sub-graphs, this is the order of the series' own axes. The ``order`` describes all the series,
+    including the ones that are not ``is_shown``; these are then left out, so hiding a series shifts the rest rather
+    than leaving a gap.
 
-    The hover of a bar in a series is the `hover` of the series, then the shared hover of the bar, then the hover of the
-    bar in the series, skipping whichever is not specified.
+    The hover of a bar in a series is the ``hover`` of the series, then the shared hover of the bar, then the hover of
+    the bar in the series, skipping whichever is not specified.
     """
 
     __slots__ = ("figure_title", "series", "annotations", "_order", "_bars", "_annotations_order")
@@ -8052,7 +8105,7 @@ class SeriesBarsGraph(Graph):
     def bars_entities(self) -> VectorEntitiesData:
         """
         The entities of the bars shared by all the series, and by all their roles. For the bars of one series, use the
-        `entities` of its part.
+        ``entities`` of its part.
         """
         return self.data.bars
 
@@ -8087,18 +8140,18 @@ class DistributionConfiguration(SchemaStruct):
     """
     Configure the style of the distribution(s) in a graph.
 
-    The `values_orientation` will determine the overall orientation of the graph.
+    The ``values_orientation`` will determine the overall orientation of the graph.
 
-    The `line.color` is chosen automatically by default. You can override it by the `color` of the
+    The ``line.color`` is chosen automatically by default. You can override it by the ``color`` of the
     :py:obj:`DistributionData` (per distribution, when showing multiple ones). By default, the distribution is filled.
     Plotly only allows for solid lines for distributions, and always fills histogram plots without any line.
 
-    If `normalize` is set, the density axis shows the fraction of the entries instead of their count; this is only
-    allowed for `HistogramDistribution` and `CumulativeDistribution`. For a `CumulativeDistribution`, if
-    `cumulative_descending` is set, we count the entries down to some value (so the graph is descending) instead of up
+    If ``normalize`` is set, the density axis shows the fraction of the entries instead of their count; this is only
+    allowed for ``HistogramDistribution`` and ``CumulativeDistribution``. For a ``CumulativeDistribution``, if
+    ``cumulative_descending`` is set, we count the entries down to some value (so the graph is descending) instead of up
     to some value (so the graph is ascending).
 
-    The `points_title` (if any) titles the names of the values drawn as points in their hovers, as `title: name`.
+    The ``points_title`` (if any) titles the names of the values drawn as points in their hovers, as ``title: name``.
     """
 
     __slots__ = ("values_orientation", "style", "normalize", "cumulative_descending", "points_title", "_line")
@@ -8146,7 +8199,7 @@ class DistributionConfiguration(SchemaStruct):
 
     points_title: str | None
     """
-    The title of the names of the values drawn as points in their hovers, as `title: name`.
+    The title of the names of the values drawn as points in their hovers, as ``title: name``.
     """
 
     def __init__(
@@ -8183,16 +8236,16 @@ class DistributionConfiguration(SchemaStruct):
 
 class DistributionGraphConfiguration(AbstractGraphConfiguration):
     """
-    Configure a graph for showing a single distribution. The `density_axis` configures the inner density axis (the bin
-    counts for a `HistogramDistribution`, the cumulative scale for a `CumulativeDistribution`). The other styles have no
-    meaningful density scale, so their density axis has no ticks and isn't numeric. Then only its `title` and
-    `title_font` have an effect, and specifying any other field is an error. The density axis is titled by the
-    distribution's `name`, or else by the `density_axis.title`. It can't have a `log_base`, and its `percent` requires
-    the `distribution.normalize`. The `cumulative_bands` are only used if the `distribution.style` is
-    `CumulativeDistribution`; their offsets are always in fractions (between 0 and 1) regardless of the
-    `distribution.normalize` and `density_axis.scale.percent` settings.
+    Configure a graph for showing a single distribution. The ``density_axis`` configures the inner density axis (the bin
+    counts for a ``HistogramDistribution``, the cumulative scale for a ``CumulativeDistribution``). The other styles
+    have no meaningful density scale, so their density axis has no ticks and isn't numeric. Then only its ``title`` and
+    ``title_font`` have an effect, and specifying any other field is an error. The density axis is titled by the
+    distribution's ``name``, or else by the ``density_axis.title``. It can't have a ``log_base``, and its ``percent``
+    requires the ``distribution.normalize``. The ``cumulative_bands`` are only used if the ``distribution.style`` is
+    ``CumulativeDistribution``; their offsets are always in fractions (between 0 and 1) regardless of the
+    ``distribution.normalize`` and ``density_axis.scale.percent`` settings.
 
-    Neither axis is positioned (see :py:obj:`AxisConfiguration`), so their `position` and `position_value` have no
+    Neither axis is positioned (see :py:obj:`AxisConfiguration`), so their ``position`` and ``position_value`` have no
     effect.
     """
 
@@ -8332,23 +8385,24 @@ class DistributionsGraphConfiguration(AbstractGraphConfiguration):
     Configure a graph for showing multiple distributions.
 
     This is similar to :py:obj:`DistributionGraphConfiguration`, with additions to deal with having multiple
-    distributions. The `density_axis` configures the inner density axis as in the single-distribution graph, except for
-    its title. If the distributions are overlaid, the inner density axis is titled by the `density_axis_title` of the
-    data, or else by the `density_axis.title`. With separate sub-graphs, the inner density axes have no title, so the
-    `density_axis.title` and `title_font` have no effect.
+    distributions. The ``density_axis`` configures the inner density axis as in the single-distribution graph, except
+    for its title. If the distributions are overlaid, the inner density axis is titled by the ``density_axis_title`` of
+    the data, or else by the ``density_axis.title``. With separate sub-graphs, the inner density axes have no title, so
+    the ``density_axis.title`` and ``title_font`` have no effect.
 
     By default, the distributions are plotted next to each other, each in its own sub-graph (see
-    :py:obj:`SubGraphsConfiguration`). If `sub_graphs.separate` is ``False``, overlay the distributions on top of each
+    :py:obj:`SubGraphsConfiguration`). If ``sub_graphs.separate`` is ``False``, overlay the distributions on top of each
     other; this can't be done for the box styles. Overlaid histograms are half-transparent, so the ones below show
     through.
 
-    With separate sub-graphs, the `series_axis` configures the cross-series names axis (the per-series names shown next
-    to the sub-graphs). It isn't numeric, so its `scale`, `show_grid` and `grid_color` have no effect. The `show_ticks`
-    says whether to show the names. By default (no `ticks_angle`) the names are shown parallel to the axis, as if they
-    were its title. With overlaid distributions, the `series_axis` isn't drawn, so none of its fields has an effect.
+    With separate sub-graphs, the ``series_axis`` configures the cross-series names axis (the per-series names shown
+    next to the sub-graphs). It isn't numeric, so its ``scale``, ``show_grid`` and ``grid_color`` have no effect. The
+    ``show_ticks`` says whether to show the names. By default (no ``ticks_angle``) the names are shown parallel to the
+    axis, as if they were its title. With overlaid distributions, the ``series_axis`` isn't drawn, so none of its fields
+    has an effect.
 
-    No axis is positioned, as in the single-distribution graph (see :py:obj:`AxisConfiguration`), so their `position`
-    and `position_value` have no effect. Specifying a field which has no effect is an error.
+    No axis is positioned, as in the single-distribution graph (see :py:obj:`AxisConfiguration`), so their ``position``
+    and ``position_value`` have no effect. Specifying a field which has no effect is an error.
     """
 
     __slots__ = (
@@ -8509,16 +8563,16 @@ class DistributionsGraphConfiguration(AbstractGraphConfiguration):
 
 class DistributionData(AbstractPartData):
     """
-    One distribution of a :py:obj:`DistributionGraphData` or a :py:obj:`DistributionsGraphData`. The `values` are
+    One distribution of a :py:obj:`DistributionGraphData` or a :py:obj:`DistributionsGraphData`. The ``values`` are
     required and numeric; their title is the value axis title (shared by all the distributions of a multiple
-    distributions graph). The `points` hold the hovers and mask of these values; masked values are left out of the
+    distributions graph). The ``points`` hold the hovers and mask of these values; masked values are left out of the
     distribution. Hovers are shown for the values that are drawn as points (along the cumulative curve, or the outliers
-    of a box). So a `BoxDistribution` or a `HistogramDistribution`, which draws no points, may not have a `hover`, nor
-    names or hover lines in its `points`. The names (if any) have one entry per value. The `hover` (if any) is prefixed
-    to the hover of each value. The `name` is used as the name of the density axis, or (in a multiple distributions
-    graph) as the cross-series name or the legend entry. A distribution which is not `is_shown` is left out of a
-    multiple distributions graph. The `color` overrides the configuration for this distribution; a ``None`` means the
-    configuration default is used.
+    of a box). So a ``BoxDistribution`` or a ``HistogramDistribution``, which draws no points, may not have a ``hover``,
+    nor names or hover lines in its ``points``. The names (if any) have one entry per value. The ``hover`` (if any) is
+    prefixed to the hover of each value. The ``name`` is used as the name of the density axis, or (in a multiple
+    distributions graph) as the cross-series name or the legend entry. A distribution which is not ``is_shown`` is left
+    out of a multiple distributions graph. The ``color`` overrides the configuration for this distribution; a ``None``
+    means the configuration default is used.
     """
 
     __slots__ = ("name", "hover", "is_shown", "color", "_values", "_points")
@@ -8613,13 +8667,13 @@ class DistributionData(AbstractPartData):
 
 class DistributionGraphData(AbstractGraphData):
     """
-    The data for a single distribution graph: the `distribution` (see :py:obj:`DistributionData`), whose `is_shown` must
-    be ``True``. By default, all the titles are empty. You can specify the overall `figure_title`. You can also specify
-    the `value_bands` offsets here, if they are more of a data than a configuration parameter in the specific graph.
-    This will override whatever is specified in the configuration.
+    The data for a single distribution graph: the ``distribution`` (see :py:obj:`DistributionData`), whose ``is_shown``
+    must be ``True``. By default, all the titles are empty. You can specify the overall ``figure_title``. You can also
+    specify the ``value_bands`` offsets here, if they are more of a data than a configuration parameter in the specific
+    graph. This will override whatever is specified in the configuration.
 
-    The `cumulative_bands` may only be specified if the `distribution.style` is `CumulativeDistribution`; their offsets
-    are fractions, from 0 to 1.
+    The ``cumulative_bands`` may only be specified if the ``distribution.style`` is ``CumulativeDistribution``; their
+    offsets are fractions, from 0 to 1.
     """
 
     __slots__ = ("figure_title", "_distribution", "_value_bands", "_cumulative_bands")
@@ -8707,15 +8761,15 @@ class DistributionGraphData(AbstractGraphData):
 class DistributionsGraphData(AbstractGraphData):
     """
     The data for a multiple distributions graph, a :py:obj:`DistributionData` per distribution. By default, all the
-    titles are empty. You can specify the overall `figure_title`. The value axis title is the title of the `values` of
-    the distributions: all the distributions that give one must give the same.
+    titles are empty. You can specify the overall ``figure_title``. The value axis title is the title of the ``values``
+    of the distributions: all the distributions that give one must give the same.
 
-    If `order` is specified, we reorder the distributions accordingly. This allows controlling which distributions will
-    appear on top of the others.
+    If ``order`` is specified, we reorder the distributions accordingly. This allows controlling which distributions
+    will appear on top of the others.
 
-    The `density_axis_title` titles the inner density axis. The `series_axis_title` titles the cross-series names axis
-    and may only be specified with separate sub-graphs (`sub_graphs.separate`). At most one of the two may be specified;
-    with separate sub-graphs, whichever is given is used to title the series axis.
+    The ``density_axis_title`` titles the inner density axis. The ``series_axis_title`` titles the cross-series names
+    axis and may only be specified with separate sub-graphs (``sub_graphs.separate``). At most one of the two may be
+    specified; with separate sub-graphs, whichever is given is used to title the series axis.
     """
 
     __slots__ = ("figure_title", "distributions", "density_axis_title", "series_axis_title", "_order", "_value_bands")
@@ -8876,7 +8930,7 @@ class DistributionGraph(Graph):
 
     def distribution_axis_vector_fields(self) -> AxisVectorFields:
         """
-        The values of the distribution, along the `value_axis`.
+        The values of the distribution, along the ``value_axis``.
         """
         return _vector_fields(
             self.data.distribution.values,
@@ -8992,166 +9046,277 @@ class DistributionsGraph(Graph):
 
 class HeatmapSideConfiguration(SchemaStruct):
     """
-    Configure one side (the rows or the columns) of a heatmap. The `title` is shown on the axis of the side, in the
-    `title_font`. The `annotations` are the sizes of the annotations shown next to the entries, and the
-    `annotations_font` is the font of their titles.
+    Configure one side (the rows or the columns) of a heatmap. The ``title`` is shown on the axis of the side, in the
+    ``title_font``. The ``annotations`` are the sizes of the annotations shown next to the entries, and the
+    ``annotations_font`` is the font of their titles.
 
-    A side may have at most `max_entries_per_pixel` shown entries per pixel of its net data area (see
+    A side may have at most ``max_entries_per_pixel`` shown entries per pixel of its net data area (see
     :py:obj:`GraphSizes`). A figure too small for this is an error, and a figure whose size isn't specified grows to fit
     it.
 
     By default, the entries are labelled by their names from the :py:obj:`HeatmapSideData`, if they have any. A
-    `ticks_source` of `GroupsTicks` or `SubgroupsTicks` labels their groups or their subgroups instead (see
-    :py:obj:`TicksSource`). This requires the groups or the subgroups, and `show_ticks`. Set `show_ticks` to ``False``
-    to leave the side unlabelled, which is what a side holding thousands of entries wants; the names are still the first
-    line of each hover. By default the labels are shown horizontally, and `ticks_angle` rotates them (relative to the
-    axis, as in :py:obj:`AxisConfiguration`). The titles of the other side's annotations line up with these labels, so
-    they follow a set `ticks_angle` too. By default, a title below an annotation stands up, so the titles of
-    neighbouring annotations don't overlap. The `ticks_font` is the font of the labels. A smaller size fits more labels.
+    ``ticks_source`` of ``GroupsTicks`` or ``SubgroupsTicks`` labels their groups or their subgroups instead (see
+    :py:obj:`TicksSource`). This requires the groups or the subgroups, and ``show_ticks``. Set ``show_ticks`` to
+    ``False`` to leave the side unlabelled, which is what a side holding thousands of entries wants; the names are still
+    the first line of each hover. By default the labels are shown horizontally, and ``ticks_angle`` rotates them
+    (relative to the axis, as in :py:obj:`AxisConfiguration`). The titles of the other side's annotations line up with
+    these labels, so they follow a set ``ticks_angle`` too. By default, a title below an annotation stands up, so the
+    titles of neighbouring annotations don't overlap. The ``ticks_font`` is the font of the labels. A smaller size fits
+    more labels.
 
-    If `alternate_names` is set, every other label is on the opposite side of the heatmap. In the shown order, the 1st,
-    3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite side
-    (right of the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels have
-    twice the room of an entry. The labels of the groups or the subgroups alternate the same way. This requires
-    `show_ticks`.
+    If ``alternate_names`` is set, every other label is on the opposite side of the heatmap. In the shown order, the
+    1st, 3rd, ... are on the usual side (left of the rows, below the columns), and the 2nd, 4th, ... on the opposite
+    side (right of the rows, above the columns), outside the dendogram. Each label stays next to its entry, so labels
+    have twice the room of an entry. The labels of the groups or the subgroups alternate the same way. This requires
+    ``show_ticks``.
 
-    The layout of the side is an order, and optionally a tree for the dendogram. The `tree_source` says where the tree
-    comes from (see :py:obj:`TreeSource`) and the `order_source` says where the order comes from (see
-    :py:obj:`OrderSource`). A tree is needed when any field depends on one: the dendogram is shown, a `tree_source` is
-    specified, the `order_source` is `GivenTreeOrder` or a tree-reorder, or an `hclust` is given in the arrangement.
-    Otherwise no tree is built, and specifying `linkage` or `metric` is an error. Nothing that is specified is ever
-    ignored.
+    The layout of the side is an order, and optionally a tree for the dendogram. The ``tree_source`` says where the tree
+    comes from (see :py:obj:`TreeSource`) and the ``order_source`` says where the order comes from (see
+    :py:obj:`OrderSource`). A tree is needed when any field depends on one: the dendogram is shown, a ``tree_source`` is
+    specified, the ``order_source`` is ``GivenTreeOrder`` or a tree-reorder, or an ``hclust`` is given in the
+    arrangement. Otherwise no tree is built, and specifying ``linkage`` or ``metric`` is an error. Nothing that is
+    specified is ever ignored.
 
     "Toward the target" means the branches of the tree are reordered to be as close as possible to the target order, so
     the final order is the leaves and only approximates the target. "Around the target" means the tree is built so that
     its leaves are exactly the target.
 
-    | tree source   | `hclust`  | order source     | `order`      | final tree        | final order               |
-    |:------------- |:--------- |:---------------- |:------------ |:----------------- |:------------------------- |
-    | Given         | required  | `GivenTreeOrder` | forbidden    | given             | leaves, as is             |
-    | Given         | required  | tree-reorder     | forbidden    | given             | leaves, reordered         |
-    | Given         | required  | target-order     | `GivenOrder` | given             | leaves, toward the target |
-    | Same          | forbidden | `GivenTreeOrder` | forbidden    | the other side's  | leaves, as is             |
-    | Same          | forbidden | tree-reorder     | forbidden    | the other side's  | leaves, reordered         |
-    | Same          | forbidden | target-order     | `GivenOrder` | the other side's  | leaves, toward the target |
-    | Clustered     | forbidden | tree-reorder     | forbidden    | clustered         | leaves, reordered         |
-    | Clustered     | forbidden | target-order     | `GivenOrder` | clustered         | leaves, toward the target |
-    | Order         | forbidden | target-order     | `GivenOrder` | around the target | the target                |
-    | (none)        | forbidden | target-order     | `GivenOrder` |                   | the target                |
-    | anything else |           |                  |              | INVALID           |                           |
+    .. list-table::
+       :header-rows: 1
 
-    The `order` column says which order source requires the `order` data; the other sources forbid it. In both tables,
-    the `order` is the `order` of the entities, or the order given by the `order_by` values of the arrangement (see
-    :py:obj:`ArrangementData`). The invalid remainder is `GivenTreeOrder` without a given or same tree, and `OrderTree`
-    with `GivenTreeOrder` or a tree-reorder, which is circular.
+       * - tree source
+         - ``hclust``
+         - order source
+         - ``order``
+         - final tree
+         - final order
+       * - Given
+         - required
+         - ``GivenTreeOrder``
+         - forbidden
+         - given
+         - leaves, as is
+       * - Given
+         - required
+         - tree-reorder
+         - forbidden
+         - given
+         - leaves, reordered
+       * - Given
+         - required
+         - target-order
+         - ``GivenOrder``
+         - given
+         - leaves, toward the target
+       * - Same
+         - forbidden
+         - ``GivenTreeOrder``
+         - forbidden
+         - the other side's
+         - leaves, as is
+       * - Same
+         - forbidden
+         - tree-reorder
+         - forbidden
+         - the other side's
+         - leaves, reordered
+       * - Same
+         - forbidden
+         - target-order
+         - ``GivenOrder``
+         - the other side's
+         - leaves, toward the target
+       * - Clustered
+         - forbidden
+         - tree-reorder
+         - forbidden
+         - clustered
+         - leaves, reordered
+       * - Clustered
+         - forbidden
+         - target-order
+         - ``GivenOrder``
+         - clustered
+         - leaves, toward the target
+       * - Order
+         - forbidden
+         - target-order
+         - ``GivenOrder``
+         - around the target
+         - the target
+       * - (none)
+         - forbidden
+         - target-order
+         - ``GivenOrder``
+         -
+         - the target
+       * - anything else
+         -
+         -
+         -
+         - INVALID
+         -
 
-    `SameOrder` is a plain target-order. With `SameTree` it copies the layout of the other side; with `OrderTree` it
-    builds this side's tree around the other's order; with `ClusteredTree` it clusters toward it.
+    The ``order`` column says which order source requires the ``order`` data; the other sources forbid it. In both
+    tables, the ``order`` is the ``order`` of the entities, or the order given by the ``order_by`` values of the
+    arrangement (see :py:obj:`ArrangementData`). The invalid remainder is ``GivenTreeOrder`` without a given or same
+    tree, and ``OrderTree`` with ``GivenTreeOrder`` or a tree-reorder, which is circular.
 
-    A `SameTree` is the other side's final tree, after the other side reordered its branches. This side then reorders
+    ``SameOrder`` is a plain target-order. With ``SameTree`` it copies the layout of the other side; with ``OrderTree``
+    it builds this side's tree around the other's order; with ``ClusteredTree`` it clusters toward it.
+
+    A ``SameTree`` is the other side's final tree, after the other side reordered its branches. This side then reorders
     the branches by its own order source. A slant of the entries of the other side alone follows this side's final
-    order. Then a `SameTree` with any order source other than `SameOrder` is circular if the other side builds an
-    `OrderTree` around that slant, or if this side's order source is `GivenTreeOrder`. Otherwise it copies the other
+    order. Then a ``SameTree`` with any order source other than ``SameOrder`` is circular if the other side builds an
+    ``OrderTree`` around that slant, or if this side's order source is ``GivenTreeOrder``. Otherwise it copies the other
     side's tree as it was built (given or clustered).
 
     Both sources default to ``None``, which infers them from what is given:
 
-    | `order` given | `hclust` given | tree needed | tree source     | order source                |
-    |:------------- |:-------------- |:----------- |:--------------- |:--------------------------- |
-    | no            | no             | no          | (none)          | `EntryOrder`                |
-    | no            | no             | yes         | `ClusteredTree` | `GruvaeusWainerTreeReorder` |
-    | yes           | no             | no          | (none)          | `GivenOrder`                |
-    | yes           | no             | yes         | `OrderTree`     | `GivenOrder`                |
-    | no            | yes            | always      | `GivenTree`     | `GivenTreeOrder`            |
-    | yes           | yes            | always      | `GivenTree`     | `GivenOrder`                |
+    .. list-table::
+       :header-rows: 1
 
-    One source may be inferred while the other is explicit. An `order` with an explicit `ClusteredTree` infers
-    `GivenOrder` (cluster, then toward the given order). An explicit `SlantedOrder` with a dendogram infers `OrderTree`.
-    An explicit `SameOrder` with a tree needed and nothing given infers `SameTree`. An explicit `SameTree` infers
-    `SameOrder`.
+       * - ``order`` given
+         - ``hclust`` given
+         - tree needed
+         - tree source
+         - order source
+       * - no
+         - no
+         - no
+         - (none)
+         - ``EntryOrder``
+       * - no
+         - no
+         - yes
+         - ``ClusteredTree``
+         - ``GruvaeusWainerTreeReorder``
+       * - yes
+         - no
+         - no
+         - (none)
+         - ``GivenOrder``
+       * - yes
+         - no
+         - yes
+         - ``OrderTree``
+         - ``GivenOrder``
+       * - no
+         - yes
+         - always
+         - ``GivenTree``
+         - ``GivenTreeOrder``
+       * - yes
+         - yes
+         - always
+         - ``GivenTree``
+         - ``GivenOrder``
 
-    A `ClusteredTree` or an `OrderTree` is built using the `linkage` (by default, `WardLinkage`) and the `metric` (by
-    default, `EuclideanMetric`). A `BandedAntiRobinsonTreeReorder` or a `GruvaeusWainerTreeReorder` of a `GivenTree` or
-    a `SameTree` also uses the `metric` (and the `arrange_by` of the arrangement, if given) for the distances between
-    the leaves. Otherwise neither applies to a `GivenTree` or a `SameTree`, so specifying them for one is an error. Any
-    linkage works with any metric. Ward's linkage keeps its tree consistent for any distances, although only Euclidean
-    distances give it its meaning of the least increase of the variance.
+    One source may be inferred while the other is explicit. An ``order`` with an explicit ``ClusteredTree`` infers
+    ``GivenOrder`` (cluster, then toward the given order). An explicit ``SlantedOrder`` with a dendogram infers
+    ``OrderTree``. An explicit ``SameOrder`` with a tree needed and nothing given infers ``SameTree``. An explicit
+    ``SameTree`` infers ``SameOrder``.
 
-    By default (`include_hidden` is ``True``), hiding entries is purely visual: the placement sees all the entries of
-    the side, so hiding some does not move the rest. Set `include_hidden` to ``False`` to leave the hidden entries out
+    A ``ClusteredTree`` or an ``OrderTree`` is built using the ``linkage`` (by default, ``WardLinkage``) and the
+    ``metric`` (by default, ``EuclideanMetric``). A ``BandedAntiRobinsonTreeReorder`` or a ``GruvaeusWainerTreeReorder``
+    of a ``GivenTree`` or a ``SameTree`` also uses the ``metric`` (and the ``arrange_by`` of the arrangement, if given)
+    for the distances between the leaves. Otherwise neither applies to a ``GivenTree`` or a ``SameTree``, so specifying
+    them for one is an error. Any linkage works with any metric. Ward's linkage keeps its tree consistent for any
+    distances, although only Euclidean distances give it its meaning of the least increase of the variance.
+
+    By default (``include_hidden`` is ``True``), hiding entries is purely visual: the placement sees all the entries of
+    the side, so hiding some does not move the rest. Set ``include_hidden`` to ``False`` to leave the hidden entries out
     of every computation of the placement: out of this side's clustering or slant, and out of the data of the other side
     (whose features they are). Either way the resulting order and tree (see :py:obj:`HeatmapGraphPlacement`) describe
     all the entries. When the hidden entries were left out of a computed order, they come last, in their own order, each
     joined to the root of the tree at the height of the root. A given order (without a tree) isn't moved by hiding. A
-    tree given in the `hclust` of the arrangement always keeps all the entries of its side. If its side doesn't copy the
-    other side, the given tree is used as is, and its side's hidden entries stay in the other side's data. A side which
-    copies the other side (by `SameOrder` or `SameTree`) uses the mask and the `include_hidden` of the other side, so it
-    can't specify its own `include_hidden`. Its given tree, if any, is then ordered toward the other side's final order
-    of all the entries.
+    tree given in the ``hclust`` of the arrangement always keeps all the entries of its side. If its side doesn't copy
+    the other side, the given tree is used as is, and its side's hidden entries stay in the other side's data. A side
+    which copies the other side (by ``SameOrder`` or ``SameTree``) uses the mask and the ``include_hidden`` of the other
+    side, so it can't specify its own ``include_hidden``. Its given tree, if any, is then ordered toward the other
+    side's final order of all the entries.
 
     The placement of a side (its order, and its tree if it has one) is computed from these, and from nothing else:
 
-    | A side's placement reads              | When                                                                    |
-    |:------------------------------------- |:----------------------------------------------------------------------- |
-    | its sources, as resolved              | always (see above)                                                      |
-    | its number of entries                 | always                                                                  |
-    | its `order`, or its `order_by` values | always, since they make its order source `GivenOrder`                   |
-    | its `hclust`                          | always, since it makes its tree source `GivenTree`                      |
-    | its `linkage`                         | when it builds a tree (`ClusteredTree` or `OrderTree`)                  |
-    | its `metric`                          | when it builds a tree, or reorders it by distances                      |
-    | its groups and subgroups              | when it builds a `ClusteredTree`                                        |
-    | its `arrange_by`, else the `entries`  | when it builds a tree, reorders it by distances, or is slanted          |
-    | its cut, and its `mask` if it is cut  | when it doesn't copy the other side                                     |
-    | the other side's cut                  | when it reads the `entries`                                             |
-    | the other side's cut                  | when it copies the other side                                           |
-    | whether the other has an `arrange_by` | when both sides are slanted, and it has no `arrange_by`                 |
-    | the other side's final order and tree | when it copies them, or follows the other side                          |
-    | the other side's tree as built        | when it copies it (`SameTree`), and the other side follows this side    |
-    | the other side's sources              | when they tie the sides (by `SameOrder`, `SameTree` or slanting)        |
+    .. list-table::
+       :header-rows: 1
 
-    In this table, the sources of a side are those resolved from its `tree_source`, its `order_source` and what is given
-    (see above). Its `dendogram_size` only decides them, so it isn't read otherwise. The `order` and the `mask` belong
-    to the entities of a side. Its `hclust`, groups, subgroups, `order_by` values and `arrange_by` belong to its
-    arrangement (see :py:obj:`ArrangementData`). The `entries` are the values of the heatmap (see
+       * - A side's placement reads
+         - When
+       * - its sources, as resolved
+         - always (see above)
+       * - its number of entries
+         - always
+       * - its ``order``, or its ``order_by`` values
+         - always, since they make its order source ``GivenOrder``
+       * - its ``hclust``
+         - always, since it makes its tree source ``GivenTree``
+       * - its ``linkage``
+         - when it builds a tree (``ClusteredTree`` or ``OrderTree``)
+       * - its ``metric``
+         - when it builds a tree, or reorders it by distances
+       * - its groups and subgroups
+         - when it builds a ``ClusteredTree``
+       * - its ``arrange_by``, else the ``entries``
+         - when it builds a tree, reorders it by distances, or is slanted
+       * - its cut, and its ``mask`` if it is cut
+         - when it doesn't copy the other side
+       * - the other side's cut
+         - when it reads the ``entries``
+       * - the other side's cut
+         - when it copies the other side
+       * - whether the other has an ``arrange_by``
+         - when both sides are slanted, and it has no ``arrange_by``
+       * - the other side's final order and tree
+         - when it copies them, or follows the other side
+       * - the other side's tree as built
+         - when it copies it (``SameTree``), and the other side follows this side
+       * - the other side's sources
+         - when they tie the sides (by ``SameOrder``, ``SameTree`` or slanting)
+
+    In this table, the sources of a side are those resolved from its ``tree_source``, its ``order_source`` and what is
+    given (see above). Its ``dendogram_size`` only decides them, so it isn't read otherwise. The ``order`` and the
+    ``mask`` belong to the entities of a side. Its ``hclust``, groups, subgroups, ``order_by`` values and ``arrange_by``
+    belong to its arrangement (see :py:obj:`ArrangementData`). The ``entries`` are the values of the heatmap (see
     :py:obj:`HeatmapGraphData`). A side reads them as their colors show them (see :py:obj:`ArrangementData`). So with a
-    `log_base` in the colors `scale`, reading the `entries` also reads the `log_base` and the `log_regularization` of
-    the `scale`.
+    ``log_base`` in the colors ``scale``, reading the ``entries`` also reads the ``log_base`` and the
+    ``log_regularization`` of the ``scale``.
 
-    Both sides slant the entries together when both are slanted, and neither has an `arrange_by`. They must then be
-    slanted the same way (`SlantedOrder` or `SlantedPreSquaredOrder`). Otherwise a slanted side with no `arrange_by`
-    follows the other side, unless the other side copies its order. A side which follows the other side slants against
-    the other side's final order.
+    Both sides slant the entries together when both are slanted, and neither has an ``arrange_by``. They must then be
+    slanted the same way (``SlantedOrder`` or ``SlantedPreSquaredOrder``). Otherwise a slanted side with no
+    ``arrange_by`` follows the other side, unless the other side copies its order. A side which follows the other side
+    slants against the other side's final order.
 
-    A side is cut when it has a `mask`, `include_hidden` is ``False``, and it has no `hclust`, whatever its sources. So
-    the cut of a side depends on its `mask`, its `include_hidden` and its `hclust`. A side copying the other one is cut
-    as the side it copies. A cut copying side still keeps its given tree whole. The hidden entries of a cut side are
-    left out of the placement of both sides (their clustering, their slanting, and the distances of a
-    `BandedAntiRobinsonTreeReorder` or a `GruvaeusWainerTreeReorder`).
+    A side is cut when it has a ``mask``, ``include_hidden`` is ``False``, and it has no ``hclust``, whatever its
+    sources. So the cut of a side depends on its ``mask``, its ``include_hidden`` and its ``hclust``. A side copying the
+    other one is cut as the side it copies. A cut copying side still keeps its given tree whole. The hidden entries of a
+    cut side are left out of the placement of both sides (their clustering, their slanting, and the distances of a
+    ``BandedAntiRobinsonTreeReorder`` or a ``GruvaeusWainerTreeReorder``).
 
     So a side keeps its placement as long as nothing it reads changes. A side which copies or follows the other one
     reads the other side's results, and not how they are computed. It also reads the other side's sources and cut, and
-    whether the other side has an `arrange_by`. Changing it alone doesn't change the other side, unless the change
-    alters its sources, its cut, or whether it has an `arrange_by`. The sources of a side decide what the other side
+    whether the other side has an ``arrange_by``. Changing it alone doesn't change the other side, unless the change
+    alters its sources, its cut, or whether it has an ``arrange_by``. The sources of a side decide what the other side
     computes: for example, a slanted side computes its order with the other side when the other side copies it.
 
     Some combinations are forbidden because a side would read something computed from itself. Both sides can't copy each
-    other. A side with an `OrderTree` can't take its order from its tree (`GivenTreeOrder` or a tree-reorder), since the
-    tree is built around the order. A `SameTree` can't copy the tree of a side which slants against this side's final
-    order, if that tree is an `OrderTree` (built around that order), or if this side's order is `GivenTreeOrder` (the
-    leaves of the copied tree).
+    other. A side with an ``OrderTree`` can't take its order from its tree (``GivenTreeOrder`` or a tree-reorder), since
+    the tree is built around the order. A ``SameTree`` can't copy the tree of a side which slants against this side's
+    final order, if that tree is an ``OrderTree`` (built around that order), or if this side's order is
+    ``GivenTreeOrder`` (the leaves of the copied tree).
 
     If groups are specified for the entries in the :py:obj:`HeatmapSideData`, they can be used to constrain the
-    clustering, and/or to create visible gaps in the heatmap (between entries of different groups). The `groups_gap` is
-    the width of the blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.
+    clustering, and/or to create visible gaps in the heatmap (between entries of different groups). The ``groups_gap``
+    is the width of the blank gap between adjacent entries of different groups, in pixels. A gap of 0 is not shown.
 
     If subgroups are also specified, they are a second, finer level of grouping nested in the groups; each group is
-    contiguous, and within it each subgroup is contiguous. Their `subgroups_gap` works the same way, and defaults to 0
+    contiguous, and within it each subgroup is contiguous. Their ``subgroups_gap`` works the same way, and defaults to 0
     because the usual reason to specify subgroups is to constrain the clustering rather than to show gaps. A positive
-    `subgroups_gap` requires subgroups.
+    ``subgroups_gap`` requires subgroups.
 
     Groups (or subgroups) which have no effect are rejected: if the side is not clustered, they must be shown with a
     gap, or by the tick labels. The labels of the subgroups also show the groups, as a subgroup's run ends where its
-    group's run ends. Likewise, an `arrange_by` matrix (in the :py:obj:`HeatmapSideData`) must have an effect.
+    group's run ends. Likewise, an ``arrange_by`` matrix (in the :py:obj:`HeatmapSideData`) must have an effect.
 
     The gaps are exact when the figure's size is set. Otherwise they are converted using Plotly's default size, and then
     grow and shrink with the plot when it is resized, as the entries do.
@@ -9162,11 +9327,11 @@ class HeatmapSideConfiguration(SchemaStruct):
     keeps the groups in a fixed order while clustering the subgroups inside each of them. A target order never moves a
     numbered level. It orders only what the numbers leave free.
 
-    If you specify a positive `dendogram_size`, the tree (see above) is shown to the side of the data. The size is in
+    If you specify a positive ``dendogram_size``, the tree (see above) is shown to the side of the data. The size is in
     pixels. The default of 0 shows no dendogram.
 
-    If a dendogram tree is shown, the `dendogram_line` can be used to control it. The default color is black. The
-    `is_filled` field shouldn't be set as it has no meaning here.
+    If a dendogram tree is shown, the ``dendogram_line`` can be used to control it. The default color is black. The
+    ``is_filled`` field shouldn't be set as it has no meaning here.
     """
 
     __slots__ = (
@@ -9456,8 +9621,8 @@ class HeatmapSideConfiguration(SchemaStruct):
 
 class EntriesConfiguration(SchemaStruct):
     """
-    Configure the entries of a heatmap. The `colors` map the values of the entries to colors. Due to Plotly's
-    limitations, only continuous color palettes are supported, and a `fixed` color can't be specified.
+    Configure the entries of a heatmap. The ``colors`` map the values of the entries to colors. Due to Plotly's
+    limitations, only continuous color palettes are supported, and a ``fixed`` color can't be specified.
     """
 
     __slots__ = ("_colors",)
@@ -9498,8 +9663,8 @@ class HeatmapGraphConfiguration(AbstractGraphConfiguration):
     manually tweak the graph size for best results; there's no way to directly control the width and height of the
     rectangles.
 
-    The `entries` configure the entries (see :py:obj:`EntriesConfiguration`); the `rows` and `columns` configure each
-    side (see :py:obj:`HeatmapSideConfiguration`).
+    The ``entries`` configure the entries (see :py:obj:`EntriesConfiguration`); the ``rows`` and ``columns`` configure
+    each side (see :py:obj:`HeatmapSideConfiguration`).
     """
 
     __slots__ = ("origin", "_figure", "_entries", "_rows", "_columns")
@@ -9601,12 +9766,12 @@ class HeatmapGraphConfiguration(AbstractGraphConfiguration):
 
 class HeatmapSideData(SchemaStruct):
     """
-    The data of one side (the rows or the columns) of a :py:obj:`HeatmapGraphData`. The `entities` hold the names,
-    hovers, mask and order of the entries; their names are shown as the tick labels, titled by the `title` of the side
-    configuration. The `arrangement` holds what else the entries are arranged by. The `annotations` are shown next to
-    the entries, in reading order: the rows' annotations left to right, and the columns' annotations top to bottom. If
-    `annotations_order` is specified, they are shown in that order; it describes all the annotations, including the ones
-    that are not `is_shown`.
+    The data of one side (the rows or the columns) of a :py:obj:`HeatmapGraphData`. The ``entities`` hold the names,
+    hovers, mask and order of the entries; their names are shown as the tick labels, titled by the ``title`` of the side
+    configuration. The ``arrangement`` holds what else the entries are arranged by. The ``annotations`` are shown next
+    to the entries, in reading order: the rows' annotations left to right, and the columns' annotations top to bottom.
+    If ``annotations_order`` is specified, they are shown in that order; it describes all the annotations, including the
+    ones that are not ``is_shown``.
 
     Hidden entries (see the mask of :py:obj:`VectorEntitiesData`) are not drawn, but they are still part of the data:
     the clustering sees them (unless the side is cut, see :py:obj:`HeatmapSideConfiguration`), and the order (a
@@ -9700,18 +9865,19 @@ class HeatmapGraphData(AbstractGraphData):
     The data for a graph showing a heatmap (matrix) of entries.
 
     This is shown as a 2D image where each matrix entry is a small rectangle with some color. Due to Plotly limitation,
-    colors must be continuous. The `entries` values are required; their title is the title of the colors scale. The
-    `cells` hold the hovers of the entries. The hover for each rectangle is a combination of the hovers of the cell, of
-    its row and of its column.
+    colors must be continuous. The ``entries`` values are required; their title is the title of the colors scale. The
+    ``cells`` hold the hovers of the entries. The hover for each rectangle is a combination of the hovers of the cell,
+    of its row and of its column.
 
-    The `rows` and `columns` hold the data of each side (see :py:obj:`HeatmapSideData`). A cell is shown if both its row
-    and its column are shown; there is no mask of its own. The values of the hidden cells still take part in the range
-    of the colors scale, unless `include_hidden` is disabled in the `entries.colors.scale` of the configuration.
+    The ``rows`` and ``columns`` hold the data of each side (see :py:obj:`HeatmapSideData`). A cell is shown if both its
+    row and its column are shown; there is no mask of its own. The values of the hidden cells still take part in the
+    range of the colors scale, unless ``include_hidden`` is disabled in the ``entries.colors.scale`` of the
+    configuration.
 
-    The `order` of the entities of each side and the `hclust` of its arrangement (see :py:obj:`ArrangementData`) take
-    part in the layout of the side as described in :py:obj:`HeatmapSideConfiguration`. The `groups` and `subgroups` of
-    the arrangement constrain a `ClusteredTree`. They can still be specified to denote gaps in the heatmap, even when
-    they do not impact the tree and/or order.
+    The ``order`` of the entities of each side and the ``hclust`` of its arrangement (see :py:obj:`ArrangementData`)
+    take part in the layout of the side as described in :py:obj:`HeatmapSideConfiguration`. The ``groups`` and
+    ``subgroups`` of the arrangement constrain a ``ClusteredTree``. They can still be specified to denote gaps in the
+    heatmap, even when they do not impact the tree and/or order.
     """
 
     __slots__ = ("figure_title", "_entries", "_cells", "_rows", "_columns")
@@ -9874,8 +10040,8 @@ class HeatmapGraph(Graph):
 
     def entries_matrix_fields(self) -> MatrixFields:
         """
-        The entries of the heatmap, colored by the `entries.colors`. This also gives access to the entities of the rows
-        and of the columns, so a source can add hovers per cell, per row and per column.
+        The entries of the heatmap, colored by the ``entries.colors``. This also gives access to the entities of the
+        rows and of the columns, so a source can add hovers per cell, per row and per column.
         """
         return _matrix_fields(
             self.data.entries,
@@ -10018,7 +10184,7 @@ class HeatmapGraph(Graph):
 
 class PixelRectangle(SchemaStruct):
     """
-    A rectangle in a figure, in whole pixels. Its `left` and `top` are measured from the figure's top-left corner.
+    A rectangle in a figure, in whole pixels. Its ``left`` and ``top`` are measured from the figure's top-left corner.
     """
 
     __slots__ = ("left", "top", "width", "height")
@@ -10126,18 +10292,18 @@ class GraphSizes(SchemaStruct):
     @property
     def plot(self) -> PixelRectangle:
         """
-        The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The
-        right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width,
-        and the bottom margin the rest of its height.
+        The plot's area, which the margins leave in the figure. Its ``left`` and ``top`` are the left and top margins.
+        The right margin (which includes the side panel of the legends and color scales) is the rest of the figure's
+        width, and the bottom margin the rest of its height.
         """
         return self._plot
 
     @plot.setter
     def plot(self, value: PixelRectangle | tuple[Any, ...]) -> None:
         """
-        The plot's area, which the margins leave in the figure. Its `left` and `top` are the left and top margins. The
-        right margin (which includes the side panel of the legends and color scales) is the rest of the figure's width,
-        and the bottom margin the rest of its height.
+        The plot's area, which the margins leave in the figure. Its ``left`` and ``top`` are the left and top margins.
+        The right margin (which includes the side panel of the legends and color scales) is the rest of the figure's
+        width, and the bottom margin the rest of its height.
         """
         self._plot = _to_struct(value, "GraphSizes.plot", PixelRectangle)
 
@@ -10146,7 +10312,7 @@ class GraphSizes(SchemaStruct):
         """
         The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
         includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-        mirrored series bars graph are such a gap. A configured `data_size` (see :py:obj:`FigureConfiguration`) is the
+        mirrored series bars graph are such a gap. A configured ``data_size`` (see :py:obj:`FigureConfiguration`) is the
         size of this area.
         """
         return self._data
@@ -10156,7 +10322,7 @@ class GraphSizes(SchemaStruct):
         """
         The data area, which is the plot's area less what the graph spends beside it on annotations and dendrograms. It
         includes the gaps between groups of entries or between sub-graphs. The annotations between the two sides of a
-        mirrored series bars graph are such a gap. A configured `data_size` (see :py:obj:`FigureConfiguration`) is the
+        mirrored series bars graph are such a gap. A configured ``data_size`` (see :py:obj:`FigureConfiguration`) is the
         size of this area.
         """
         self._data = _to_struct(value, "GraphSizes.data", PixelRectangle)
@@ -10165,7 +10331,7 @@ class GraphSizes(SchemaStruct):
     def used_data(self) -> PixelRectangle:
         """
         The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
-        `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+        ``same_scale`` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
         always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
         part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
         """
@@ -10175,7 +10341,7 @@ class GraphSizes(SchemaStruct):
     def used_data(self, value: PixelRectangle | tuple[Any, ...]) -> None:
         """
         The part of the data area which the data is drawn in. Usually this is all of it. A scatter graph with the
-        `same_scale` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
+        ``same_scale`` and explicit ranges on both axes is the exception, when its figure's size is known (an image's
         always is). Its data is drawn in a part of the data area, so that a unit has the same length on both axes. This
         part starts at the data area's left and top. SVG and PNG images and HTML pages hold it.
         """
@@ -10198,18 +10364,18 @@ class GraphSizes(SchemaStruct):
     @property
     def minimal(self) -> PixelSize:
         """
-        The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-        :py:obj:`FigureConfiguration`, the `max_entries_per_pixel` of the sides of a heatmap, and the `same_scale` of a
-        scatter graph).
+        The size of the smallest figure whose net data area is large enough (see the ``minimal_net_data_size`` of the
+        :py:obj:`FigureConfiguration`, the ``max_entries_per_pixel`` of the sides of a heatmap, and the ``same_scale``
+        of a scatter graph).
         """
         return self._minimal
 
     @minimal.setter
     def minimal(self, value: PixelSize | tuple[Any, ...]) -> None:
         """
-        The size of the smallest figure whose net data area is large enough (see the `minimal_net_data_size` of the
-        :py:obj:`FigureConfiguration`, the `max_entries_per_pixel` of the sides of a heatmap, and the `same_scale` of a
-        scatter graph).
+        The size of the smallest figure whose net data area is large enough (see the ``minimal_net_data_size`` of the
+        :py:obj:`FigureConfiguration`, the ``max_entries_per_pixel`` of the sides of a heatmap, and the ``same_scale``
+        of a scatter graph).
         """
         self._minimal = _to_struct(value, "GraphSizes.minimal", PixelSize)
 
@@ -10217,7 +10383,7 @@ class GraphSizes(SchemaStruct):
 class SidePlacement(SchemaStruct):
     """
     Where the entries of one side of a heatmap were put: their final order, and the tree they were put by, if one was
-    needed. These describe the order of the data, not the order it is displayed in. Applying the `origin` is up to
+    needed. These describe the order of the data, not the order it is displayed in. Applying the ``origin`` is up to
     whoever shows the graph, as is skipping the hidden entries (the order and the tree include them).
     """
 
@@ -10764,44 +10930,44 @@ class HeatmapSide(_ReadOnly):
         return placement.rows if self.is_rows else placement.columns
 
 
-# The part at a (0-based) `index` of the `parts` of a graph, whose `path` names them in the error. Raise an `IndexError`
-# if there is no part at the index.
+# The part at a (0-based) ``index`` of the ``parts`` of a graph, whose ``path`` names them in the error. Raise an
+# ``IndexError`` if there is no part at the index.
 def _part_at(parts: Sequence[_Part], index: int, path: str) -> _Part:
     if not _is_int(index) or not 0 <= index < len(parts):
         raise IndexError(f"no {path}[{index}] (there are {len(parts)})")
     return parts[index]
 
 
-# A `VectorFields` of the `values` of a role, the `entities` they belong to, and the `configuration` of how they are
-# shown.
+# A ``VectorFields`` of the ``values`` of a role, the ``entities`` they belong to, and the ``configuration`` of how
+# they are shown.
 def _vector_fields(
     values: VectorValuesData, entities: VectorEntitiesData, configuration: _Configuration
 ) -> VectorFields[_Configuration]:
     return VectorFields(data=_vector_data_fields(values, entities), configuration=configuration)
 
 
-# A `VectorDataFields` of the `values` of a role and the `entities` they belong to.
+# A ``VectorDataFields`` of the ``values`` of a role and the ``entities`` they belong to.
 def _vector_data_fields(values: VectorValuesData, entities: VectorEntitiesData) -> VectorDataFields:
     return VectorDataFields(values=values, entities=entities)
 
 
-# An `AxisConfigurationFields` of the `axis` the values are shown along.
+# An ``AxisConfigurationFields`` of the ``axis`` the values are shown along.
 def _axis_configuration_fields(axis: AxisConfiguration) -> AxisConfigurationFields:
     return AxisConfigurationFields(axis=axis)
 
 
-# A `ColorsConfigurationFields` of how the values are `colors`, with the scale of the colors.
+# A ``ColorsConfigurationFields`` of how the values are ``colors``, with the scale of the colors.
 def _colors_configuration_fields(colors: ColorsConfiguration) -> ColorsConfigurationFields:
     return ColorsConfigurationFields(colors=colors)
 
 
-# A `SizesConfigurationFields` of how the values are `sizes`, with the scale of the sizes.
+# A ``SizesConfigurationFields`` of how the values are ``sizes``, with the scale of the sizes.
 def _sizes_configuration_fields(sizes: SizesConfiguration) -> SizesConfigurationFields:
     return SizesConfigurationFields(sizes=sizes)
 
 
-# A `MatrixFields` of the `values` of the entries of a heatmap, their cells (the `entities`), the `rows_entities`, the
-# `columns_entities`, and how the entries are `colors`.
+# A ``MatrixFields`` of the ``values`` of the entries of a heatmap, their cells (the ``entities``), the
+# ``rows_entities``, the ``columns_entities``, and how the entries are ``colors``.
 def _matrix_fields(
     values: MatrixValuesData,
     entities: MatrixEntitiesData,
@@ -10815,13 +10981,13 @@ def _matrix_fields(
     return MatrixFields(data=data, configuration=MatrixConfigurationFields(colors=colors))
 
 
-# Append a part to a list of parts of a graph. Such a list is always a `list`, which its `Sequence` type hides.
+# Append a part to a list of parts of a graph. Such a list is always a ``list``, which its ``Sequence`` type hides.
 def _append(parts: Sequence[_Part], part: _Part) -> None:
     assert isinstance(parts, list)
     parts.append(part)
 
 
-# How the views of the parts of `LinesGraph.data.lines` reach their entities and roles.
+# How the views of the parts of ``LinesGraph.data.lines`` reach their entities and roles.
 _LINES_GRAPH_LINE_PART_SHAPE: PartShape[LinesGraph, LineData] = PartShape(
     name="LineData",
     entities=lambda part: part.points,
@@ -10971,7 +11137,7 @@ class LinePartFields(PartFields[LinesGraph, LineData]):
         self.data.points_color = value
 
 
-# How the views of the parts of `SeriesBarsGraph.data.series` reach their entities and roles.
+# How the views of the parts of ``SeriesBarsGraph.data.series`` reach their entities and roles.
 _SERIES_BARS_GRAPH_SERIES_PART_SHAPE: PartShape[SeriesBarsGraph, SeriesData] = PartShape(
     name="SeriesData",
     entities=lambda part: part.bars,
@@ -11062,7 +11228,7 @@ class SeriesPartFields(PartFields[SeriesBarsGraph, SeriesData]):
         self.data.color = value
 
 
-# How the views of the parts of `DistributionsGraph.data.distributions` reach their entities and roles.
+# How the views of the parts of ``DistributionsGraph.data.distributions`` reach their entities and roles.
 _DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE: PartShape[DistributionsGraph, DistributionData] = PartShape(
     name="DistributionData",
     entities=lambda part: part.points,

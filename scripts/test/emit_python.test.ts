@@ -82,6 +82,40 @@ describe("python_module emits", () => {
         assert.match(python, /A box at an ``int``\./);
     });
 
+    it("RST documentation, with double-backtick code, RST links, and tables as list-tables", () => {
+        const table = "| `kind` | count |\n|:--- |:--- |\n| {Index} | |";
+        const description = `A \`box\`, as [Plotly](https://plotly.com) says.\n\n${table}`;
+        const documented = python_of({ Index: INDEX, Box: struct({ x0: field(NUMBER, 0) }, { description }) });
+        assert.match(documented, /A ``box``, as `Plotly <https:\/\/plotly\.com>`_ says\./);
+        const list_table = [
+            "    .. list-table::",
+            "       :header-rows: 1",
+            "",
+            "       * - ``kind``",
+            "         - count",
+            "       * - ``int``",
+            "         -",
+        ];
+        assert.ok(documented.includes(`\n${list_table.join("\n")}\n`));
+    });
+
+    it("fenced code as an RST literal block, as it is", () => {
+        const description = "A box:\n\n```\nsome `code` | x\n```\n\nAfter.";
+        const documented = python_of({ Box: struct({ x0: field(NUMBER, 0) }, { description }) });
+        assert.ok(documented.includes("\n    A box:\n\n    ::\n\n        some `code` | x\n\n    After.\n"));
+    });
+
+    it("documentation lines which end neither inside code nor with punctuation", () => {
+        const description = "one; `two three` ".repeat(40).trim();
+        const documented = python_of({ Box: struct({ x0: field(NUMBER, 0) }, { description }) });
+        const lines = documented.split("\n").filter((line) => /one;|``two|three``/.test(line));
+        assert.ok(lines.length > 1);
+        for (const line of lines) {
+            assert.doesNotMatch(line, /;$/);
+            assert.equal(line.split("``").length % 2, 1, line);
+        }
+    });
+
     it("the version of the schema", () => {
         assert.match(python, /^SCHEMA_VERSION = "1\.0"$/m);
     });
@@ -251,6 +285,18 @@ describe("python_module rejects", () => {
                 }),
             },
             message: /a tree default must be null/,
+        },
+        {
+            name: "a documented table without a separator row",
+            definitions: { Box: struct({ x0: field(NUMBER, 0) }, { description: "A box.\n\n| a | b |\n| c | d |" }) },
+            message: /the documentation has a table without a separator row: \| a \| b \|/,
+        },
+        {
+            name: "a documented table row whose cells don't match its header",
+            definitions: {
+                Box: struct({ x0: field(NUMBER, 0) }, { description: "A box.\n\n| a | b |\n|:--- |:--- |\n| c |" }),
+            },
+            message: /the documentation has a table row whose cells don't match its header: c/,
         },
     ];
     for (const { name, definitions, message } of cases) {

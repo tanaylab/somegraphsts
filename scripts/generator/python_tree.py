@@ -65,7 +65,7 @@ def _is_tree_size(n_merges: int, n_leaves: int) -> bool:
 
 # Fail unless a tree in SciPy's linkage layout is valid: each merge joins two earlier nodes which no other merge joins,
 # its size is the number of leaves under it, and the order is the left-first order of the merges' leaves (SciPy's
-# `leaves_list`), so a permutation of the leaves.
+# ``leaves_list``), so a permutation of the leaves.
 def _check_tree(
     *,
     lefts: Sequence[int],

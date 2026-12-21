@@ -25,13 +25,13 @@ class SchemaStruct:
     # The check of each plain field (that isn't a property), by its name.
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
-    # The tag of a union member on the wire (its name), or `None` for a struct which isn't a union member.
+    # The tag of a union member on the wire (its name), or ``None`` for a struct which isn't a union member.
     _KIND: ClassVar[str | None] = None
 
     # The name of each field, with how to write it to the wire and read it back, in schema order.
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = ()
 
-    # Whether this is a union (or this base class), which can't be constructed. Each struct sets it to `False`.
+    # Whether this is a union (or this base class), which can't be constructed. Each struct sets it to ``False``.
     _IS_ABSTRACT: ClassVar[bool] = True
 
     def __new__(cls, *_arguments: Any, **_keyword_arguments: Any) -> Self:
@@ -127,7 +127,7 @@ def _check_scalar_float(value: Any, path: str) -> float:
     return _check_float32_range(_check_float(value, path), path)
 
 
-# The largest magnitude of an integer of R (whose integers are int32s, except for -2**31, which is its `NA`).
+# The largest magnitude of an integer of R (whose integers are int32s, except for -2**31, which is its ``NA``).
 _R_INTEGER_LIMIT = 2**31 - 1
 
 
@@ -190,13 +190,13 @@ def _is_sequence(value: Any) -> bool:
     return isinstance(value, (Sequence, np.ndarray)) and not isinstance(value, (str, bytes))
 
 
-# Whether a value is an array of another library (such as a pandas `Series`, `DataFrame` or `Categorical`), which numpy
-# converts through its `__array__`.
+# Whether a value is an array of another library (such as a pandas ``Series``, ``DataFrame`` or ``Categorical``), which
+# numpy converts through its ``__array__``.
 def _is_array_like(value: Any) -> bool:
     return hasattr(value, "__array__") and not isinstance(value, np.ndarray)
 
 
-# The path of an element of a sequence. Consecutive indices share the brackets, as in `matrix[0, 1]`.
+# The path of an element of a sequence. Consecutive indices share the brackets, as in ``matrix[0, 1]``.
 def _element_path(path: str, index: int) -> str:
     if path.endswith("]"):
         return f"{path[:-1]}, {index}]"
@@ -228,26 +228,26 @@ def _check_maybe(check_value: Callable[[Any, str], Value]) -> Callable[[Any, str
     return check
 
 
-# Whether a value is pandas' `NA`. pandas isn't imported: only a loaded pandas can have made one.
+# Whether a value is pandas' ``NA``. pandas isn't imported: only a loaded pandas can have made one.
 def _is_pandas_na(value: Any) -> bool:
     pandas = sys.modules.get("pandas")
     return pandas is not None and value is pandas.NA
 
 
-# Whether a value is a missing element of a sequence. A float NaN and pandas' `NA` are missing too: pandas 3 holds a
-# missing string as NaN, pandas 2 as `None`, and pandas' `string` dtype as `NA`.
+# Whether a value is a missing element of a sequence. A float NaN and pandas' ``NA`` are missing too: pandas 3 holds
+# a missing string as NaN, pandas 2 as ``None``, and pandas' ``string`` dtype as ``NA``.
 def _is_missing(value: Any) -> bool:
     return value is None or (isinstance(value, (float, np.floating)) and math.isnan(value)) or _is_pandas_na(value)
 
 
-# The check of a nullable string element of a sequence, which may be missing (see `_is_missing`).
+# The check of a nullable string element of a sequence, which may be missing (see ``_is_missing``).
 def _check_maybe_str(value: Any, path: str) -> str | None:
     if _is_missing(value):
         return None
     return _check_str(value, path)
 
 
-# The (little-endian) numpy dtype of each dtype of a buffer, except for `string`.
+# The (little-endian) numpy dtype of each dtype of a buffer, except for ``string``.
 _DTYPES: dict[str, np.dtype[Any]] = {
     "float32": np.dtype("<f4"),
     "float64": np.dtype("<f8"),
@@ -261,7 +261,7 @@ _DTYPES: dict[str, np.dtype[Any]] = {
 }
 
 # The (little-endian) numpy dtype of each 64-bit integer dtype. No buffer has one, since JS holds every number as a
-# double, so a field converts an array of them when it is set (see `_narrowed_array`).
+# double, so a field converts an array of them when it is set (see ``_narrowed_array``).
 _WIDE_DTYPES: dict[str, np.dtype[Any]] = {
     "int64": np.dtype("<i8"),
     "uint64": np.dtype("<u8"),
@@ -271,7 +271,7 @@ _INTEGER_DTYPES = ("int8", "int16", "int32", "uint8", "uint16", "uint32")
 
 _FLOAT_DTYPES = ("float32", "float64")
 
-# The numpy dtype of an array of strings, numpy's `StringDType`.
+# The numpy dtype of an array of strings, numpy's ``StringDType``.
 _STRING_DTYPE = np.dtype("T")
 
 
@@ -295,7 +295,7 @@ class _Elements:
         self.read_element = read_element
 
 
-# The name of the dtype of a numpy dtype (of any byte order), or `None` if it is neither a dtype of a buffer nor a
+# The name of the dtype of a numpy dtype (of any byte order), or ``None`` if it is neither a dtype of a buffer nor a
 # 64-bit integer dtype.
 def _dtype_name(dtype: np.dtype[Any]) -> str | None:
     if dtype.kind == "T":
@@ -307,8 +307,8 @@ def _dtype_name(dtype: np.dtype[Any]) -> str | None:
 
 
 # The vector of a value: a 1-dimensional array of a dtype of the elements as it is, an array of 64-bit integers
-# converted (see `_narrowed_array`), and otherwise (another array, or a sequence) an array of the default dtype of the
-# elements. An array of another library is converted by numpy first.
+# converted (see ``_narrowed_array``), and otherwise (another array, or a sequence) an array of the default dtype of
+# the elements. An array of another library is converted by numpy first.
 def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     if _is_array_like(value):
         value = np.asarray(value)
@@ -335,8 +335,8 @@ def _to_array(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     return _default_array(values, path, elements)
 
 
-# An array of 64-bit integers, which no buffer holds, as one of `int32` for integers and indices, or of `float64` for
-# numbers, which holds integers exactly up to 2**53. A value which doesn't fit fails.
+# An array of 64-bit integers, which no buffer holds, as one of ``int32`` for integers and indices, or of ``float64``
+# for numbers, which holds integers exactly up to 2**53. A value which doesn't fit fails.
 def _narrowed_array(array: npt.NDArray[Any], path: str, elements: _Elements) -> npt.NDArray[Any]:
     if elements.default == "int32":
         outside = np.argwhere((array < -(2**31)) | (array >= 2**31))
@@ -357,7 +357,7 @@ def _check_indices(array: npt.NDArray[Any], path: str) -> None:
 
 
 # The matrix of a value: a 2-dimensional array of a dtype of the elements as it is, an array of 64-bit integers
-# converted (see `_narrowed_array`), and otherwise (another array, or a sequence of rows) a C-ordered array of the
+# converted (see ``_narrowed_array``), and otherwise (another array, or a sequence of rows) a C-ordered array of the
 # default dtype of the elements. An array of another library is converted by numpy first.
 def _to_matrix(value: Any, path: str, elements: _Elements) -> npt.NDArray[Any]:
     if _is_array_like(value):
@@ -483,8 +483,8 @@ def _check_union(
 
 
 # Whether a value is an array of a number of dimensions (1 for a vector, 2 for a matrix), whose first element passes one
-# of the `is_elements`. A sequence of sequences has 2 dimensions. A `str` isn't an array. Neither is an empty array,
-# which has no first element.
+# of the ``is_elements``. A sequence of sequences has 2 dimensions. A ``str`` isn't an array. Neither is an empty
+# array, which has no first element.
 def _is_array_of(value: Any, n_dimensions: int, is_elements: Sequence[Callable[[Any], bool]]) -> bool:
     if isinstance(value, np.ndarray):
         if value.ndim != n_dimensions or value.size == 0:
@@ -501,7 +501,7 @@ def _is_array_of(value: Any, n_dimensions: int, is_elements: Sequence[Callable[[
     return any(is_element(first) for is_element in is_elements)
 
 
-# The leaves of each union, by their `kind`.
+# The leaves of each union, by their ``kind``.
 _UNION_MEMBERS: dict[type[SchemaStruct], dict[str, type[SchemaStruct]]] = {}
 
 
@@ -509,14 +509,14 @@ def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], l
     """
     Convert a value of a type of the schema to its wire form: JSON-able data (to give to ``json.dumps``), and the binary
     buffers it refers to. The data is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
-    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and ``{"dtype": ...,
-    "rows": ..., "columns": ..., "layout": ...}`` for a matrix). Each array which may be a buffer is a buffer of its own
-    dtype, with little-endian values. A matrix keeps its own layout: a C-ordered array is ``row_major``, and a
-    Fortran-ordered one is ``column_major``. Indices are written 0-based. A contiguous little-endian array isn't copied:
-    its buffer is a view of its memory. The same array in several fields is written once, and its references share the
-    buffer. Raises a ``ValueError`` naming the path (starting with the ``name``) of a value which can't be on the wire,
-    such as an empty array of scalars, a non-finite number, a string holding a NUL, or an invalid tree, and a
-    ``TypeError`` for a value of the wrong type.
+    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and
+    ``{"dtype": ..., "rows": ..., "columns": ..., "layout": ...}`` for a matrix). Each array which may be a buffer is a
+    buffer of its own dtype, with little-endian values. A matrix keeps its own layout: a C-ordered array is
+    ``row_major``, and a Fortran-ordered one is ``column_major``. Indices are written 0-based. A contiguous
+    little-endian array isn't copied: its buffer is a view of its memory. The same array in several fields is written
+    once, and its references share the buffer. Raises a ``ValueError`` naming the path (starting with the ``name``) of a
+    value which can't be on the wire, such as an empty array of scalars, a non-finite number, a string holding a NUL, or
+    an invalid tree, and a ``TypeError`` for a value of the wrong type.
     """
     writer = _WireWriter()
     json = _write_struct(SchemaStruct)(value, writer, name)
@@ -532,14 +532,14 @@ def from_wire(
     """
     Build a value of a ``struct_type`` of the schema from its wire form: parsed JSON (e.g. by ``json.loads``), and the
     binary buffers it refers to. The JSON is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
-    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and ``{"dtype": ...,
-    "rows": ..., "columns": ..., "layout": ...}`` for a matrix). An array given as a buffer becomes an array of the
-    buffer's dtype, and a matrix keeps the buffer's layout. An inline array (a matrix is a list of rows) becomes a
-    C-ordered array of the default dtype of its elements (``float32`` for floats, ``int32`` for ints, ``bool``, and
-    ``StringDType`` for strings). A reference to a buffer of indices may give their ``base`` (0 or 1), and they become
-    0-based. The references which read a buffer the same way share one (read-only) array. Raises a ``ValueError``
-    naming the path (starting with the ``name``) of anything which doesn't fit the type, of another version, and if a
-    buffer isn't referenced.
+    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and
+    ``{"dtype": ..., "rows": ..., "columns": ..., "layout": ...}`` for a matrix). An array given as a buffer becomes an
+    array of the buffer's dtype, and a matrix keeps the buffer's layout. An inline array (a matrix is a list of rows)
+    becomes a C-ordered array of the default dtype of its elements (``float32`` for floats, ``int32`` for ints,
+    ``bool``, and ``StringDType`` for strings). A reference to a buffer of indices may give their ``base`` (0 or 1), and
+    they become 0-based. The references which read a buffer the same way share one (read-only) array. Raises a
+    ``ValueError`` naming the path (starting with the ``name``) of anything which doesn't fit the type, of another
+    version, and if a buffer isn't referenced.
     """
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
         raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
@@ -548,9 +548,9 @@ def from_wire(
         or set(json) != {"version", "buffers", "value"}
         or not isinstance(json["buffers"], list)
     ):
-        raise _wire_error(name, "expected {version, buffers, value}")
+        raise _wire_error(name, "expected {version, buffers, value}")  # NOT F-STRING
     if json["version"] != SCHEMA_VERSION:
-        raise _wire_error(name, f'has the schema version "{json["version"]}", not "{SCHEMA_VERSION}"')
+        raise _wire_error(name, f"has the schema version {dumps(json['version'])}, not {dumps(SCHEMA_VERSION)}")
     reader = _WireReader(_read_descriptions(json["buffers"], len(buffers), name), buffers)
     read = _read_union(struct_type) if struct_type in _UNION_MEMBERS else _read_struct(struct_type)
     value = read(json["value"], reader, name)
@@ -560,7 +560,7 @@ def from_wire(
     return value
 
 
-# The driver which makes the calls of the SomeGraphs page (see `set_driver`), or `None` before one is set.
+# The driver which makes the calls of the SomeGraphs page (see ``set_driver``), or ``None`` before one is set.
 _DRIVER: Callable[[str, list[Any]], Any] | None = None
 
 
@@ -584,13 +584,13 @@ def _call_driver(call_name: str, call_arguments: list[Any]) -> Any:
     return _DRIVER(call_name, call_arguments)
 
 
-# The parsed message of a page of a value: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`.
+# The parsed message of a page of a value: ``{"message": <wire JSON>, "buffers": [<base64>, ...]}``.
 def _page_message(value: SchemaStruct, name: str) -> dict[str, Any]:
     wire_json, buffers = to_wire(value, name)
     return {"message": wire_json, "buffers": [b64encode(buffer).decode("ascii") for buffer in buffers]}
 
 
-# The value of a type of the schema, given the text of its message of a page (see `_page_message`).
+# The value of a type of the schema, given the text of its message of a page (see ``_page_message``).
 def _page_message_value(text: Any, struct_type: type[Struct], name: str) -> Struct:
     message = loads(text) if isinstance(text, str) else None
     if (
@@ -604,7 +604,7 @@ def _page_message_value(text: Any, struct_type: type[Struct], name: str) -> Stru
 
 
 # The description of a binary buffer: its dtype, its shape (its length, or its rows and columns), and the layout of a
-# matrix (`None` for a vector).
+# matrix (``None`` for a vector).
 _Description: TypeAlias = tuple[str, tuple[int, ...], str | None]
 
 # The layouts of a matrix buffer, and the numpy order of each.
@@ -636,12 +636,12 @@ def _read_descriptions(json: list[Any], n_buffers: int, path: str) -> list[_Desc
             )
         dtype = description["dtype"]
         if dtype not in _DTYPES and dtype != "string":
-            raise _wire_error(path, f'the buffer {index} has an unknown dtype: "{dtype}"')
+            raise _wire_error(path, f"the buffer {index} has an unknown dtype: {dumps(dtype)}")
         descriptions.append((dtype, shape, layout))
     return descriptions
 
 
-# Whether JSON is a positive whole number (such as `3` or `3.0`).
+# Whether JSON is a positive whole number (such as ``3`` or ``3.0``).
 def _is_size(json: Any) -> bool:
     if isinstance(json, float):
         return math.isfinite(json) and json.is_integer() and json >= 1
@@ -675,7 +675,7 @@ def _wire_error(path: str, message: str) -> ValueError:
     return ValueError(f"{path}: {message}")
 
 
-# The error of a number which isn't finite. Every language spells it `NaN`, `Inf` or `-Inf`.
+# The error of a number which isn't finite. Every language spells it ``NaN``, ``Inf`` or ``-Inf``.
 def _non_finite_error(path: str, number: float) -> ValueError:
     text = "NaN" if math.isnan(number) else "Inf" if number > 0 else "-Inf"
     return _wire_error(path, f"is not finite: {text}")
@@ -746,7 +746,7 @@ def _write_maybe(write_value: _Writer) -> _Writer:
     return write
 
 
-# A writer of a vector as a buffer of its own dtype (see `_write_buffer`).
+# A writer of a vector as a buffer of its own dtype (see ``_write_buffer``).
 def _write_array(elements: _Elements) -> _Writer:
     def write(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
         _check_not_wide(value, path)
@@ -755,7 +755,7 @@ def _write_array(elements: _Elements) -> _Writer:
     return write
 
 
-# A writer of a matrix as a buffer of its own dtype (see `_write_buffer`).
+# A writer of a matrix as a buffer of its own dtype (see ``_write_buffer``).
 def _write_matrix(elements: _Elements) -> _Writer:
     def write(value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
         _check_not_wide(value, path)
@@ -765,17 +765,17 @@ def _write_matrix(elements: _Elements) -> _Writer:
 
 
 # Fail if the value of a field is an array of 64-bit integers. The field converts one when it is set (see
-# `_narrowed_array`), so this one got into the field around its check.
+# ``_narrowed_array``), so this one got into the field around its check.
 def _check_not_wide(value: Any, path: str) -> None:
     if isinstance(value, np.ndarray) and _dtype_name(value.dtype) in _WIDE_DTYPES:
         raise _wire_error(path, "has 64-bit integers, which its field converts when it is set")
 
 
 # Write the array of a value as a buffer of its own dtype, and return its reference. A contiguous little-endian array is
-# the buffer itself. A matrix is written in its own layout: `row_major` if it is C-contiguous, `column_major` if it is
-# only F-contiguous, and otherwise copied to `row_major`. Floats must be finite. The same array is written (and checked)
-# once: an array is identified by its memory (its data pointer, shape, strides and dtype), and any other value by its
-# identity.
+# the buffer itself. A matrix is written in its own layout: ``row_major`` if it is C-contiguous, ``column_major`` if it
+# is only F-contiguous, and otherwise copied to ``row_major``. Floats must be finite. The same array is written (and
+# checked) once: an array is identified by its memory (its data pointer, shape, strides and dtype), and any other value
+# by its identity.
 def _write_buffer(array: npt.NDArray[Any], value: Any, writer: _WireWriter, path: str) -> dict[str, Any]:
     if array.size == 0:
         raise _wire_error(path, "is empty")
@@ -821,7 +821,7 @@ def _array_bytes(array: npt.NDArray[Any], dtype: str | None, order: Literal["C",
     return little_endian.ravel(order=order).data.cast("B")
 
 
-# Fail unless the JSON is an object with exactly the `names` (and the `kind`, if given).
+# Fail unless the JSON is an object with exactly the ``names`` (and the ``kind``, if given).
 def _read_object(json: Any, path: str, names: Sequence[str], kind: str | None) -> dict[str, Any]:
     if not isinstance(json, dict):
         raise _wire_error(path, "expected an object")
@@ -832,7 +832,7 @@ def _read_object(json: Any, path: str, names: Sequence[str], kind: str | None) -
         if name not in json:
             raise _wire_error(f"{path}.{name}", "is missing")
     if kind is not None and json.get("kind") != kind:
-        raise _wire_error(f"{path}.kind", f'expected "{kind}"')
+        raise _wire_error(f"{path}.kind", f"expected {dumps(kind)}")
     return json
 
 
@@ -842,7 +842,7 @@ def _read_bool(json: Any, _reader: _WireReader, path: str) -> bool:
     return json
 
 
-# As in JSON Schema, a number without a fraction (such as `300.0`) is an integer.
+# As in JSON Schema, a number without a fraction (such as ``300.0``) is an integer.
 def _read_int(json: Any, _reader: _WireReader, path: str) -> int:
     if isinstance(json, float) and math.isfinite(json) and json.is_integer():
         return int(json)
@@ -902,7 +902,7 @@ def _read_enum(enum_type: type[Enumerated]) -> Callable[[Any, _WireReader, str],
         for value in enum_type:
             if value.value == text:
                 return value
-        raise _wire_error(path, f'is not a {enum_type.__name__}: "{text}"')
+        raise _wire_error(path, f"is not a {enum_type.__name__}: {dumps(text)}")
 
     return read
 
@@ -923,7 +923,7 @@ def _read_union(union_type: type[Struct]) -> Callable[[Any, _WireReader, str], S
         kind = _read_str(json.get("kind"), reader, f"{path}.kind")
         member = _UNION_MEMBERS[union_type].get(kind)
         if member is None:
-            raise _wire_error(f"{path}.kind", f'is not a kind of {union_type.__name__}: "{kind}"')
+            raise _wire_error(f"{path}.kind", f"is not a kind of {union_type.__name__}: {dumps(kind)}")
         return cast(Struct, _read_struct(member)(json, reader, path))
 
     return read
@@ -1001,7 +1001,7 @@ def _read_buffer(
     if len(shape) != n_dimensions:
         raise _wire_error(path, f"refers to the buffer {index}, which is a {'vector' if len(shape) == 1 else 'matrix'}")
     if dtype not in elements.dtypes:
-        raise _wire_error(path, f'is not a dtype of {elements.name}: "{dtype}"')
+        raise _wire_error(path, f"is not a dtype of {elements.name}: {dumps(dtype)}")
     array = reader.arrays[index]
     if array is None:
         array = _decoded_buffer(reader.buffers[index], index, description, path)
@@ -1070,7 +1070,7 @@ _INTEGERS = _Elements("integers", _INTEGER_DTYPES, "int32", _check_int, _read_in
 _INDICES = _Elements("integers", _INTEGER_DTYPES, "int32", _check_index, _read_index)
 _BOOLEANS = _Elements("booleans", ("bool",), "bool", _check_bool, _read_bool)
 _STRINGS = _Elements("strings", ("string",), "string", _check_str, _read_str)
-# Numbers or strings are written and read as `_NUMBERS` or `_STRINGS` (see `_default_array`).
+# Numbers or strings are written and read as ``_NUMBERS`` or ``_STRINGS`` (see ``_default_array``).
 _NUMBERS_OR_STRINGS = _Elements(
     "numbers or strings",
     (*_FLOAT_DTYPES, *_INTEGER_DTYPES, "string"),

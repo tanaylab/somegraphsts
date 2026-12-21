@@ -391,44 +391,44 @@ class HeatmapSide(_ReadOnly):
         return placement.rows if self.is_rows else placement.columns
 
 
-# The part at a (0-based) `index` of the `parts` of a graph, whose `path` names them in the error. Raise an `IndexError`
-# if there is no part at the index.
+# The part at a (0-based) ``index`` of the ``parts`` of a graph, whose ``path`` names them in the error. Raise an
+# ``IndexError`` if there is no part at the index.
 def _part_at(parts: Sequence[_Part], index: int, path: str) -> _Part:
     if not _is_int(index) or not 0 <= index < len(parts):
         raise IndexError(f"no {path}[{index}] (there are {len(parts)})")
     return parts[index]
 
 
-# A `VectorFields` of the `values` of a role, the `entities` they belong to, and the `configuration` of how they are
-# shown.
+# A ``VectorFields`` of the ``values`` of a role, the ``entities`` they belong to, and the ``configuration`` of how
+# they are shown.
 def _vector_fields(
     values: VectorValuesData, entities: VectorEntitiesData, configuration: _Configuration
 ) -> VectorFields[_Configuration]:
     return VectorFields(data=_vector_data_fields(values, entities), configuration=configuration)
 
 
-# A `VectorDataFields` of the `values` of a role and the `entities` they belong to.
+# A ``VectorDataFields`` of the ``values`` of a role and the ``entities`` they belong to.
 def _vector_data_fields(values: VectorValuesData, entities: VectorEntitiesData) -> VectorDataFields:
     return VectorDataFields(values=values, entities=entities)
 
 
-# An `AxisConfigurationFields` of the `axis` the values are shown along.
+# An ``AxisConfigurationFields`` of the ``axis`` the values are shown along.
 def _axis_configuration_fields(axis: AxisConfiguration) -> AxisConfigurationFields:
     return AxisConfigurationFields(axis=axis)
 
 
-# A `ColorsConfigurationFields` of how the values are `colors`, with the scale of the colors.
+# A ``ColorsConfigurationFields`` of how the values are ``colors``, with the scale of the colors.
 def _colors_configuration_fields(colors: ColorsConfiguration) -> ColorsConfigurationFields:
     return ColorsConfigurationFields(colors=colors)
 
 
-# A `SizesConfigurationFields` of how the values are `sizes`, with the scale of the sizes.
+# A ``SizesConfigurationFields`` of how the values are ``sizes``, with the scale of the sizes.
 def _sizes_configuration_fields(sizes: SizesConfiguration) -> SizesConfigurationFields:
     return SizesConfigurationFields(sizes=sizes)
 
 
-# A `MatrixFields` of the `values` of the entries of a heatmap, their cells (the `entities`), the `rows_entities`, the
-# `columns_entities`, and how the entries are `colors`.
+# A ``MatrixFields`` of the ``values`` of the entries of a heatmap, their cells (the ``entities``), the
+# ``rows_entities``, the ``columns_entities``, and how the entries are ``colors``.
 def _matrix_fields(
     values: MatrixValuesData,
     entities: MatrixEntitiesData,
@@ -442,7 +442,7 @@ def _matrix_fields(
     return MatrixFields(data=data, configuration=MatrixConfigurationFields(colors=colors))
 
 
-# Append a part to a list of parts of a graph. Such a list is always a `list`, which its `Sequence` type hides.
+# Append a part to a list of parts of a graph. Such a list is always a ``list``, which its ``Sequence`` type hides.
 def _append(parts: Sequence[_Part], part: _Part) -> None:
     assert isinstance(parts, list)
     parts.append(part)

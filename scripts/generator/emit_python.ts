@@ -346,6 +346,7 @@ function imports(structs: readonly StructDefinition[], has_abstract_fields: bool
         ...(has_views ? ["from collections.abc import Mapping"] : []),
         "from collections.abc import Sequence",
         "from enum import Enum",
+        "from json import dumps",
         "from json import loads",
         ...(uses_ellipsis ? ["from types import EllipsisType"] : []),
         "from typing import Any",
@@ -482,10 +483,12 @@ function union_order(model: Model): UnionDefinition[] {
     return ordered;
 }
 
-// A documentation as Python (Sphinx) text: a definition is a `:py:obj:` link. An index is an `int`, and a qualified
-// function name is code.
+// A documentation as Python (Sphinx) RST text: a definition is a `:py:obj:` link. An index is an `int`, and a
+// qualified function name is code. Outside fenced code blocks, a markdown code span becomes double-backtick code, a
+// link becomes an RST link, and a table becomes a `list-table`. A fenced code block stays as it is until the text is
+// wrapped (see `docstring`).
 function python_doc_text(doc: Doc): string {
-    return doc_text(
+    const markdown = doc_text(
         doc,
         (name) => {
             if (name === INDEX_NAME) {
@@ -495,12 +498,91 @@ function python_doc_text(doc: Doc): string {
         },
         { null: "``None``", true: "``True``", false: "``False``" },
     );
+    const lines: string[] = [];
+    let table: string[] = [];
+    let is_in_fence = false;
+    for (const line of [...markdown.split("\n"), ""]) {
+        const is_fence = line.trimStart().startsWith("```");
+        if (!is_in_fence && line.trimStart().startsWith("|")) {
+            table.push(rst_inline_text(line));
+            continue;
+        }
+        if (table.length > 0) {
+            lines.push(...list_table_lines(table));
+            table = [];
+        }
+        if (is_fence) {
+            is_in_fence = !is_in_fence;
+        }
+        lines.push(is_in_fence || is_fence ? line : rst_inline_text(line));
+    }
+    lines.pop();
+    return lines.join("\n");
 }
 
-// A docstring at an indentation, from lines of text which aren't yet wrapped.
+// A line of markdown text with each code span as double-backtick code, and each link as an RST link. A role (such as
+// `:py:obj:`) and double-backtick code stay as they are.
+function rst_inline_text(line: string): string {
+    return line
+        .replace(/:[\w:]+:`[^`]*`|``[^`]+``|`([^`]+)`/g, (span: string, code: string | undefined) =>
+            code === undefined ? span : `\`\`${code}\`\``,
+        )
+        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "`$1 <$2>`_");
+}
+
+// The lines of an RST `list-table` of the lines of a markdown table, at their indentation. Its first row is its header,
+// unless it is its only row (RST requires a header to have rows below it).
+function list_table_lines(table: readonly string[]): string[] {
+    const indent = /^\s*/.exec(table[0] ?? "")?.[0] ?? "";
+    const rows = table.map((line) =>
+        line
+            .trim()
+            .replace(/^\|/, "")
+            .replace(/\|$/, "")
+            .split("|")
+            .map((cell) => cell.trim()),
+    );
+    const [header = [], separator = [], ...body] = rows;
+    if (separator.length === 0 || !separator.every((cell) => /^:?-+:?$/.test(cell))) {
+        throw new Error(`the documentation has a table without a separator row: ${table[0]?.trim() ?? ""}`);
+    }
+    const lines = [`${indent}.. list-table::`, ...(body.length > 0 ? [`${indent}   :header-rows: 1`] : []), ""];
+    for (const row of [header, ...body]) {
+        if (row.length !== header.length) {
+            throw new Error(`the documentation has a table row whose cells don't match its header: ${row.join(" | ")}`);
+        }
+        row.forEach((cell, index) => {
+            const bullet = index === 0 ? "* -" : "  -";
+            lines.push(cell.length === 0 ? `${indent}   ${bullet}` : `${indent}   ${bullet} ${cell}`);
+        });
+    }
+    return lines;
+}
+
+// Whether a line of a docstring may end after a start of its text. As somegraphspy's style requires, a line doesn't end
+// inside a code span or a link, nor with an operator or other punctuation, such as `;`.
+function can_break_docstring_after(start: string): boolean {
+    return !start.replace(/``[^`]*``|`[^`]+`/g, "").includes("`") && /[\][/<>"'\w,:()#}{.?!\\=`+-]$/.test(start);
+}
+
+// A docstring at an indentation, from lines of text which aren't yet wrapped. A fenced code block becomes an RST
+// literal block.
 function docstring(lines: readonly string[], indent: string): string {
-    const wrapped = lines.flatMap((line) => wrapped_lines(line, LINE_WIDTH - indent.length));
-    const body = wrapped
+    const wrapped = lines.flatMap((line) => wrapped_lines(line, LINE_WIDTH - indent.length, can_break_docstring_after));
+    const text_lines: string[] = [];
+    let is_in_fence = false;
+    for (const line of wrapped) {
+        const trimmed = line.trimStart();
+        if (!trimmed.startsWith("```")) {
+            text_lines.push(is_in_fence && line.length > 0 ? `    ${line}` : line);
+        } else if (is_in_fence) {
+            is_in_fence = false;
+        } else {
+            is_in_fence = true;
+            text_lines.push(`${line.slice(0, line.length - trimmed.length)}::`, "");
+        }
+    }
+    const body = text_lines
         .map((line) => (line.length === 0 ? "" : `${indent}${line}`))
         .join("\n")
         .replaceAll("\\", "\\\\")
@@ -880,9 +962,10 @@ function part_shape(
         const fields = `_vector_fields(${at(role.values, "part")}, ${entities}, ${configuration})`;
         return `"${role.name}": lambda graph, part: ${fields},`;
     });
+    const parts_path = `${graph_name}.${view.array.join(".")}`;
     view_blocks.push(
         [
-            `# How the views of the parts of \`${graph_name}.${view.array.join(".")}\` reach their entities and roles.`,
+            `# How the views of the parts of \`\`${parts_path}\`\` reach their entities and roles.`,
             `${name}: PartShape[${graph_name}, ${element}] = PartShape(`,
             `${INDENT}name="${element}",`,
             `${INDENT}entities=lambda part: ${entities},`,
