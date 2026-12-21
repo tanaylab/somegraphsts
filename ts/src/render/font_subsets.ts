@@ -1,5 +1,5 @@
-// The subsets of fonts which the export page embeds in the SVGs it exports (see `svg_with_fonts`). Only the export
-// entry bundles this, with HarfBuzz's subsetter in WebAssembly.
+// The subsets of fonts which the export page embeds in the SVGs it exports (see `svg_with_fonts`). Only the subsetter
+// code bundles this, with HarfBuzz's subsetter in WebAssembly.
 
 import harfbuzz_subset_wasm from "harfbuzzjs/dist/harfbuzz-subset.wasm";
 

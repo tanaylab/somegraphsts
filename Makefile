@@ -44,7 +44,7 @@ WASM_TS = ts/src/generated/somegraphs_wasm.ts
 # The page templates, which the bundle holds for its downloads of a graph as a page.
 PAGE_TEMPLATES_TS = ts/src/generated/page_templates.ts
 SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
-# wawoff2's WOFF2 decoder, which the export entry bundles (see scripts/woff2_decoder.ts).
+# wawoff2's WOFF2 decoder, which the subsetter entry bundles (see scripts/woff2_decoder.ts).
 WOFF2_DECODER = ts/src/generated/woff2_decoder.cjs
 # svg-to-pdfkit with our fixes, which the PDF entry bundles (see scripts/svg_to_pdfkit.ts).
 SVG_TO_PDFKIT = ts/src/generated/svg_to_pdfkit.cjs
@@ -83,12 +83,15 @@ LATO_REGULAR_WOFF2 = ts/node_modules/lato-webfont/fonts/Lato-Regular.woff2
 # The PDF code: a classic script which defines the global `SomeGraphsPdf` (see ts/src/render/pdf_code.ts). The bundle
 # loads it when it first makes a PDF.
 PDF_ENTRY = dist/js/somegraphs.pdf.js
+# The subsetter code: a classic script which defines the global `SomeGraphsSubset` (see
+# ts/src/render/subset_code.ts). The export page loads it, and the bundle loads it when it first makes a PDF.
+SUBSET_ENTRY = dist/js/somegraphs.subset.js
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
 R_SCHEMA = dist/r/somegraphs_schema.R
 DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) $(PLOTLY) \
     $(EXPORT_PAGE) $(EXPORT_ENTRY) $(EXPORT_TEST_PAGE) $(EXPORT_TEST_ENTRY) $(EXPORT_TEST_FONT) $(PDF_ENTRY) \
-    $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
+    $(SUBSET_ENTRY) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
 # julia/ is SomeGraphsSchemaHarness, the Julia package of the real schema's module, with the Julia packages' toolchain
 # in julia/deps. Its source includes the module (`src/schema.jl`, a link to the module in dist/), re-exports it, and
 # runs the module's workload, as a package which uses the module does. The golden module of the fixture schema is
@@ -292,11 +295,14 @@ ESBUILD = $(NPX) esbuild src/index.ts --bundle --platform=neutral --main-fields=
 BUNDLE_METAFILE = build/bundle/metafile.json
 LICENSE_BANNER = build/bundle/license_banner.js
 BANNER = --banner:js="$$(cat ../$(LICENSE_BANNER))"
-# The export entry holds other code, so it has its own metafile and license comment (see below). So does the PDF entry.
+# The export entry holds other code, so it has its own metafile and license comment (see below). So do the PDF entry
+# and the subsetter entry.
 EXPORT_METAFILE = build/bundle/export_metafile.json
 EXPORT_LICENSE_BANNER = build/bundle/export_license_banner.js
 PDF_METAFILE = build/bundle/pdf_metafile.json
 PDF_LICENSE_BANNER = build/bundle/pdf_license_banner.js
+SUBSET_METAFILE = build/bundle/subset_metafile.json
+SUBSET_LICENSE_BANNER = build/bundle/subset_license_banner.js
 
 $(BUNDLE_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json | build
 	@mkdir -p $(dir $@)
@@ -325,7 +331,7 @@ $(IIFE): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
 SOURCE_MAPS = build/maps
 SOURCE_MAP = --sourcemap=external
 MAPPED_BUNDLES = $(addprefix $(SOURCE_MAPS)/,$(notdir $(BUNDLE) $(MODULE) $(IIFE) $(EXPORT_ENTRY) $(EXPORT_TEST_ENTRY) \
-    $(PDF_ENTRY)))
+    $(PDF_ENTRY) $(SUBSET_ENTRY)))
 
 $(SOURCE_MAPS)/$(notdir $(BUNDLE)): $(TS_LIBRARY) $(GENERATED_TS) $(LICENSE_BANNER)
 	$(ESBUILD) $(BUNDLE_OPTIONS) $(SOURCE_MAP) --outfile=../$@
@@ -347,11 +353,16 @@ $(SOURCE_MAPS)/$(notdir $(PDF_ENTRY)): $(TS_LIBRARY) $(GENERATED_TS) ts/package.
     $(PDF_LICENSE_BANNER)
 	$(NPX) esbuild $(PDF_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
 
+$(SOURCE_MAPS)/$(notdir $(SUBSET_ENTRY)): $(TS_LIBRARY) $(WOFF2_DECODER) ts/package.json ts/package-lock.json \
+    $(SUBSET_LICENSE_BANNER)
+	$(NPX) esbuild $(SUBSET_ENTRY_OPTIONS) $(SOURCE_MAP) --outfile=../$@
+
 # The standalone page's template holds the integrity of the classic script, which the bundle gives the pages it writes.
-# Its build fails unless plotly.js, the classic script and the PDF code can be in its inline script elements.
+# Its build fails unless plotly.js, the classic script, the PDF code and the subsetter code can be in its inline script
+# elements.
 $(STANDALONE_TEMPLATE): $(STANDALONE_TEMPLATE_SOURCE) scripts/standalone_page.ts scripts/small_page.ts \
     scripts/license_banner.ts scripts/typescript_tools.ts ts/src/render/error_box.ts $(IIFE) $(PDF_ENTRY) \
-    dist/js/package.json $(PLOTLY_PACKAGE)/plotly.min.js
+    $(SUBSET_ENTRY) dist/js/package.json $(PLOTLY_PACKAGE)/plotly.min.js
 	$(NODE) scripts/standalone_page.ts $< dist/js $(PLOTLY_PACKAGE)/plotly.min.js $@
 
 $(PLOTLY): $(PLOTLY_PACKAGE)/plotly.min.js ts/package-lock.json
@@ -360,23 +371,17 @@ $(PLOTLY): $(PLOTLY_PACKAGE)/plotly.min.js ts/package-lock.json
 $(EXPORT_PAGE): $(EXPORT_PAGE_SOURCE)
 	cp $< $@
 
-# The export entry imports only the types of the bundle, so it holds only its own code, and the font subsetter (see
-# ts/src/render/font_subsets.ts): HarfBuzz's WebAssembly as its bytes, and wawoff2's decoder. The decoder requires
-# Node's modules only under Node.
-#
-# The entry starts with its own license comment. Its metafile lists HarfBuzz. The build copies wawoff2's decoder, which
-# holds Brotli's decoder without Brotli's notice. So the comment names both explicitly.
-EXPORT_ENTRY_OPTIONS = src/render/export_page.ts --bundle --format=iife --minify --loader:.wasm=binary \
-    --external:fs --external:path --banner:js="$$(cat ../$(EXPORT_LICENSE_BANNER))"
+# The export entry imports only the types of the bundle and of the subsetter code, so it holds only its own code. It
+# starts with its own license comment.
+EXPORT_ENTRY_OPTIONS = src/render/export_page.ts --bundle --format=iife --minify \
+    --banner:js="$$(cat ../$(EXPORT_LICENSE_BANNER))"
 
 $(EXPORT_METAFILE): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json | build
 	@mkdir -p $(dir $@)
-	$(NPX) esbuild src/render/export_page.ts --bundle --format=iife --loader:.wasm=binary --external:fs \
-	    --external:path --metafile=../$@ --outfile=../$(dir $@)export.js
+	$(NPX) esbuild src/render/export_page.ts --bundle --format=iife --metafile=../$@ --outfile=../$(dir $@)export.js
 
-$(EXPORT_LICENSE_BANNER): $(EXPORT_METAFILE) LICENSE.md licenses/brotli.txt scripts/license_banner.ts
-	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/wawoff2 \
-	    --notice "Brotli, which wawoff2 holds (MIT)" licenses/brotli.txt
+$(EXPORT_LICENSE_BANNER): $(EXPORT_METAFILE) LICENSE.md scripts/license_banner.ts
+	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@
 
 $(EXPORT_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json $(EXPORT_LICENSE_BANNER)
 	$(NPX) esbuild $(EXPORT_ENTRY_OPTIONS) --outfile=../$@
@@ -395,27 +400,46 @@ $(EXPORT_TEST_ENTRY): $(TS_LIBRARY) $(GENERATED_TS) ts/package-lock.json
 $(EXPORT_TEST_FONT): $(LATO_REGULAR_WOFF2) ts/package-lock.json
 	cp $< $@
 
-# The PDF entry holds PDFKit with the metrics of its standard fonts, svg-to-pdfkit, fontkit with only its TrueType
-# format (see ts/src/render/fontkit_ttf.ts), and the WOFF2 decoder which the export entry also holds. PDFKit finds its
-# color profile by `import.meta.url`, which a classic script has none of, so the build gives it one.
+# The PDF entry holds PDFKit with the metrics of its standard fonts, svg-to-pdfkit, and fontkit with only its TrueType
+# format (see ts/src/render/fontkit_ttf.ts). It decodes WOFF2 fonts with the subsetter code's decoder. PDFKit finds
+# its color profile by `import.meta.url`, which a classic script has none of, so the build gives it one.
 #
 # The entry starts with its own license comment. Its metafile lists the packages which it holds. The build copies
-# svg-to-pdfkit and the WOFF2 decoder, so the comment names them explicitly, with Brotli as the export entry's does.
+# svg-to-pdfkit, so the comment names it explicitly.
 PDF_BUNDLE_OPTIONS = src/render/pdf_code.ts --bundle --format=iife --global-name=SomeGraphsPdf \
     --define:import.meta.url='"pdfkit:/"' --alias:fontkit=./src/render/fontkit_ttf.ts --external:fs --external:path
 PDF_ENTRY_OPTIONS = $(PDF_BUNDLE_OPTIONS) --minify --banner:js="$$(cat ../$(PDF_LICENSE_BANNER))"
 
-$(PDF_METAFILE): $(TS_LIBRARY) $(SVG_TO_PDFKIT) $(WOFF2_DECODER) ts/package.json ts/package-lock.json | build
+$(PDF_METAFILE): $(TS_LIBRARY) $(SVG_TO_PDFKIT) ts/package.json ts/package-lock.json | build
 	@mkdir -p $(dir $@)
 	$(NPX) esbuild $(PDF_BUNDLE_OPTIONS) --metafile=../$@ --outfile=../$(dir $@)pdf.js
 
-$(PDF_LICENSE_BANNER): $(PDF_METAFILE) LICENSE.md licenses/brotli.txt scripts/license_banner.ts
-	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/svg-to-pdfkit ts/node_modules/wawoff2 \
+$(PDF_LICENSE_BANNER): $(PDF_METAFILE) LICENSE.md scripts/license_banner.ts
+	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/svg-to-pdfkit
+
+$(PDF_ENTRY): $(TS_LIBRARY) $(SVG_TO_PDFKIT) ts/package.json ts/package-lock.json $(PDF_LICENSE_BANNER)
+	$(NPX) esbuild $(PDF_ENTRY_OPTIONS) --outfile=../$@
+
+# The subsetter entry holds HarfBuzz's subsetter (see ts/src/render/font_subsets.ts), with its WebAssembly as its
+# bytes, and wawoff2's WOFF2 decoder (see ts/src/render/woff_fonts.ts). The decoder requires Node's modules only under
+# Node.
+#
+# The entry starts with its own license comment. Its metafile lists HarfBuzz. The build copies wawoff2's decoder, which
+# holds Brotli's decoder without Brotli's notice. So the comment names both explicitly.
+SUBSET_BUNDLE_OPTIONS = src/render/subset_code.ts --bundle --format=iife --global-name=SomeGraphsSubset \
+    --loader:.wasm=binary --external:fs --external:path
+SUBSET_ENTRY_OPTIONS = $(SUBSET_BUNDLE_OPTIONS) --minify --banner:js="$$(cat ../$(SUBSET_LICENSE_BANNER))"
+
+$(SUBSET_METAFILE): $(TS_LIBRARY) $(WOFF2_DECODER) ts/package.json ts/package-lock.json | build
+	@mkdir -p $(dir $@)
+	$(NPX) esbuild $(SUBSET_BUNDLE_OPTIONS) --metafile=../$@ --outfile=../$(dir $@)subset.js
+
+$(SUBSET_LICENSE_BANNER): $(SUBSET_METAFILE) LICENSE.md licenses/brotli.txt scripts/license_banner.ts
+	$(NODE) scripts/license_banner.ts $< ts LICENSE.md $@ ts/node_modules/wawoff2 \
 	    --notice "Brotli, which wawoff2 holds (MIT)" licenses/brotli.txt
 
-$(PDF_ENTRY): $(TS_LIBRARY) $(SVG_TO_PDFKIT) $(WOFF2_DECODER) ts/package.json ts/package-lock.json \
-    $(PDF_LICENSE_BANNER)
-	$(NPX) esbuild $(PDF_ENTRY_OPTIONS) --outfile=../$@
+$(SUBSET_ENTRY): $(TS_LIBRARY) $(WOFF2_DECODER) ts/package.json ts/package-lock.json $(SUBSET_LICENSE_BANNER)
+	$(NPX) esbuild $(SUBSET_ENTRY_OPTIONS) --outfile=../$@
 
 # The small page's template holds the jsDelivr URL and the integrity of each script it loads: plotly.js at the version
 # of the lockfile, and the classic script at the version of the package. It also holds the code of the error box, from
@@ -424,11 +448,11 @@ $(SMALL_TEMPLATE): $(SMALL_TEMPLATE_SOURCE) scripts/small_page.ts scripts/typesc
     ts/src/render/error_box.ts $(IIFE) dist/js/package.json ts/package-lock.json
 	$(NODE) scripts/small_page.ts $< $(PLOTLY_PACKAGE) dist/js $@
 
-# Both templates for the bundle, which keep the token of the classic script's integrity, and the integrity of the PDF
-# code.
+# Both templates for the bundle, which keep the token of the classic script's integrity, and the integrities of the PDF
+# code and of the subsetter code.
 $(PAGE_TEMPLATES_TS): $(SMALL_TEMPLATE_SOURCE) $(STANDALONE_TEMPLATE_SOURCE) scripts/page_templates.ts \
     scripts/small_page.ts scripts/standalone_page.ts scripts/typescript_tools.ts ts/src/render/error_box.ts \
-    $(PDF_ENTRY) dist/js/package.json ts/package-lock.json
+    $(PDF_ENTRY) $(SUBSET_ENTRY) dist/js/package.json ts/package-lock.json
 	@mkdir -p $(dir $@)
 	$(NODE) scripts/page_templates.ts $(SMALL_TEMPLATE_SOURCE) $(STANDALONE_TEMPLATE_SOURCE) $(PLOTLY_PACKAGE) dist/js $@
 
@@ -710,14 +734,14 @@ build/.did.exports: $(WASM) c/exports.txt scripts/wasm_exports.ts | build
 	$(NODE) scripts/wasm_exports.ts $(WASM) | diff c/exports.txt -
 	@touch $@
 
-pack: build/.did.pack build/.did.pack-consumer build/.did.pdf-size
+pack: build/.did.pack build/.did.pack-consumer build/.did.pdf-size build/.did.subset-size
 
 # The npm package is dist/js: the module, its declarations, the minified bundle and the classic script (each with the
-# WebAssembly module embedded), the PDF code, the templates of the standalone and the small pages, and its
-# package.json.
+# WebAssembly module embedded), the PDF code, the subsetter code, the templates of the standalone and the small pages,
+# and its package.json.
 PACKED = build/pack/somegraphsts.tgz
-$(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(PDF_ENTRY) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) \
-    dist/js/package.json | build
+$(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(PDF_ENTRY) $(SUBSET_ENTRY) $(STANDALONE_TEMPLATE) \
+    $(SMALL_TEMPLATE) dist/js/package.json | build
 	rm -rf $(dir $@)
 	mkdir -p $(dir $@)
 	cd dist/js && npm pack --quiet --pack-destination ../../$(dir $@) > /dev/null
@@ -725,15 +749,26 @@ $(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(PDF_ENTRY) $(STANDALONE
 
 build/.did.pack: $(PACKED)
 	tar -tzf $(PACKED) | sort | diff - <(printf 'package/%s\n' package.json somegraphs.d.ts somegraphs.iife.js \
-	    somegraphs.js somegraphs.mjs somegraphs.pdf.js somegraphs.small.html somegraphs.standalone.html)
+	    somegraphs.js somegraphs.mjs somegraphs.pdf.js somegraphs.small.html somegraphs.standalone.html \
+	    somegraphs.subset.js)
 	@touch $@
 
-# A page which makes a PDF downloads the PDF code, which must stay within 310 KB gzipped.
-PDF_ENTRY_MAX_GZIPPED_BYTES = 310000
+# A page which makes a PDF downloads the PDF code, which must stay within 176 KB gzipped.
+PDF_ENTRY_MAX_GZIPPED_BYTES = 176000
 build/.did.pdf-size: $(PDF_ENTRY) | build
 	n_bytes=$$(gzip -c $(PDF_ENTRY) | wc -c); \
 	if [ $$n_bytes -gt $(PDF_ENTRY_MAX_GZIPPED_BYTES) ]; then \
 	    echo "$(PDF_ENTRY) is $$n_bytes bytes gzipped, over $(PDF_ENTRY_MAX_GZIPPED_BYTES)" >&2; exit 1; \
+	fi
+	@touch $@
+
+# A page which makes a PDF, or an SVG with subsets of its fonts, downloads the subsetter code, which must stay within
+# 512 KB gzipped.
+SUBSET_ENTRY_MAX_GZIPPED_BYTES = 512000
+build/.did.subset-size: $(SUBSET_ENTRY) | build
+	n_bytes=$$(gzip -c $(SUBSET_ENTRY) | wc -c); \
+	if [ $$n_bytes -gt $(SUBSET_ENTRY_MAX_GZIPPED_BYTES) ]; then \
+	    echo "$(SUBSET_ENTRY) is $$n_bytes bytes gzipped, over $(SUBSET_ENTRY_MAX_GZIPPED_BYTES)" >&2; exit 1; \
 	fi
 	@touch $@
 

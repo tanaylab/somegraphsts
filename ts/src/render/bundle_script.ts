@@ -1,7 +1,9 @@
-// The script element which ran the bundle, and the PDF code, which the bundle loads from beside that script.
+// The script element which ran the bundle, and the code which the bundle loads from beside that script: the PDF code
+// and the subsetter code.
 
-import { PDF_INTEGRITY } from "../generated/page_templates.ts";
+import { PDF_INTEGRITY, SUBSET_INTEGRITY } from "../generated/page_templates.ts";
 import type * as PdfCode from "./pdf_code.ts";
+import type * as SubsetCode from "./subset_code.ts";
 
 /**
  * The script element which ran the bundle, kept when it ran: the classic-script bundle `somegraphs.iife.js`, either
@@ -12,8 +14,38 @@ export const bundle_script = typeof document === "undefined" ? null : document.c
 /** The name of the file of the PDF code, which is beside the bundle's. */
 export const PDF_FILE_NAME = "somegraphs.pdf.js";
 
-// The PDF code, once the page loaded it. The page loads it once in its life.
-let pdf_code: Promise<typeof PdfCode> | undefined;
+/** The name of the file of the subsetter code, which is beside the bundle's. */
+export const SUBSET_FILE_NAME = "somegraphs.subset.js";
+
+// A code which the bundle loads from beside its own file, once in the page's life.
+interface LoadedCode<Code> {
+    // What the code is, as errors name it.
+    readonly description: string;
+    // The name of the code's file.
+    readonly file_name: string;
+    // The integrity of the code's file.
+    readonly integrity: string;
+    // The global which the code defines.
+    readonly global_name: string;
+    // The code, once the page loaded it.
+    code?: Promise<Code> | undefined;
+}
+
+// The PDF code (see `loaded_pdf_code`).
+const PDF_CODE: LoadedCode<typeof PdfCode> = {
+    description: "PDF code",
+    file_name: PDF_FILE_NAME,
+    integrity: PDF_INTEGRITY,
+    global_name: "SomeGraphsPdf",
+};
+
+// The subsetter code (see `loaded_subset_code`).
+const SUBSET_CODE: LoadedCode<typeof SubsetCode> = {
+    description: "subsetter code",
+    file_name: SUBSET_FILE_NAME,
+    integrity: SUBSET_INTEGRITY,
+    global_name: "SomeGraphsSubset",
+};
 
 /**
  * The PDF code. It is the page's global `SomeGraphsPdf` if the page has it (e.g. a standalone page holds it).
@@ -25,28 +57,46 @@ let pdf_code: Promise<typeof PdfCode> | undefined;
  * or the PDF code can't be loaded.
  */
 export function loaded_pdf_code(): Promise<typeof PdfCode> {
-    pdf_code ??= load_pdf_code().catch((error: unknown) => {
-        pdf_code = undefined;
-        throw error;
-    });
-    return pdf_code;
+    return loaded_code(PDF_CODE);
 }
 
-// Load the PDF code (see `loaded_pdf_code`).
-async function load_pdf_code(): Promise<typeof PdfCode> {
-    const page_code = global_pdf_code();
+/**
+ * The subsetter code. It is the page's global `SomeGraphsSubset` if the page has it (e.g. a standalone page and the
+ * export page hold it). Otherwise the page loads it as {@link loaded_pdf_code} loads the PDF code.
+ *
+ * @returns The subsetter code.
+ * @throws {Error} If the page has no subsetter code and the bundle wasn't loaded by the `src` of a classic script
+ * element, or the subsetter code can't be loaded.
+ */
+export function loaded_subset_code(): Promise<typeof SubsetCode> {
+    return loaded_code(SUBSET_CODE);
+}
+
+// A code, loaded once in the page's life. A failed load is tried again when the code is next needed.
+function loaded_code<Code>(loaded: LoadedCode<Code>): Promise<Code> {
+    loaded.code ??= load_code(loaded).catch((error: unknown) => {
+        loaded.code = undefined;
+        throw error;
+    });
+    return loaded.code;
+}
+
+// Load a code (see `loaded_pdf_code`).
+async function load_code<Code>(loaded: LoadedCode<Code>): Promise<Code> {
+    const page_code = global_code(loaded);
     if (page_code !== undefined) {
         return page_code;
     }
     if (!(bundle_script instanceof HTMLScriptElement) || bundle_script.src === "") {
         throw new Error(
-            "SomeGraphs wasn't loaded by the src of a classic script element, so it can't load its PDF code",
+            "SomeGraphs wasn't loaded by the src of a classic script element, so it can't load its " +
+                loaded.description,
         );
     }
     const script = document.createElement("script");
-    script.src = new URL(PDF_FILE_NAME, bundle_script.src).href;
+    script.src = new URL(loaded.file_name, bundle_script.src).href;
     if (new URL(script.src).protocol !== "file:") {
-        script.integrity = PDF_INTEGRITY;
+        script.integrity = loaded.integrity;
         script.crossOrigin = "anonymous";
     }
     await new Promise<void>((resolve, reject) => {
@@ -55,19 +105,18 @@ async function load_pdf_code(): Promise<typeof PdfCode> {
         });
         script.addEventListener("error", () => {
             script.remove();
-            reject(new Error(`can't load the PDF code: ${script.src}`));
+            reject(new Error(`can't load the ${loaded.description}: ${script.src}`));
         });
         document.head.append(script);
     });
-    const loaded_code = global_pdf_code();
-    if (loaded_code === undefined) {
-        throw new Error(`the PDF code defined no SomeGraphsPdf: ${script.src}`); // UNTESTED
+    const defined_code = global_code(loaded);
+    if (defined_code === undefined) {
+        throw new Error(`the ${loaded.description} defined no ${loaded.global_name}: ${script.src}`); // UNTESTED
     }
-    return loaded_code;
+    return defined_code;
 }
 
-// The page's global PDF code, if it has it.
-function global_pdf_code(): typeof PdfCode | undefined {
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the PDF code's global.
-    return (globalThis as { SomeGraphsPdf?: typeof PdfCode }).SomeGraphsPdf;
+// The page's global of a code, if it has it.
+function global_code<Code>(loaded: LoadedCode<Code>): Code | undefined {
+    return (globalThis as Record<string, unknown>)[loaded.global_name] as Code | undefined;
 }

@@ -38,6 +38,12 @@ export const PLOTLY_ELEMENT_ID = "somegraphs-plotly";
 export const PDF_ELEMENT_ID = "somegraphs-pdf";
 
 /**
+ * The id of the script element of a standalone page which holds the text of the subsetter code. A small page has no
+ * such element.
+ */
+export const SUBSET_ELEMENT_ID = "somegraphs-subset";
+
+/**
  * The id of the element of a page which holds the base path of the files which its download button writes (see
  * `ShowGraphOptions.base_path`), as a JSON string, or `null` for the graph kind's default.
  */
@@ -52,6 +58,7 @@ export const PLACEHOLDER_NAMES = [
     "PLOTLY",
     "BUNDLE",
     "PDF",
+    "SUBSET",
     "FONTS",
     "BASE_PATH",
     "GRAPH",
@@ -117,6 +124,12 @@ export interface PageAssets {
      * there.
      */
     readonly pdf?: string;
+    /**
+     * The text of `somegraphs.subset.js`, the subsetter code of this package which defines the global
+     * `SomeGraphsSubset`. A standalone page requires it. The page holds it as it is, in a script element, and the build
+     * checks that it can be there.
+     */
+    readonly subset?: string;
     /**
      * The bytes of the files of some of the fonts which the graph's figure bundles (see `FigureConfiguration.fonts`),
      * by their URLs. A standalone page fetches those which aren't given.
@@ -206,6 +219,7 @@ export async function graph_to_html(
         values.PLOTLY = needed_asset("plotly", assets.plotly);
         values.BUNDLE = needed_asset("somegraphs", assets.somegraphs);
         values.PDF = needed_asset("pdf", assets.pdf);
+        values.SUBSET = needed_asset("subset", assets.subset);
         values.FONTS = page_fonts(await font_bytes(graph, assets.fonts));
     }
     const kind = is_standalone ? "standalone" : "small";

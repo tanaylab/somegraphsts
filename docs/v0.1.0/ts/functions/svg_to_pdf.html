@@ -15,10 +15,11 @@
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="svg_to_pdf"><span class="tsd-kind-call-signature">svg_to_pdf</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">svg</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">size</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">{</span> <span class="tsd-kind-property">height</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">;</span> <span class="tsd-kind-property">width</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">number</span> <span class="tsd-signature-symbol">}</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">fonts</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <a href="../classes/BundledFont.html" class="tsd-signature-type tsd-kind-class">BundledFont</a><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">given_bytes</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">ReadonlyMap</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">Uint8Array</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">ArrayBufferLike</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><a href="#svg_to_pdf" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>A PDF of an SVG, made in the page by the PDF code, which the page loads when it first makes a PDF. Its one page has
-a size. Its texts are drawn in the fonts, and it embeds the subset of each font which they use. A text whose families
-have no font is drawn in the standard font of their generic family (e.g. Helvetica for <code>sans-serif</code>), which the PDF
-doesn't embed. The page fetches the file of a font once in its life, unless its bytes are given.</p>
+<div class="tsd-comment tsd-typography"><p>A PDF of an SVG, made in the page by the PDF code, which decodes WOFF2 fonts with the subsetter code's decoder. The
+page loads both when it first makes a PDF. The PDF's one page has a size. Its texts are drawn in the fonts, and it
+embeds the subset of each font which they use. A text whose families have no font is drawn in the standard font of
+their generic family (e.g. Helvetica for <code>sans-serif</code>), which the PDF doesn't embed. The page fetches the file of a
+font once in its life, unless its bytes are given.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -43,8 +44,8 @@ holds). These fonts aren't fetched.</p>
 <h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the file of a font can't be fetched, or isn't of a font.</p>
 </div>
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the PDF code can't be loaded, or a text's families have no font and no generic family, or the SVG
-has something which the PDF can't hold.</p>
+<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the PDF code or the subsetter code can't be loaded, or a text's families have no font and no
+generic family, or the SVG has something which the PDF can't hold.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

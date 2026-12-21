@@ -2,7 +2,7 @@
 // of its SVG. An image can't use the page's fonts, so the SVG of an image must hold its fonts.
 
 import type { BundledFont } from "../schema/types.ts";
-import { loaded_pdf_code } from "./bundle_script.ts";
+import { loaded_pdf_code, loaded_subset_code } from "./bundle_script.ts";
 import { fetched_font, FontLoadError } from "./bundled_fonts.ts";
 import { base64 } from "./pages.ts";
 
@@ -94,10 +94,11 @@ export async function svg_to_png(
 }
 
 /**
- * A PDF of an SVG, made in the page by the PDF code, which the page loads when it first makes a PDF. Its one page has
- * a size. Its texts are drawn in the fonts, and it embeds the subset of each font which they use. A text whose families
- * have no font is drawn in the standard font of their generic family (e.g. Helvetica for `sans-serif`), which the PDF
- * doesn't embed. The page fetches the file of a font once in its life, unless its bytes are given.
+ * A PDF of an SVG, made in the page by the PDF code, which decodes WOFF2 fonts with the subsetter code's decoder. The
+ * page loads both when it first makes a PDF. The PDF's one page has a size. Its texts are drawn in the fonts, and it
+ * embeds the subset of each font which they use. A text whose families have no font is drawn in the standard font of
+ * their generic family (e.g. Helvetica for `sans-serif`), which the PDF doesn't embed. The page fetches the file of a
+ * font once in its life, unless its bytes are given.
  *
  * @param svg The text of the SVG (e.g. as Plotly exports a figure). It needn't hold its fonts.
  * @param size The size of the PDF's page, in pixels.
@@ -106,8 +107,8 @@ export async function svg_to_png(
  * holds). These fonts aren't fetched.
  * @returns The bytes of the PDF, in base64.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
- * @throws {Error} If the PDF code can't be loaded, or a text's families have no font and no generic family, or the SVG
- * has something which the PDF can't hold.
+ * @throws {Error} If the PDF code or the subsetter code can't be loaded, or a text's families have no font and no
+ * generic family, or the SVG has something which the PDF can't hold.
  */
 export async function svg_to_pdf(
     svg: string,
@@ -116,8 +117,9 @@ export async function svg_to_pdf(
     given_bytes?: ReadonlyMap<string, Uint8Array>,
 ): Promise<string> {
     const root = parsed_svg(svg);
-    const [pdf_code, pdf_fonts] = await Promise.all([
+    const [pdf_code, subset_code, pdf_fonts] = await Promise.all([
         loaded_pdf_code(),
+        loaded_subset_code(),
         Promise.all(
             fonts.map(async (font) => {
                 const bytes = given_bytes?.get(font.url) ?? (await font_bytes(font));
@@ -127,7 +129,7 @@ export async function svg_to_pdf(
             }),
         ),
     ]);
-    return base64(await pdf_code.pdf_of_svg(root, size.width, size.height, pdf_fonts));
+    return base64(await pdf_code.pdf_of_svg(root, size.width, size.height, pdf_fonts, subset_code.decoded_font));
 }
 
 /**

@@ -41,12 +41,14 @@ import {
     window_size,
 } from "./page_tools.ts";
 
-// The assets of the pages: the published template, classic-script bundle and PDF code, and the pinned plotly.js.
+// The assets of the pages: the published template, classic-script bundle, PDF code and subsetter code, and the pinned
+// plotly.js.
 const ASSETS = {
     template: readFileSync(join(ROOT, "dist", "js", "somegraphs.standalone.html"), "utf8"),
     plotly: readFileSync(join(ROOT, "ts", "node_modules", "plotly.js-dist-min", "plotly.min.js"), "utf8"),
     somegraphs: readFileSync(join(ROOT, "dist", "js", "somegraphs.iife.js"), "utf8"),
     pdf: readFileSync(join(ROOT, "dist", "js", "somegraphs.pdf.js"), "utf8"),
+    subset: readFileSync(join(ROOT, "dist", "js", "somegraphs.subset.js"), "utf8"),
 } satisfies PageAssets;
 
 // The template of the small pages, as published.
@@ -99,10 +101,11 @@ async function open_offline(page: Page, url: string): Promise<{ requests: string
     return { requests, errors };
 }
 
-test("the published bundle and PDF code hold no placeholder of the page template, nor the tests' measurer", () => {
+test("the published scripts hold no placeholder of the page template, and the bundle not the tests' measurer", () => {
     for (const name of PLACEHOLDER_NAMES) {
         expect(ASSETS.somegraphs.includes(placeholder(name))).toBe(false);
         expect(ASSETS.pdf.includes(placeholder(name))).toBe(false);
+        expect(ASSETS.subset.includes(placeholder(name))).toBe(false);
     }
     expect(ASSETS.somegraphs).not.toContain("harfbuzz");
 });
@@ -248,6 +251,7 @@ test("a standalone page downloads itself as a standalone page and as a small pag
         plotly: parsed_script_text(ASSETS.plotly),
         somegraphs: parsed_script_text(ASSETS.somegraphs),
         pdf: parsed_script_text(ASSETS.pdf),
+        subset: parsed_script_text(ASSETS.subset),
         fonts,
     };
     expect(await downloaded_text(page, "Standalone HTML")).toEqual({

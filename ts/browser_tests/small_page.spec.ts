@@ -73,8 +73,10 @@ const CDN_FILES: ReadonlyMap<string, ServedFile> = new Map([
     ["somegraphs", served_file(join(ROOT, "dist", "js"), "somegraphs.iife.js", SCRIPT_TYPE)],
 ]);
 
-// The PDF code, beside the bundle, which a page fetches only to download a standalone page.
+// The PDF code and the subsetter code, beside the bundle, which a page fetches only to make a PDF or to download a
+// standalone page.
 const PDF_FILE = served_file(join(ROOT, "dist", "js"), "somegraphs.pdf.js", SCRIPT_TYPE);
+const SUBSET_FILE = served_file(join(ROOT, "dist", "js"), "somegraphs.subset.js", SCRIPT_TYPE);
 
 // The WOFF2 of the regular face of Lato 2.015, served at its jsDelivr URL.
 const LATO_FILE: ServedFile = {
@@ -263,7 +265,7 @@ test("a small page downloads itself as a small page and as a standalone page, fe
     const graph = fixture_graph("points");
     const options = { base_path: "figures/umap" };
     const url = await write_page("download_pages", graph, options);
-    const opened = await open_page(page, url, [...CDN_FILES.values(), PDF_FILE]);
+    const opened = await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
 
     expect(await downloaded_text(page, "HTML")).toEqual({
@@ -275,12 +277,15 @@ test("a small page downloads itself as a small page and as a standalone page, fe
         plotly: cdn_named_file("plotly").body.toString("utf8"),
         somegraphs: cdn_named_file("somegraphs").body.toString("utf8"),
         pdf: PDF_FILE.body.toString("utf8"),
+        subset: SUBSET_FILE.body.toString("utf8"),
     };
     expect(await downloaded_text(page, "Standalone HTML")).toEqual({
         name: "umap.standalone.html",
         text: await graph_to_html(graph, standalone_assets, options),
     });
-    expect(new Set(opened.requests)).toEqual(new Set([...CDN_FILES.values(), PDF_FILE].map((file) => file.url)));
+    expect(new Set(opened.requests)).toEqual(
+        new Set([...CDN_FILES.values(), PDF_FILE, SUBSET_FILE].map((file) => file.url)),
+    );
     expect(opened.errors).toEqual([]);
     expect(opened.logged_errors).toEqual([]);
 });
@@ -327,49 +332,63 @@ test("a small page whose bundle can't be fetched again shows an alert when it do
     expect(opened.errors).toEqual([]);
 });
 
-test("a small page whose PDF code is tampered with shows an alert when it downloads a standalone page", async ({
-    page,
-}) => {
-    const url = await write_page("tampered_pdf", fixture_graph("points"));
-    const opened = await open_page(page, url, [...CDN_FILES.values(), tampered_file(PDF_FILE)]);
-    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
-    const alerts = recorded_alerts(page);
-    await choose_download_entry(page, "Standalone HTML");
-    await expect.poll(() => alerts).toEqual([["alert", "The graph can't be downloaded: Failed to fetch"]]);
-    expect(opened.requests).toContain(PDF_FILE.url);
-    expect(opened.errors).toEqual([]);
-});
+for (const [name, file] of [
+    ["PDF code", PDF_FILE],
+    ["subsetter code", SUBSET_FILE],
+] as const) {
+    // The files beside the bundle, with this one tampered with.
+    const files = [
+        ...CDN_FILES.values(),
+        ...[PDF_FILE, SUBSET_FILE].map((served) => (served === file ? tampered_file(served) : served)),
+    ];
+    const page_name = name.replace(" ", "_").toLowerCase();
 
-test("a small page makes PDFs with the PDF code beside its bundle, loaded once and checked by its integrity", async ({
+    test(`a small page whose ${name} is tampered with shows an alert when it downloads a standalone page`, async ({
+        page,
+    }) => {
+        const opened = await open_page(page, await write_page(`tampered_${page_name}`, fixture_graph("points")), files);
+        await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+        const alerts = recorded_alerts(page);
+        await choose_download_entry(page, "Standalone HTML");
+        await expect.poll(() => alerts).toEqual([["alert", "The graph can't be downloaded: Failed to fetch"]]);
+        expect(opened.requests).toContain(file.url);
+        expect(opened.errors).toEqual([]);
+    });
+
+    test(`a small page whose ${name} is tampered with makes no PDF, and loads the code again for the next PDF`, async ({
+        page,
+    }) => {
+        const url = await write_page(`tampered_pdf_${page_name}`, fixture_graph("points"));
+        const opened = await open_page(page, url, files);
+        await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+        expect(await made_pdf_start(page)).toBe(`can't load the ${name}: ${file.url}`);
+        // The latest route of a URL handles its requests.
+        await page.route(file.url, (route) =>
+            route.fulfill({
+                body: file.body,
+                contentType: file.content_type,
+                headers: { "Access-Control-Allow-Origin": "*" },
+            }),
+        );
+        expect(await made_pdf_start(page)).toBe("%PDF-");
+        expect(opened.errors).toEqual([]);
+    });
+}
+
+test("a small page makes PDFs with the code beside its bundle, loaded once and checked by its integrity", async ({
     page,
 }) => {
     const opened = await open_page(page, await write_page("pdf", fixture_graph("points")), [
         ...CDN_FILES.values(),
         PDF_FILE,
+        SUBSET_FILE,
     ]);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
     expect(await made_pdf_start(page)).toBe("%PDF-");
     expect(await made_pdf_start(page)).toBe("%PDF-");
-    expect(opened.requests.filter((request_url) => request_url === PDF_FILE.url)).toHaveLength(1);
-    expect(opened.errors).toEqual([]);
-});
-
-test("a small page whose PDF code is tampered with makes no PDF, and loads the code again for the next PDF", async ({
-    page,
-}) => {
-    const url = await write_page("tampered_pdf_code", fixture_graph("points"));
-    const opened = await open_page(page, url, [...CDN_FILES.values(), tampered_file(PDF_FILE)]);
-    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
-    expect(await made_pdf_start(page)).toBe(`can't load the PDF code: ${PDF_FILE.url}`);
-    // The latest route of a URL handles its requests.
-    await page.route(PDF_FILE.url, (route) =>
-        route.fulfill({
-            body: PDF_FILE.body,
-            contentType: PDF_FILE.content_type,
-            headers: { "Access-Control-Allow-Origin": "*" },
-        }),
-    );
-    expect(await made_pdf_start(page)).toBe("%PDF-");
+    for (const file of [PDF_FILE, SUBSET_FILE]) {
+        expect(opened.requests.filter((request_url) => request_url === file.url)).toHaveLength(1);
+    }
     expect(opened.errors).toEqual([]);
 });
 

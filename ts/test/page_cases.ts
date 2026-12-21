@@ -55,6 +55,8 @@ export interface PageFixtureInputs {
     readonly bundle: string | null;
     /** The text of the PDF code, or null for a small page. */
     readonly pdf: string | null;
+    /** The text of the subsetter code, or null for a small page. */
+    readonly subset: string | null;
 }
 
 // The page templates, as the sources hold them. The filling doesn't depend on their URLs and integrities.
@@ -69,6 +71,7 @@ const SMALL_TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "rend
 const PLOTLY = "window.Plotly = { name: 'plotly $& $1 $$' };";
 const BUNDLE = 'var SomeGraphs = { show_page() { return "a $\' $` replacement"; } };';
 const PDF = 'var SomeGraphsPdf = { pdf_of_svg() { return "a $<name> $0 replacement"; } };';
+const SUBSET = 'var SomeGraphsSubset = { subset_font() { return "a $9 $<x> replacement"; } };';
 
 // A character outside ASCII, which the sources write as an escape.
 const E_ACUTE = String.fromCodePoint(0xe9);
@@ -122,6 +125,7 @@ const STANDALONE_ASSETS: PageAssets = {
     plotly: PLOTLY,
     somegraphs: BUNDLE,
     pdf: PDF,
+    subset: SUBSET,
     fonts: new Map([
         [ITALIC_FONT.url, ITALIC_BYTES],
         [BOLD_FONT.url, BOLD_BYTES],
@@ -204,6 +208,7 @@ export function page_fixture_inputs(page_case: PageCase): PageFixtureInputs {
         plotly: is_standalone ? (page_case.assets.plotly ?? null) : null,
         bundle: is_standalone ? (page_case.assets.somegraphs ?? null) : null,
         pdf: is_standalone ? (page_case.assets.pdf ?? null) : null,
+        subset: is_standalone ? (page_case.assets.subset ?? null) : null,
     };
 }
 
@@ -235,6 +240,7 @@ export function page_case_of_inputs(name: string, inputs: PageFixtureInputs): Pa
         ...(inputs.plotly === null ? {} : { plotly: inputs.plotly }),
         ...(inputs.bundle === null ? {} : { somegraphs: inputs.bundle }),
         ...(inputs.pdf === null ? {} : { pdf: inputs.pdf }),
+        ...(inputs.subset === null ? {} : { subset: inputs.subset }),
         fonts: new Map(Object.entries(inputs.fonts).map(([url, text]) => [url, base64_bytes(text)])),
     };
     return { name, graph, assets, options };

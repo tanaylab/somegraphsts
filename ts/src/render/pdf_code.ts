@@ -18,7 +18,6 @@ import times_roman from "pdfkit/standard-fonts/TimesRoman";
 
 import svg_to_pdfkit from "../generated/svg_to_pdfkit.cjs";
 import { create } from "./fontkit_ttf.ts";
-import { decoded_font } from "./woff_fonts.ts";
 
 // The points of a PDF per CSS pixel: 72 points per inch, and 96 pixels per inch.
 const POINTS_PER_PIXEL = 72 / 96;
@@ -69,6 +68,7 @@ export interface PdfFont {
  * @param width The width of the drawing, in CSS pixels.
  * @param height The height of the drawing, in CSS pixels.
  * @param fonts The faces of the fonts of the drawing's text.
+ * @param decoded_font The bytes of a font as a TrueType (or OpenType) font: the subsetter code's `decoded_font`.
  * @returns The bytes of the PDF.
  * @throws {Error} If a font can't be parsed, a text's families have no font and no generic family, or the SVG has
  * something which the PDF can't hold.
@@ -78,9 +78,10 @@ export async function pdf_of_svg(
     width: number,
     height: number,
     fonts: readonly PdfFont[],
+    decoded_font: (bytes: Uint8Array) => Promise<Uint8Array>,
 ): Promise<Uint8Array<ArrayBuffer>> {
     const faces = await Promise.all(
-        fonts.map(async (font) => [face_name(font), await parsed_font(font.bytes)] as const),
+        fonts.map(async (font) => [face_name(font), await parsed_font(font.bytes, decoded_font)] as const),
     );
     const width_points = width * POINTS_PER_PIXEL;
     const height_points = height * POINTS_PER_PIXEL;
@@ -119,8 +120,8 @@ export async function pdf_of_svg(
     return bytes;
 }
 
-// The font which PDFKit uses, parsed from the bytes of a font file, once.
-function parsed_font(bytes: Uint8Array): Promise<object> {
+// The font which PDFKit uses, decoded and parsed from the bytes of a font file, once.
+function parsed_font(bytes: Uint8Array, decoded_font: (bytes: Uint8Array) => Promise<Uint8Array>): Promise<object> {
     let font = parsed_fonts.get(bytes);
     if (font === undefined) {
         font = decoded_font(bytes).then((decoded) => create(decoded));

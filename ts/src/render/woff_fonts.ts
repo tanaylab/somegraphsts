@@ -1,5 +1,5 @@
 // The decoding of WOFF2 and WOFF fonts. A WOFF2 font is decoded by wawoff2's WOFF2 decoder in WebAssembly, and a WOFF
-// font by the browser's `DecompressionStream`. Only the export entry and the PDF code bundle this.
+// font by the browser's `DecompressionStream`. Only the subsetter code bundles this.
 
 import woff2_decoder from "../generated/woff2_decoder.cjs";
 

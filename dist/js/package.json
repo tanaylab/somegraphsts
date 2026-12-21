@@ -17,6 +17,7 @@
         "somegraphs.js",
         "somegraphs.iife.js",
         "somegraphs.pdf.js",
+        "somegraphs.subset.js",
         "somegraphs.standalone.html",
         "somegraphs.small.html"
     ],

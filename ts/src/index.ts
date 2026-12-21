@@ -9,12 +9,14 @@
  * @packageDocumentation
  */
 
-// The types of plotly.js's modules which the renderer imports, and of PDFKit's modules which the PDF code imports. The
-// declarations bundler only reads the entry's imports.
+// The types of plotly.js's modules which the renderer imports, of PDFKit's modules which the PDF code imports, and of
+// HarfBuzz's subsetter which the subsetter code imports. The declarations bundler only reads the entry's imports.
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- they are ambient declarations.
 /// <reference path="./render/plotly.d.ts" />
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- they are ambient declarations.
 /// <reference path="./render/pdfkit.d.ts" />
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference -- they are ambient declarations.
+/// <reference path="./render/harfbuzz_subset.d.ts" />
 
 import { compile_graph } from "./render/graphs.ts";
 import { place_heatmap } from "./render/heatmap_placement.ts";

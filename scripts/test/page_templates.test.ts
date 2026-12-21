@@ -18,6 +18,7 @@ const TEMPLATES: PageTemplates = {
     plotly: { url: "https://p/plotly.min.js", integrity: "sha384-p" },
     bundle_url: "https://s/somegraphs.iife.js",
     pdf_integrity: "sha384-d",
+    subset_integrity: "sha384-s",
 };
 
 // The value of a string constant of a module.
@@ -47,6 +48,7 @@ before(() => {
         writeFileSync(join(root, directory, "package.json"), JSON.stringify(manifest));
         writeFileSync(join(root, directory, file), text);
     }
+    writeFileSync(join(root, "somegraphs", "somegraphs.subset.js"), "subset");
 });
 
 after(() => {
@@ -65,6 +67,7 @@ describe("page_templates_module", () => {
         assert.equal(constant(module, "PLOTLY_URL"), TEMPLATES.plotly.url);
         assert.equal(constant(module, "PLOTLY_INTEGRITY"), TEMPLATES.plotly.integrity);
         assert.equal(constant(module, "PDF_INTEGRITY"), TEMPLATES.pdf_integrity);
+        assert.equal(constant(module, "SUBSET_INTEGRITY"), TEMPLATES.subset_integrity);
     });
 });
 
@@ -97,9 +100,17 @@ describe("page_templates.ts", () => {
             "",
         ].join("\n");
         const pdf_integrity = `sha384-${createHash("sha384").update("pdf").digest("base64")}`;
+        const subset_integrity = `sha384-${createHash("sha384").update("subset").digest("base64")}`;
         assert.equal(
             readFileSync(output_path, "utf8"),
-            await page_templates_module({ small, standalone: TEMPLATES.standalone, plotly, bundle_url, pdf_integrity }),
+            await page_templates_module({
+                small,
+                standalone: TEMPLATES.standalone,
+                plotly,
+                bundle_url,
+                pdf_integrity,
+                subset_integrity,
+            }),
         );
     });
 

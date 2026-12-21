@@ -6,10 +6,12 @@ import type { Page } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
 import type * as PdfCode from "../src/render/pdf_code.ts";
+import type * as SubsetCode from "../src/render/subset_code.ts";
 import { expect, test } from "./coverage.ts";
 
-// The PDF code, as a page loads it.
+// The PDF code and the subsetter code, as a page loads them.
 const PDF_CODE_URL = "/dist/js/somegraphs.pdf.js";
+const SUBSET_CODE_URL = "/dist/js/somegraphs.subset.js";
 
 // A font which the tests give the PDF code, with the bytes of its file as numbers, so they pass into the page.
 interface TestFont {
@@ -36,10 +38,13 @@ const LATO_TTF_FONTS = lato_fonts("ttf");
 // The result of making a PDF in the page: its bytes, or the message of the error.
 type PdfResult = { readonly bytes: number[] } | { readonly error: string };
 
-// Open a page with the PDF code.
-async function load_pdf_code(page: Page): Promise<void> {
+// Open a page with the PDF code, and with the subsetter code unless told otherwise.
+async function load_pdf_code(page: Page, is_with_subset_code = true): Promise<void> {
     await page.goto("/ts/browser_tests/page.html");
     await page.addScriptTag({ url: PDF_CODE_URL });
+    if (is_with_subset_code) {
+        await page.addScriptTag({ url: SUBSET_CODE_URL });
+    }
 }
 
 // Make the PDF of an SVG of 200 x 100 pixels, with some fonts (by default, Lato's regular and bold TrueType faces), in
@@ -49,10 +54,13 @@ async function made_pdf(page: Page, svg_text: string, fonts: readonly TestFont[]
         async ([text, test_fonts]) => {
             // eslint-disable-next-line @typescript-eslint/naming-convention -- the PDF code's global.
             const { pdf_of_svg } = (window as unknown as { SomeGraphsPdf: typeof PdfCode }).SomeGraphsPdf;
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- the subsetter code's global.
+            const { decoded_font } = (window as unknown as { SomeGraphsSubset: typeof SubsetCode }).SomeGraphsSubset;
             const svg = new DOMParser().parseFromString(text, "image/svg+xml").documentElement;
             const pdf_fonts = test_fonts.map((font) => ({ ...font, bytes: new Uint8Array(font.bytes) }));
             try {
-                return { bytes: [...(await pdf_of_svg(svg as unknown as SVGSVGElement, 200, 100, pdf_fonts))] };
+                const pdf = await pdf_of_svg(svg as unknown as SVGSVGElement, 200, 100, pdf_fonts, decoded_font);
+                return { bytes: [...pdf] };
             } catch (error) {
                 return { error: (error as Error).message };
             }
@@ -215,6 +223,13 @@ test("the bundle as a module can't load the PDF code which the page lacks", asyn
     await page.goto("/ts/browser_tests/page.html");
     expect(await bundle_pdf_start(page)).toBe(
         "SomeGraphs wasn't loaded by the src of a classic script element, so it can't load its PDF code",
+    );
+});
+
+test("the bundle as a module can't load the subsetter code which the page lacks", async ({ page }) => {
+    await load_pdf_code(page, false);
+    expect(await bundle_pdf_start(page)).toBe(
+        "SomeGraphs wasn't loaded by the src of a classic script element, so it can't load its subsetter code",
     );
 });
 

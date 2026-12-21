@@ -6883,10 +6883,11 @@ export declare function svg_to_png(svg: string, size: {
 	readonly height: number;
 }): Promise<string>;
 /**
- * A PDF of an SVG, made in the page by the PDF code, which the page loads when it first makes a PDF. Its one page has
- * a size. Its texts are drawn in the fonts, and it embeds the subset of each font which they use. A text whose families
- * have no font is drawn in the standard font of their generic family (e.g. Helvetica for `sans-serif`), which the PDF
- * doesn't embed. The page fetches the file of a font once in its life, unless its bytes are given.
+ * A PDF of an SVG, made in the page by the PDF code, which decodes WOFF2 fonts with the subsetter code's decoder. The
+ * page loads both when it first makes a PDF. The PDF's one page has a size. Its texts are drawn in the fonts, and it
+ * embeds the subset of each font which they use. A text whose families have no font is drawn in the standard font of
+ * their generic family (e.g. Helvetica for `sans-serif`), which the PDF doesn't embed. The page fetches the file of a
+ * font once in its life, unless its bytes are given.
  *
  * @param svg The text of the SVG (e.g. as Plotly exports a figure). It needn't hold its fonts.
  * @param size The size of the PDF's page, in pixels.
@@ -6895,8 +6896,8 @@ export declare function svg_to_png(svg: string, size: {
  * holds). These fonts aren't fetched.
  * @returns The bytes of the PDF, in base64.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
- * @throws {Error} If the PDF code can't be loaded, or a text's families have no font and no generic family, or the SVG
- * has something which the PDF can't hold.
+ * @throws {Error} If the PDF code or the subsetter code can't be loaded, or a text's families have no font and no
+ * generic family, or the SVG has something which the PDF can't hold.
  */
 export declare function svg_to_pdf(svg: string, size: {
 	readonly width: number;
@@ -7034,6 +7035,12 @@ export interface PageAssets {
 	 * there.
 	 */
 	readonly pdf?: string;
+	/**
+	 * The text of `somegraphs.subset.js`, the subsetter code of this package which defines the global
+	 * `SomeGraphsSubset`. A standalone page requires it. The page holds it as it is, in a script element, and the build
+	 * checks that it can be there.
+	 */
+	readonly subset?: string;
 	/**
 	 * The bytes of the files of some of the fonts which the graph's figure bundles (see `FigureConfiguration.fonts`),
 	 * by their URLs. A standalone page fetches those which aren't given.

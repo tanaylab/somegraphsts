@@ -27,6 +27,7 @@ import {
     PLACEMENT_MESSAGE_ID,
     plain_text,
     PLOTLY_ELEMENT_ID,
+    SUBSET_ELEMENT_ID,
 } from "../src/render/pages.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
 import { BundledFont, from_wire, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
@@ -56,6 +57,7 @@ const ASSETS = {
     plotly: "window.Plotly = { name: 'plotly' };",
     somegraphs: "var SomeGraphs = { show_page() { return 'a $& $1 $$ replacement'; } };",
     pdf: "var SomeGraphsPdf = { pdf_of_svg() { return 'a $<name> $0 replacement'; } };",
+    subset: "var SomeGraphsSubset = { subset_font() { return 'a $9 $<x> replacement'; } };",
 } satisfies PageAssets;
 
 // The bytes of a font file which the tests give.
@@ -125,6 +127,7 @@ describe("graph_to_html", () => {
         assert.ok(page.includes(`<script id="${PLOTLY_ELEMENT_ID}">${ASSETS.plotly}</script>`));
         assert.ok(page.includes(`<script data-integrity="{{BUNDLE_INTEGRITY}}">${ASSETS.somegraphs}</script>`));
         assert.ok(page.includes(`<script id="${PDF_ELEMENT_ID}">${ASSETS.pdf}</script>`));
+        assert.ok(page.includes(`<script id="${SUBSET_ELEMENT_ID}">${ASSETS.subset}</script>`));
         assert.ok(!page.includes("@font-face"));
         assert.equal(element_text(page, FONTS_ELEMENT_ID), "{}");
         assert.equal(page_title(page), "");
@@ -207,7 +210,7 @@ describe("graph_to_html", () => {
 
     it("rejects a standalone page without one of its assets", async () => {
         const graph = fixture_graph("points");
-        for (const name of ["plotly", "somegraphs", "pdf"]) {
+        for (const name of ["plotly", "somegraphs", "pdf", "subset"]) {
             await assert.rejects(
                 graph_to_html(graph, { ...ASSETS, [name]: undefined }),
                 new Error(`a standalone page needs the ${name} asset`),

@@ -1,16 +1,20 @@
 // The export entry: the calls which a driver makes in the export page (`somegraphs.export.html`), in a headless
 // browser, to compile a graph, to render it as a static drawing, and to place a heatmap graph (see the usage page). It
 // is a classic script of its own, which defines the global `SomeGraphsExport`. It uses the renderer through the
-// bundle's global `SomeGraphs`, which the page loads before it. So users' pages never hold it.
+// bundle's global `SomeGraphs`, and the subsetter through the global `SomeGraphsSubset`, which the page loads before
+// it. So users' pages never hold it.
 
 import type * as SomeGraphsModule from "../index.ts";
 import type { PlotlyFigure } from "./common.ts";
-import { subset_font } from "./font_subsets.ts";
+import type * as SubsetCode from "./subset_code.ts";
 
 declare global {
     // The bundle, which the page loads before this.
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
     var SomeGraphs: typeof SomeGraphsModule;
+    // The subsetter code, which the page loads before this.
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the subsetter code's global.
+    var SomeGraphsSubset: typeof SubsetCode;
     // The calls of the export page, which this defines.
     // eslint-disable-next-line @typescript-eslint/naming-convention -- a global, named as the bundle's.
     var SomeGraphsExport: ExportCalls;
@@ -317,7 +321,7 @@ async function drawing_content(
 
 // An SVG which holds the subset of each of the fonts for its texts.
 function with_font_subsets(svg: string, fonts: readonly SomeGraphsModule.BundledFont[]): Promise<string> {
-    return SomeGraphs.svg_with_fonts(svg, fonts, undefined, subset_font);
+    return SomeGraphs.svg_with_fonts(svg, fonts, undefined, SomeGraphsSubset.subset_font);
 }
 
 // The names of the values which say where the data is drawn, and the values, as SomeGraphs.jl writes them.

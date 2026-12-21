@@ -26,6 +26,7 @@ before(() => {
     writeFileSync(join(root, "somegraphs", "package.json"), JSON.stringify({ name: "somegraphs", version: "0.1.0" }));
     writeFileSync(join(root, "somegraphs", "somegraphs.iife.js"), "somegraphs\r\n");
     writeFileSync(join(root, "somegraphs", "somegraphs.pdf.js"), "pdf\n");
+    writeFileSync(join(root, "somegraphs", "somegraphs.subset.js"), "subset\n");
     writeFileSync(join(root, "plotly.min.js"), "plotly\n");
 });
 
@@ -93,7 +94,7 @@ describe("standalone_page.ts", () => {
         assert.equal(readFileSync(join(root, "standalone.html"), "utf8"), standalone_page(SOURCE, integrity));
     });
 
-    it("fails unless plotly.js, the bundle and the PDF code can be in inline script elements", () => {
+    it("fails unless each of the scripts can be in an inline script element", () => {
         const plotly_path = script_file("bad_plotly.min.js", "a('</script>')");
         let result = run(plotly_path);
         assert.notEqual(result.status, 0);
@@ -102,6 +103,7 @@ describe("standalone_page.ts", () => {
         for (const [name, text] of [
             ["somegraphs.iife.js", "somegraphs\r\n"],
             ["somegraphs.pdf.js", "pdf\n"],
+            ["somegraphs.subset.js", "subset\n"],
         ] as const) {
             const path = join(root, "somegraphs", name);
             writeFileSync(path, "a('</script>')");
