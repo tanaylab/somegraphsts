@@ -90460,20 +90460,21 @@ function put_matrix_data(sinks, value_per_row_per_column, options = {}) {
     }
   });
 }
-function put_matrix_names_data(sinks, name_per_row, name_per_column) {
+function put_matrix_names_data(sinks, options) {
+  const { name_per_row, name_per_column } = options;
   for (const data_fields of matrix_data_fields(sinks, "name")) {
     put_entities_names(data_fields.rows_entities, name_per_row);
     put_entities_names(data_fields.columns_entities, name_per_column);
   }
 }
 function get_matrix_names_data(sinks) {
-  let rows = null;
-  let columns = null;
+  let name_per_row = null;
+  let name_per_column = null;
   for (const data_fields of matrix_data_fields(sinks, "get the names of")) {
-    rows = merged_names(rows, data_fields.rows_entities.names);
-    columns = merged_names(columns, data_fields.columns_entities.names);
+    name_per_row = merged_names(name_per_row, data_fields.rows_entities.names);
+    name_per_column = merged_names(name_per_column, data_fields.columns_entities.names);
   }
-  return { rows, columns };
+  return { name_per_row, name_per_column };
 }
 function add_hovers(entities, hovers, options = {}) {
   const title = options.title ?? null;

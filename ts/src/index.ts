@@ -79,6 +79,7 @@ export {
     put_vector_names_data,
     put_vector_order_data,
     put_vector_tree_data,
+    type PutMatrixNamesDataOptions,
     type Sink,
     type Sinks,
     type VectorDataLeaf,

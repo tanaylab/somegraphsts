@@ -272,9 +272,10 @@ So entities which 2 views share get one hover line. A part isn't a sink. Give on
 - {@link put_vector_data} sets the values and their title. It also adds the values as a hover line of the entities,
   unless `is_hovered` is `false`. The `hover_title` sets the title of the hover line apart from the values' title.
 - {@link put_matrix_data} does the same for the entries of a matrix and the hovers of its cells.
-- {@link put_vector_names_data} and {@link put_matrix_names_data} name the entities. Entities which have names already
-  must have the same names. {@link get_vector_names_data} and {@link get_matrix_names_data} return the names, or
-  `null`.
+- {@link put_vector_names_data} and {@link put_matrix_names_data} name the entities. The matrix put takes
+  `name_per_row` and `name_per_column`. Entities which have names already must have the same names.
+  {@link get_vector_names_data} returns the names, or `null`. {@link get_matrix_names_data} returns `name_per_row` and
+  `name_per_column`, each `null` if they have none.
 - {@link put_vector_mask_data}, {@link put_vector_order_data} and {@link put_vector_tree_data} set the mask, the order
   and the clustering tree.
 - {@link add_hovers} adds a hover line of texts to entities.
@@ -307,8 +308,8 @@ view is its name in `schema/somegraphs.views.json`. The index picks a part or an
 `arrangement`, `rows_entities` or `columns_entities`. An array of sinks is a collection.
 
 A put expects the `data` of the graph after it, in the same form as the inputs. A case which gives the configuration
-also expects the `configuration` after the put. A get expects its `names`, or its `rows` and `columns`. Indices are
-0-based. A language whose indices are 1-based shifts them. Every number is exact in a `Float32Array`.
+also expects the `configuration` after the put. A get expects its `names`, or its `name_per_row` and `name_per_column`.
+Indices are 0-based. A language whose indices are 1-based shifts them. Every number is exact in a `Float32Array`.
 `make puts_and_copies_fixture` records the fixture, and its tests run each case.
 
 ## Static exports

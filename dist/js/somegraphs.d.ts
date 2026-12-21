@@ -7051,12 +7051,19 @@ export interface VectorDataOptions extends DataOptions {
 	 */
 	readonly is_hovered?: boolean;
 }
+/** The options of {@link put_matrix_names_data}. */
+export interface PutMatrixNamesDataOptions {
+	/** The name of each row. */
+	readonly name_per_row: readonly string[];
+	/** The name of each column. */
+	readonly name_per_column: readonly string[];
+}
 /** The names of the rows and of the columns of some matrix sinks, as {@link get_matrix_names_data} gives them. */
 export interface MatrixNames {
 	/** The name of each row, or `null` if the rows have no names. */
-	readonly rows: string[] | null;
+	readonly name_per_row: string[] | null;
 	/** The name of each column, or `null` if the columns have no names. */
-	readonly columns: string[] | null;
+	readonly name_per_column: string[] | null;
 }
 /**
  * Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
@@ -7154,12 +7161,11 @@ export declare function put_matrix_data(sinks: Sinks, value_per_row_per_column: 
  * ignored.
  *
  * @param sinks The sinks.
- * @param name_per_row The name of each row.
- * @param name_per_column The name of each column.
+ * @param options The name of each row and the name of each column.
  * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
  * @throws {Error} If some rows or columns already have other names.
  */
-export declare function put_matrix_names_data(sinks: Sinks, name_per_row: readonly string[], name_per_column: readonly string[]): void;
+export declare function put_matrix_names_data(sinks: Sinks, options: PutMatrixNamesDataOptions): void;
 /**
  * The names of the rows and of the columns of the matrix sinks, as {@link put_matrix_names_data} gave them. The twin of
  * {@link get_vector_names_data}.

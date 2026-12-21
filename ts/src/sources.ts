@@ -104,12 +104,20 @@ export interface VectorDataOptions extends DataOptions {
     readonly is_hovered?: boolean;
 }
 
+/** The options of {@link put_matrix_names_data}. */
+export interface PutMatrixNamesDataOptions {
+    /** The name of each row. */
+    readonly name_per_row: readonly string[];
+    /** The name of each column. */
+    readonly name_per_column: readonly string[];
+}
+
 /** The names of the rows and of the columns of some matrix sinks, as {@link get_matrix_names_data} gives them. */
 export interface MatrixNames {
     /** The name of each row, or `null` if the rows have no names. */
-    readonly rows: string[] | null;
+    readonly name_per_row: string[] | null;
     /** The name of each column, or `null` if the columns have no names. */
-    readonly columns: string[] | null;
+    readonly name_per_column: string[] | null;
 }
 
 /**
@@ -312,16 +320,12 @@ export function put_matrix_data(
  * ignored.
  *
  * @param sinks The sinks.
- * @param name_per_row The name of each row.
- * @param name_per_column The name of each column.
+ * @param options The name of each row and the name of each column.
  * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
  * @throws {Error} If some rows or columns already have other names.
  */
-export function put_matrix_names_data(
-    sinks: Sinks,
-    name_per_row: readonly string[],
-    name_per_column: readonly string[],
-): void {
+export function put_matrix_names_data(sinks: Sinks, options: PutMatrixNamesDataOptions): void {
+    const { name_per_row, name_per_column } = options;
     for (const data_fields of matrix_data_fields(sinks, "name")) {
         put_entities_names(data_fields.rows_entities, name_per_row);
         put_entities_names(data_fields.columns_entities, name_per_column);
@@ -338,13 +342,13 @@ export function put_matrix_names_data(
  * @throws {Error} If the sinks reach rows, or columns, with different names.
  */
 export function get_matrix_names_data(sinks: Sinks): MatrixNames {
-    let rows: string[] | null = null;
-    let columns: string[] | null = null;
+    let name_per_row: string[] | null = null;
+    let name_per_column: string[] | null = null;
     for (const data_fields of matrix_data_fields(sinks, "get the names of")) {
-        rows = merged_names(rows, data_fields.rows_entities.names);
-        columns = merged_names(columns, data_fields.columns_entities.names);
+        name_per_row = merged_names(name_per_row, data_fields.rows_entities.names);
+        name_per_column = merged_names(name_per_column, data_fields.columns_entities.names);
     }
-    return { rows, columns };
+    return { name_per_row, name_per_column };
 }
 
 /**

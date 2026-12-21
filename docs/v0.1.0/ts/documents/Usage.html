@@ -269,9 +269,10 @@ So entities which 2 views share get one hover line. A part isn't a sink. Give on
 <li><a href="../functions/put_vector_data.html" class="tsd-kind-function"> put_vector_data</a> sets the values and their title. It also adds the values as a hover line of the entities,
 unless <code>is_hovered</code> is <code>false</code>. The <code>hover_title</code> sets the title of the hover line apart from the values' title.</li>
 <li><a href="../functions/put_matrix_data.html" class="tsd-kind-function"> put_matrix_data</a> does the same for the entries of a matrix and the hovers of its cells.</li>
-<li><a href="../functions/put_vector_names_data.html" class="tsd-kind-function"> put_vector_names_data</a> and <a href="../functions/put_matrix_names_data.html" class="tsd-kind-function"> put_matrix_names_data</a> name the entities. Entities which have names already
-must have the same names. <a href="../functions/get_vector_names_data.html" class="tsd-kind-function"> get_vector_names_data</a> and <a href="../functions/get_matrix_names_data.html" class="tsd-kind-function"> get_matrix_names_data</a> return the names, or
-<code>null</code>.</li>
+<li><a href="../functions/put_vector_names_data.html" class="tsd-kind-function"> put_vector_names_data</a> and <a href="../functions/put_matrix_names_data.html" class="tsd-kind-function"> put_matrix_names_data</a> name the entities. The matrix put takes
+<code>name_per_row</code> and <code>name_per_column</code>. Entities which have names already must have the same names.
+<a href="../functions/get_vector_names_data.html" class="tsd-kind-function"> get_vector_names_data</a> returns the names, or <code>null</code>. <a href="../functions/get_matrix_names_data.html" class="tsd-kind-function"> get_matrix_names_data</a> returns <code>name_per_row</code> and
+<code>name_per_column</code>, each <code>null</code> if they have none.</li>
 <li><a href="../functions/put_vector_mask_data.html" class="tsd-kind-function"> put_vector_mask_data</a>, <a href="../functions/put_vector_order_data.html" class="tsd-kind-function"> put_vector_order_data</a> and <a href="../functions/put_vector_tree_data.html" class="tsd-kind-function"> put_vector_tree_data</a> set the mask, the order
 and the clustering tree.</li>
 <li><a href="../functions/add_hovers.html" class="tsd-kind-function"> add_hovers</a> adds a hover line of texts to entities.</li>
@@ -299,8 +300,8 @@ view is its name in <code>schema/somegraphs.views.json</code>. The index picks a
 <code>values</code>) picks a role of a part. The half is <code>data</code> or <code>configuration</code>. The leaf is <code>values</code>, <code>entities</code>,
 <code>arrangement</code>, <code>rows_entities</code> or <code>columns_entities</code>. An array of sinks is a collection.</p>
 <p>A put expects the <code>data</code> of the graph after it, in the same form as the inputs. A case which gives the configuration
-also expects the <code>configuration</code> after the put. A get expects its <code>names</code>, or its <code>rows</code> and <code>columns</code>. Indices are
-0-based. A language whose indices are 1-based shifts them. Every number is exact in a <code>Float32Array</code>.
+also expects the <code>configuration</code> after the put. A get expects its <code>names</code>, or its <code>name_per_row</code> and <code>name_per_column</code>.
+Indices are 0-based. A language whose indices are 1-based shifts them. Every number is exact in a <code>Float32Array</code>.
 <code>make puts_and_copies_fixture</code> records the fixture, and its tests run each case.</p>
 <h2 id="static-exports" class="tsd-anchor-link">Static exports<a href="#static-exports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads

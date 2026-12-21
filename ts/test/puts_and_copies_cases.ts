@@ -125,7 +125,7 @@ export interface PutsInputs {
 export type PutsExpected =
     | { readonly data: Json; readonly configuration?: Json }
     | { readonly names: Json }
-    | { readonly rows: Json; readonly columns: Json };
+    | { readonly name_per_row: Json; readonly name_per_column: Json };
 
 /** A case of the fixture: its inputs, and the message of the error which TS raises if it must be refused. */
 export interface PutsCase {
@@ -726,8 +726,8 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
         case "get_vector_names_data":
             return { names: get_vector_names_data(sinks) };
         case "get_matrix_names_data": {
-            const { rows, columns } = get_matrix_names_data(sinks);
-            return { rows, columns };
+            const { name_per_row, name_per_column } = get_matrix_names_data(sinks);
+            return { name_per_row, name_per_column };
         }
         case "put_vector_data":
             put_vector_data(sinks, given.value_per_entry as number[] | string[], data_options(given));
@@ -748,7 +748,10 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
             put_matrix_data(sinks, given.value_per_row_per_column as number[][], data_options(given));
             break;
         case "put_matrix_names_data":
-            put_matrix_names_data(sinks, given.name_per_row as string[], given.name_per_column as string[]);
+            put_matrix_names_data(sinks, {
+                name_per_row: given.name_per_row as string[],
+                name_per_column: given.name_per_column as string[],
+            });
             break;
         case "add_hovers":
             add_hovers(entities_sink(sinks), given.hovers as string[] | string[][], {

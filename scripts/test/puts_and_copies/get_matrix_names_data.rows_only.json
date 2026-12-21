@@ -74,7 +74,7 @@
         "arguments": {}
     },
     "expected": {
-        "rows": ["r1", "r2"],
-        "columns": null
+        "name_per_row": ["r1", "r2"],
+        "name_per_column": null
     }
 }
