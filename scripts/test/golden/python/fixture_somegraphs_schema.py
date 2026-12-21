@@ -126,13 +126,12 @@ class SchemaStruct:
     The base class of every struct of the schema. Setting a plain field checks its value, and raises a ``TypeError``
     naming the field if the value has the wrong type. A field which also accepts a shorthand is a property, whose setter
     converts the shorthand (or raises the ``TypeError``). A union is abstract, so constructing it raises a
-    ``TypeError``.
+    ``TypeError``. The ``__match_args__`` of a struct are the names of its fields, in schema order, as in a dataclass.
     """
 
     __slots__: tuple[str, ...] = ()
 
-    # The names of the fields, in schema order.
-    _FIELD_NAMES: ClassVar[tuple[str, ...]] = ()
+    __match_args__: ClassVar[tuple[str, ...]] = ()
 
     # The check of each plain field (that isn't a property), by its name.
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
@@ -159,13 +158,13 @@ class SchemaStruct:
 
     def __eq__(self, other: object) -> bool:
         return type(self) is type(other) and all(
-            _is_equal(getattr(self, name), getattr(other, name)) for name in self._FIELD_NAMES
+            _is_equal(getattr(self, name), getattr(other, name)) for name in self.__match_args__
         )
 
     __hash__ = None  # type: ignore[assignment]
 
     def __repr__(self) -> str:
-        fields = ", ".join(f"{name}={getattr(self, name)!r}" for name in self._FIELD_NAMES)
+        fields = ", ".join(f"{name}={getattr(self, name)!r}" for name in self.__match_args__)
         return f"{type(self).__name__}({fields})"
 
 
@@ -546,10 +545,10 @@ def _unmixed_elements(values: list[Any], path: str) -> _Elements:
 def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
     if isinstance(value, struct_type):
         return value
-    if isinstance(value, tuple) and len(value) == len(struct_type._FIELD_NAMES):
-        return struct_type(**dict(zip(struct_type._FIELD_NAMES, value)))
+    if isinstance(value, tuple) and len(value) == len(struct_type.__match_args__):
+        return struct_type(**dict(zip(struct_type.__match_args__, value)))
     raise _type_error(
-        path, f"a {struct_type.__name__} (or a tuple of its {len(struct_type._FIELD_NAMES)} fields)", value
+        path, f"a {struct_type.__name__} (or a tuple of its {len(struct_type.__match_args__)} fields)", value
     )
 
 
@@ -634,7 +633,7 @@ def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], l
 
 
 def from_wire(
-    struct_type: type[Struct],
+    struct_type: Callable[..., Struct],
     json: Any,
     buffers: Sequence[bytes | bytearray | memoryview] = (),
     name: str = "value",
@@ -649,10 +648,13 @@ def from_wire(
     ``bool``, and ``StringDType`` for strings). A reference to a buffer of indices may give their ``base`` (0 or 1), and
     they become 0-based. The references which read a buffer the same way share one (read-only) array. Raises a
     ``ValueError`` naming the path (starting with the ``name``) of anything which doesn't fit the type, of another
-    version, and if a buffer isn't referenced.
+    version, and if a buffer isn't referenced. The ``struct_type`` may be a union, such as ``Graph``, whose value is
+    any of its members.
     """
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
         raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
+    # The parameter's type takes an abstract union (which ``type[Struct]`` refuses), but it is a struct type.
+    struct_class = cast(type[Struct], struct_type)
     if (
         not isinstance(json, dict)
         or set(json) != {"version", "buffers", "value"}
@@ -662,7 +664,7 @@ def from_wire(
     if json["version"] != SCHEMA_VERSION:
         raise _wire_error(name, f"has the schema version {dumps(json['version'])}, not {dumps(SCHEMA_VERSION)}")
     reader = _WireReader(_read_descriptions(json["buffers"], len(buffers), name), buffers)
-    read = _read_union(struct_type) if struct_type in _UNION_MEMBERS else _read_struct(struct_type)
+    read = _read_union(struct_class) if struct_class in _UNION_MEMBERS else _read_struct(struct_class)
     value = read(json["value"], reader, name)
     for index, array in enumerate(reader.arrays):
         if array is None:
@@ -1019,7 +1021,7 @@ def _read_enum(enum_type: type[Enumerated]) -> Callable[[Any, _WireReader, str],
 
 def _read_struct(struct_type: type[Struct]) -> Callable[[Any, _WireReader, str], Struct]:
     def read(json: Any, reader: _WireReader, path: str) -> Struct:
-        _read_object(json, path, struct_type._FIELD_NAMES, struct_type._KIND)
+        _read_object(json, path, struct_type.__match_args__, struct_type._KIND)
         fields = {name: read_field(json[name], reader, f"{path}.{name}") for name, _, read_field in struct_type._WIRE}
         return struct_type(**fields)
 
@@ -1977,7 +1979,7 @@ class Circle(Shape):
 
     __slots__ = ("radius",)
 
-    _FIELD_NAMES = ("radius",)
+    __match_args__ = ("radius",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "radius": _check_scalar_float,
@@ -2005,7 +2007,7 @@ class Square(Polygon):
 
     __slots__ = ("side", "angle")
 
-    _FIELD_NAMES = ("side", "angle")
+    __match_args__ = ("side", "angle")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "side": _check_scalar_float,
@@ -2043,7 +2045,7 @@ class Triangle(Polygon):
 
     __slots__ = ()
 
-    _FIELD_NAMES = ()
+    __match_args__ = ()
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -2064,7 +2066,7 @@ class AutomaticColors(Palette):
 
     __slots__ = ()
 
-    _FIELD_NAMES = ()
+    __match_args__ = ()
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -2085,7 +2087,7 @@ class NamedPalette(Palette):
 
     __slots__ = ("name",)
 
-    _FIELD_NAMES = ("name",)
+    __match_args__ = ("name",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "name": _check_str,
@@ -2113,7 +2115,7 @@ class ContinuousPalette(Palette):
 
     __slots__ = ("_values", "_colors")
 
-    _FIELD_NAMES = ("values", "colors")
+    __match_args__ = ("values", "colors")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -2166,7 +2168,7 @@ class CategoricalPalette(Palette):
 
     __slots__ = ("_keys", "_colors")
 
-    _FIELD_NAMES = ("keys", "colors")
+    __match_args__ = ("keys", "colors")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -2219,7 +2221,7 @@ class Size(SchemaStruct):
 
     __slots__ = ("width", "height")
 
-    _FIELD_NAMES = ("width", "height")
+    __match_args__ = ("width", "height")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "width": _check_scalar_int,
@@ -2271,7 +2273,7 @@ class Box(SchemaStruct):
 
     __slots__ = ("x0", "x1")
 
-    _FIELD_NAMES = ("x0", "x1")
+    __match_args__ = ("x0", "x1")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "x0": _check_scalar_float,
@@ -2307,7 +2309,7 @@ class HoverTexts(HoverLine):
 
     __slots__ = ("_texts",)
 
-    _FIELD_NAMES = ("texts",)
+    __match_args__ = ("texts",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -2344,7 +2346,7 @@ class HoverValues(HoverLine):
 
     __slots__ = ("title", "_values")
 
-    _FIELD_NAMES = ("values", "title")
+    __match_args__ = ("values", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "title": _check_str,
@@ -2390,7 +2392,7 @@ class MatrixHoverTexts(MatrixHoverLine):
 
     __slots__ = ("_texts",)
 
-    _FIELD_NAMES = ("texts",)
+    __match_args__ = ("texts",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -2427,7 +2429,7 @@ class MatrixHoverValues(MatrixHoverLine):
 
     __slots__ = ("title", "_values")
 
-    _FIELD_NAMES = ("values", "title")
+    __match_args__ = ("values", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "title": _check_str,
@@ -2473,7 +2475,7 @@ class NumberFormat(BaseHoverFormat):
 
     __slots__ = ("digits",)
 
-    _FIELD_NAMES = ("digits",)
+    __match_args__ = ("digits",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "digits": _check_maybe(_check_scalar_int),
@@ -2503,7 +2505,7 @@ class PercentFormat(BaseHoverFormat):
 
     __slots__ = ("digits",)
 
-    _FIELD_NAMES = ("digits",)
+    __match_args__ = ("digits",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "digits": _check_maybe(_check_scalar_int),
@@ -2533,7 +2535,7 @@ class LogFormat(HoverFormat):
 
     __slots__ = ("log_base", "_format")
 
-    _FIELD_NAMES = ("format", "log_base")
+    __match_args__ = ("format", "log_base")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "log_base": _check_scalar_float,
@@ -2581,7 +2583,7 @@ class Point(SchemaStruct):
 
     __slots__ = ("x", "y")
 
-    _FIELD_NAMES = ("x", "y")
+    __match_args__ = ("x", "y")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "x": _check_scalar_float,
@@ -2617,7 +2619,7 @@ class Edge(SchemaStruct):
 
     __slots__ = ("source", "target")
 
-    _FIELD_NAMES = ("source", "target")
+    __match_args__ = ("source", "target")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "source": _check_scalar_index,
@@ -2653,7 +2655,7 @@ class LineData(SchemaStruct):
 
     __slots__ = ("name", "distribution", "distributions", "style", "_ys")
 
-    _FIELD_NAMES = ("ys", "name", "distribution", "distributions", "style")
+    __match_args__ = ("ys", "name", "distribution", "distributions", "style")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "name": _check_maybe_str,
@@ -2733,7 +2735,7 @@ class SizesConfiguration(SchemaStruct):
 
     __slots__ = ("smallest", "span", "title")
 
-    _FIELD_NAMES = ("smallest", "span", "title")
+    __match_args__ = ("smallest", "span", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "smallest": _check_scalar_float,
@@ -2777,7 +2779,7 @@ class ScattersConfiguration(SchemaStruct):
 
     __slots__ = ("outline_width", "_sizes")
 
-    _FIELD_NAMES = ("sizes", "outline_width")
+    __match_args__ = ("sizes", "outline_width")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "outline_width": _check_scalar_float,
@@ -2846,7 +2848,7 @@ class PointsGraphData(AbstractGraphData):
         "_selection",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "xs",
         "sizes",
         "counts",
@@ -3253,7 +3255,18 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         "_borders",
     )
 
-    _FIELD_NAMES = ("mode", "shape", "palette", "box", "size", "width", "is_shown", "title", "hover_format", "borders")
+    __match_args__ = (
+        "mode",
+        "shape",
+        "palette",
+        "box",
+        "size",
+        "width",
+        "is_shown",
+        "title",
+        "hover_format",
+        "borders",
+    )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "mode": _check_instance(Mode),
@@ -3434,7 +3447,7 @@ class PointsGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -3496,7 +3509,7 @@ class Placement(SchemaStruct):
 
     __slots__ = ("tree", "mode", "status", "_order", "_bounds", "_scales")
 
-    _FIELD_NAMES = ("order", "tree", "bounds", "mode", "scales", "status")
+    __match_args__ = ("order", "tree", "bounds", "mode", "scales", "status")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "tree": _check_maybe(_check_instance(Tree)),
@@ -3597,7 +3610,7 @@ class Drawn(Outcome):
 
     __slots__ = ("_placement",)
 
-    _FIELD_NAMES = ("placement",)
+    __match_args__ = ("placement",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -3634,7 +3647,7 @@ class Failed(Outcome):
 
     __slots__ = ("message",)
 
-    _FIELD_NAMES = ("message",)
+    __match_args__ = ("message",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "message": _check_str,

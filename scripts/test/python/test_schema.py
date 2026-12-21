@@ -409,7 +409,7 @@ def _completions(code: str, directory: Path = Path(schema.__file__).parent) -> d
 def test_completion() -> None:
     prefix = "import fixture_somegraphs_schema as schema\ngraph = schema.PointsGraph()\n"
     configuration = _completions(prefix + "graph.configuration.")
-    assert sorted(configuration) == sorted(schema.PointsGraphConfiguration._FIELD_NAMES)
+    assert sorted(configuration) == sorted(schema.PointsGraphConfiguration.__match_args__)
     assert configuration["title"] == "The title."
     assert configuration["palette"] == "The palette."
     assert sorted(_completions(prefix + "graph.data.selection.")) == ["x0", "x1"]
@@ -421,10 +421,10 @@ def test_real_completion() -> None:
     prefix = "import somegraphs_schema as schema\ngraph = schema.PointsGraph()\n"
     directory = Path(somegraphs_schema.__file__).parent
     configuration = _completions(prefix + "graph.configuration.", directory)
-    assert sorted(configuration) == sorted(somegraphs_schema.PointsGraphConfiguration._FIELD_NAMES)
+    assert sorted(configuration) == sorted(somegraphs_schema.PointsGraphConfiguration.__match_args__)
     assert configuration["figure"] == "How to size the overall figure."
     colors = _completions(prefix + "graph.configuration.points.colors.", directory)
-    assert sorted(colors) == sorted(somegraphs_schema.ColorsConfiguration._FIELD_NAMES)
+    assert sorted(colors) == sorted(somegraphs_schema.ColorsConfiguration.__match_args__)
     assert not _completions(prefix + "graph.configuration.points.colors.palette.", directory)
     assert list(_completions(prefix + "schema.PointsGraphConfiguration(same", directory)) == ["same_scale="]
 
@@ -552,6 +552,20 @@ def test_numbers_or_strings() -> None:
     data.cell_hovers = np.array([["a"]])
     assert data.cell_hovers is not None
     assert data.cell_hovers.dtype == np.dtype("T")
+
+
+def test_from_wire_of_a_union() -> None:
+    graph = schema.PointsGraph()
+    wire, buffers = schema.to_wire(graph)
+    read = schema.from_wire(schema.Graph, wire, buffers)
+    assert isinstance(read, schema.PointsGraph)
+    assert read == graph
+
+
+def test_match_args() -> None:
+    graph = schema.PointsGraph()
+    assert schema.PointsGraph.__match_args__ == ("data", "configuration")
+    assert [getattr(graph, name) for name in graph.__match_args__] == [graph.data, graph.configuration]
 
 
 def test_numbers_or_strings_errors() -> None:

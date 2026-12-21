@@ -217,13 +217,12 @@ class SchemaStruct:
     The base class of every struct of the schema. Setting a plain field checks its value, and raises a ``TypeError``
     naming the field if the value has the wrong type. A field which also accepts a shorthand is a property, whose setter
     converts the shorthand (or raises the ``TypeError``). A union is abstract, so constructing it raises a
-    ``TypeError``.
+    ``TypeError``. The ``__match_args__`` of a struct are the names of its fields, in schema order, as in a dataclass.
     """
 
     __slots__: tuple[str, ...] = ()
 
-    # The names of the fields, in schema order.
-    _FIELD_NAMES: ClassVar[tuple[str, ...]] = ()
+    __match_args__: ClassVar[tuple[str, ...]] = ()
 
     # The check of each plain field (that isn't a property), by its name.
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
@@ -250,13 +249,13 @@ class SchemaStruct:
 
     def __eq__(self, other: object) -> bool:
         return type(self) is type(other) and all(
-            _is_equal(getattr(self, name), getattr(other, name)) for name in self._FIELD_NAMES
+            _is_equal(getattr(self, name), getattr(other, name)) for name in self.__match_args__
         )
 
     __hash__ = None  # type: ignore[assignment]
 
     def __repr__(self) -> str:
-        fields = ", ".join(f"{name}={getattr(self, name)!r}" for name in self._FIELD_NAMES)
+        fields = ", ".join(f"{name}={getattr(self, name)!r}" for name in self.__match_args__)
         return f"{type(self).__name__}({fields})"
 
 
@@ -637,10 +636,10 @@ def _unmixed_elements(values: list[Any], path: str) -> _Elements:
 def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
     if isinstance(value, struct_type):
         return value
-    if isinstance(value, tuple) and len(value) == len(struct_type._FIELD_NAMES):
-        return struct_type(**dict(zip(struct_type._FIELD_NAMES, value)))
+    if isinstance(value, tuple) and len(value) == len(struct_type.__match_args__):
+        return struct_type(**dict(zip(struct_type.__match_args__, value)))
     raise _type_error(
-        path, f"a {struct_type.__name__} (or a tuple of its {len(struct_type._FIELD_NAMES)} fields)", value
+        path, f"a {struct_type.__name__} (or a tuple of its {len(struct_type.__match_args__)} fields)", value
     )
 
 
@@ -725,7 +724,7 @@ def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], l
 
 
 def from_wire(
-    struct_type: type[Struct],
+    struct_type: Callable[..., Struct],
     json: Any,
     buffers: Sequence[bytes | bytearray | memoryview] = (),
     name: str = "value",
@@ -740,10 +739,13 @@ def from_wire(
     ``bool``, and ``StringDType`` for strings). A reference to a buffer of indices may give their ``base`` (0 or 1), and
     they become 0-based. The references which read a buffer the same way share one (read-only) array. Raises a
     ``ValueError`` naming the path (starting with the ``name``) of anything which doesn't fit the type, of another
-    version, and if a buffer isn't referenced.
+    version, and if a buffer isn't referenced. The ``struct_type`` may be a union, such as ``Graph``, whose value is
+    any of its members.
     """
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
         raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
+    # The parameter's type takes an abstract union (which ``type[Struct]`` refuses), but it is a struct type.
+    struct_class = cast(type[Struct], struct_type)
     if (
         not isinstance(json, dict)
         or set(json) != {"version", "buffers", "value"}
@@ -753,7 +755,7 @@ def from_wire(
     if json["version"] != SCHEMA_VERSION:
         raise _wire_error(name, f"has the schema version {dumps(json['version'])}, not {dumps(SCHEMA_VERSION)}")
     reader = _WireReader(_read_descriptions(json["buffers"], len(buffers), name), buffers)
-    read = _read_union(struct_type) if struct_type in _UNION_MEMBERS else _read_struct(struct_type)
+    read = _read_union(struct_class) if struct_class in _UNION_MEMBERS else _read_struct(struct_class)
     value = read(json["value"], reader, name)
     for index, array in enumerate(reader.arrays):
         if array is None:
@@ -1110,7 +1112,7 @@ def _read_enum(enum_type: type[Enumerated]) -> Callable[[Any, _WireReader, str],
 
 def _read_struct(struct_type: type[Struct]) -> Callable[[Any, _WireReader, str], Struct]:
     def read(json: Any, reader: _WireReader, path: str) -> Struct:
-        _read_object(json, path, struct_type._FIELD_NAMES, struct_type._KIND)
+        _read_object(json, path, struct_type.__match_args__, struct_type._KIND)
         fields = {name: read_field(json[name], reader, f"{path}.{name}") for name, _, read_field in struct_type._WIRE}
         return struct_type(**fields)
 
@@ -1978,7 +1980,7 @@ class PixelSize(SchemaStruct):
 
     __slots__ = ("width", "height")
 
-    _FIELD_NAMES = ("width", "height")
+    __match_args__ = ("width", "height")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "width": _check_scalar_int,
@@ -2015,7 +2017,7 @@ class MaybePixelSize(SchemaStruct):
 
     __slots__ = ("width", "height")
 
-    _FIELD_NAMES = ("width", "height")
+    __match_args__ = ("width", "height")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "width": _check_maybe(_check_scalar_int),
@@ -2054,7 +2056,7 @@ class MarginsConfiguration(SchemaStruct):
 
     __slots__ = ("left", "bottom", "right", "top")
 
-    _FIELD_NAMES = ("left", "bottom", "right", "top")
+    __match_args__ = ("left", "bottom", "right", "top")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "left": _check_scalar_int,
@@ -2110,7 +2112,7 @@ class FontConfiguration(SchemaStruct):
 
     __slots__ = ("size", "is_bold", "is_italic")
 
-    _FIELD_NAMES = ("size", "is_bold", "is_italic")
+    __match_args__ = ("size", "is_bold", "is_italic")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "size": _check_scalar_int,
@@ -2163,7 +2165,7 @@ class BundledFont(SchemaStruct):
 
     __slots__ = ("family", "url", "integrity", "is_bold", "is_italic")
 
-    _FIELD_NAMES = ("family", "url", "integrity", "is_bold", "is_italic")
+    __match_args__ = ("family", "url", "integrity", "is_bold", "is_italic")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "family": _check_str,
@@ -2277,7 +2279,7 @@ class FigureConfiguration(SchemaStruct):
         "_title_font",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "margins",
         "size",
         "data_size",
@@ -2473,7 +2475,15 @@ class ScaleConfiguration(SchemaStruct):
 
     __slots__ = ("minimum", "maximum", "include_hidden", "log_base", "log_regularization", "percent", "ticks_digits")
 
-    _FIELD_NAMES = ("minimum", "maximum", "include_hidden", "log_base", "log_regularization", "percent", "ticks_digits")
+    __match_args__ = (
+        "minimum",
+        "maximum",
+        "include_hidden",
+        "log_base",
+        "log_regularization",
+        "percent",
+        "ticks_digits",
+    )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "minimum": _check_maybe(_check_scalar_float),
@@ -2598,7 +2608,7 @@ class AxisConfiguration(SchemaStruct):
         "_title_font",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "scale",
         "position",
         "position_value",
@@ -2756,7 +2766,7 @@ class LineConfiguration(SchemaStruct):
 
     __slots__ = ("width", "style", "is_filled", "color")
 
-    _FIELD_NAMES = ("width", "style", "is_filled", "color")
+    __match_args__ = ("width", "style", "is_filled", "color")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "width": _check_maybe(_check_scalar_float),
@@ -2821,7 +2831,7 @@ class BandConfiguration(SchemaStruct):
 
     __slots__ = ("offset", "_line")
 
-    _FIELD_NAMES = ("offset", "line")
+    __match_args__ = ("offset", "line")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "offset": _check_maybe(_check_scalar_float),
@@ -2869,7 +2879,7 @@ class BandsConfiguration(SchemaStruct):
 
     __slots__ = ("_low", "_middle", "_high")
 
-    _FIELD_NAMES = ("low", "middle", "high")
+    __match_args__ = ("low", "middle", "high")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -2958,7 +2968,7 @@ class BandsData(SchemaStruct):
 
     __slots__ = ("low_offset", "middle_offset", "high_offset")
 
-    _FIELD_NAMES = ("low_offset", "middle_offset", "high_offset")
+    __match_args__ = ("low_offset", "middle_offset", "high_offset")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "low_offset": _check_maybe(_check_scalar_float),
@@ -3008,7 +3018,7 @@ class AutomaticColors(Palette):
 
     __slots__ = ("empty_color",)
 
-    _FIELD_NAMES = ("empty_color",)
+    __match_args__ = ("empty_color",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "empty_color": _check_maybe_str,
@@ -3065,7 +3075,7 @@ class NamedPalette(Palette):
 
     __slots__ = ("name",)
 
-    _FIELD_NAMES = ("name",)
+    __match_args__ = ("name",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "name": _check_str,
@@ -3094,7 +3104,7 @@ class ContinuousPalette(Palette):
 
     __slots__ = ("_values", "_colors")
 
-    _FIELD_NAMES = ("values", "colors")
+    __match_args__ = ("values", "colors")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -3149,7 +3159,7 @@ class CategoricalPalette(Palette):
 
     __slots__ = ("_keys", "_colors")
 
-    _FIELD_NAMES = ("keys", "colors")
+    __match_args__ = ("keys", "colors")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -3218,7 +3228,7 @@ class LegendConfiguration(SchemaStruct):
 
     __slots__ = ("show", "width", "height", "column", "order", "_font", "_title_font")
 
-    _FIELD_NAMES = ("show", "width", "height", "column", "order", "font", "title_font")
+    __match_args__ = ("show", "width", "height", "column", "order", "font", "title_font")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "show": _check_bool,
@@ -3339,7 +3349,7 @@ class SizesConfiguration(SchemaStruct):
 
     __slots__ = ("fixed", "smallest", "span", "title", "_scale", "_legend")
 
-    _FIELD_NAMES = ("fixed", "scale", "smallest", "span", "legend", "title")
+    __match_args__ = ("fixed", "scale", "smallest", "span", "legend", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "fixed": _check_maybe(_check_scalar_float),
@@ -3527,7 +3537,7 @@ class ColorsConfiguration(SchemaStruct):
 
     __slots__ = ("fixed", "title", "_palette", "_scale", "_legend")
 
-    _FIELD_NAMES = ("palette", "fixed", "scale", "legend", "title")
+    __match_args__ = ("palette", "fixed", "scale", "legend", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "fixed": _check_maybe_str,
@@ -3631,7 +3641,7 @@ class VectorValuesData(SchemaStruct):
 
     __slots__ = ("title", "_vector")
 
-    _FIELD_NAMES = ("vector", "title")
+    __match_args__ = ("vector", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "title": _check_maybe_str,
@@ -3677,7 +3687,7 @@ class NumberFormat(BaseHoverFormat):
 
     __slots__ = ("digits", "sigdigits", "separated")
 
-    _FIELD_NAMES = ("digits", "sigdigits", "separated")
+    __match_args__ = ("digits", "sigdigits", "separated")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "digits": _check_maybe(_check_scalar_int),
@@ -3724,7 +3734,7 @@ class PercentFormat(BaseHoverFormat):
 
     __slots__ = ("digits", "sigdigits", "separated")
 
-    _FIELD_NAMES = ("digits", "sigdigits", "separated")
+    __match_args__ = ("digits", "sigdigits", "separated")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "digits": _check_maybe(_check_scalar_int),
@@ -3770,7 +3780,7 @@ class ScientificFormat(BaseHoverFormat):
 
     __slots__ = ("digits", "separated")
 
-    _FIELD_NAMES = ("digits", "separated")
+    __match_args__ = ("digits", "separated")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "digits": _check_scalar_int,
@@ -3812,7 +3822,7 @@ class LogFormat(HoverFormat):
 
     __slots__ = ("log_base", "percent", "_format")
 
-    _FIELD_NAMES = ("format", "log_base", "percent")
+    __match_args__ = ("format", "log_base", "percent")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "log_base": _check_maybe(_check_instance(LogBase)),
@@ -3868,7 +3878,7 @@ class VectorHoverTexts(VectorHoverLine):
 
     __slots__ = ("_texts",)
 
-    _FIELD_NAMES = ("texts",)
+    __match_args__ = ("texts",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -3908,7 +3918,7 @@ class VectorHoverValues(VectorHoverLine):
 
     __slots__ = ("title", "_values", "_hover_format")
 
-    _FIELD_NAMES = ("values", "title", "hover_format")
+    __match_args__ = ("values", "title", "hover_format")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "title": _check_maybe_str,
@@ -3978,7 +3988,7 @@ class MatrixHoverTexts(MatrixHoverLine):
 
     __slots__ = ("_texts",)
 
-    _FIELD_NAMES = ("texts",)
+    __match_args__ = ("texts",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -4016,7 +4026,7 @@ class MatrixHoverValues(MatrixHoverLine):
 
     __slots__ = ("title", "_values", "_hover_format")
 
-    _FIELD_NAMES = ("values", "title", "hover_format")
+    __match_args__ = ("values", "title", "hover_format")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "title": _check_maybe_str,
@@ -4108,7 +4118,7 @@ class VectorEntitiesData(SchemaStruct):
 
     __slots__ = ("_names", "_hover_lines", "_mask", "_order")
 
-    _FIELD_NAMES = ("names", "hover_lines", "mask", "order")
+    __match_args__ = ("names", "hover_lines", "mask", "order")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -4236,7 +4246,7 @@ class ArrangementData(SchemaStruct):
 
     __slots__ = ("hclust", "_groups", "_subgroups", "_order_by", "_arrange_by")
 
-    _FIELD_NAMES = ("hclust", "groups", "subgroups", "order_by", "arrange_by")
+    __match_args__ = ("hclust", "groups", "subgroups", "order_by", "arrange_by")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "hclust": _check_maybe(_check_instance(Tree)),
@@ -4345,7 +4355,7 @@ class MatrixValuesData(SchemaStruct):
 
     __slots__ = ("title", "_matrix")
 
-    _FIELD_NAMES = ("matrix", "title")
+    __match_args__ = ("matrix", "title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "title": _check_maybe_str,
@@ -4394,7 +4404,7 @@ class MatrixEntitiesData(SchemaStruct):
 
     __slots__ = ("_hover_lines",)
 
-    _FIELD_NAMES = ("hover_lines",)
+    __match_args__ = ("hover_lines",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -4450,7 +4460,7 @@ class AnnotationData(SchemaStruct):
 
     __slots__ = ("is_shown", "_values", "_colors")
 
-    _FIELD_NAMES = ("values", "colors", "is_shown")
+    __match_args__ = ("values", "colors", "is_shown")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "is_shown": _check_bool,
@@ -4518,7 +4528,7 @@ class AnnotationSize(SchemaStruct):
 
     __slots__ = ("size", "gap")
 
-    _FIELD_NAMES = ("size", "gap")
+    __match_args__ = ("size", "gap")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "size": _check_scalar_int,
@@ -4558,7 +4568,7 @@ class SubGraphsConfiguration(SchemaStruct):
 
     __slots__ = ("separate", "gap", "minimal_size")
 
-    _FIELD_NAMES = ("separate", "gap", "minimal_size")
+    __match_args__ = ("separate", "gap", "minimal_size")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "separate": _check_bool,
@@ -4609,7 +4619,7 @@ class ScattersConfiguration(SchemaStruct):
 
     __slots__ = ("outline_width", "outline_color", "_colors", "_sizes")
 
-    _FIELD_NAMES = ("colors", "sizes", "outline_width", "outline_color")
+    __match_args__ = ("colors", "sizes", "outline_width", "outline_color")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "outline_width": _check_scalar_float,
@@ -4698,7 +4708,7 @@ class LabelsConfiguration(SchemaStruct):
 
     __slots__ = ("color", "background_color", "_font", "_border", "_line")
 
-    _FIELD_NAMES = ("font", "color", "background_color", "border", "line")
+    __match_args__ = ("font", "color", "background_color", "border", "line")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "color": _check_maybe_str,
@@ -4850,7 +4860,7 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         "_diagonal_bands",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "figure",
         "x_axis",
         "y_axis",
@@ -5134,7 +5144,7 @@ class PointsData(SchemaStruct):
 
     __slots__ = ("label_directions", "_colors", "_sizes", "_entities")
 
-    _FIELD_NAMES = ("colors", "sizes", "entities", "label_directions")
+    __match_args__ = ("colors", "sizes", "entities", "label_directions")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "label_directions": _check_maybe(_check_sequence(_check_maybe(_check_instance(LabelDirection)))),
@@ -5223,7 +5233,7 @@ class BordersData(SchemaStruct):
 
     __slots__ = ("_colors", "_sizes", "_mask")
 
-    _FIELD_NAMES = ("colors", "sizes", "mask")
+    __match_args__ = ("colors", "sizes", "mask")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -5296,7 +5306,7 @@ class Edge(SchemaStruct):
 
     __slots__ = ("source", "target")
 
-    _FIELD_NAMES = ("source", "target")
+    __match_args__ = ("source", "target")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "source": _check_scalar_index,
@@ -5339,7 +5349,7 @@ class EdgesData(SchemaStruct):
 
     __slots__ = ("points", "styles", "_colors", "_sizes", "_entities")
 
-    _FIELD_NAMES = ("points", "colors", "sizes", "styles", "entities")
+    __match_args__ = ("points", "colors", "sizes", "styles", "entities")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "points": _check_maybe(_check_sequence(_check_instance(Edge))),
@@ -5436,7 +5446,7 @@ class Box(SchemaStruct):
 
     __slots__ = ("x0", "x1", "y0", "y1")
 
-    _FIELD_NAMES = ("x0", "x1", "y0", "y1")
+    __match_args__ = ("x0", "x1", "y0", "y1")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "x0": _check_scalar_float,
@@ -5488,7 +5498,7 @@ class Point(SchemaStruct):
 
     __slots__ = ("x", "y")
 
-    _FIELD_NAMES = ("x", "y")
+    __match_args__ = ("x", "y")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "x": _check_scalar_float,
@@ -5533,7 +5543,7 @@ class SelectionData(SchemaStruct):
 
     __slots__ = ("polygon", "_box")
 
-    _FIELD_NAMES = ("box", "polygon")
+    __match_args__ = ("box", "polygon")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "polygon": _check_maybe(_check_sequence(_check_instance(Point))),
@@ -5617,7 +5627,7 @@ class PointsGraphData(AbstractGraphData):
         "_selection",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "figure_title",
         "x",
         "y",
@@ -5818,7 +5828,7 @@ class PointsGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -5986,7 +5996,7 @@ class LineGraphConfiguration(AbstractGraphConfiguration):
         "_diagonal_bands",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "figure",
         "x_axis",
         "y_axis",
@@ -6208,7 +6218,7 @@ class LineGraphData(AbstractGraphData):
 
     __slots__ = ("figure_title", "_x", "_y", "_points", "_vertical_bands", "_horizontal_bands", "_diagonal_bands")
 
-    _FIELD_NAMES = ("figure_title", "x", "y", "points", "vertical_bands", "horizontal_bands", "diagonal_bands")
+    __match_args__ = ("figure_title", "x", "y", "points", "vertical_bands", "horizontal_bands", "diagonal_bands")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
@@ -6346,7 +6356,7 @@ class LineGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -6450,7 +6460,7 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
         "_legend",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "figure",
         "x_axis",
         "y_axis",
@@ -6713,7 +6723,7 @@ class LineData(AbstractPartData):
         "_points",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "x",
         "y",
         "points",
@@ -6880,7 +6890,7 @@ class LinesGraphData(AbstractGraphData):
 
     __slots__ = ("figure_title", "lines", "_order", "_vertical_bands", "_horizontal_bands", "_diagonal_bands")
 
-    _FIELD_NAMES = ("figure_title", "lines", "order", "vertical_bands", "horizontal_bands", "diagonal_bands")
+    __match_args__ = ("figure_title", "lines", "order", "vertical_bands", "horizontal_bands", "diagonal_bands")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
@@ -6993,7 +7003,7 @@ class LinesGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -7082,7 +7092,7 @@ class BarsConfiguration(SchemaStruct):
 
     __slots__ = ("gap",)
 
-    _FIELD_NAMES = ("gap",)
+    __match_args__ = ("gap",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "gap": _check_scalar_int,
@@ -7135,7 +7145,7 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         "_annotations_font",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "figure",
         "value_axis",
         "bar_axis",
@@ -7336,7 +7346,7 @@ class BarsGraphData(AbstractGraphData):
 
     __slots__ = ("figure_title", "annotations", "_values", "_bars", "_colors", "_annotations_order", "_value_bands")
 
-    _FIELD_NAMES = ("figure_title", "values", "bars", "colors", "annotations", "annotations_order", "value_bands")
+    __match_args__ = ("figure_title", "values", "bars", "colors", "annotations", "annotations_order", "value_bands")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
@@ -7466,7 +7476,7 @@ class BarsGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -7602,7 +7612,7 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         "_sub_graphs",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "figure",
         "value_axis",
         "bar_axis",
@@ -7801,7 +7811,7 @@ class SeriesData(AbstractPartData):
 
     __slots__ = ("name", "hover", "is_shown", "color", "_values", "_bars")
 
-    _FIELD_NAMES = ("values", "bars", "name", "hover", "is_shown", "color")
+    __match_args__ = ("values", "bars", "name", "hover", "is_shown", "color")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "name": _check_maybe_str,
@@ -7912,7 +7922,7 @@ class SeriesBarsGraphData(AbstractGraphData):
 
     __slots__ = ("figure_title", "series", "annotations", "_order", "_bars", "_annotations_order")
 
-    _FIELD_NAMES = ("figure_title", "series", "order", "bars", "annotations", "annotations_order")
+    __match_args__ = ("figure_title", "series", "order", "bars", "annotations", "annotations_order")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
@@ -8018,7 +8028,7 @@ class SeriesBarsGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -8156,7 +8166,7 @@ class DistributionConfiguration(SchemaStruct):
 
     __slots__ = ("values_orientation", "style", "normalize", "cumulative_descending", "points_title", "_line")
 
-    _FIELD_NAMES = ("values_orientation", "style", "line", "normalize", "cumulative_descending", "points_title")
+    __match_args__ = ("values_orientation", "style", "line", "normalize", "cumulative_descending", "points_title")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "values_orientation": _check_instance(ValuesOrientation),
@@ -8251,7 +8261,7 @@ class DistributionGraphConfiguration(AbstractGraphConfiguration):
 
     __slots__ = ("_figure", "_distribution", "_value_axis", "_value_bands", "_density_axis", "_cumulative_bands")
 
-    _FIELD_NAMES = ("figure", "distribution", "value_axis", "value_bands", "density_axis", "cumulative_bands")
+    __match_args__ = ("figure", "distribution", "value_axis", "value_bands", "density_axis", "cumulative_bands")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -8415,7 +8425,15 @@ class DistributionsGraphConfiguration(AbstractGraphConfiguration):
         "_sub_graphs",
     )
 
-    _FIELD_NAMES = ("figure", "distribution", "value_axis", "value_bands", "density_axis", "series_axis", "sub_graphs")
+    __match_args__ = (
+        "figure",
+        "distribution",
+        "value_axis",
+        "value_bands",
+        "density_axis",
+        "series_axis",
+        "sub_graphs",
+    )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -8577,7 +8595,7 @@ class DistributionData(AbstractPartData):
 
     __slots__ = ("name", "hover", "is_shown", "color", "_values", "_points")
 
-    _FIELD_NAMES = ("values", "points", "name", "hover", "is_shown", "color")
+    __match_args__ = ("values", "points", "name", "hover", "is_shown", "color")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "name": _check_maybe_str,
@@ -8678,7 +8696,7 @@ class DistributionGraphData(AbstractGraphData):
 
     __slots__ = ("figure_title", "_distribution", "_value_bands", "_cumulative_bands")
 
-    _FIELD_NAMES = ("figure_title", "distribution", "value_bands", "cumulative_bands")
+    __match_args__ = ("figure_title", "distribution", "value_bands", "cumulative_bands")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
@@ -8774,7 +8792,14 @@ class DistributionsGraphData(AbstractGraphData):
 
     __slots__ = ("figure_title", "distributions", "density_axis_title", "series_axis_title", "_order", "_value_bands")
 
-    _FIELD_NAMES = ("figure_title", "distributions", "order", "density_axis_title", "series_axis_title", "value_bands")
+    __match_args__ = (
+        "figure_title",
+        "distributions",
+        "order",
+        "density_axis_title",
+        "series_axis_title",
+        "value_bands",
+    )
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
@@ -8874,7 +8899,7 @@ class DistributionGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -8953,7 +8978,7 @@ class DistributionsGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -9356,7 +9381,7 @@ class HeatmapSideConfiguration(SchemaStruct):
         "_dendogram_line",
     )
 
-    _FIELD_NAMES = (
+    __match_args__ = (
         "title",
         "title_font",
         "show_ticks",
@@ -9627,7 +9652,7 @@ class EntriesConfiguration(SchemaStruct):
 
     __slots__ = ("_colors",)
 
-    _FIELD_NAMES = ("colors",)
+    __match_args__ = ("colors",)
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -9669,7 +9694,7 @@ class HeatmapGraphConfiguration(AbstractGraphConfiguration):
 
     __slots__ = ("origin", "_figure", "_entries", "_rows", "_columns")
 
-    _FIELD_NAMES = ("figure", "entries", "rows", "columns", "origin")
+    __match_args__ = ("figure", "entries", "rows", "columns", "origin")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "origin": _check_instance(HeatmapOrigin),
@@ -9782,7 +9807,7 @@ class HeatmapSideData(SchemaStruct):
 
     __slots__ = ("annotations", "_entities", "_arrangement", "_annotations_order")
 
-    _FIELD_NAMES = ("entities", "arrangement", "annotations", "annotations_order")
+    __match_args__ = ("entities", "arrangement", "annotations", "annotations_order")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "annotations": _check_sequence(_check_instance(AnnotationData)),
@@ -9882,7 +9907,7 @@ class HeatmapGraphData(AbstractGraphData):
 
     __slots__ = ("figure_title", "_entries", "_cells", "_rows", "_columns")
 
-    _FIELD_NAMES = ("figure_title", "entries", "cells", "rows", "columns")
+    __match_args__ = ("figure_title", "entries", "cells", "rows", "columns")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
@@ -9984,7 +10009,7 @@ class HeatmapGraph(Graph):
 
     __slots__ = ("_data", "_configuration")
 
-    _FIELD_NAMES = ("data", "configuration")
+    __match_args__ = ("data", "configuration")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -10189,7 +10214,7 @@ class PixelRectangle(SchemaStruct):
 
     __slots__ = ("left", "top", "width", "height")
 
-    _FIELD_NAMES = ("left", "top", "width", "height")
+    __match_args__ = ("left", "top", "width", "height")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "left": _check_scalar_int,
@@ -10243,7 +10268,7 @@ class GraphSizes(SchemaStruct):
 
     __slots__ = ("_figure", "_plot", "_data", "_used_data", "_net_data", "_minimal")
 
-    _FIELD_NAMES = ("figure", "plot", "data", "used_data", "net_data", "minimal")
+    __match_args__ = ("figure", "plot", "data", "used_data", "net_data", "minimal")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -10389,7 +10414,7 @@ class SidePlacement(SchemaStruct):
 
     __slots__ = ("hclust", "_order")
 
-    _FIELD_NAMES = ("order", "hclust")
+    __match_args__ = ("order", "hclust")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "hclust": _check_maybe(_check_instance(Tree)),
@@ -10437,7 +10462,7 @@ class HeatmapGraphPlacement(SchemaStruct):
 
     __slots__ = ("_rows", "_columns")
 
-    _FIELD_NAMES = ("rows", "columns")
+    __match_args__ = ("rows", "columns")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
