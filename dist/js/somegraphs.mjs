@@ -84264,6 +84264,172 @@ function slanted_label_anchor(screen_angle, options) {
   }
 }
 
+// src/render/bundled_fonts.ts
+var FontLoadError = class extends Error {
+  /**
+   * Construct the error of a font.
+   *
+   * @param message What failed.
+   * @param options The error's options (e.g. its cause).
+   */
+  constructor(message, options) {
+    super(message, options);
+    this.name = "FontLoadError";
+  }
+};
+function used_fonts(graph) {
+  const faces = /* @__PURE__ */ new Set([face_name({ is_bold: false, is_italic: false })]);
+  add_used_faces(graph.configuration, faces);
+  return graph.configuration.figure.fonts.filter((font) => faces.has(face_name(font)));
+}
+var FONTS_META_KEY = "some_graphs_fonts";
+function figure_with_fonts(figure, fonts) {
+  const meta = { ...figure.layout["meta"] };
+  meta[FONTS_META_KEY] = fonts.map((font) => ({
+    family: font.family,
+    url: font.url,
+    integrity: font.integrity,
+    is_bold: font.is_bold,
+    is_italic: font.is_italic
+  }));
+  return { ...figure, layout: { ...figure.layout, meta } };
+}
+function figure_fonts(layout) {
+  const meta = layout?.meta;
+  const fonts = meta?.[FONTS_META_KEY];
+  if (fonts === void 0) {
+    return [];
+  }
+  if (!Array.isArray(fonts)) {
+    throw new Error(`the figure's layout.meta.${FONTS_META_KEY} isn't an array`);
+  }
+  return fonts.map((font) => new BundledFont(font));
+}
+function add_used_faces(value, faces) {
+  if (value instanceof FontConfiguration) {
+    faces.add(face_name(value));
+  } else if (Array.isArray(value)) {
+    for (const element of value) {
+      add_used_faces(element, faces);
+    }
+  } else if (typeof value === "object" && value !== null && !ArrayBuffer.isView(value)) {
+    const fields = value;
+    for (const name of Object.keys(value)) {
+      add_used_faces(fields[name], faces);
+    }
+    for (let prototype = Object.getPrototypeOf(value); prototype !== null && prototype !== Object.prototype; prototype = Object.getPrototypeOf(prototype)) {
+      for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(prototype))) {
+        if (descriptor.get !== void 0) {
+          add_used_faces(fields[name], faces);
+        }
+      }
+    }
+  }
+}
+async function fetched_font(font) {
+  let response;
+  try {
+    response = await fetch(font.url, { mode: "cors" });
+  } catch (error) {
+    throw new FontLoadError(`can't fetch the font: ${font.url}
+${String(error)}`, { cause: error });
+  }
+  if (!response.ok) {
+    throw new FontLoadError(`can't fetch the font: ${font.url}
+its status is ${String(response.status)}`);
+  }
+  const bytes = await beating_body(response);
+  if (!is_of_integrity(font, bytes)) {
+    throw new FontLoadError(
+      `can't fetch the font: ${font.url}
+its bytes aren't of the integrity: ${font.integrity}`
+    );
+  }
+  return bytes;
+}
+async function beating_body(response) {
+  const chunks = [];
+  let n_bytes = 0;
+  if (response.body !== null) {
+    const reader = response.body.getReader();
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      chunks.push(read.value);
+      n_bytes += read.value.length;
+      beat();
+    }
+  }
+  const bytes = new Uint8Array(n_bytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
+}
+function is_of_integrity(font, bytes) {
+  const [algorithm = "", digest = ""] = font.integrity.split("-");
+  const actual = sha2_digest(bytes, Number(algorithm.slice(3)));
+  return btoa(String.fromCharCode(...actual)) === digest;
+}
+var page_faces = /* @__PURE__ */ new Map();
+async function load_fonts(fonts, given_bytes, is_replacing_changed_faces = false) {
+  await Promise.all(
+    fonts.map(async (font) => page_face(font, given_bytes?.get(font.url), is_replacing_changed_faces).loading)
+  );
+}
+function page_face(font, bytes, is_replacing_changed_faces) {
+  const key = `${font.family.toLowerCase()}
+${face_name(font)}`;
+  const known = page_faces.get(key);
+  if (known?.url === font.url) {
+    return known;
+  }
+  if (known !== void 0 && !is_replacing_changed_faces) {
+    throw new FontLoadError(
+      `can't load the font: ${font.url}
+the page loaded the ${face_name(font)} face of the font family: ${font.family}
+from: ${known.url}`
+    );
+  }
+  const face = { url: font.url, loading: replaced_face(known, font, bytes) };
+  page_faces.set(key, face);
+  face.loading.catch(() => {
+    if (page_faces.get(key) === face) {
+      page_faces.delete(key);
+    }
+  });
+  return face;
+}
+async function replaced_face(replaced, font, bytes) {
+  const replaced_font_face = await replaced?.loading.catch(() => void 0);
+  if (replaced_font_face !== void 0) {
+    document.fonts.delete(replaced_font_face);
+  }
+  const face = await loaded_face(font, bytes);
+  document.fonts.add(face);
+  forget_text_widths();
+  return face;
+}
+async function loaded_face(font, bytes) {
+  if (bytes !== void 0 && !is_of_integrity(font, bytes)) {
+    throw new FontLoadError(
+      `can't load the font: ${font.url}
+its bytes aren't of the integrity: ${font.integrity}`
+    );
+  }
+  const face = new FontFace(font.family, bytes ?? await fetched_font(font), {
+    weight: font.is_bold ? "bold" : "normal",
+    style: font.is_italic ? "italic" : "normal"
+  });
+  try {
+    await face.load();
+  } catch (error) {
+    throw new FontLoadError(`can't load the font: ${font.url}
+${String(error)}`, { cause: error });
+  }
+  return face;
+}
+
 // src/render/distributions.ts
 function validate_any_distribution_graph(graph) {
   if (graph instanceof DistributionGraph) {
@@ -86654,149 +86820,6 @@ function side_placement(graph, side, sources_per_side, arrays) {
 }
 function other_side2(side) {
   return side === "rows" ? "columns" : "rows";
-}
-
-// src/render/bundled_fonts.ts
-var FontLoadError = class extends Error {
-  /**
-   * Construct the error of a font.
-   *
-   * @param message What failed.
-   * @param options The error's options (e.g. its cause).
-   */
-  constructor(message, options) {
-    super(message, options);
-    this.name = "FontLoadError";
-  }
-};
-function used_fonts(graph) {
-  const faces = /* @__PURE__ */ new Set([face_name({ is_bold: false, is_italic: false })]);
-  add_used_faces(graph.configuration, faces);
-  return graph.configuration.figure.fonts.filter((font) => faces.has(face_name(font)));
-}
-function add_used_faces(value, faces) {
-  if (value instanceof FontConfiguration) {
-    faces.add(face_name(value));
-  } else if (Array.isArray(value)) {
-    for (const element of value) {
-      add_used_faces(element, faces);
-    }
-  } else if (typeof value === "object" && value !== null && !ArrayBuffer.isView(value)) {
-    const fields = value;
-    for (const name of Object.keys(value)) {
-      add_used_faces(fields[name], faces);
-    }
-    for (let prototype = Object.getPrototypeOf(value); prototype !== null && prototype !== Object.prototype; prototype = Object.getPrototypeOf(prototype)) {
-      for (const [name, descriptor] of Object.entries(Object.getOwnPropertyDescriptors(prototype))) {
-        if (descriptor.get !== void 0) {
-          add_used_faces(fields[name], faces);
-        }
-      }
-    }
-  }
-}
-async function fetched_font(font) {
-  let response;
-  try {
-    response = await fetch(font.url, { mode: "cors" });
-  } catch (error) {
-    throw new FontLoadError(`can't fetch the font: ${font.url}
-${String(error)}`, { cause: error });
-  }
-  if (!response.ok) {
-    throw new FontLoadError(`can't fetch the font: ${font.url}
-its status is ${String(response.status)}`);
-  }
-  const bytes = await beating_body(response);
-  if (!is_of_integrity(font, bytes)) {
-    throw new FontLoadError(
-      `can't fetch the font: ${font.url}
-its bytes aren't of the integrity: ${font.integrity}`
-    );
-  }
-  return bytes;
-}
-async function beating_body(response) {
-  const chunks = [];
-  let n_bytes = 0;
-  if (response.body !== null) {
-    const reader = response.body.getReader();
-    for (let read = await reader.read(); !read.done; read = await reader.read()) {
-      chunks.push(read.value);
-      n_bytes += read.value.length;
-      beat();
-    }
-  }
-  const bytes = new Uint8Array(n_bytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return bytes;
-}
-function is_of_integrity(font, bytes) {
-  const [algorithm = "", digest = ""] = font.integrity.split("-");
-  const actual = sha2_digest(bytes, Number(algorithm.slice(3)));
-  return btoa(String.fromCharCode(...actual)) === digest;
-}
-var page_faces = /* @__PURE__ */ new Map();
-async function load_fonts(fonts, given_bytes, is_replacing_changed_faces = false) {
-  await Promise.all(
-    fonts.map(async (font) => page_face(font, given_bytes?.get(font.url), is_replacing_changed_faces).loading)
-  );
-}
-function page_face(font, bytes, is_replacing_changed_faces) {
-  const key = `${font.family.toLowerCase()}
-${face_name(font)}`;
-  const known = page_faces.get(key);
-  if (known?.url === font.url) {
-    return known;
-  }
-  if (known !== void 0 && !is_replacing_changed_faces) {
-    throw new FontLoadError(
-      `can't load the font: ${font.url}
-the page loaded the ${face_name(font)} face of the font family: ${font.family}
-from: ${known.url}`
-    );
-  }
-  const face = { url: font.url, loading: replaced_face(known, font, bytes) };
-  page_faces.set(key, face);
-  face.loading.catch(() => {
-    if (page_faces.get(key) === face) {
-      page_faces.delete(key);
-    }
-  });
-  return face;
-}
-async function replaced_face(replaced, font, bytes) {
-  const replaced_font_face = await replaced?.loading.catch(() => void 0);
-  if (replaced_font_face !== void 0) {
-    document.fonts.delete(replaced_font_face);
-  }
-  const face = await loaded_face(font, bytes);
-  document.fonts.add(face);
-  forget_text_widths();
-  return face;
-}
-async function loaded_face(font, bytes) {
-  if (bytes !== void 0 && !is_of_integrity(font, bytes)) {
-    throw new FontLoadError(
-      `can't load the font: ${font.url}
-its bytes aren't of the integrity: ${font.integrity}`
-    );
-  }
-  const face = new FontFace(font.family, bytes ?? await fetched_font(font), {
-    weight: font.is_bold ? "bold" : "normal",
-    style: font.is_italic ? "italic" : "normal"
-  });
-  try {
-    await face.load();
-  } catch (error) {
-    throw new FontLoadError(`can't load the font: ${font.url}
-${String(error)}`, { cause: error });
-  }
-  return face;
 }
 
 // src/render/pages.ts
@@ -89392,7 +89415,8 @@ async function compile_graph(graph, options) {
   if (drawn_graph instanceof HeatmapGraph) {
     figure_options.placement = await place_heatmap(drawn_graph);
   }
-  return graph_to_figure(drawn_graph, figure_options);
+  const { figure, sizes, graph_kind } = graph_to_figure(drawn_graph, figure_options);
+  return new GraphFigure({ figure: figure_with_fonts(figure, used_fonts(drawn_graph)), sizes, graph_kind });
 }
 function compile_free_size(graph, size) {
   const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
@@ -89637,6 +89661,22 @@ function global_code(loaded) {
 // src/render/drawings.ts
 var PNG_DATA_URL_PREFIX = "data:image/png;base64,";
 var SVG_XML_NAMESPACE = "http://www.w3.org/2000/svg";
+var SOME_GRAPHS_XML_NAMESPACE = "https://github.com/tanaylab/SomeGraphs.jl";
+var PNG_HEADER_LENGTH = 8 + 4 + 4 + 13 + 4;
+async function drawing_content(svg, format, sizes, fonts, given_bytes) {
+  switch (format) {
+    case "SvgFormat": {
+      const { subset_font } = await loaded_subset_code();
+      return with_svg_data_area(await svg_with_fonts(svg, fonts, given_bytes, subset_font), sizes.used_data);
+    }
+    case "PngFormat": {
+      const png = await svg_to_png(await svg_with_fonts(svg, fonts, given_bytes), sizes.figure);
+      return with_png_data_area(base64_bytes(png), sizes.used_data);
+    }
+    case "PdfFormat":
+      return pdf_bytes(svg, sizes.figure, fonts, given_bytes);
+  }
+}
 var font_bytes_by_url = /* @__PURE__ */ new Map();
 async function svg_with_fonts(svg, fonts, given_bytes, subset_font) {
   if (fonts.length === 0) {
@@ -89679,6 +89719,9 @@ async function svg_to_png(svg, size) {
   return url.slice(PNG_DATA_URL_PREFIX.length);
 }
 async function svg_to_pdf(svg, size, fonts, given_bytes) {
+  return base64(await pdf_bytes(svg, size, fonts, given_bytes));
+}
+async function pdf_bytes(svg, size, fonts, given_bytes) {
   const root = parsed_svg(svg);
   const [pdf_code, subset_code, pdf_fonts] = await Promise.all([
     loaded_pdf_code(),
@@ -89691,7 +89734,7 @@ async function svg_to_pdf(svg, size, fonts, given_bytes) {
       })
     )
   ]);
-  return base64(await pdf_code.pdf_of_svg(root, size.width, size.height, pdf_fonts, subset_code.decoded_font));
+  return pdf_code.pdf_of_svg(root, size.width, size.height, pdf_fonts, subset_code.decoded_font);
 }
 async function print_svg(svg, size, title) {
   const url = svg_data_url(svg);
@@ -89778,6 +89821,55 @@ function font_type(bytes, font) {
 }
 function css_string(text) {
   return `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+}
+function data_area_entries(data) {
+  return [
+    ["data-left", data.left],
+    ["data-top", data.top],
+    ["data-width", data.width],
+    ["data-height", data.height]
+  ];
+}
+function with_svg_data_area(svg, data) {
+  if (!svg.startsWith("<svg ")) {
+    throw new Error(`Plotly gave an SVG which doesn't start with its root: ${svg.slice(0, 40)}`);
+  }
+  const attributes = data_area_entries(data).map(([name, value]) => ` sg:${name}="${String(value)}"`).join("");
+  return `<svg xmlns:sg="${SOME_GRAPHS_XML_NAMESPACE}"${attributes} ${svg.slice("<svg ".length)}`;
+}
+function with_png_data_area(bytes, data) {
+  if (new TextDecoder().decode(bytes.subarray(12, 16)) !== "IHDR") {
+    throw new Error("Plotly gave a PNG which doesn't start with its header");
+  }
+  const encoder = new TextEncoder();
+  const chunks = data_area_entries(data).map(([name, value]) => {
+    const type_and_data = encoder.encode(`tEXtsg:${name}\0${String(value)}`);
+    const chunk = new Uint8Array(4 + type_and_data.length + 4);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, type_and_data.length - 4);
+    chunk.set(type_and_data, 4);
+    view.setUint32(4 + type_and_data.length, png_crc32(type_and_data));
+    return chunk;
+  });
+  const with_chunks = new Uint8Array(bytes.length + chunks.reduce((total, chunk) => total + chunk.length, 0));
+  with_chunks.set(bytes.subarray(0, PNG_HEADER_LENGTH), 0);
+  let offset = PNG_HEADER_LENGTH;
+  for (const chunk of chunks) {
+    with_chunks.set(chunk, offset);
+    offset += chunk.length;
+  }
+  with_chunks.set(bytes.subarray(PNG_HEADER_LENGTH), offset);
+  return with_chunks;
+}
+function png_crc32(bytes) {
+  let crc = 4294967295;
+  for (const byte of bytes) {
+    crc ^= byte;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = (crc & 1) === 1 ? crc >>> 1 ^ 3988292384 : crc >>> 1;
+    }
+  }
+  return (crc ^ 4294967295) >>> 0;
 }
 
 // src/render/download_menu.ts
@@ -91539,7 +91631,9 @@ export {
   copy_entities,
   copy_side,
   count_work,
+  drawing_content,
   fetched_font,
+  figure_fonts,
   fill_template,
   from_wire,
   get_matrix_names_data,

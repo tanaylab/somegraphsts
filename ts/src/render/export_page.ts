@@ -1,30 +1,20 @@
 // The export entry: the calls which a driver makes in the export page (`somegraphs.export.html`), in a headless
 // browser, to compile a graph, to render it as a static drawing, and to place a heatmap graph (see the usage page). It
 // is a classic script of its own, which defines the global `SomeGraphsExport`. It uses the renderer through the
-// bundle's global `SomeGraphs`, and the subsetter through the global `SomeGraphsSubset`, which the page loads before
-// it. So users' pages never hold it.
+// bundle's global `SomeGraphs`, which the page loads before it. So users' pages never hold it. The page also loads the
+// subsetter code before it, and the bundle loads the PDF code when the page first makes a PDF.
 
 import type * as SomeGraphsModule from "../index.ts";
-import type { PlotlyFigure } from "./common.ts";
-import type * as SubsetCode from "./subset_code.ts";
+import type { StaticFormat } from "./drawings.ts";
 
 declare global {
     // The bundle, which the page loads before this.
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
     var SomeGraphs: typeof SomeGraphsModule;
-    // The subsetter code, which the page loads before this.
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the subsetter code's global.
-    var SomeGraphsSubset: typeof SubsetCode;
     // The calls of the export page, which this defines.
     // eslint-disable-next-line @typescript-eslint/naming-convention -- a global, named as the bundle's.
     var SomeGraphsExport: ExportCalls;
 }
-
-/**
- * The formats of a static drawing, which are those the calls render. Plotly makes an SVG. The page draws a PNG of it,
- * and the PDF code makes a PDF of it (see `svg_to_pdf`).
- */
-type StaticFormat = Extract<SomeGraphsModule.DrawingFormat, "PngFormat" | "SvgFormat" | "PdfFormat">;
 
 /** The kinds of the errors of a call (see {@link ExportError}). */
 type ExportErrorKind = "invalid_graph" | "font_load" | "internal";
@@ -149,15 +139,6 @@ const STATIC_FORMATS: ReadonlySet<string> = new Set<StaticFormat>(["PngFormat", 
 // The start of the data URL of an SVG which Plotly's `toImage` gives.
 const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
 
-// The XML namespace of the attributes which say where the data is drawn in an SVG, as SomeGraphs.jl names it.
-const SOME_GRAPHS_XML_NAMESPACE = "https://github.com/tanaylab/SomeGraphs.jl";
-
-// The length of the signature and of the header (`IHDR`) chunk which start every PNG.
-const PNG_HEADER_LENGTH = 8 + 4 + 4 + 13 + 4;
-
-// The key of a compiled figure's `layout.meta` which holds the fonts it bundles and uses.
-const FONTS_META_KEY = "some_graphs_fonts";
-
 // The element of the page in which a graph is drawn.
 const GRAPH_ELEMENT_ID = "somegraphs-graph";
 
@@ -168,12 +149,11 @@ async function compile(
 ): Promise<CompileReply | ExportError> {
     try {
         const graph = message_graph(graph_message);
-        const fonts = SomeGraphs.used_fonts(graph);
-        await load_replacing_fonts(fonts);
-        const { figure, sizes, graph_kind } = await graph.compile({ size });
+        await load_replacing_fonts(SomeGraphs.used_fonts(graph));
+        const figure = await graph.compile({ size });
         return {
-            figure: new SomeGraphs.GraphFigure({ figure: with_fonts(figure, fonts), sizes, graph_kind }).to_json(),
-            sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")),
+            figure: figure.to_json(),
+            sizes: SomeGraphs.page_message(SomeGraphs.to_wire(figure.sizes, "sizes")),
         };
     } catch (error) {
         return export_error(error);
@@ -204,7 +184,7 @@ async function render_graph(
         } finally {
             shown.close();
         }
-        const content = await drawing_content(svg, format, sizes, fonts);
+        const content = reply_content(await SomeGraphs.drawing_content(svg, format, sizes, fonts));
         return { format, content, sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")) };
     } catch (error) {
         return export_error(error);
@@ -222,10 +202,10 @@ async function render_figure(
         const wire = SomeGraphs.page_message_wire(JSON.parse(sizes), "sizes");
         const graph_sizes = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, "sizes");
         const parsed = JSON.parse(figure) as { readonly data: unknown; readonly layout: unknown };
-        const fonts = figure_fonts(parsed.layout);
+        const fonts = SomeGraphs.figure_fonts(parsed.layout);
         await load_replacing_fonts(fonts);
         const svg = await exported_svg(parsed, graph_sizes.figure);
-        return { format, content: await drawing_content(svg, format, graph_sizes, fonts) };
+        return { format, content: reply_content(await SomeGraphs.drawing_content(svg, format, graph_sizes, fonts)) };
     } catch (error) {
         return export_error(error);
     }
@@ -256,32 +236,6 @@ async function load_replacing_fonts(fonts: readonly SomeGraphsModule.BundledFont
     await SomeGraphs.load_fonts(fonts, undefined, true);
 }
 
-// A figure whose layout's `meta` holds the fonts which it bundles and uses, so rendering it loads them.
-function with_fonts(figure: PlotlyFigure, fonts: readonly SomeGraphsModule.BundledFont[]): PlotlyFigure {
-    const meta = { ...(figure.layout["meta"] as Record<string, unknown> | undefined) };
-    meta[FONTS_META_KEY] = fonts.map((font) => ({
-        family: font.family,
-        url: font.url,
-        integrity: font.integrity,
-        is_bold: font.is_bold,
-        is_italic: font.is_italic,
-    }));
-    return { ...figure, layout: { ...figure.layout, meta } };
-}
-
-// The fonts of a figure's layout, as `with_fonts` writes them (none if it has none).
-function figure_fonts(layout: unknown): SomeGraphsModule.BundledFont[] {
-    const meta = (layout as { readonly meta?: Record<string, unknown> } | null)?.meta;
-    const fonts = meta?.[FONTS_META_KEY];
-    if (fonts === undefined) {
-        return [];
-    }
-    if (!Array.isArray(fonts)) {
-        throw new Error(`the figure's layout.meta.${FONTS_META_KEY} isn't an array`);
-    }
-    return fonts.map((font) => new SomeGraphs.BundledFont(font as SomeGraphsModule.BundledFontOptions));
-}
-
 // Fail unless a format is of a static drawing.
 function check_format(format: string): asserts format is StaticFormat {
     if (!STATIC_FORMATS.has(format)) {
@@ -298,91 +252,9 @@ function page_element<T extends HTMLElement>(id: string, element_class: new () =
     return element;
 }
 
-// The content of a drawing, from the SVG which Plotly made for it: an SVG or a PNG with where the data is drawn, or a
-// PDF. The SVG holds the subset of each font for its texts. An image can't use the page's fonts, so the SVG of a PNG
-// holds them too, whole, since only the PNG is kept. The PDF embeds the subsets of the fonts itself.
-async function drawing_content(
-    svg: string,
-    format: StaticFormat,
-    sizes: SomeGraphsModule.GraphSizes,
-    fonts: readonly SomeGraphsModule.BundledFont[],
-): Promise<string> {
-    switch (format) {
-        case "SvgFormat":
-            return with_svg_data_area(await with_font_subsets(svg, fonts), sizes.used_data);
-        case "PngFormat": {
-            const png = await SomeGraphs.svg_to_png(await SomeGraphs.svg_with_fonts(svg, fonts), sizes.figure);
-            return with_png_data_area(png, sizes.used_data);
-        }
-        case "PdfFormat":
-            return SomeGraphs.svg_to_pdf(svg, sizes.figure, fonts);
-    }
-}
-
-// An SVG which holds the subset of each of the fonts for its texts.
-function with_font_subsets(svg: string, fonts: readonly SomeGraphsModule.BundledFont[]): Promise<string> {
-    return SomeGraphs.svg_with_fonts(svg, fonts, undefined, SomeGraphsSubset.subset_font);
-}
-
-// The names of the values which say where the data is drawn, and the values, as SomeGraphs.jl writes them.
-function data_area_entries(data: SomeGraphsModule.PixelRectangle): [string, number][] {
-    return [
-        ["data-left", data.left],
-        ["data-top", data.top],
-        ["data-width", data.width],
-        ["data-height", data.height],
-    ];
-}
-
-// An SVG with where the data is drawn as attributes of its root.
-function with_svg_data_area(svg: string, data: SomeGraphsModule.PixelRectangle): string {
-    if (!svg.startsWith("<svg ")) {
-        throw new Error(`Plotly gave an SVG which doesn't start with its root: ${svg.slice(0, 40)}`); // UNTESTED
-    }
-    const attributes = data_area_entries(data)
-        .map(([name, value]) => ` sg:${name}="${String(value)}"`)
-        .join("");
-    return `<svg xmlns:sg="${SOME_GRAPHS_XML_NAMESPACE}"${attributes} ${svg.slice("<svg ".length)}`;
-}
-
-// The base64 of a PNG with where the data is drawn as text (`tEXt`) chunks right after its header.
-function with_png_data_area(png: string, data: SomeGraphsModule.PixelRectangle): string {
-    const bytes = SomeGraphs.base64_bytes(png);
-    if (new TextDecoder().decode(bytes.subarray(12, 16)) !== "IHDR") {
-        throw new Error("Plotly gave a PNG which doesn't start with its header"); // UNTESTED
-    }
-    const encoder = new TextEncoder();
-    const chunks = data_area_entries(data).map(([name, value]) => {
-        // The chunk's type, its keyword, a zero byte, and its text.
-        const type_and_data = encoder.encode(`tEXtsg:${name}\0${String(value)}`);
-        const chunk = new Uint8Array(4 + type_and_data.length + 4);
-        const view = new DataView(chunk.buffer);
-        view.setUint32(0, type_and_data.length - 4);
-        chunk.set(type_and_data, 4);
-        view.setUint32(4 + type_and_data.length, png_crc32(type_and_data));
-        return chunk;
-    });
-    const with_chunks = new Uint8Array(bytes.length + chunks.reduce((total, chunk) => total + chunk.length, 0));
-    with_chunks.set(bytes.subarray(0, PNG_HEADER_LENGTH), 0);
-    let offset = PNG_HEADER_LENGTH;
-    for (const chunk of chunks) {
-        with_chunks.set(chunk, offset);
-        offset += chunk.length;
-    }
-    with_chunks.set(bytes.subarray(PNG_HEADER_LENGTH), offset);
-    return SomeGraphs.base64(with_chunks);
-}
-
-// The CRC-32 which PNG uses (as zlib does) of the bytes of a chunk's type and data.
-function png_crc32(bytes: Uint8Array): number {
-    let crc = 0xffffffff;
-    for (const byte of bytes) {
-        crc ^= byte;
-        for (let bit = 0; bit < 8; bit += 1) {
-            crc = (crc & 1) === 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
-        }
-    }
-    return (crc ^ 0xffffffff) >>> 0;
+// The content of a drawing in a reply: the bytes of a PNG or a PDF in base64, or the text of an SVG.
+function reply_content(content: Uint8Array | string): string {
+    return typeof content === "string" ? content : SomeGraphs.base64(content);
 }
 
 // The text of the SVG which Plotly exports: from a drawn element, or from a figure, at a size.

@@ -1,11 +1,11 @@
-// The fonts which a figure bundles: which of them its texts use, fetching their files, and loading them into a page, so
-// the page measures and draws the figure's texts in them. A font which can't be fetched or loaded is a
-// `FontLoadError`.
+// The fonts which a figure bundles: which of them its texts use, listing these in a compiled figure, fetching their
+// files, and loading them into a page, so the page measures and draws the figure's texts in them. A font which can't
+// be fetched or loaded is a `FontLoadError`.
 
 import { beat } from "../heartbeats.ts";
 import { sha2_digest } from "../numerics.ts";
-import { type BundledFont, FontConfiguration } from "../schema/types.ts";
-import { face_name } from "./common.ts";
+import { BundledFont, type BundledFontOptions, FontConfiguration } from "../schema/types.ts";
+import { face_name, type PlotlyFigure } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { forget_text_widths } from "./text_widths.ts";
 
@@ -37,6 +37,48 @@ export function used_fonts(graph: DrawnGraph): BundledFont[] {
     const faces = new Set([face_name({ is_bold: false, is_italic: false })]);
     add_used_faces(graph.configuration, faces);
     return graph.configuration.figure.fonts.filter((font) => faces.has(face_name(font)));
+}
+
+// The key of a compiled figure's `layout.meta` which holds the fonts it bundles and uses.
+const FONTS_META_KEY = "some_graphs_fonts";
+
+/**
+ * A figure whose layout's `meta` holds the fonts which it bundles and uses, under `some_graphs_fonts`, with the fields
+ * of a `BundledFont`. So rendering the figure loads them (see {@link figure_fonts}).
+ *
+ * @param figure The figure.
+ * @param fonts The fonts (see {@link used_fonts}).
+ * @returns The figure with the fonts.
+ */
+export function figure_with_fonts(figure: PlotlyFigure, fonts: readonly BundledFont[]): PlotlyFigure {
+    const meta = { ...(figure.layout["meta"] as Record<string, unknown> | undefined) };
+    meta[FONTS_META_KEY] = fonts.map((font) => ({
+        family: font.family,
+        url: font.url,
+        integrity: font.integrity,
+        is_bold: font.is_bold,
+        is_italic: font.is_italic,
+    }));
+    return { ...figure, layout: { ...figure.layout, meta } };
+}
+
+/**
+ * The fonts of a figure's layout, as a graph's `compile` writes them (see `figure_with_fonts`).
+ *
+ * @param layout The figure's layout.
+ * @returns The fonts, or none if the layout holds none.
+ * @throws {Error} If the layout's fonts aren't an array.
+ */
+export function figure_fonts(layout: unknown): BundledFont[] {
+    const meta = (layout as { readonly meta?: Record<string, unknown> } | null)?.meta;
+    const fonts = meta?.[FONTS_META_KEY];
+    if (fonts === undefined) {
+        return [];
+    }
+    if (!Array.isArray(fonts)) {
+        throw new Error(`the figure's layout.meta.${FONTS_META_KEY} isn't an array`);
+    }
+    return fonts.map((font) => new BundledFont(font as BundledFontOptions));
 }
 
 // Add the name of the face of each font of a configuration to a set: of the configuration itself if it is a font, and

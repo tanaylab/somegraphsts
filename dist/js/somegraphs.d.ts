@@ -6826,6 +6826,14 @@ export declare class FontLoadError extends Error {
  */
 export declare function used_fonts(graph: DrawnGraph): BundledFont[];
 /**
+ * The fonts of a figure's layout, as a graph's `compile` writes them (see `figure_with_fonts`).
+ *
+ * @param layout The figure's layout.
+ * @returns The fonts, or none if the layout holds none.
+ * @throws {Error} If the layout's fonts aren't an array.
+ */
+export declare function figure_fonts(layout: unknown): BundledFont[];
+/**
  * The bytes of the file of a font which a figure bundles, fetched from its URL, and checked against the font's
  * integrity (see `is_of_integrity`). The page can read them only if the server allows the page's origin (e.g. by
  * `Access-Control-Allow-Origin: *`). The page beats (see `beat`) per chunk of the file as it arrives.
@@ -6854,6 +6862,27 @@ export declare function fetched_font(font: BundledFont): Promise<Uint8Array<Arra
  *     loaded its face from another URL (unless it is replacing such faces).
  */
 export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined, is_replacing_changed_faces?: boolean): Promise<void>;
+/** The formats of a static drawing: an SVG which Plotly exports, and a PNG and a PDF made of it. */
+export type StaticFormat = Extract<DrawingFormat, "PngFormat" | "SvgFormat" | "PdfFormat">;
+/**
+ * The content of a static drawing of a figure, from the SVG which Plotly exports of it. An SVG holds the subset of each
+ * font for its texts. A PNG is drawn from the SVG with the whole fonts, since only its pixels are kept. A PDF embeds
+ * the subsets of the fonts itself. A PNG and an SVG hold where the graph's data is drawn (the `used_data` of its
+ * sizes), as SomeGraphs.jl's images do: as attributes of the SVG's root, and as text (`tEXt`) chunks of the PNG. The
+ * page loads the subsetter code and the PDF code once, when it first needs them, unless it has them.
+ *
+ * @param svg The text of the SVG which Plotly exports of the figure.
+ * @param format The format of the drawing.
+ * @param sizes The sizes of the figure.
+ * @param fonts The fonts which the figure bundles and uses.
+ * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
+ * holds). These fonts aren't fetched.
+ * @returns The bytes of a PNG or a PDF, or the text of an SVG.
+ * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
+ * @throws {Error} If the subsetter code or the PDF code can't be loaded, or the SVG has something which a PDF can't
+ * hold.
+ */
+export declare function drawing_content(svg: string, format: StaticFormat, sizes: GraphSizes, fonts: readonly BundledFont[], given_bytes?: ReadonlyMap<string, Uint8Array>): Promise<Uint8Array | string>;
 /**
  * An SVG which holds the bytes of the files of some fonts, in `@font-face` rules of a `<style>` at the start of its
  * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life,
@@ -6864,8 +6893,8 @@ export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: R
  * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
  * holds). These fonts aren't fetched.
  * @param subset_font Makes the subset of a font which holds only the glyphs of the characters of a text. If given, the
- * SVG holds the subset of each font for the characters of its texts, rather than the whole font. The export page
- * gives it for an SVG drawing.
+ * SVG holds the subset of each font for the characters of its texts, rather than the whole font. A static drawing
+ * gives it for an SVG (see {@link drawing_content}).
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */

@@ -10,6 +10,7 @@ import type { Page } from "@playwright/test";
 import type { DrawnGraph } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { page_message, page_message_wire } from "../src/render/pages.ts";
+import type * as SubsetCode from "../src/render/subset_code.ts";
 import { BundledFont, from_wire, type GraphSizes, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
 import { read_graph_figure } from "../test/parity_fixtures.ts";
 import { LATO_PATHS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
@@ -73,6 +74,9 @@ interface ExportWindow {
         render_figure(figure: string, format: string, sizes: string): Promise<RenderFigureReply | ErrorReply>;
         place_heatmap(graph_message: unknown): Promise<PlaceHeatmapReply | ErrorReply>;
     };
+    // The subsetter code, which a test replaces to count the subsets.
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the page's global.
+    SomeGraphsSubset: typeof SubsetCode;
 }
 
 // A trace of a figure as JSON holds it, with its `z` as Plotly's typed array of Float32 values (if any). A transposed
@@ -417,10 +421,11 @@ test.describe("the export page", () => {
         const message = graph_message(graph);
         // Count the subsets which the subsetter code makes.
         await page.evaluate(() => {
-            const subset_code = SomeGraphsSubset;
+            const export_window = window as unknown as ExportWindow;
+            const subset_code = export_window.SomeGraphsSubset;
             const counted = window as unknown as { n_subsets: number };
             counted.n_subsets = 0;
-            SomeGraphsSubset = {
+            export_window.SomeGraphsSubset = {
                 ...subset_code,
                 subset_font: (bytes, text) => {
                     counted.n_subsets += 1;

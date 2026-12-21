@@ -24,9 +24,11 @@ import { set_renderer } from "./renderer.ts";
 
 export { announce_draw, beat, count_work } from "./heartbeats.ts";
 export { sum_float32 } from "./numerics.ts";
-export { fetched_font, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
+// TODOX: `figure_fonts`, `drawing_content` and `StaticFormat` stay exported only for the export page, until it renders
+// by the graph's and the figure's `render`.
+export { fetched_font, figure_fonts, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
 export { is_specified_field, type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
-export { svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
+export { drawing_content, type StaticFormat, svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
 // TODOX: `graph_to_figure` and its options stay exported only for the browser specs, which check by it what
 // `show_graph` draws.
 export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions, is_relevant_field } from "./render/graphs.ts";

@@ -21,6 +21,7 @@ import {
 } from "../schema/types.ts";
 import type { NumberArray } from "../schema_support.ts";
 import { any_bars_graph_to_figure, bars_axis_facts, validate_any_bars_graph } from "./bars.ts";
+import { figure_with_fonts, used_fonts } from "./bundled_fonts.ts";
 import {
     type AxisFacts,
     irrelevant_axis_field_reason,
@@ -285,7 +286,9 @@ export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions
 
 /**
  * Compile a graph to its Plotly figure, as a graph's `compile` does (see {@link graph_to_figure}). A heatmap graph is
- * placed first (see {@link place_heatmap}). The generated graph classes call it. A graph is known by its `kind`.
+ * placed first (see {@link place_heatmap}). The generated graph classes call it. A graph is known by its `kind`. The
+ * figure's `layout.meta` lists the fonts which it bundles and uses (see `figure_with_fonts`), so rendering it loads
+ * them.
  *
  * @param graph The graph.
  * @param options The options: the size of the figure's free dimensions.
@@ -303,7 +306,8 @@ export async function compile_graph(graph: { readonly kind: string }, options: C
     if (drawn_graph instanceof HeatmapGraph) {
         figure_options.placement = await place_heatmap(drawn_graph);
     }
-    return graph_to_figure(drawn_graph, figure_options);
+    const { figure, sizes, graph_kind } = graph_to_figure(drawn_graph, figure_options);
+    return new GraphFigure({ figure: figure_with_fonts(figure, used_fonts(drawn_graph)), sizes, graph_kind });
 }
 
 // The size of the free dimensions of a graph's figure, given the size of a compile, or `null` if it gives neither

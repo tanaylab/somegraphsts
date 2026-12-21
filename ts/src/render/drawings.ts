@@ -1,16 +1,64 @@
 // The static drawings of a figure: its SVG with the bytes of the fonts which it bundles, a PNG of that SVG, and a PDF
 // of its SVG. An image can't use the page's fonts, so the SVG of an image must hold its fonts.
 
-import type { BundledFont } from "../schema/types.ts";
+import type { BundledFont, DrawingFormat, GraphSizes, PixelRectangle } from "../schema/types.ts";
 import { loaded_pdf_code, loaded_subset_code } from "./bundle_script.ts";
 import { fetched_font, FontLoadError } from "./bundled_fonts.ts";
-import { base64 } from "./pages.ts";
+import { base64, base64_bytes } from "./pages.ts";
+
+/** The formats of a static drawing: an SVG which Plotly exports, and a PNG and a PDF made of it. */
+export type StaticFormat = Extract<DrawingFormat, "PngFormat" | "SvgFormat" | "PdfFormat">;
 
 // The start of the data URL of a PNG which a canvas gives.
 const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
 
 // The XML namespace of SVG.
 const SVG_XML_NAMESPACE = "http://www.w3.org/2000/svg";
+
+// The XML namespace of the attributes which say where the data is drawn in an SVG, as SomeGraphs.jl names it.
+const SOME_GRAPHS_XML_NAMESPACE = "https://github.com/tanaylab/SomeGraphs.jl";
+
+// The length of the signature and of the header (`IHDR`) chunk which start every PNG.
+const PNG_HEADER_LENGTH = 8 + 4 + 4 + 13 + 4;
+
+/**
+ * The content of a static drawing of a figure, from the SVG which Plotly exports of it. An SVG holds the subset of each
+ * font for its texts. A PNG is drawn from the SVG with the whole fonts, since only its pixels are kept. A PDF embeds
+ * the subsets of the fonts itself. A PNG and an SVG hold where the graph's data is drawn (the `used_data` of its
+ * sizes), as SomeGraphs.jl's images do: as attributes of the SVG's root, and as text (`tEXt`) chunks of the PNG. The
+ * page loads the subsetter code and the PDF code once, when it first needs them, unless it has them.
+ *
+ * @param svg The text of the SVG which Plotly exports of the figure.
+ * @param format The format of the drawing.
+ * @param sizes The sizes of the figure.
+ * @param fonts The fonts which the figure bundles and uses.
+ * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
+ * holds). These fonts aren't fetched.
+ * @returns The bytes of a PNG or a PDF, or the text of an SVG.
+ * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
+ * @throws {Error} If the subsetter code or the PDF code can't be loaded, or the SVG has something which a PDF can't
+ * hold.
+ */
+export async function drawing_content(
+    svg: string,
+    format: StaticFormat,
+    sizes: GraphSizes,
+    fonts: readonly BundledFont[],
+    given_bytes?: ReadonlyMap<string, Uint8Array>,
+): Promise<Uint8Array | string> {
+    switch (format) {
+        case "SvgFormat": {
+            const { subset_font } = await loaded_subset_code();
+            return with_svg_data_area(await svg_with_fonts(svg, fonts, given_bytes, subset_font), sizes.used_data);
+        }
+        case "PngFormat": {
+            const png = await svg_to_png(await svg_with_fonts(svg, fonts, given_bytes), sizes.figure);
+            return with_png_data_area(base64_bytes(png), sizes.used_data);
+        }
+        case "PdfFormat":
+            return pdf_bytes(svg, sizes.figure, fonts, given_bytes);
+    }
+}
 
 // The bytes of the file of each font which the page fetched, by its URL. The page fetches a font once in its life.
 const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
@@ -25,8 +73,8 @@ const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
  * @param given_bytes The bytes of the files of some of the fonts, by their URLs (e.g. those which a standalone page
  * holds). These fonts aren't fetched.
  * @param subset_font Makes the subset of a font which holds only the glyphs of the characters of a text. If given, the
- * SVG holds the subset of each font for the characters of its texts, rather than the whole font. The export page
- * gives it for an SVG drawing.
+ * SVG holds the subset of each font for the characters of its texts, rather than the whole font. A static drawing
+ * gives it for an SVG (see {@link drawing_content}).
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */
@@ -116,6 +164,16 @@ export async function svg_to_pdf(
     fonts: readonly BundledFont[],
     given_bytes?: ReadonlyMap<string, Uint8Array>,
 ): Promise<string> {
+    return base64(await pdf_bytes(svg, size, fonts, given_bytes));
+}
+
+// The bytes of a PDF of an SVG (see `svg_to_pdf`).
+async function pdf_bytes(
+    svg: string,
+    size: { readonly width: number; readonly height: number },
+    fonts: readonly BundledFont[],
+    given_bytes: ReadonlyMap<string, Uint8Array> | undefined,
+): Promise<Uint8Array> {
     const root = parsed_svg(svg);
     const [pdf_code, subset_code, pdf_fonts] = await Promise.all([
         loaded_pdf_code(),
@@ -129,7 +187,7 @@ export async function svg_to_pdf(
             }),
         ),
     ]);
-    return base64(await pdf_code.pdf_of_svg(root, size.width, size.height, pdf_fonts, subset_code.decoded_font));
+    return pdf_code.pdf_of_svg(root, size.width, size.height, pdf_fonts, subset_code.decoded_font);
 }
 
 /**
@@ -246,4 +304,64 @@ function font_type(bytes: Uint8Array, font: BundledFont): string {
 // A text as a CSS string.
 function css_string(text: string): string {
     return `"${text.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+}
+
+// The names of the values which say where the data is drawn, and the values, as SomeGraphs.jl writes them.
+function data_area_entries(data: PixelRectangle): [string, number][] {
+    return [
+        ["data-left", data.left],
+        ["data-top", data.top],
+        ["data-width", data.width],
+        ["data-height", data.height],
+    ];
+}
+
+// An SVG with where the data is drawn as attributes of its root.
+function with_svg_data_area(svg: string, data: PixelRectangle): string {
+    if (!svg.startsWith("<svg ")) {
+        throw new Error(`Plotly gave an SVG which doesn't start with its root: ${svg.slice(0, 40)}`); // UNTESTED
+    }
+    const attributes = data_area_entries(data)
+        .map(([name, value]) => ` sg:${name}="${String(value)}"`)
+        .join("");
+    return `<svg xmlns:sg="${SOME_GRAPHS_XML_NAMESPACE}"${attributes} ${svg.slice("<svg ".length)}`;
+}
+
+// The bytes of a PNG with where the data is drawn as text (`tEXt`) chunks right after its header.
+function with_png_data_area(bytes: Uint8Array, data: PixelRectangle): Uint8Array {
+    if (new TextDecoder().decode(bytes.subarray(12, 16)) !== "IHDR") {
+        throw new Error("Plotly gave a PNG which doesn't start with its header"); // UNTESTED
+    }
+    const encoder = new TextEncoder();
+    const chunks = data_area_entries(data).map(([name, value]) => {
+        // The chunk's type, its keyword, a zero byte, and its text.
+        const type_and_data = encoder.encode(`tEXtsg:${name}\0${String(value)}`);
+        const chunk = new Uint8Array(4 + type_and_data.length + 4);
+        const view = new DataView(chunk.buffer);
+        view.setUint32(0, type_and_data.length - 4);
+        chunk.set(type_and_data, 4);
+        view.setUint32(4 + type_and_data.length, png_crc32(type_and_data));
+        return chunk;
+    });
+    const with_chunks = new Uint8Array(bytes.length + chunks.reduce((total, chunk) => total + chunk.length, 0));
+    with_chunks.set(bytes.subarray(0, PNG_HEADER_LENGTH), 0);
+    let offset = PNG_HEADER_LENGTH;
+    for (const chunk of chunks) {
+        with_chunks.set(chunk, offset);
+        offset += chunk.length;
+    }
+    with_chunks.set(bytes.subarray(PNG_HEADER_LENGTH), offset);
+    return with_chunks;
+}
+
+// The CRC-32 which PNG uses (as zlib does) of the bytes of a chunk's type and data.
+function png_crc32(bytes: Uint8Array): number {
+    let crc = 0xffffffff;
+    for (const byte of bytes) {
+        crc ^= byte;
+        for (let bit = 0; bit < 8; bit += 1) {
+            crc = (crc & 1) === 1 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+        }
+    }
+    return (crc ^ 0xffffffff) >>> 0;
 }
