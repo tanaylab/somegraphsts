@@ -1,21 +1,15 @@
 // The menu of the download button of a shown graph: a list of the formats under the button, each of which downloads
 // the graph in its format. The menu is plain DOM with inline styles, so it needs neither Plotly nor the page's styles.
 
-import type { FILE_SUFFIXES } from "../schema/types.ts";
-
-/**
- * A format which a download button writes: a static image (`png`, `svg` or `pdf`), a small page (`html`) or a
- * standalone page (`standalone_html`). These are the keys of `FILE_SUFFIXES`.
- */
-export type DownloadFormat = keyof typeof FILE_SUFFIXES;
+import type { DrawingFormat } from "../schema/types.ts";
 
 // The entries of the menu, in their order: the label of each, and its format.
-const DOWNLOAD_MENU_ENTRIES: readonly (readonly [string, DownloadFormat])[] = [
-    ["PNG", "png"],
-    ["Print / PDF...", "pdf"],
-    ["SVG", "svg"],
-    ["HTML", "html"],
-    ["Standalone HTML", "standalone_html"],
+const DOWNLOAD_MENU_ENTRIES: readonly (readonly [string, DrawingFormat])[] = [
+    ["PNG", "PngFormat"],
+    ["Print / PDF...", "PdfFormat"],
+    ["SVG", "SvgFormat"],
+    ["HTML", "HtmlFormat"],
+    ["Standalone HTML", "StandaloneHtmlFormat"],
 ];
 
 // The menu which is shown, and how to close it, if any.
@@ -31,7 +25,7 @@ let shown_menu: { readonly button: Element; readonly close: () => void } | null 
  * @param button The download button.
  * @param download The function which downloads the graph in a format.
  */
-export function toggle_download_menu(button: Element, download: (format: DownloadFormat) => void): void {
+export function toggle_download_menu(button: Element, download: (format: DrawingFormat) => void): void {
     const was_shown_by_button = shown_menu?.button === button;
     shown_menu?.close();
     if (was_shown_by_button) {

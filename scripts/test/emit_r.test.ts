@@ -173,11 +173,11 @@ describe("r_module emits", () => {
         assert.doesNotMatch(r_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /default_base_paths/);
         const suffixes = [
             "c(",
-            '    png = ".png",',
-            '    svg = ".svg",',
-            '    pdf = ".pdf",',
-            '    html = ".html",',
-            '    standalone_html = ".standalone.html"',
+            '    PngFormat = ".png",',
+            '    SvgFormat = ".svg",',
+            '    PdfFormat = ".pdf",',
+            '    HtmlFormat = ".html",',
+            '    StandaloneHtmlFormat = ".standalone.html"',
             ")",
         ].join("\n");
         assert.ok(graphs.includes(`\n#' @export\nfile_suffixes <- ${suffixes}\n`));

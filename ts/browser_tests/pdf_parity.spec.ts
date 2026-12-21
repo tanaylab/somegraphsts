@@ -288,8 +288,8 @@ for (const [name, parity_case] of Object.entries(parity_cases())) {
         await page.waitForFunction(() => "SomeGraphsExport" in window);
         const chrome_path = test.info().outputPath(`${name}.chrome.pdf`);
         const pdfkit_path = test.info().outputPath(`${name}.pdfkit.pdf`);
-        writeFileSync(chrome_path, await chrome_pdf(browser, await rendered(page, parity_case, "svg")));
-        writeFileSync(pdfkit_path, Buffer.from((await rendered(page, parity_case, "pdf")).content, "base64"));
+        writeFileSync(chrome_path, await chrome_pdf(browser, await rendered(page, parity_case, "SvgFormat")));
+        writeFileSync(pdfkit_path, Buffer.from((await rendered(page, parity_case, "PdfFormat")).content, "base64"));
 
         const [chrome_width, chrome_height] = page_size(chrome_path);
         const [pdfkit_width, pdfkit_height] = page_size(pdfkit_path);

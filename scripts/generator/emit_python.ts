@@ -279,8 +279,8 @@ export function python_module(model: Model): string {
                           .map(([format, suffix]) => `${JSON.stringify(format)}: ${JSON.stringify(suffix)}`)
                           .join(", ")}}`,
                       '"""',
-                      "The suffix of the file of a drawing, by its format: a static image (``png``, ``svg`` or",
-                      "``pdf``), a small page (``html``) or a standalone page (``standalone_html``).",
+                      "The suffix of the file of a drawing, by its format, a value of the ``DrawingFormat`` (e.g.",
+                      "``.png`` for ``PngFormat``).",
                       '"""',
                   ].join("\n"),
               ]),

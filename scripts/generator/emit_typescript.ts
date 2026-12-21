@@ -265,8 +265,8 @@ export function typescript_types(
         blocks.push(
             tsdoc(
                 [
-                    "The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a " +
-                        "small page (`html`) or a standalone page (`standalone_html`).",
+                    "The suffix of the file of a drawing, by its format, a value of the `DrawingFormat` (e.g. `.png` " +
+                        "for `PngFormat`).",
                 ],
                 "",
             ) + `export const FILE_SUFFIXES: Readonly<Record<${formats}, string>> = {\n${suffixes.join("\n")}\n};`,

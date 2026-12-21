@@ -4,7 +4,7 @@ import { basename, join } from "node:path";
 import { describe, it } from "node:test";
 
 import { load_schema, type SchemaFile } from "../generator/load_schema.ts";
-import type { Definition, FieldType, Model } from "../generator/model.ts";
+import { type Definition, type FieldType, FILE_SUFFIXES, type Model } from "../generator/model.ts";
 
 // The real schema files. The real cases must reach every input type of every graph kind.
 const REAL_INPUTS = join(import.meta.dirname, "..", "..", "schema", "somegraphs.schema.json");
@@ -150,5 +150,15 @@ describe("the real cases", () => {
             }
         }
         assert.deepEqual([...expected].filter((name) => !reached.has(name)).sort(), []);
+    });
+});
+
+describe("the real outputs", () => {
+    const model = load_schema(real_schema_file(REAL_INPUTS), real_schema_file(REAL_OUTPUTS));
+
+    it("have a drawing format for each suffix of a file", () => {
+        const drawing_format = definition_of(model, "DrawingFormat");
+        assert.ok(drawing_format.kind === "enum");
+        assert.deepEqual(Object.keys(FILE_SUFFIXES), drawing_format.values);
     });
 });

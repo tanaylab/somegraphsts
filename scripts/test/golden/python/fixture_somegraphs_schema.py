@@ -97,15 +97,15 @@ case, without its ``Graph`` (e.g. ``heatmap`` for ``HeatmapGraph``).
 
 
 FILE_SUFFIXES: dict[str, str] = {
-    "png": ".png",
-    "svg": ".svg",
-    "pdf": ".pdf",
-    "html": ".html",
-    "standalone_html": ".standalone.html",
+    "PngFormat": ".png",
+    "SvgFormat": ".svg",
+    "PdfFormat": ".pdf",
+    "HtmlFormat": ".html",
+    "StandaloneHtmlFormat": ".standalone.html",
 }
 """
-The suffix of the file of a drawing, by its format: a static image (``png``, ``svg`` or
-``pdf``), a small page (``html``) or a standalone page (``standalone_html``).
+The suffix of the file of a drawing, by its format, a value of the ``DrawingFormat`` (e.g.
+``.png`` for ``PngFormat``).
 """
 
 

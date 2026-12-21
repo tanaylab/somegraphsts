@@ -2,7 +2,8 @@
 // looks like Plotly's mode bar, over a static image of a graph. The row is plain DOM with inline styles, so it needs
 // neither Plotly nor the page's styles.
 
-import { type DownloadFormat, toggle_download_menu } from "./download_menu.ts";
+import type { DrawingFormat } from "../schema/types.ts";
+import { toggle_download_menu } from "./download_menu.ts";
 
 /**
  * A button of a host, which the mode bar shows after its download button (see {@link show_graph} and
@@ -32,7 +33,7 @@ export interface ModeBarIcon {
 /** The options of {@link show_mode_bar}. */
 export interface ModeBarOptions {
     /** Called with the format which the user chose in the download menu. The host writes the file. */
-    on_download: (format: DownloadFormat) => void;
+    on_download: (format: DrawingFormat) => void;
     /** The host's own buttons, which follow the download button, in their order. By default, none. */
     buttons?: readonly ShownGraphButton[];
 }

@@ -8,11 +8,11 @@ import type * as SomeGraphsModule from "../index.ts";
 import type {
     CallSize,
     CompileReply,
-    DrawingFormat,
     ExportError,
     PlaceHeatmapReply,
     RenderFigureReply,
     RenderGraphReply,
+    StaticFormat,
 } from "./export_page.ts";
 
 declare global {
@@ -103,24 +103,28 @@ const PDF_ID_TOKEN = "/ID [PDF-ID]";
 // The cases, by their names, in the order in which a driver makes them.
 const CASE_DEFINITIONS: ReadonlyMap<string, CaseDefinition> = new Map<string, CaseDefinition>([
     ["compile", { call: "compile", make_arguments: async () => [await points_message(), SIZE], error_kind: null }],
-    ["render_graph_png", render_points_definition("png")],
-    ["render_graph_svg", render_points_definition("svg")],
-    ["render_graph_pdf", render_points_definition("pdf")],
+    ["render_graph_png", render_points_definition("PngFormat")],
+    ["render_graph_svg", render_points_definition("SvgFormat")],
+    ["render_graph_pdf", render_points_definition("PdfFormat")],
     [
         "render_heatmap_png",
-        { call: "render_graph", make_arguments: () => [heatmap_message(), "png", SIZE], error_kind: null },
+        { call: "render_graph", make_arguments: () => [heatmap_message(), "PngFormat", SIZE], error_kind: null },
     ],
     ["place_heatmap", { call: "place_heatmap", make_arguments: () => [heatmap_message()], error_kind: null }],
     ["render_figure_png", { call: "render_figure", make_arguments: compiled_figure_arguments, error_kind: null }],
     [
         "invalid_graph",
-        { call: "render_graph", make_arguments: () => [invalid_message(), "png", SIZE], error_kind: "invalid_graph" },
+        {
+            call: "render_graph",
+            make_arguments: () => [invalid_message(), "PngFormat", SIZE],
+            error_kind: "invalid_graph",
+        },
     ],
     [
         "missing_font",
         {
             call: "render_graph",
-            make_arguments: async () => [graph_message(points_graph(await missing_font())), "png", SIZE],
+            make_arguments: async () => [graph_message(points_graph(await missing_font())), "PngFormat", SIZE],
             error_kind: "font_load",
         },
     ],
@@ -191,16 +195,16 @@ function reply_problems(
 
 // The content of a drawing as any render of its figure gives it, so 2 renders give the same content (see
 // `normalized_svg` and `normalized_pdf`), or undefined if it isn't a string.
-function normalized_content(format: DrawingFormat, content: unknown): string | undefined {
+function normalized_content(format: StaticFormat, content: unknown): string | undefined {
     if (typeof content !== "string") {
         return undefined;
     }
     switch (format) {
-        case "png":
+        case "PngFormat":
             return content;
-        case "svg":
+        case "SvgFormat":
             return normalized_svg(content);
-        case "pdf":
+        case "PdfFormat":
             return normalized_pdf(content);
     }
 }
@@ -226,13 +230,13 @@ async function made_call(
         case "render_graph":
             return SomeGraphsExport.render_graph(
                 call_arguments[0],
-                call_arguments[1] as DrawingFormat,
+                call_arguments[1] as StaticFormat,
                 call_arguments[2] as CallSize,
             );
         case "render_figure":
             return SomeGraphsExport.render_figure(
                 call_arguments[0] as string,
-                call_arguments[1] as DrawingFormat,
+                call_arguments[1] as StaticFormat,
                 call_arguments[2] as string,
             );
         case "place_heatmap":
@@ -241,7 +245,7 @@ async function made_call(
 }
 
 // The definition of a case which renders the points graph in a format.
-function render_points_definition(format: DrawingFormat): CaseDefinition {
+function render_points_definition(format: StaticFormat): CaseDefinition {
     return {
         call: "render_graph",
         make_arguments: async () => [await points_message(), format, SIZE],
@@ -255,7 +259,7 @@ async function compiled_figure_arguments(): Promise<unknown[]> {
     if ("error" in reply) {
         throw new Error(`can't compile the points graph: ${reply.error.message}`); // UNTESTED
     }
-    return [reply.figure, "png", reply.sizes];
+    return [reply.figure, "PngFormat", reply.sizes];
 }
 
 // The parsed page message of the points graph, in the test page's font.

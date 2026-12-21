@@ -98,7 +98,8 @@ describe("python_module emits", () => {
         assert.match(graphs, /^ {4}"DEFAULT_BASE_PATHS",$/m);
         assert.doesNotMatch(python_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /DEFAULT_BASE_PATHS/);
         const suffixes =
-            '{"png": ".png", "svg": ".svg", "pdf": ".pdf", "html": ".html", "standalone_html": ".standalone.html"}';
+            '{"PngFormat": ".png", "SvgFormat": ".svg", "PdfFormat": ".pdf", "HtmlFormat": ".html", ' +
+            '"StandaloneHtmlFormat": ".standalone.html"}';
         assert.ok(graphs.includes(`\nFILE_SUFFIXES: dict[str, str] = ${suffixes}\n`));
         assert.match(graphs, /^ {4}"FILE_SUFFIXES",$/m);
         assert.doesNotMatch(python_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /FILE_SUFFIXES/);

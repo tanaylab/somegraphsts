@@ -83,13 +83,14 @@ describe("typescript_types and typescript_keys emit", () => {
         const entries = '    PointsGraph: "points",\n    SeriesBarsGraph: "series_bars",';
         assert.ok(graphs.includes(`\nexport const DEFAULT_BASE_PATHS: ${type} = {\n${entries}\n};\n`));
         assert.doesNotMatch(typescript, /DEFAULT_BASE_PATHS/);
-        const suffixes_type = 'Readonly<Record<"png" | "svg" | "pdf" | "html" | "standalone_html", string>>';
+        const suffixes_type =
+            'Readonly<Record<"PngFormat" | "SvgFormat" | "PdfFormat" | "HtmlFormat" | "StandaloneHtmlFormat", string>>';
         const suffixes = [
-            '    png: ".png",',
-            '    svg: ".svg",',
-            '    pdf: ".pdf",',
-            '    html: ".html",',
-            '    standalone_html: ".standalone.html",',
+            '    PngFormat: ".png",',
+            '    SvgFormat: ".svg",',
+            '    PdfFormat: ".pdf",',
+            '    HtmlFormat: ".html",',
+            '    StandaloneHtmlFormat: ".standalone.html",',
         ].join("\n");
         assert.ok(graphs.includes(`\nexport const FILE_SUFFIXES: ${suffixes_type} = {\n${suffixes}\n};\n`));
         assert.doesNotMatch(typescript, /FILE_SUFFIXES/);

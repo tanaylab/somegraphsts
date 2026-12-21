@@ -12,6 +12,7 @@ import {
     Box,
     clone_sharing_data,
     DEFAULT_BASE_PATHS,
+    type DrawingFormat,
     FILE_SUFFIXES,
     type GraphSizes,
     HeatmapGraph,
@@ -32,7 +33,7 @@ import type {
     Range,
     TraceHover,
 } from "./common.ts";
-import { type DownloadFormat, toggle_download_menu } from "./download_menu.ts";
+import { toggle_download_menu } from "./download_menu.ts";
 import { downloaded_page_assets } from "./downloaded_pages.ts";
 import { print_svg, svg_to_png, svg_with_fonts } from "./drawings.ts";
 import { error_box } from "./error_box.ts";
@@ -255,7 +256,7 @@ interface ElementGraph {
     readonly plotly: PlotlyLibrary;
     readonly uirevision: string;
     readonly replace: () => void;
-    readonly download: (format: DownloadFormat) => void;
+    readonly download: (format: DrawingFormat) => void;
     readonly on_click_per_button: ReadonlyMap<string, () => void>;
 }
 
@@ -940,31 +941,31 @@ export async function show_graph_placing_labels(
     };
     // Download the figure as it is shown, at its size, as a file of a format, or print it to a PDF through the
     // browser's print dialog. Or download the graph as a page, which shows it afresh. A failure is shown in an alert.
-    const download = async (format: DownloadFormat): Promise<void> => {
+    const download = async (format: DrawingFormat): Promise<void> => {
         try {
             const size = (drawn_sizes ?? shown_sizes).figure;
             const figure_svg = async (): Promise<string> => exported_svg(plotly, plotly_element, size);
             const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
             const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
             switch (format) {
-                case "svg":
+                case "SvgFormat":
                     download_file(
-                        `${name}${FILE_SUFFIXES.svg}`,
+                        `${name}${FILE_SUFFIXES.SvgFormat}`,
                         new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg }),
                     );
                     break;
-                case "png": {
+                case "PngFormat": {
                     const svg = await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts);
                     const png = await svg_to_png(svg, size);
                     download_file(
-                        `${name}${FILE_SUFFIXES.png}`,
+                        `${name}${FILE_SUFFIXES.PngFormat}`,
                         new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }),
                     );
                     break;
                 }
-                case "html":
-                case "standalone_html": {
-                    const is_standalone = format === "standalone_html";
+                case "HtmlFormat":
+                case "StandaloneHtmlFormat": {
+                    const is_standalone = format === "StandaloneHtmlFormat";
                     const assets = await downloaded_page_assets(is_standalone, options.fonts);
                     const page_options = { is_standalone, base_path };
                     const html = await graph_to_html(
@@ -975,7 +976,7 @@ export async function show_graph_placing_labels(
                     download_file(`${name}${FILE_SUFFIXES[format]}`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
                     break;
                 }
-                case "pdf":
+                case "PdfFormat":
                     await print_svg(
                         await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts),
                         size,

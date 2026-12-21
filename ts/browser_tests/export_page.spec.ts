@@ -296,11 +296,11 @@ test.describe("the export page", () => {
         const reply = succeeded(
             await page.evaluate(
                 async ([message, size]) =>
-                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "PngFormat", size),
                 [message, SIZE] as const,
             ),
         );
-        expect(reply.format).toBe("png");
+        expect(reply.format).toBe("PngFormat");
         const sizes = reply_sizes(reply.sizes);
         expect(png_size(reply.content)).toEqual([sizes.figure.width, sizes.figure.height]);
         expect(png_texts(reply.content)).toEqual(data_area(sizes));
@@ -311,19 +311,19 @@ test.describe("the export page", () => {
         const reply = succeeded(
             await page.evaluate(
                 async ([message, size]) =>
-                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "svg", size),
+                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "SvgFormat", size),
                 [message, SIZE] as const,
             ),
         );
-        expect(reply.format).toBe("svg");
+        expect(reply.format).toBe("SvgFormat");
         const attributes = svg_root_attributes(reply.content);
         expect([attributes["width"], attributes["height"]]).toEqual([String(SIZE.width), String(SIZE.height)]);
         expect(attributes["xmlns:sg"]).toBe("https://github.com/tanaylab/SomeGraphs.jl");
         expect(attributes).toMatchObject(data_area(reply_sizes(reply.sizes)));
     });
 
-    for (const format of ["png", "svg"] as const) {
-        test(`renders a compiled figure as a ${format} of its size, which holds where the data is drawn`, async ({
+    for (const format of ["PngFormat", "SvgFormat"] as const) {
+        test(`renders a compiled figure in ${format} at its size, which holds where the data is drawn`, async ({
             page,
         }) => {
             const message = graph_message(fixture_graph("heatmap.names"));
@@ -340,7 +340,7 @@ test.describe("the export page", () => {
             );
             const sizes = reply_sizes(succeeded(compiled).sizes);
             const content = succeeded(rendered).content;
-            if (format === "png") {
+            if (format === "PngFormat") {
                 expect(png_size(content)).toEqual([SIZE.width, SIZE.height]);
                 expect(png_texts(content)).toEqual(data_area(sizes));
             } else {
@@ -354,11 +354,11 @@ test.describe("the export page", () => {
         const reply = succeeded(
             await page.evaluate(
                 async ([message, size]) =>
-                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "pdf", size),
+                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "PdfFormat", size),
                 [message, SIZE] as const,
             ),
         );
-        expect(reply.format).toBe("pdf");
+        expect(reply.format).toBe("PdfFormat");
         const text = Buffer.from(reply.content, "base64").toString("latin1");
         expect(text.startsWith("%PDF-")).toBe(true);
         expect(text.match(/\/Type\s*\/Page\b/g)?.length).toBe(1);
@@ -386,8 +386,8 @@ test.describe("the export page", () => {
                     [message, format, SIZE] as const,
                 ),
             ).content;
-        const png = await render_graph(bundled, "png");
-        expect(png).not.toEqual(await render_graph(family_graph([]), "png"));
+        const png = await render_graph(bundled, "PngFormat");
+        expect(png).not.toEqual(await render_graph(family_graph([]), "PngFormat"));
         const compiled = succeeded(
             await page.evaluate(
                 async ([message, size]) => (window as unknown as ExportWindow).SomeGraphsExport.compile(message, size),
@@ -397,12 +397,12 @@ test.describe("the export page", () => {
         const figure_png = succeeded(
             await page.evaluate(
                 async ([figure, sizes]) =>
-                    (window as unknown as ExportWindow).SomeGraphsExport.render_figure(figure, "png", sizes),
+                    (window as unknown as ExportWindow).SomeGraphsExport.render_figure(figure, "PngFormat", sizes),
                 [compiled.figure, compiled.sizes] as const,
             ),
         ).content;
         expect(figure_png).toEqual(png);
-        const pdf = Buffer.from(await render_graph(bundled, "pdf"), "base64");
+        const pdf = Buffer.from(await render_graph(bundled, "PdfFormat"), "base64");
         // The PDF embeds a subset of each font, named by a tag and the font's name.
         const font_names = [...pdf.toString("latin1").matchAll(/\/FontName\s*\/[A-Z]{6}\+([\w-]+)/g)].map(
             ([, name]) => name,
@@ -421,7 +421,7 @@ test.describe("the export page", () => {
             return succeeded(
                 await page.evaluate(
                     async ([message, size]) =>
-                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "svg", size),
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "SvgFormat", size),
                     [graph_message(graph), SIZE] as const,
                 ),
             ).content;
@@ -472,7 +472,7 @@ test.describe("the export page", () => {
             const svg = succeeded(
                 await page.evaluate(
                     async ([message, size]) =>
-                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "svg", size),
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "SvgFormat", size),
                     [graph_message(graph), SIZE] as const,
                 ),
             ).content;
@@ -522,7 +522,7 @@ test.describe("the export page", () => {
             const reply = succeeded(
                 await new_page.evaluate(
                     async ([figure, sizes]) =>
-                        (window as unknown as ExportWindow).SomeGraphsExport.render_figure(figure, "png", sizes),
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_figure(figure, "PngFormat", sizes),
                     [compiled.figure, compiled.sizes] as const,
                 ),
             );
@@ -540,7 +540,7 @@ test.describe("the export page", () => {
             succeeded(
                 await page.evaluate(
                     async ([message, size]) =>
-                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "PngFormat", size),
                     [message, SIZE] as const,
                 ),
             );
@@ -561,12 +561,12 @@ test.describe("the export page", () => {
             const [rendered, compiled] = await page.evaluate(
                 async ([message, size]) => {
                     const calls = (window as unknown as ExportWindow).SomeGraphsExport;
-                    const rendered = await calls.render_graph(message, "png", size);
+                    const rendered = await calls.render_graph(message, "PngFormat", size);
                     const compiled = await calls.compile(message, size);
                     if ("error" in compiled) {
                         return [rendered, compiled] as const;
                     }
-                    return [rendered, await calls.render_figure(compiled.figure, "png", compiled.sizes)] as const;
+                    return [rendered, await calls.render_figure(compiled.figure, "PngFormat", compiled.sizes)] as const;
                 },
                 [message, SIZE] as const,
             );
@@ -595,7 +595,7 @@ test.describe("the export page", () => {
             succeeded(
                 await page.evaluate(
                     async ([message, size]) =>
-                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "PngFormat", size),
                     [message, SIZE] as const,
                 ),
             );
@@ -620,7 +620,7 @@ test.describe("the export page", () => {
             succeeded(
                 await page.evaluate(
                     async ([message, size]) =>
-                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "PngFormat", size),
                     [message, SIZE] as const,
                 ),
             );
@@ -643,7 +643,7 @@ test.describe("the export page", () => {
         const render = async (font: BundledFont): Promise<RenderGraphReply | ErrorReply> =>
             await page.evaluate(
                 async ([message, size]) =>
-                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                    (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "PngFormat", size),
                 [graph_message(lato_graph(font)), SIZE] as const,
             );
         expect(failed(await render(wrong_font))).toEqual({
@@ -659,7 +659,7 @@ test.describe("the export page", () => {
         const message = graph_message(graph);
         const reply = await page.evaluate(
             async ([message, size]) =>
-                (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "png", size),
+                (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, "PngFormat", size),
             [message, SIZE] as const,
         );
         expect(failed(reply)).toEqual({ kind: "invalid_graph", message: invalid_graph_lines(graph)[3] });
@@ -704,9 +704,9 @@ test.describe("the export page", () => {
                 figure.layout.meta["some_graphs_fonts"] = "Lato";
                 const bad_fonts_figure = JSON.stringify(figure);
                 return [
-                    await calls.render_figure(no_fonts_figure, "png", compiled.sizes),
+                    await calls.render_figure(no_fonts_figure, "PngFormat", compiled.sizes),
                     await calls.render_figure(no_fonts_figure, "jpeg", compiled.sizes),
-                    await calls.render_figure(bad_fonts_figure, "png", compiled.sizes),
+                    await calls.render_figure(bad_fonts_figure, "PngFormat", compiled.sizes),
                 ] as const;
             },
             [message, SIZE] as const,

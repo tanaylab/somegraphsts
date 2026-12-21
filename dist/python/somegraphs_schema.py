@@ -71,6 +71,7 @@ __all__ = [
     "DistributionsGraph",
     "DistributionsGraphConfiguration",
     "DistributionsGraphData",
+    "DrawingFormat",
     "Edge",
     "EdgesData",
     "EntriesConfiguration",
@@ -187,15 +188,15 @@ case, without its ``Graph`` (e.g. ``heatmap`` for ``HeatmapGraph``).
 
 
 FILE_SUFFIXES: dict[str, str] = {
-    "png": ".png",
-    "svg": ".svg",
-    "pdf": ".pdf",
-    "html": ".html",
-    "standalone_html": ".standalone.html",
+    "PngFormat": ".png",
+    "SvgFormat": ".svg",
+    "PdfFormat": ".pdf",
+    "HtmlFormat": ".html",
+    "StandaloneHtmlFormat": ".standalone.html",
 }
 """
-The suffix of the file of a drawing, by its format: a static image (``png``, ``svg`` or
-``pdf``), a small page (``html``) or a standalone page (``standalone_html``).
+The suffix of the file of a drawing, by its format, a value of the ``DrawingFormat`` (e.g.
+``.png`` for ``PngFormat``).
 """
 
 
@@ -1747,6 +1748,25 @@ class TicksSource(SchemaEnum):
     EntriesTicks = "EntriesTicks"
     GroupsTicks = "GroupsTicks"
     SubgroupsTicks = "SubgroupsTicks"
+
+
+class DrawingFormat(SchemaEnum):
+    """
+    The format of a drawing of a graph:
+
+      - `PngFormat` is a PNG image.
+      - `SvgFormat` is an SVG image.
+      - `PdfFormat` is a PDF document.
+      - `HtmlFormat` is a small page, which loads its scripts from the web.
+      - `StandaloneHtmlFormat` is a standalone page, which holds its scripts.
+    """
+
+    # pylint: disable=invalid-name
+    PngFormat = "PngFormat"
+    SvgFormat = "SvgFormat"
+    PdfFormat = "PdfFormat"
+    HtmlFormat = "HtmlFormat"
+    StandaloneHtmlFormat = "StandaloneHtmlFormat"
 
 
 class AbstractGraphConfiguration(SchemaStruct):

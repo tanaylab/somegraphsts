@@ -170,8 +170,8 @@ export function r_module(model: Model): string {
         );
         blocks.push(
             [
-                "#' The suffix of the file of a drawing, by its format: a static image (\\code{png}, \\code{svg} or",
-                "#' \\code{pdf}), a small page (\\code{html}) or a standalone page (\\code{standalone_html}).",
+                "#' The suffix of the file of a drawing, by its format, a value of the \\code{DrawingFormat} (e.g.",
+                "#' \\code{.png} for \\code{PngFormat}).",
                 "#'",
                 "#' @export",
                 `file_suffixes <- c(\n${suffixes.join(",\n")}\n)`,

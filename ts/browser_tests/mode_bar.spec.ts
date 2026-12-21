@@ -124,7 +124,7 @@ test("show_mode_bar gives the format which the download menu chose, and calls th
             const test_window = window as unknown as ModeBarWindow;
             return [test_window.downloads, test_window.clicks];
         }),
-    ).toEqual([["standalone_html", "png"], ["edit"]]);
+    ).toEqual([["StandaloneHtmlFormat", "PngFormat"], ["edit"]]);
 });
 
 test("show_mode_bar positions a static element while it shows the row", async ({ page }) => {

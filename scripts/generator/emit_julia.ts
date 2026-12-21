@@ -262,8 +262,8 @@ export function julia_module(model: Model): string {
         blocks.push(
             [
                 '"""',
-                "The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small",
-                "page (`html`) or a standalone page (`standalone_html`).",
+                "The suffix of the file of a drawing, by its format, a value of the `DrawingFormat` (e.g. `.png` for",
+                "`PngFormat`).",
                 '"""',
                 `const FILE_SUFFIXES = Dict{String, String}(${suffixes.join(", ")})`,
             ].join("\n"),

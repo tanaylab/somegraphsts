@@ -1,4 +1,4 @@
-<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>DownloadFormat | somegraphsts</title><meta name="description" content="Documentation for somegraphsts"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<!DOCTYPE html><html class="default" lang="en" data-base="../"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>DrawingFormat | somegraphsts</title><meta name="description" content="Documentation for somegraphsts"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="../assets/style.css"/><link rel="stylesheet" href="../assets/highlight.css"/><script defer src="../assets/main.js"></script><script async src="../assets/icons.js" id="tsd-icons-script"></script><script async src="../assets/search.js" id="tsd-search-script"></script><script async src="../assets/navigation.js" id="tsd-nav-script"></script><script async src="../assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
 <div class="tsd-toolbar-contents container"><a href="../index.html" class="title">somegraphsts</a>
 <div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
 <ul role="listbox" id="tsd-search-results"></ul>
@@ -8,11 +8,17 @@
 <div class="col-content">
 <div class="tsd-page-title">
 <ul class="tsd-breadcrumb" aria-label="Breadcrumb">
-<li><a href="" aria-current="page">DownloadFormat</a></li></ul>
-<h1>Type Alias DownloadFormat</h1></div>
-<div class="tsd-signature"><span class="tsd-kind-type-alias">DownloadFormat</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">keyof</span> <span class="tsd-signature-keyword">typeof</span> <a href="../variables/FILE_SUFFIXES.html" class="tsd-signature-type tsd-kind-variable">FILE_SUFFIXES</a></div>
-<div class="tsd-comment tsd-typography"><p>A format which a download button writes: a static image (<code>png</code>, <code>svg</code> or <code>pdf</code>), a small page (<code>html</code>) or a
-standalone page (<code>standalone_html</code>). These are the keys of <code>FILE_SUFFIXES</code>.</p>
+<li><a href="" aria-current="page">DrawingFormat</a></li></ul>
+<h1>Type Alias DrawingFormat</h1></div>
+<div class="tsd-signature"><span class="tsd-kind-type-alias">DrawingFormat</span><span class="tsd-signature-symbol">:</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;PngFormat&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;SvgFormat&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;PdfFormat&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;HtmlFormat&quot;</span><br/>    <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">&quot;StandaloneHtmlFormat&quot;</span></div>
+<div class="tsd-comment tsd-typography"><p>The format of a drawing of a graph:</p>
+<ul>
+<li><code>PngFormat</code> is a PNG image.</li>
+<li><code>SvgFormat</code> is an SVG image.</li>
+<li><code>PdfFormat</code> is a PDF document.</li>
+<li><code>HtmlFormat</code> is a small page, which loads its scripts from the web.</li>
+<li><code>StandaloneHtmlFormat</code> is a standalone page, which holds its scripts.</li>
+</ul>
 </div></div>
 <div class="col-sidebar">
 <div class="page-menu">

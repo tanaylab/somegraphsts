@@ -1468,16 +1468,16 @@ default_base_paths <- c(
     HeatmapGraph = "heatmap"
 )
 
-#' The suffix of the file of a drawing, by its format: a static image (\code{png}, \code{svg} or
-#' \code{pdf}), a small page (\code{html}) or a standalone page (\code{standalone_html}).
+#' The suffix of the file of a drawing, by its format, a value of the \code{DrawingFormat} (e.g.
+#' \code{.png} for \code{PngFormat}).
 #'
 #' @export
 file_suffixes <- c(
-    png = ".png",
-    svg = ".svg",
-    pdf = ".pdf",
-    html = ".html",
-    standalone_html = ".standalone.html"
+    PngFormat = ".png",
+    SvgFormat = ".svg",
+    PdfFormat = ".pdf",
+    HtmlFormat = ".html",
+    StandaloneHtmlFormat = ".standalone.html"
 )
 
 #' A configuration of a \link{Graph} specifies how to display the data while being (as much as possible) independent of
@@ -5851,6 +5851,20 @@ GraphSizes <- function(figure, plot, data, used_data, net_data, minimal) {
         minimal = list(write = .write_struct, read = .read_struct("PixelSize"))
     )
 )
+
+#' The format of a drawing of a graph:
+#'
+#'   - `PngFormat` is a PNG image.
+#'   - `SvgFormat` is an SVG image.
+#'   - `PdfFormat` is a PDF document.
+#'   - `HtmlFormat` is a small page, which loads its scripts from the web.
+#'   - `StandaloneHtmlFormat` is a standalone page, which holds its scripts.
+#'
+#' Its value is one of \code{"PngFormat"}, \code{"SvgFormat"}, \code{"PdfFormat"}, \code{"HtmlFormat"},
+#' \code{"StandaloneHtmlFormat"}.
+#'
+#' @name DrawingFormat
+NULL
 
 #' Where the entries of one side of a heatmap were put: their final order, and the tree they were put by, if one was
 #' needed. These describe the order of the data, not the order it is displayed in. Applying the `origin` is up to

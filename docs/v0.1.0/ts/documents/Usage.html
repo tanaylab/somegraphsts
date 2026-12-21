@@ -81,7 +81,7 @@ an <code>on_click</code>, which gets no arguments. They follow the download butt
 none is <code>download</code>.</p>
 <p>A host which shows a static image of a graph gives it the same buttons with <a href="../functions/show_mode_bar.html" class="tsd-kind-function"> show_mode_bar</a>. It puts a row which
 looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
-host's <code>buttons</code>. Choosing a format in the menu calls the <code>on_download</code> option with it (a <a href="../types/DownloadFormat.html" class="tsd-kind-type-alias"> DownloadFormat</a>), and
+host's <code>buttons</code>. Choosing a format in the menu calls the <code>on_download</code> option with it (a <a href="../types/DrawingFormat.html" class="tsd-kind-type-alias"> DrawingFormat</a>), and
 the host writes the file.</p>
 <p>The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 <code>font_family</code> of the figure's configuration (see <a href="../classes/FigureConfiguration.html" class="tsd-kind-class"> FigureConfiguration</a>). Each text also has its own font: its
@@ -355,8 +355,9 @@ once it defines the global <code>SomeGraphsExport</code>. Then the driver reads 
 the driver raises an error which names the Chrome version and the missing features.</p>
 <h3 id="the-calls" class="tsd-anchor-link">The calls<a href="#the-calls" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The driver calls the functions of <code>SomeGraphsExport</code>, and awaits each one's promise. A call takes JSON values, and its
-reply is a JSON value. A size is <code>{&quot;width&quot;: ..., &quot;height&quot;: ...}</code>, in whole pixels. A format is <code>&quot;png&quot;</code>, <code>&quot;svg&quot;</code> or
-<code>&quot;pdf&quot;</code>. A graph is the parsed page message of the graph (see &quot;Pages&quot; above).</p>
+reply is a JSON value. A size is <code>{&quot;width&quot;: ..., &quot;height&quot;: ...}</code>, in whole pixels. A format is a <a href="../types/DrawingFormat.html" class="tsd-kind-type-alias"> DrawingFormat</a>
+of a static drawing: <code>&quot;PngFormat&quot;</code>, <code>&quot;SvgFormat&quot;</code> or <code>&quot;PdfFormat&quot;</code>. A graph is the parsed page message of the graph
+(see &quot;Pages&quot; above).</p>
 <table>
 <thead>
 <tr>

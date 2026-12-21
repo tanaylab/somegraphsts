@@ -215,15 +215,15 @@ export function default_base_path(graph: GraphKind): string {
 }
 
 /**
- * The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small page (`html`) or
- * a standalone page (`standalone_html`).
+ * The suffix of the file of a drawing, by its format. The formats are the values of the `DrawingFormat` enum of the
+ * outputs schema.
  */
 export const FILE_SUFFIXES: Readonly<Record<string, string>> = {
-    png: ".png",
-    svg: ".svg",
-    pdf: ".pdf",
-    html: ".html",
-    standalone_html: ".standalone.html",
+    PngFormat: ".png",
+    SvgFormat: ".svg",
+    PdfFormat: ".pdf",
+    HtmlFormat: ".html",
+    StandaloneHtmlFormat: ".standalone.html",
 };
 
 /** A path of field names, from a graph object or from a part of one (e.g. `["data", "points", "entities"]`). */

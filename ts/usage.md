@@ -91,7 +91,7 @@ none is `download`.
 
 A host which shows a static image of a graph gives it the same buttons with {@link show_mode_bar}. It puts a row which
 looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
-host's `buttons`. Choosing a format in the menu calls the `on_download` option with it (a {@link DownloadFormat}), and
+host's `buttons`. Choosing a format in the menu calls the `on_download` option with it (a {@link DrawingFormat}), and
 the host writes the file.
 
 The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
@@ -379,8 +379,9 @@ the driver raises an error which names the Chrome version and the missing featur
 ### The calls
 
 The driver calls the functions of `SomeGraphsExport`, and awaits each one's promise. A call takes JSON values, and its
-reply is a JSON value. A size is `{"width": ..., "height": ...}`, in whole pixels. A format is `"png"`, `"svg"` or
-`"pdf"`. A graph is the parsed page message of the graph (see "Pages" above).
+reply is a JSON value. A size is `{"width": ..., "height": ...}`, in whole pixels. A format is a {@link DrawingFormat}
+of a static drawing: `"PngFormat"`, `"SvgFormat"` or `"PdfFormat"`. A graph is the parsed page message of the graph
+(see "Pages" above).
 
 | Call                                   | Reply                                                    |
 | -------------------------------------- | -------------------------------------------------------- |

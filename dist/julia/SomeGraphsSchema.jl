@@ -69,6 +69,7 @@ export DotLine
 export DownDirection
 export DownLeftDirection
 export DownRightDirection
+export DrawingFormat
 export Edge
 export EdgePosition
 export EdgesData
@@ -103,6 +104,7 @@ export HeatmapTopRight
 export HistogramDistribution
 export HorizontalValues
 export HoverFormat
+export HtmlFormat
 export LabelDirection
 export LabelsConfiguration
 export LeftDirection
@@ -138,9 +140,11 @@ export OrderSource
 export OrderTree
 export Palette
 export PartFields
+export PdfFormat
 export PercentFormat
 export PixelRectangle
 export PixelSize
+export PngFormat
 export Point
 export PointsData
 export PointsGraph
@@ -170,8 +174,10 @@ export SolidLine
 export StackFractions
 export StackValues
 export Stacking
+export StandaloneHtmlFormat
 export SubGraphsConfiguration
 export SubgroupsTicks
+export SvgFormat
 export TicksSource
 export TowardsBottomLeftDirection
 export TowardsBottomRightDirection
@@ -281,15 +287,15 @@ const DEFAULT_BASE_PATHS = Dict{String, String}(
 )
 
 """
-The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small
-page (`html`) or a standalone page (`standalone_html`).
+The suffix of the file of a drawing, by its format, a value of the `DrawingFormat` (e.g. `.png` for
+`PngFormat`).
 """
 const FILE_SUFFIXES = Dict{String, String}(
-    "png" => ".png",
-    "svg" => ".svg",
-    "pdf" => ".pdf",
-    "html" => ".html",
-    "standalone_html" => ".standalone.html",
+    "PngFormat" => ".png",
+    "SvgFormat" => ".svg",
+    "PdfFormat" => ".pdf",
+    "HtmlFormat" => ".html",
+    "StandaloneHtmlFormat" => ".standalone.html",
 )
 
 """
@@ -655,6 +661,19 @@ aren't shown, so they don't split a run, and a group whose entries are all hidde
 entries are still the first line of each hover.
 """
 @enum TicksSource EntriesTicks GroupsTicks SubgroupsTicks
+
+"""
+    @enum DrawingFormat PngFormat SvgFormat PdfFormat HtmlFormat StandaloneHtmlFormat
+
+The format of a drawing of a graph:
+
+  - `PngFormat` is a PNG image.
+  - `SvgFormat` is an SVG image.
+  - `PdfFormat` is a PDF document.
+  - `HtmlFormat` is a small page, which loads its scripts from the web.
+  - `StandaloneHtmlFormat` is a standalone page, which holds its scripts.
+"""
+@enum DrawingFormat PngFormat SvgFormat PdfFormat HtmlFormat StandaloneHtmlFormat
 
 """
     mutable struct Graph{D <: AbstractGraphData, C <: AbstractGraphConfiguration}

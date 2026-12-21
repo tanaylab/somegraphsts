@@ -99,16 +99,15 @@ export const DEFAULT_BASE_PATHS: Readonly<
     HeatmapGraph: "heatmap",
 };
 
-/**
- * The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small page (`html`) or
- * a standalone page (`standalone_html`).
- */
-export const FILE_SUFFIXES: Readonly<Record<"png" | "svg" | "pdf" | "html" | "standalone_html", string>> = {
-    png: ".png",
-    svg: ".svg",
-    pdf: ".pdf",
-    html: ".html",
-    standalone_html: ".standalone.html",
+/** The suffix of the file of a drawing, by its format, a value of the `DrawingFormat` (e.g. `.png` for `PngFormat`). */
+export const FILE_SUFFIXES: Readonly<
+    Record<"PngFormat" | "SvgFormat" | "PdfFormat" | "HtmlFormat" | "StandaloneHtmlFormat", string>
+> = {
+    PngFormat: ".png",
+    SvgFormat: ".svg",
+    PdfFormat: ".pdf",
+    HtmlFormat: ".html",
+    StandaloneHtmlFormat: ".standalone.html",
 };
 
 /**
@@ -10677,6 +10676,17 @@ export interface GraphSizesOptions {
      */
     minimal: PixelSizeInput;
 }
+
+/**
+ * The format of a drawing of a graph:
+ *
+ *   - `PngFormat` is a PNG image.
+ *   - `SvgFormat` is an SVG image.
+ *   - `PdfFormat` is a PDF document.
+ *   - `HtmlFormat` is a small page, which loads its scripts from the web.
+ *   - `StandaloneHtmlFormat` is a standalone page, which holds its scripts.
+ */
+export type DrawingFormat = "PngFormat" | "SvgFormat" | "PdfFormat" | "HtmlFormat" | "StandaloneHtmlFormat";
 
 /**
  * Where the entries of one side of a heatmap were put: their final order, and the tree they were put by, if one was

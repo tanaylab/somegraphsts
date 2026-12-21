@@ -212,8 +212,8 @@ describe("julia_module emits", () => {
         assert.match(graphs, /^export DEFAULT_BASE_PATHS$/m);
         assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /DEFAULT_BASE_PATHS/);
         const suffixes =
-            'Dict{String, String}("png" => ".png", "svg" => ".svg", "pdf" => ".pdf", "html" => ".html", ' +
-            '"standalone_html" => ".standalone.html")';
+            'Dict{String, String}("PngFormat" => ".png", "SvgFormat" => ".svg", "PdfFormat" => ".pdf", ' +
+            '"HtmlFormat" => ".html", "StandaloneHtmlFormat" => ".standalone.html")';
         assert.ok(graphs.includes(`\nconst FILE_SUFFIXES = ${suffixes}\n`));
         assert.match(graphs, /^export FILE_SUFFIXES$/m);
         assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /FILE_SUFFIXES/);

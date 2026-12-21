@@ -48,6 +48,11 @@
                 }
             }
         },
+        "DrawingFormat": {
+            "description": "The format of a drawing of a graph:\n\n  - `PngFormat` is a PNG image.\n  - `SvgFormat` is an SVG image.\n  - `PdfFormat` is a PDF document.\n  - `HtmlFormat` is a small page, which loads its scripts from the web.\n  - `StandaloneHtmlFormat` is a standalone page, which holds its scripts.",
+            "type": "string",
+            "enum": ["PngFormat", "SvgFormat", "PdfFormat", "HtmlFormat", "StandaloneHtmlFormat"]
+        },
         "SidePlacement": {
             "description": "Where the entries of one side of a heatmap were put: their final order, and the tree they were put by, if one was needed. These describe the order of the data, not the order it is displayed in. Applying the `origin` is up to whoever shows the graph, as is skipping the hidden entries (the order and the tree include them).",
             "type": "object",

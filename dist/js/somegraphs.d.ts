@@ -291,11 +291,8 @@ export declare const SCHEMA_VERSION = "1.0";
  * `Graph` (e.g. `heatmap` for `HeatmapGraph`).
  */
 export declare const DEFAULT_BASE_PATHS: Readonly<Record<"PointsGraph" | "LineGraph" | "LinesGraph" | "BarsGraph" | "SeriesBarsGraph" | "DistributionGraph" | "DistributionsGraph" | "HeatmapGraph", string>>;
-/**
- * The suffix of the file of a drawing, by its format: a static image (`png`, `svg` or `pdf`), a small page (`html`) or
- * a standalone page (`standalone_html`).
- */
-export declare const FILE_SUFFIXES: Readonly<Record<"png" | "svg" | "pdf" | "html" | "standalone_html", string>>;
+/** The suffix of the file of a drawing, by its format, a value of the `DrawingFormat` (e.g. `.png` for `PngFormat`). */
+export declare const FILE_SUFFIXES: Readonly<Record<"PngFormat" | "SvgFormat" | "PdfFormat" | "HtmlFormat" | "StandaloneHtmlFormat", string>>;
 /**
  * An index of an entry (e.g. of a point, or of a row of a heatmap). On the wire, indices are 0-based. The Julia and R
  * wrappers convert them to and from 1-based.
@@ -5443,6 +5440,16 @@ export interface GraphSizesOptions {
 	minimal: PixelSizeInput;
 }
 /**
+ * The format of a drawing of a graph:
+ *
+ *   - `PngFormat` is a PNG image.
+ *   - `SvgFormat` is an SVG image.
+ *   - `PdfFormat` is a PDF document.
+ *   - `HtmlFormat` is a small page, which loads its scripts from the web.
+ *   - `StandaloneHtmlFormat` is a standalone page, which holds its scripts.
+ */
+export type DrawingFormat = "PngFormat" | "SvgFormat" | "PdfFormat" | "HtmlFormat" | "StandaloneHtmlFormat";
+/**
  * Where the entries of one side of a heatmap were put: their final order, and the tree they were put by, if one was
  * needed. These describe the order of the data, not the order it is displayed in. Applying the `origin` is up to
  * whoever shows the graph, as is skipping the hidden entries (the order and the tree include them).
@@ -6602,11 +6609,6 @@ export declare function fetched_font(font: BundledFont): Promise<Uint8Array<Arra
  */
 export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined, is_replacing_changed_faces?: boolean): Promise<void>;
 /**
- * A format which a download button writes: a static image (`png`, `svg` or `pdf`), a small page (`html`) or a
- * standalone page (`standalone_html`). These are the keys of `FILE_SUFFIXES`.
- */
-export type DownloadFormat = keyof typeof FILE_SUFFIXES;
-/**
  * An SVG which holds the bytes of the files of some fonts, in `@font-face` rules of a `<style>` at the start of its
  * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life,
  * unless its bytes are given.
@@ -6725,7 +6727,7 @@ export interface ModeBarIcon {
 /** The options of {@link show_mode_bar}. */
 export interface ModeBarOptions {
 	/** Called with the format which the user chose in the download menu. The host writes the file. */
-	on_download: (format: DownloadFormat) => void;
+	on_download: (format: DrawingFormat) => void;
 	/** The host's own buttons, which follow the download button, in their order. By default, none. */
 	buttons?: readonly ShownGraphButton[];
 }

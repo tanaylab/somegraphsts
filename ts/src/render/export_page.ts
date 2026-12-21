@@ -17,10 +17,10 @@ declare global {
 }
 
 /**
- * The formats of a static drawing. Plotly makes an SVG. The page draws a PNG of it, and the PDF code makes a PDF of it
- * (see `svg_to_pdf`).
+ * The formats of a static drawing, which are those the calls render. Plotly makes an SVG. The page draws a PNG of it,
+ * and the PDF code makes a PDF of it (see `svg_to_pdf`).
  */
-type DrawingFormat = "png" | "svg" | "pdf";
+type StaticFormat = Extract<SomeGraphsModule.DrawingFormat, "PngFormat" | "SvgFormat" | "PdfFormat">;
 
 /** The kinds of the errors of a call (see {@link ExportError}). */
 type ExportErrorKind = "invalid_graph" | "font_load" | "internal";
@@ -52,14 +52,14 @@ interface CompileReply {
  * the graph's data is drawn (the `used_data` of its sizes), as SomeGraphs.jl's images do.
  */
 interface RenderGraphReply {
-    readonly format: DrawingFormat;
+    readonly format: StaticFormat;
     readonly content: string;
     readonly sizes: string;
 }
 
 /** The reply of a render of a figure: the drawing's format and content, as for {@link RenderGraphReply}. */
 interface RenderFigureReply {
-    readonly format: DrawingFormat;
+    readonly format: StaticFormat;
     readonly content: string;
 }
 
@@ -95,12 +95,12 @@ interface ExportCalls {
      * the size of the figure's free dimensions, then exported by Plotly.
      *
      * @param graph_message The page message of the graph, parsed.
-     * @param format The drawing's format.
+     * @param format The drawing's format, which must be a static one.
      * @param size The size of the figure's free dimensions.
      */
     render_graph(
         graph_message: unknown,
-        format: DrawingFormat,
+        format: SomeGraphsModule.DrawingFormat,
         size: CallSize,
     ): Promise<RenderGraphReply | ExportError>;
     /**
@@ -108,10 +108,14 @@ interface ExportCalls {
      * `figure` of its sizes).
      *
      * @param figure The JSON text of the figure.
-     * @param format The drawing's format.
+     * @param format The drawing's format, which must be a static one.
      * @param sizes The text of the page message of the figure's sizes, as the compile gave it.
      */
-    render_figure(figure: string, format: DrawingFormat, sizes: string): Promise<RenderFigureReply | ExportError>;
+    render_figure(
+        figure: string,
+        format: SomeGraphsModule.DrawingFormat,
+        sizes: string,
+    ): Promise<RenderFigureReply | ExportError>;
     /**
      * Place the rows and the columns of a heatmap graph, as a compile or a render of it does. The page keeps the
      * placements of the sides it placed last, so this reuses the placement of a graph which it just compiled or
@@ -147,7 +151,7 @@ const PLOTLY_DTYPES: ReadonlyMap<unknown, string> = new Map<unknown, string>([
 ]);
 
 // The formats of a static drawing.
-const DRAWING_FORMATS: ReadonlySet<string> = new Set<DrawingFormat>(["png", "svg", "pdf"]);
+const STATIC_FORMATS: ReadonlySet<string> = new Set<StaticFormat>(["PngFormat", "SvgFormat", "PdfFormat"]);
 
 // The start of the data URL of an SVG which Plotly's `toImage` gives.
 const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
@@ -187,7 +191,7 @@ async function compile(graph_message: unknown, size: CallSize): Promise<CompileR
 // Render a graph (see `ExportCalls.render_graph`).
 async function render_graph(
     graph_message: unknown,
-    format: DrawingFormat,
+    format: SomeGraphsModule.DrawingFormat,
     size: CallSize,
 ): Promise<RenderGraphReply | ExportError> {
     try {
@@ -218,7 +222,7 @@ async function render_graph(
 // Render a figure (see `ExportCalls.render_figure`).
 async function render_figure(
     figure: string,
-    format: DrawingFormat,
+    format: SomeGraphsModule.DrawingFormat,
     sizes: string,
 ): Promise<RenderFigureReply | ExportError> {
     try {
@@ -292,8 +296,8 @@ function figure_fonts(layout: unknown): SomeGraphsModule.BundledFont[] {
 }
 
 // Fail unless a format is of a static drawing.
-function check_format(format: string): void {
-    if (!DRAWING_FORMATS.has(format)) {
+function check_format(format: string): asserts format is StaticFormat {
+    if (!STATIC_FORMATS.has(format)) {
         throw new Error(`not a format of a static drawing: ${format}`);
     }
 }
@@ -312,18 +316,18 @@ function page_element<T extends HTMLElement>(id: string, element_class: new () =
 // needs them too. The PDF embeds the subsets of the fonts itself.
 async function drawing_content(
     svg: string,
-    format: DrawingFormat,
+    format: StaticFormat,
     sizes: SomeGraphsModule.GraphSizes,
     fonts: readonly SomeGraphsModule.BundledFont[],
 ): Promise<string> {
     switch (format) {
-        case "svg":
+        case "SvgFormat":
             return with_svg_data_area(await with_font_subsets(svg, fonts), sizes.used_data);
-        case "png": {
+        case "PngFormat": {
             const png = await SomeGraphs.svg_to_png(await with_font_subsets(svg, fonts), sizes.figure);
             return with_png_data_area(png, sizes.used_data);
         }
-        case "pdf":
+        case "PdfFormat":
             return SomeGraphs.svg_to_pdf(svg, sizes.figure, fonts);
     }
 }
@@ -484,9 +488,9 @@ globalThis.SomeGraphsExport = { compile, render_graph, render_figure, place_heat
 export type {
     CallSize,
     CompileReply,
-    DrawingFormat,
     ExportError,
     PlaceHeatmapReply,
     RenderFigureReply,
     RenderGraphReply,
+    StaticFormat,
 };
