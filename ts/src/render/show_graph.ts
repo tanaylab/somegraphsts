@@ -23,6 +23,7 @@ import {
     SelectionData,
     to_wire,
 } from "../schema/types.ts";
+import { fetch_lazy_code } from "./bundle_script.ts";
 import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
 import type {
     LaidOutFigure,
@@ -569,7 +570,8 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * axes which are drawn across the plot. So a graph with the same scale and such labels or lines, when it is drawn
  * fresh, may be drawn again at once. The element is hidden (its inline `visibility` is `hidden`) until then, so the
  * user sees only the final figure. Then the element's own inline `visibility` is restored, also if Plotly fails to
- * draw, and the call returns.
+ * draw, and the call returns. Once a graph is drawn, the page starts loading the code which only the downloads need
+ * (the PDF code and the subsetter code), unless it has that code.
  *
  * The graph is rendered from a snapshot: a {@link clone_sharing_data} of it (and of the placement in the options),
  * taken before anything else. So the caller may set any field of the graph's structs right after the call, also while
@@ -627,7 +629,10 @@ export async function show_graph(
         if (is_stale()) {
             return STALE_GRAPH;
         }
-        return await show_graph_placing_labels(element, snapshot, placed_options, place_point_labels);
+        const shown = await show_graph_placing_labels(element, snapshot, placed_options, place_point_labels);
+        // The page's fonts and scripts are loaded once a graph is drawn, so the code of the downloads may load.
+        fetch_lazy_code();
+        return shown;
     } catch (error) {
         if (!is_stale()) {
             show_error(element, error);

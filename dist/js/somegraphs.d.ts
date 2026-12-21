@@ -7369,7 +7369,8 @@ export interface ShownGraph {
  * axes which are drawn across the plot. So a graph with the same scale and such labels or lines, when it is drawn
  * fresh, may be drawn again at once. The element is hidden (its inline `visibility` is `hidden`) until then, so the
  * user sees only the final figure. Then the element's own inline `visibility` is restored, also if Plotly fails to
- * draw, and the call returns.
+ * draw, and the call returns. Once a graph is drawn, the page starts loading the code which only the downloads need
+ * (the PDF code and the subsetter code), unless it has that code.
  *
  * The graph is rendered from a snapshot: a {@link clone_sharing_data} of it (and of the placement in the options),
  * taken before anything else. So the caller may set any field of the graph's structs right after the call, also while

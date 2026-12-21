@@ -27,6 +27,8 @@ interface LoadedCode<Code> {
     readonly integrity: string;
     // The global which the code defines.
     readonly global_name: string;
+    // The priority of the fetch of the code's file, relative to the page's other scripts.
+    readonly fetch_priority: "high" | "auto";
     // The code, once the page loaded it.
     code?: Promise<Code> | undefined;
 }
@@ -37,6 +39,7 @@ const PDF_CODE: LoadedCode<typeof PdfCode> = {
     file_name: PDF_FILE_NAME,
     integrity: PDF_INTEGRITY,
     global_name: "SomeGraphsPdf",
+    fetch_priority: "auto",
 };
 
 // The subsetter code (see `loaded_subset_code`).
@@ -45,6 +48,7 @@ const SUBSET_CODE: LoadedCode<typeof SubsetCode> = {
     file_name: SUBSET_FILE_NAME,
     integrity: SUBSET_INTEGRITY,
     global_name: "SomeGraphsSubset",
+    fetch_priority: "high",
 };
 
 /**
@@ -72,6 +76,16 @@ export function loaded_subset_code(): Promise<typeof SubsetCode> {
     return loaded_code(SUBSET_CODE);
 }
 
+/**
+ * Start loading the code which the page loads only for its downloads, unless the page has it: the subsetter code (at a
+ * high priority, for browsers which honor one) and the PDF code, in parallel. A download waits for the code it needs.
+ * A failed load is ignored here, and tried again when a download needs the code, which then shows its error.
+ */
+export function fetch_lazy_code(): void {
+    loaded_subset_code().catch(() => undefined);
+    loaded_pdf_code().catch(() => undefined);
+}
+
 // A code, loaded once in the page's life. A failed load is tried again when the code is next needed.
 function loaded_code<Code>(loaded: LoadedCode<Code>): Promise<Code> {
     loaded.code ??= load_code(loaded).catch((error: unknown) => {
@@ -95,6 +109,7 @@ async function load_code<Code>(loaded: LoadedCode<Code>): Promise<Code> {
     }
     const script = document.createElement("script");
     script.src = new URL(loaded.file_name, bundle_script.src).href;
+    script.fetchPriority = loaded.fetch_priority;
     if (new URL(script.src).protocol !== "file:") {
         script.integrity = loaded.integrity;
         script.crossOrigin = "anonymous";

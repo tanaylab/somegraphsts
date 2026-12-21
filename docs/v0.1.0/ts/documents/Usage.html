@@ -140,6 +140,10 @@ which loads <code>somegraphs.iife.js</code> by its <code>src</code> gives it its
 can't write pages, and the download shows an alert. A standalone page which the button writes also holds the PDF code
 and the subsetter code. The bundle takes their texts from the shown page, or else fetches <code>somegraphs.pdf.js</code> and
 <code>somegraphs.subset.js</code> from beside <code>somegraphs.iife.js</code> and checks their integrities.</p>
+<p>Only the downloads need the PDF code and the subsetter code. A page which loads <code>somegraphs.iife.js</code> by its <code>src</code>
+loads both from beside it once <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> drew a graph, so after the graph's fonts. The two load in parallel.
+The subsetter code's fetch has a high priority, for browsers which honor one. A download waits for the code it needs.
+A page which holds the code (a standalone page) loads nothing.</p>
 <h3 id="errors" class="tsd-anchor-link">Errors<a href="#errors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> shows any failure in its element, in an error box, then throws it. The box has the title &quot;This graph
 can't be drawn&quot;. Then it says the kind of the error: an invalid graph (<a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>), a font which can't

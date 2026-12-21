@@ -114,7 +114,8 @@ then.</p>
 axes which are drawn across the plot. So a graph with the same scale and such labels or lines, when it is drawn
 fresh, may be drawn again at once. The element is hidden (its inline <code>visibility</code> is <code>hidden</code>) until then, so the
 user sees only the final figure. Then the element's own inline <code>visibility</code> is restored, also if Plotly fails to
-draw, and the call returns.</p>
+draw, and the call returns. Once a graph is drawn, the page starts loading the code which only the downloads need
+(the PDF code and the subsetter code), unless it has that code.</p>
 <p>The graph is rendered from a snapshot: a <a href="clone_sharing_data.html" class="tsd-kind-function">clone_sharing_data</a> of it (and of the placement in the options),
 taken before anything else. So the caller may set any field of the graph's structs right after the call, also while
 the fonts load or the heatmap is placed, and this render doesn't see it. The snapshot has a copy of the <code>buttons</code>

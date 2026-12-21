@@ -73,10 +73,11 @@ const CDN_FILES: ReadonlyMap<string, ServedFile> = new Map([
     ["somegraphs", served_file(join(ROOT, "dist", "js"), "somegraphs.iife.js", SCRIPT_TYPE)],
 ]);
 
-// The PDF code and the subsetter code, beside the bundle, which a page fetches only to make a PDF or to download a
-// standalone page.
+// The PDF code and the subsetter code, beside the bundle, which only the downloads need. A page fetches them once it
+// drew its graph.
 const PDF_FILE = served_file(join(ROOT, "dist", "js"), "somegraphs.pdf.js", SCRIPT_TYPE);
 const SUBSET_FILE = served_file(join(ROOT, "dist", "js"), "somegraphs.subset.js", SCRIPT_TYPE);
+const LAZY_FILES = [PDF_FILE, SUBSET_FILE];
 
 // The WOFF2 of the regular face of Lato 2.015, served at its jsDelivr URL.
 const LATO_FILE: ServedFile = {
@@ -226,13 +227,14 @@ for (const [kind, name] of KIND_FIXTURES) {
     }) => {
         const options = name.startsWith("heatmap") ? { placement: read_graph_placement(name) } : {};
         const url = await write_page(name, fixture_graph(name), options);
-        const opened = await open_page(page, url, [...CDN_FILES.values()]);
+        const files = [...CDN_FILES.values(), ...LAZY_FILES];
+        const opened = await open_page(page, url, files);
         await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
         expect(await font_faces(page)).toEqual([]);
 
         await page.setViewportSize({ width: 900, height: 650 });
         await expect.poll(() => drawn_size(page)).toEqual([900, 650]);
-        expect([...opened.requests].sort()).toEqual([...CDN_FILES.values()].map((file) => file.url).sort());
+        await expect.poll(() => [...opened.requests].sort()).toEqual(files.map((file) => file.url).sort());
         expect(opened.errors).toEqual([]);
         expect(opened.logged_errors).toEqual([]);
     });
@@ -397,10 +399,34 @@ test("a small page fetches its bundled font, checking its integrity, and draws i
     browserName: browser_name,
 }) => {
     const url = await write_page("bundled_font", lato_graph(LATO_FONTS.regular));
-    const opened = await open_page(page, url, [...CDN_FILES.values(), LATO_FILE]);
+    const files = [...CDN_FILES.values(), LATO_FILE, ...LAZY_FILES];
+    const opened = await open_page(page, url, files);
     await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
     await expect_drawn_in_lato(page, browser_name);
-    expect([...opened.requests].sort()).toEqual([...CDN_FILES.values(), LATO_FILE].map((file) => file.url).sort());
+    await expect.poll(() => [...opened.requests].sort()).toEqual(files.map((file) => file.url).sort());
+    expect(opened.errors).toEqual([]);
+    expect(opened.logged_errors).toEqual([]);
+});
+
+test("a small page fetches the code of its downloads after its fonts, the subsetter code at a high priority", async ({
+    page,
+}) => {
+    const url = await write_page("lazy_code", lato_graph(LATO_FONTS.regular));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), LATO_FILE, ...LAZY_FILES]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    await expect
+        .poll(() => page.evaluate(() => ["SomeGraphsPdf", "SomeGraphsSubset"].map((name) => name in window)))
+        .toEqual([true, true]);
+    const font_index = opened.requests.indexOf(LATO_FILE.url);
+    expect(font_index).toBeGreaterThanOrEqual(0);
+    for (const file of LAZY_FILES) {
+        expect(opened.requests.indexOf(file.url)).toBeGreaterThan(font_index);
+    }
+    const priorities = await page.evaluate(
+        (urls) => urls.map((src) => document.querySelector<HTMLScriptElement>(`script[src="${src}"]`)?.fetchPriority),
+        LAZY_FILES.map((file) => file.url),
+    );
+    expect(priorities).toEqual(["auto", "high"]);
     expect(opened.errors).toEqual([]);
     expect(opened.logged_errors).toEqual([]);
 });

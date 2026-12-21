@@ -156,6 +156,11 @@ can't write pages, and the download shows an alert. A standalone page which the 
 and the subsetter code. The bundle takes their texts from the shown page, or else fetches `somegraphs.pdf.js` and
 `somegraphs.subset.js` from beside `somegraphs.iife.js` and checks their integrities.
 
+Only the downloads need the PDF code and the subsetter code. A page which loads `somegraphs.iife.js` by its `src`
+loads both from beside it once {@link show_graph} drew a graph, so after the graph's fonts. The two load in parallel.
+The subsetter code's fetch has a high priority, for browsers which honor one. A download waits for the code it needs.
+A page which holds the code (a standalone page) loads nothing.
+
 ### Errors
 
 {@link show_graph} shows any failure in its element, in an error box, then throws it. The box has the title "This graph

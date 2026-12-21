@@ -89570,19 +89570,25 @@ var PDF_CODE = {
   description: "PDF code",
   file_name: PDF_FILE_NAME,
   integrity: PDF_INTEGRITY,
-  global_name: "SomeGraphsPdf"
+  global_name: "SomeGraphsPdf",
+  fetch_priority: "auto"
 };
 var SUBSET_CODE = {
   description: "subsetter code",
   file_name: SUBSET_FILE_NAME,
   integrity: SUBSET_INTEGRITY,
-  global_name: "SomeGraphsSubset"
+  global_name: "SomeGraphsSubset",
+  fetch_priority: "high"
 };
 function loaded_pdf_code() {
   return loaded_code(PDF_CODE);
 }
 function loaded_subset_code() {
   return loaded_code(SUBSET_CODE);
+}
+function fetch_lazy_code() {
+  loaded_subset_code().catch(() => void 0);
+  loaded_pdf_code().catch(() => void 0);
 }
 function loaded_code(loaded) {
   loaded.code ??= load_code(loaded).catch((error) => {
@@ -89603,6 +89609,7 @@ async function load_code(loaded) {
   }
   const script = document.createElement("script");
   script.src = new URL(loaded.file_name, bundle_script.src).href;
+  script.fetchPriority = loaded.fetch_priority;
   if (new URL(script.src).protocol !== "file:") {
     script.integrity = loaded.integrity;
     script.crossOrigin = "anonymous";
@@ -90180,7 +90187,9 @@ async function show_graph(element, graph, options = {}) {
     if (is_stale()) {
       return STALE_GRAPH;
     }
-    return await show_graph_placing_labels(element, snapshot, placed_options, place_point_labels);
+    const shown = await show_graph_placing_labels(element, snapshot, placed_options, place_point_labels);
+    fetch_lazy_code();
+    return shown;
   } catch (error) {
     if (!is_stale()) {
       show_error(element, error);
