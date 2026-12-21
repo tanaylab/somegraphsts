@@ -87129,6 +87129,113 @@ function set_layout_tickless_density_axis(layout, axis, options) {
 init_heatmaps();
 init_keys();
 
+// src/render/results.ts
+init_heartbeats();
+var GraphFigure = class {
+  /** The figure. */
+  figure;
+  /** The sizes of the figure, in whole pixels, as it is laid out. */
+  sizes;
+  /** The kind of the compiled graph (e.g. `"HeatmapGraph"`). */
+  graph_kind;
+  /**
+   * Construct a {@link GraphFigure} from its fields.
+   *
+   * @param options The fields.
+   */
+  constructor(options) {
+    this.figure = options.figure;
+    this.sizes = options.sizes;
+    this.graph_kind = options.graph_kind;
+  }
+  /**
+   * The figure as the JSON text which Plotly reads. Each array of typed arrays of one type and one length (the rows
+   * of a matrix) is written as Plotly's `{"dtype": ..., "bdata": <base64>, "shape": ...}`.
+   *
+   * @returns The JSON text.
+   * @throws {Error} If the figure holds another typed array.
+   */
+  to_json() {
+    return JSON.stringify(this.figure, (_key, value) => {
+      count_work(typeof value === "string" ? 1 + value.length : 1);
+      if (ArrayBuffer.isView(value)) {
+        throw new Error("a figure holds a typed array which isn't a row of a matrix");
+      }
+      if (Array.isArray(value) && value.length > 0 && is_matrix_rows(value)) {
+        return plotly_matrix(value);
+      }
+      return value;
+    });
+  }
+};
+var Drawing = class {
+  /** The format. */
+  format;
+  /** What a file of the format holds: bytes for a PNG or a PDF, and text for the other formats. */
+  content;
+  /**
+   * The sizes of the drawn figure, in whole pixels. An HTML page has none, since it lays out the graph at the size
+   * it is shown at.
+   */
+  sizes;
+  /** The kind of the drawn graph (e.g. `"HeatmapGraph"`). */
+  graph_kind;
+  /**
+   * Construct a {@link Drawing} from its fields.
+   *
+   * @param options The fields.
+   * @throws {Error} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the sizes are
+   * given for an HTML page, or missing for another format.
+   */
+  constructor(options) {
+    const is_html = options.format === "HtmlFormat" || options.format === "StandaloneHtmlFormat";
+    const is_bytes = options.format === "PngFormat" || options.format === "PdfFormat";
+    if (is_bytes !== options.content instanceof Uint8Array) {
+      throw new Error(`the content of a drawing of ${options.format} must be ${is_bytes ? "bytes" : "text"}`);
+    }
+    if (is_html !== (options.sizes === null)) {
+      throw new Error(`a drawing of ${options.format} must ${is_html ? "have no" : "have"} sizes`);
+    }
+    this.format = options.format;
+    this.content = options.content;
+    this.sizes = options.sizes;
+    this.graph_kind = options.graph_kind;
+  }
+};
+var PLOTLY_DTYPES = /* @__PURE__ */ new Map([
+  [Float32Array, "f4"],
+  [Float64Array, "f8"],
+  [Int8Array, "i1"],
+  [Uint8Array, "u1"],
+  [Int16Array, "i2"],
+  [Uint16Array, "u2"],
+  [Int32Array, "i4"],
+  [Uint32Array, "u4"]
+]);
+function is_matrix_rows(values) {
+  const first = values[0];
+  if (!ArrayBuffer.isView(first) || first instanceof DataView) {
+    return false;
+  }
+  return values.every(
+    (row) => ArrayBuffer.isView(row) && row.constructor === first.constructor && row.byteLength === first.byteLength
+  );
+}
+function plotly_matrix(rows) {
+  const first = rows[0];
+  const dtype = PLOTLY_DTYPES.get(first.constructor);
+  if (dtype === void 0) {
+    throw new Error(`a figure holds a typed array of no Plotly dtype: ${first.constructor.name}`);
+  }
+  const bytes = new Uint8Array(rows.reduce((total, row) => total + row.byteLength, 0));
+  let offset = 0;
+  for (const row of rows) {
+    bytes.set(new Uint8Array(row.buffer, row.byteOffset, row.byteLength), offset);
+    offset += row.byteLength;
+  }
+  return { dtype, bdata: base64(bytes), shape: `${String(rows.length)},${String(first.length)}` };
+}
+
 // src/render/scatters.ts
 init_heartbeats();
 init_types();
@@ -89446,7 +89553,8 @@ function axis_facts(configuration, axis_field) {
   }
 }
 function graph_to_figure(graph, options = {}) {
-  return graph_to_labeled_figure(graph, options, null, /* @__PURE__ */ new Map());
+  const { figure, sizes } = graph_to_labeled_figure(graph, options, null, /* @__PURE__ */ new Map());
+  return new GraphFigure({ figure, sizes, graph_kind: graph.kind });
 }
 function graph_to_labeled_figure(graph, options, labels, hover_per_trace, axis_lines = null) {
   const graph_figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
@@ -91273,6 +91381,7 @@ export {
   DistributionsGraph,
   DistributionsGraphConfiguration,
   DistributionsGraphData,
+  Drawing,
   Edge,
   EdgesData,
   EntriesConfiguration,
@@ -91280,6 +91389,7 @@ export {
   FigureConfiguration,
   FontConfiguration,
   FontLoadError,
+  GraphFigure,
   GraphSizes,
   HeatmapGraph,
   HeatmapGraphConfiguration,

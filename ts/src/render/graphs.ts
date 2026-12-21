@@ -20,8 +20,8 @@ import type { NumberArray } from "../schema_support.ts";
 import { any_bars_graph_to_figure, bars_axis_facts, validate_any_bars_graph } from "./bars.ts";
 import {
     type AxisFacts,
-    type GraphFigure,
     irrelevant_axis_field_reason,
+    type LaidOutFigure,
     type PlotlyFigure,
     type PlotlyObject,
     type TraceHover,
@@ -33,6 +33,7 @@ import {
 } from "./distributions.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { KeyBuilder, type KeyScalar } from "./keys.ts";
+import { GraphFigure } from "./results.ts";
 import {
     type AxisLine,
     type PointLabels,
@@ -267,11 +268,12 @@ function axis_facts(configuration: AbstractGraphConfiguration, axis_field: strin
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
- * @returns The figure, with its sizes.
+ * @returns The figure, with its sizes and the graph's kind.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): GraphFigure {
-    return graph_to_labeled_figure(graph, options, null, new Map());
+    const { figure, sizes } = graph_to_labeled_figure(graph, options, null, new Map());
+    return new GraphFigure({ figure, sizes, graph_kind: graph.kind });
 }
 
 /**
@@ -297,7 +299,7 @@ export function graph_to_labeled_figure(
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null = null,
-): GraphFigure {
+): LaidOutFigure {
     const graph_figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
     const figure = graph_figure.figure;
     figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
@@ -313,7 +315,7 @@ function kind_figure(
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null,
-): GraphFigure {
+): LaidOutFigure {
     const placement = options.placement;
     const free_size = options.size ?? null;
     if (free_size !== null) {

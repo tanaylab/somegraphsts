@@ -25,7 +25,7 @@ import {
 } from "../schema/types.ts";
 import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
 import type {
-    GraphFigure,
+    LaidOutFigure,
     PlotlyFigure,
     PlotlyObject,
     PlotlyPointNumber,
@@ -680,7 +680,7 @@ export async function show_graph_placing_labels(
     const hover_per_trace = new Map<number, TraceHover>();
     // The line of each axis which is drawn across the plot of the shown figure, by the axis.
     const axis_lines = new Map<string, AxisLine>();
-    const sized_figure = (size: PixelSize): GraphFigure => {
+    const sized_figure = (size: PixelSize): LaidOutFigure => {
         labels.trace_per_label_annotation.clear();
         hover_per_trace.clear();
         axis_lines.clear();

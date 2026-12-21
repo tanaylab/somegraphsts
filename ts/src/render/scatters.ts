@@ -32,8 +32,8 @@ import {
     type AxisFacts,
     categorical_colors_dict,
     float32_text,
-    type GraphFigure,
     hovered_point_index,
+    type LaidOutFigure,
     type MaybeRange,
     parts_hover,
     type PlotlyObject,
@@ -804,7 +804,7 @@ export function scatters_graph_to_figure(
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null = null,
-): GraphFigure {
+): LaidOutFigure {
     validate_scatters_graph(graph);
     if (graph instanceof PointsGraph) {
         return points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_lines);
@@ -825,7 +825,7 @@ function points_graph_to_figure(
     labels: PointLabels | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null,
-): GraphFigure {
+): LaidOutFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const points = data.points;
@@ -1902,7 +1902,7 @@ function line_graph_to_figure(
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null,
-): GraphFigure {
+): LaidOutFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const mask = data.points.mask;
@@ -2020,7 +2020,7 @@ function lines_graph_to_figure(
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
     axis_lines: Map<string, AxisLine> | null,
-): GraphFigure {
+): LaidOutFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const x_scale = configuration.x_axis.scale;

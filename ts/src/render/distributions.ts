@@ -18,8 +18,8 @@ import {
 } from "../schema/types.ts";
 import {
     type AxisFacts,
-    type GraphFigure,
     hovered_point_index,
+    type LaidOutFigure,
     type MaybeRange,
     NOT_POSITIONED_REASON,
     parts_hover,
@@ -146,7 +146,7 @@ export function any_distribution_graph_to_figure(
     graph: AnyDistributionGraph,
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): GraphFigure {
+): LaidOutFigure {
     validate_any_distribution_graph(graph);
     return graph instanceof DistributionGraph
         ? distribution_graph_to_figure(graph, free_size, hover_per_trace)
@@ -578,7 +578,7 @@ function distribution_graph_to_figure(
     graph: DistributionGraph,
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): GraphFigure {
+): LaidOutFigure {
     const configuration = graph.configuration;
     const distribution = graph.data.distribution;
     const implicit_values_range: MaybeRange = { minimum: null, maximum: null };
@@ -620,7 +620,7 @@ function distributions_graph_to_figure(
     graph: DistributionsGraph,
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): GraphFigure {
+): LaidOutFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const is_separate = configuration.sub_graphs.separate;
@@ -730,7 +730,7 @@ function distribution_figure(
     free_size: PixelSize | null,
     traces: PlotlyObject[],
     options: Omit<DistributionLayoutOptions, "size" | "plot_size" | "sides_content">,
-): GraphFigure {
+): LaidOutFigure {
     const configuration = graph.configuration;
     if (configuration.value_axis.scale.log_base === "Log10Base") {
         const [value_axis_letter] = axes_letters(configuration.distribution);

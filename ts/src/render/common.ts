@@ -1753,8 +1753,8 @@ export interface PlotlyFigure {
     readonly frames: PlotlyObject[];
 }
 
-/** The Plotly figure of a graph, which {@link graph_to_figure} gives, with its sizes. */
-export interface GraphFigure {
+/** The Plotly figure of a graph, as it is laid out, with its sizes. */
+export interface LaidOutFigure {
     /** The figure. */
     readonly figure: PlotlyFigure;
     /** The sizes of the figure, in whole pixels, as it is laid out. */

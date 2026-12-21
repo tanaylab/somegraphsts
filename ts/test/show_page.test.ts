@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { FontLoadError } from "../src/render/bundled_fonts.ts";
-import type { GraphFigure } from "../src/render/common.ts";
 import { type DrawnGraph, graph_to_figure, type GraphToFigureOptions } from "../src/render/graphs.ts";
 import {
     BASE_PATH_ELEMENT_ID,
@@ -16,6 +15,7 @@ import {
     page_message,
     PLACEMENT_MESSAGE_ID,
 } from "../src/render/pages.ts";
+import type { GraphFigure } from "../src/render/results.ts";
 import type { PlotlyLibrary } from "../src/render/show_graph.ts";
 import { show_page } from "../src/render/show_page.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";

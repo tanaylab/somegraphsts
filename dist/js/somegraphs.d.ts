@@ -6386,12 +6386,72 @@ export interface PlotlyFigure {
 	/** The frames of an animation (none). */
 	readonly frames: PlotlyObject[];
 }
-/** The Plotly figure of a graph, which {@link graph_to_figure} gives, with its sizes. */
-export interface GraphFigure {
+/** The name of the kind of a graph, as the wire's tag has it (e.g. `"HeatmapGraph"`). */
+export type GraphKind = DrawnGraph["kind"];
+/** The fields of a new {@link GraphFigure}. */
+export interface GraphFigureOptions {
+	/** The figure. */
+	figure: PlotlyFigure;
+	/** The sizes of the figure. */
+	sizes: GraphSizes;
+	/** The kind of the compiled graph. */
+	graph_kind: GraphKind;
+}
+/** A graph compiled to a Plotly figure, with its sizes, as {@link graph_to_figure} gives it. */
+export declare class GraphFigure {
 	/** The figure. */
 	readonly figure: PlotlyFigure;
 	/** The sizes of the figure, in whole pixels, as it is laid out. */
 	readonly sizes: GraphSizes;
+	/** The kind of the compiled graph (e.g. `"HeatmapGraph"`). */
+	readonly graph_kind: GraphKind;
+	/**
+	 * Construct a {@link GraphFigure} from its fields.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: GraphFigureOptions);
+	/**
+	 * The figure as the JSON text which Plotly reads. Each array of typed arrays of one type and one length (the rows
+	 * of a matrix) is written as Plotly's `{"dtype": ..., "bdata": <base64>, "shape": ...}`.
+	 *
+	 * @returns The JSON text.
+	 * @throws {Error} If the figure holds another typed array.
+	 */
+	to_json(): string;
+}
+/** The fields of a new {@link Drawing}. */
+export interface DrawingOptions {
+	/** The format. */
+	format: DrawingFormat;
+	/** What a file of the format holds: bytes for a PNG or a PDF, and text for the other formats. */
+	content: Uint8Array | string;
+	/** The sizes of the drawn figure, or `null` for an HTML page. */
+	sizes: GraphSizes | null;
+	/** The kind of the drawn graph. */
+	graph_kind: GraphKind;
+}
+/** A graph rendered in a format. */
+export declare class Drawing {
+	/** The format. */
+	readonly format: DrawingFormat;
+	/** What a file of the format holds: bytes for a PNG or a PDF, and text for the other formats. */
+	readonly content: Uint8Array | string;
+	/**
+	 * The sizes of the drawn figure, in whole pixels. An HTML page has none, since it lays out the graph at the size
+	 * it is shown at.
+	 */
+	readonly sizes: GraphSizes | null;
+	/** The kind of the drawn graph (e.g. `"HeatmapGraph"`). */
+	readonly graph_kind: GraphKind;
+	/**
+	 * Construct a {@link Drawing} from its fields.
+	 *
+	 * @param options The fields.
+	 * @throws {Error} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the sizes are
+	 * given for an HTML page, or missing for another format.
+	 */
+	constructor(options: DrawingOptions);
 }
 /** A graph of a kind which is drawn. */
 export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
@@ -6554,7 +6614,7 @@ export declare function is_relevant_field(configuration: AbstractGraphConfigurat
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
- * @returns The figure, with its sizes.
+ * @returns The figure, with its sizes and the graph's kind.
  * @throws {InvalidGraphError} If the graph can't be drawn.
  */
 export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): GraphFigure;

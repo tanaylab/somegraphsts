@@ -79,6 +79,12 @@ in. A figure whose configuration leaves its size free is laid out at Plotly's de
 fractional size fails. {@link show_graph} gives the sizes of the figure it drew, as the shown graph's `sizes`, and to
 its `on_sizes` option when they change.
 
+The figure, its sizes and the graph's kind (e.g. `"HeatmapGraph"`) are the fields of a {@link GraphFigure}. Its
+`to_json()` gives the JSON text which Plotly reads. The rows of a matrix (e.g. the `z` of a heatmap) are one Plotly
+typed array, `{"dtype": ..., "bdata": <base64>, "shape": ...}`. A graph rendered in a format is a {@link Drawing}: its
+format, its content, its sizes and the graph's kind. Its content is bytes for a PNG or a PDF, and text for the other
+formats. An HTML page has no sizes, since it lays out the graph at the size it is shown at.
+
 {@link show_graph} gives each selection which the user makes in a points graph to its `on_selection` option. A
 selection is a box (Plotly's box select) or a polygon (its lasso select). It is a {@link SelectionData} in the units of
 the graph's `x` and `y` data, so it can be the graph's own `selection`. It holds no pixels and no points: the host finds

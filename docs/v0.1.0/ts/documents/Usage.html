@@ -71,6 +71,11 @@ in. A figure whose configuration leaves its size free is laid out at Plotly's de
 <a href="../classes/PixelSize.html" class="tsd-kind-class"> PixelSize</a>). It grows if the graph needs more. A <a href="../classes/PixelSize.html" class="tsd-kind-class"> PixelSize</a> holds whole pixels, so building one of a
 fractional size fails. <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> gives the sizes of the figure it drew, as the shown graph's <code>sizes</code>, and to
 its <code>on_sizes</code> option when they change.</p>
+<p>The figure, its sizes and the graph's kind (e.g. <code>&quot;HeatmapGraph&quot;</code>) are the fields of a <a href="../classes/GraphFigure.html" class="tsd-kind-class"> GraphFigure</a>. Its
+<code>to_json()</code> gives the JSON text which Plotly reads. The rows of a matrix (e.g. the <code>z</code> of a heatmap) are one Plotly
+typed array, <code>{&quot;dtype&quot;: ..., &quot;bdata&quot;: &lt;base64&gt;, &quot;shape&quot;: ...}</code>. A graph rendered in a format is a <a href="../classes/Drawing.html" class="tsd-kind-class"> Drawing</a>: its
+format, its content, its sizes and the graph's kind. Its content is bytes for a PNG or a PDF, and text for the other
+formats. An HTML page has no sizes, since it lays out the graph at the size it is shown at.</p>
 <p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> gives each selection which the user makes in a points graph to its <code>on_selection</code> option. A
 selection is a box (Plotly's box select) or a polygon (its lasso select). It is a <a href="../classes/SelectionData.html" class="tsd-kind-class"> SelectionData</a> in the units of
 the graph's <code>x</code> and <code>y</code> data, so it can be the graph's own <code>selection</code>. It holds no pixels and no points: the host finds

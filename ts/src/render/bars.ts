@@ -23,8 +23,8 @@ import type { NumberArray } from "../schema_support.ts";
 import {
     type AxisFacts,
     cosd,
-    type GraphFigure,
     hovered_point_index,
+    type LaidOutFigure,
     type MaybeRange,
     NOT_POSITIONED_REASON,
     parts_hover,
@@ -167,7 +167,7 @@ export function any_bars_graph_to_figure(
     graph: AnyBarsGraph,
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): GraphFigure {
+): LaidOutFigure {
     validate_any_bars_graph(graph);
     return graph instanceof BarsGraph
         ? bars_graph_to_figure(graph, free_size, hover_per_trace)
@@ -343,7 +343,7 @@ function bars_graph_to_figure(
     graph: BarsGraph,
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): GraphFigure {
+): LaidOutFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;
@@ -424,7 +424,7 @@ function bars_figure(
     free_size: PixelSize | null,
     traces: readonly PlotlyObject[],
     options: Omit<BarsLayoutOptions, "size" | "plot_size" | "sides_content" | "has_tick_names">,
-): GraphFigure {
+): LaidOutFigure {
     const sizing = graph instanceof BarsGraph ? bars_data_sizing(graph) : series_bars_data_sizing(graph);
     const [layout, sizes] = finalize_layout(graph.configuration.figure, sizing, free_size, (size, plot_size) =>
         bars_layout(graph, {
@@ -958,7 +958,7 @@ function series_bars_graph_to_figure(
     graph: SeriesBarsGraph,
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): GraphFigure {
+): LaidOutFigure {
     const data = graph.data;
     const configuration = graph.configuration;
     const value_scale = configuration.value_axis.scale;

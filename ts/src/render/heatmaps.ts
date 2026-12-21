@@ -32,9 +32,9 @@ import {
     set_layout_legends,
 } from "./bars.ts";
 import {
-    type GraphFigure,
     hover_values_texts,
     joined_hover,
+    type LaidOutFigure,
     type PlotlyObject,
     type PlotlyPointNumber,
     type Size,
@@ -145,7 +145,7 @@ export function heatmap_graph_to_figure(
     placement: HeatmapGraphPlacement,
     free_size: PixelSize | null,
     hover_per_trace: Map<number, TraceHover>,
-): GraphFigure {
+): LaidOutFigure {
     validate_heatmap_graph(graph);
     check_placement(graph, placement);
 

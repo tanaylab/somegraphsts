@@ -138,18 +138,6 @@ interface PlotlyExporter {
     ): Promise<string>;
 }
 
-// The dtype of each typed array, as Plotly names it in a figure.
-const PLOTLY_DTYPES: ReadonlyMap<unknown, string> = new Map<unknown, string>([
-    [Float32Array, "f4"],
-    [Float64Array, "f8"],
-    [Int8Array, "i1"],
-    [Uint8Array, "u1"],
-    [Int16Array, "i2"],
-    [Uint16Array, "u2"],
-    [Int32Array, "i4"],
-    [Uint32Array, "u4"],
-]);
-
 // The formats of a static drawing.
 const STATIC_FORMATS: ReadonlySet<string> = new Set<StaticFormat>(["PngFormat", "SvgFormat", "PdfFormat"]);
 
@@ -178,9 +166,9 @@ async function compile(graph_message: unknown, size: CallSize): Promise<CompileR
         if (graph instanceof SomeGraphs.HeatmapGraph) {
             options.placement = await SomeGraphs.place_heatmap(graph);
         }
-        const { figure, sizes } = SomeGraphs.graph_to_figure(graph, options);
+        const { figure, sizes, graph_kind } = SomeGraphs.graph_to_figure(graph, options);
         return {
-            figure: figure_json(with_fonts(figure, fonts)),
+            figure: new SomeGraphs.GraphFigure({ figure: with_fonts(figure, fonts), sizes, graph_kind }).to_json(),
             sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")),
         };
     } catch (error) {
@@ -425,49 +413,6 @@ function global_plotly(): PlotlyExporter {
         throw new Error("the export page has no global Plotly"); // UNTESTED
     }
     return plotly;
-}
-
-// The JSON text of a figure, with each array of typed arrays of one type and one length (the rows of a matrix) written
-// as Plotly's `{"dtype": ..., "bdata": ..., "shape": ...}`. Fail if the figure holds another typed array.
-function figure_json(figure: PlotlyFigure): string {
-    return JSON.stringify(figure, (_key, value: unknown) => {
-        SomeGraphs.count_work(typeof value === "string" ? 1 + value.length : 1);
-        if (ArrayBuffer.isView(value)) {
-            throw new Error("a figure holds a typed array which isn't a row of a matrix"); // UNTESTED
-        }
-        if (Array.isArray(value) && value.length > 0 && is_matrix_rows(value)) {
-            return plotly_matrix(value);
-        }
-        return value;
-    });
-}
-
-// Whether an array holds typed arrays of one type and one length.
-function is_matrix_rows(values: readonly unknown[]): values is ArrayBufferView[] {
-    const first = values[0];
-    if (!ArrayBuffer.isView(first) || first instanceof DataView) {
-        return false;
-    }
-    return values.every(
-        (row) =>
-            ArrayBuffer.isView(row) && row.constructor === first.constructor && row.byteLength === first.byteLength,
-    );
-}
-
-// Plotly's form of the typed rows of a matrix (see `is_matrix_rows`).
-function plotly_matrix(rows: readonly ArrayBufferView[]): Record<string, string> {
-    const first = rows[0] as ArrayBufferView & ArrayLike<number>;
-    const dtype = PLOTLY_DTYPES.get(first.constructor);
-    if (dtype === undefined) {
-        throw new Error(`a figure holds a typed array of no Plotly dtype: ${first.constructor.name}`); // UNTESTED
-    }
-    const bytes = new Uint8Array(rows.reduce((total, row) => total + row.byteLength, 0));
-    let offset = 0;
-    for (const row of rows) {
-        bytes.set(new Uint8Array(row.buffer, row.byteOffset, row.byteLength), offset);
-        offset += row.byteLength;
-    }
-    return { dtype, bdata: SomeGraphs.base64(bytes), shape: `${String(rows.length)},${String(first.length)}` };
 }
 
 // The reply of a call which failed with an error.
