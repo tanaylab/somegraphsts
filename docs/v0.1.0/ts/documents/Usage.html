@@ -59,6 +59,14 @@ its <code>on_sizes</code> option when they change.</p>
 selection is a box (Plotly's box select) or a polygon (its lasso select). It is a <a href="../classes/SelectionData.html" class="tsd-kind-class"> SelectionData</a> in the units of
 the graph's <code>x</code> and <code>y</code> data, so it can be the graph's own <code>selection</code>. It holds no pixels and no points: the host finds
 the points inside it from its own data. A clear of the selection (e.g. by a double click) gives null.</p>
+<p>A host adds its own buttons to the mode bar of <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> by its <code>buttons</code> option (e.g. an &quot;Edit&quot; button). Each
+is a <a href="../interfaces/ShownGraphButton.html" class="tsd-kind-interface"> ShownGraphButton</a>: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and
+an <code>on_click</code>, which gets no arguments. They follow the download button, in their order. Their names are unique, and
+none is <code>download</code>.</p>
+<p>A host which shows a static image of a graph gives it the same buttons with <a href="../functions/show_mode_bar.html" class="tsd-kind-function"> show_mode_bar</a>. It puts a row which
+looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
+host's <code>buttons</code>. Choosing a format in the menu calls the <code>on_download</code> option with it (a <a href="../types/DownloadFormat.html" class="tsd-kind-type-alias"> DownloadFormat</a>), and
+the host writes the file.</p>
 <p>The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 <code>font_family</code> of the figure's configuration (see <a href="../classes/FigureConfiguration.html" class="tsd-kind-class"> FigureConfiguration</a>). Each text also has its own font: its
 size, and whether it is bold and whether it is italic (see <a href="../classes/FontConfiguration.html" class="tsd-kind-class"> FontConfiguration</a>). In a browser, a canvas measures

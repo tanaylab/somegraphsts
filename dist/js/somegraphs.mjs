@@ -84442,6 +84442,86 @@ ${String(error)}`, { cause: error });
 // src/index.ts
 init_common();
 
+// src/render/download_menu.ts
+var DOWNLOAD_MENU_ENTRIES = [
+  ["PNG", "png"],
+  ["Print / PDF...", "pdf"],
+  ["SVG", "svg"],
+  ["HTML", "html"],
+  ["Standalone HTML", "standalone_html"]
+];
+var shown_menu = null;
+function toggle_download_menu(button, download) {
+  const was_shown_by_button = shown_menu?.button === button;
+  shown_menu?.close();
+  if (was_shown_by_button) {
+    return;
+  }
+  const menu = document.createElement("div");
+  menu.setAttribute("role", "menu");
+  menu.setAttribute(
+    "style",
+    "position: fixed; z-index: 2147483647; display: flex; flex-direction: column; padding: 4px 0; border: 1px solid GrayText; border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); color-scheme: light dark; background-color: Canvas; color: CanvasText; font: 13px/1.4 system-ui, sans-serif;"
+  );
+  const close = () => {
+    menu.remove();
+    document.removeEventListener("pointerdown", close_outside, true);
+    document.removeEventListener("keydown", close_on_escape, true);
+    shown_menu = null;
+  };
+  const close_outside = (event) => {
+    if (!(event.target instanceof Node) || !menu.contains(event.target) && !button.contains(event.target)) {
+      close();
+    }
+  };
+  const close_on_escape = (event) => {
+    if (event.key === "Escape") {
+      close();
+    }
+  };
+  for (const [label, format] of DOWNLOAD_MENU_ENTRIES) {
+    menu.append(
+      menu_item(label, () => {
+        close();
+        download(format);
+      })
+    );
+  }
+  document.body.append(menu);
+  const button_box = button.getBoundingClientRect();
+  menu.style.top = `${String(button_box.bottom + 2)}px`;
+  menu.style.left = `${String(Math.max(0, button_box.right - menu.offsetWidth))}px`;
+  document.addEventListener("pointerdown", close_outside, true);
+  document.addEventListener("keydown", close_on_escape, true);
+  shown_menu = { button, close };
+  menu.firstElementChild?.focus();
+}
+function menu_item(label, choose) {
+  const item = document.createElement("button");
+  item.type = "button";
+  item.setAttribute("role", "menuitem");
+  item.setAttribute(
+    "style",
+    "display: block; width: 100%; padding: 4px 16px; border: none; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; outline: none;"
+  );
+  item.textContent = label;
+  const highlight = (is_highlighted) => {
+    item.style.backgroundColor = is_highlighted ? "Highlight" : "";
+    item.style.color = is_highlighted ? "HighlightText" : "inherit";
+  };
+  item.addEventListener("pointerenter", () => {
+    item.focus();
+  });
+  item.addEventListener("focus", () => {
+    highlight(true);
+  });
+  item.addEventListener("blur", () => {
+    highlight(false);
+  });
+  item.addEventListener("click", choose);
+  return item;
+}
+
 // src/generated/page_templates.ts
 var SMALL_PAGE_TEMPLATE_BASE64 = "PCFkb2N0eXBlIGh0bWw+CjwhLS0KICAgIFRoZSB0ZW1wbGF0ZSBvZiBhIHNtYWxsIHBhZ2UsIHdoaWNoIHNob3dzIG9uZSBncmFwaCBmaWxsaW5nIHRoZSB3aW5kb3cuIEl0IGxvYWRzIHBsb3RseS5qcyBhbmQgdGhlIGNsYXNzaWMtc2NyaXB0CiAgICBidW5kbGUgZnJvbSBqc0RlbGl2ciwgZWFjaCBhdCBhbiBleGFjdCB2ZXJzaW9uLCBhbmQgb25seSB3aXRoIHRoZSBpbnRlZ3JpdHkgd2hpY2ggdGhlIGJ1aWxkIHdyb3RlIChzZWUKICAgIHNjcmlwdHMvc21hbGxfcGFnZS50cykuIEl0IGFsc28gaG9sZHMgdGhlIGNvZGUgb2YgdGhlIGVycm9yIGJveCwgd2hpY2ggdGhlIGJ1aWxkIHdyaXRlcyBmcm9tIGl0cyBzb3VyY2UsIGFzIHRoZQogICAgYnVuZGxlJ3MgYHNob3dfZXJyb3JgIHVzZXMgaXQuIEVhY2ggcGxhY2Vob2xkZXIgaXMgYW4gSFRNTCBjb21tZW50LCB3aGljaCBgZ3JhcGhfdG9faHRtbGAgKGFuZCBlYWNoIG90aGVyIGhvc3QpCiAgICByZXBsYWNlcyBieSBpdHMgdmFsdWUgKHNlZSB0aGUgdXNhZ2UgcGFnZSkuCi0tPgo8aHRtbCBsYW5nPSJlbiI+CiAgICA8aGVhZD4KICAgICAgICA8bWV0YSBjaGFyc2V0PSJ1dGYtOCIgLz4KICAgICAgICA8bWV0YSBuYW1lPSJ2aWV3cG9ydCIgY29udGVudD0id2lkdGg9ZGV2aWNlLXdpZHRoLCBpbml0aWFsLXNjYWxlPTEiIC8+CiAgICAgICAgPHRpdGxlPjwhLS1TT01FR1JBUEhTX1RJVExFLS0+PC90aXRsZT4KICAgICAgICA8c3R5bGU+CiAgICAgICAgICAgIGh0bWwsCiAgICAgICAgICAgIGJvZHksCiAgICAgICAgICAgICNzb21lZ3JhcGhzLWdyYXBoIHsKICAgICAgICAgICAgICAgIGhlaWdodDogMTAwJTsKICAgICAgICAgICAgICAgIG1hcmdpbjogMDsKICAgICAgICAgICAgfQogICAgICAgIDwvc3R5bGU+CiAgICA8L2hlYWQ+CiAgICA8Ym9keT4KICAgICAgICA8ZGl2IGlkPSJzb21lZ3JhcGhzLWdyYXBoIj48L2Rpdj4KICAgICAgICA8c2NyaXB0PgogICAgICAgICAgICAvLyBJZiBhIHNjcmlwdCBvZiB0aGUgQ0ROIGRvZXNuJ3QgbG9hZCAob2ZmbGluZSwgb3IgaXRzIGludGVncml0eSBkaWZmZXJzKSwgdGhlIHBhZ2Ugc2hvd3MgYW4gZXJyb3IgYm94CiAgICAgICAgICAgIC8vIGluc3RlYWQgb2YgdGhlIGdyYXBoLCBhbmQgbG9ncyBlYWNoIGVycm9yLgogICAgICAgICAgICBmdW5jdGlvbiBlcnJvcl9ib3goa2luZCwgcGF0aCwgbWVzc2FnZSkgewogICAgICAgICAgICAgICAgY29uc3QgbW9ub3NwYWNlID0gInVpLW1vbm9zcGFjZSwgTWVubG8sIENvbnNvbGFzLCBtb25vc3BhY2UiOwogICAgICAgICAgICAgICAgY29uc3QgYm94ID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiZGl2Iik7CiAgICAgICAgICAgICAgICBib3guc2V0QXR0cmlidXRlKAogICAgICAgICAgICAgICAgICAgICJzdHlsZSIsCiAgICAgICAgICAgICAgICAgICAgImJveC1zaXppbmc6IGJvcmRlci1ib3g7IG1heC13aWR0aDogMTAwJTsgbWF4LWhlaWdodDogMTAwJTsgb3ZlcmZsb3c6IGF1dG87IHBhZGRpbmc6IDEycHggMTZweDsgIiArCiAgICAgICAgICAgICAgICAgICAgICAgICJib3JkZXItbGVmdDogNHB4IHNvbGlkICNkOTMwMjU7IGNvbG9yLXNjaGVtZTogbGlnaHQgZGFyazsgYmFja2dyb3VuZC1jb2xvcjogQ2FudmFzOyAiICsKICAgICAgICAgICAgICAgICAgICAgICAgImNvbG9yOiBDYW52YXNUZXh0OyBmb250OiAxNHB4LzEuNCBzeXN0ZW0tdWksIHNhbnMtc2VyaWY7IHRleHQtYWxpZ246IGxlZnQ7IHVzZXItc2VsZWN0OiB0ZXh0OyIsCiAgICAgICAgICAgICAgICApOwogICAgICAgICAgICAgICAgY29uc3QgdGl0bGUgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCJkaXYiKTsKICAgICAgICAgICAgICAgIHRpdGxlLnNldEF0dHJpYnV0ZSgic3R5bGUiLCAiZm9udC1zaXplOiAxNnB4OyBmb250LXdlaWdodDogYm9sZDsiKTsKICAgICAgICAgICAgICAgIHRpdGxlLnRleHRDb250ZW50ID0gIlRoaXMgZ3JhcGggY2FuJ3QgYmUgZHJhd24iOwogICAgICAgICAgICAgICAgY29uc3Qga2luZF9saW5lID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiZGl2Iik7CiAgICAgICAgICAgICAgICBraW5kX2xpbmUudGV4dENvbnRlbnQgPSBraW5kOwogICAgICAgICAgICAgICAgYm94LmFwcGVuZCh0aXRsZSwga2luZF9saW5lKTsKICAgICAgICAgICAgICAgIGlmIChwYXRoICE9PSBudWxsKSB7CiAgICAgICAgICAgICAgICAgICAgY29uc3QgcGF0aF9jb2RlID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiY29kZSIpOwogICAgICAgICAgICAgICAgICAgIHBhdGhfY29kZS5zZXRBdHRyaWJ1dGUoInN0eWxlIiwgYGZvbnQtZmFtaWx5OiAke21vbm9zcGFjZX07YCk7CiAgICAgICAgICAgICAgICAgICAgcGF0aF9jb2RlLnRleHRDb250ZW50ID0gcGF0aDsKICAgICAgICAgICAgICAgICAgICBjb25zdCBwYXRoX2xpbmUgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCJkaXYiKTsKICAgICAgICAgICAgICAgICAgICBwYXRoX2xpbmUuYXBwZW5kKCJGaWVsZDogIiwgcGF0aF9jb2RlKTsKICAgICAgICAgICAgICAgICAgICBib3guYXBwZW5kKHBhdGhfbGluZSk7CiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICBjb25zdCBtZXNzYWdlX2Jsb2NrID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgicHJlIik7CiAgICAgICAgICAgICAgICBtZXNzYWdlX2Jsb2NrLnNldEF0dHJpYnV0ZSgKICAgICAgICAgICAgICAgICAgICAic3R5bGUiLAogICAgICAgICAgICAgICAgICAgICJtYXJnaW46IDhweCAwIDA7IHBhZGRpbmc6IDhweDsgb3ZlcmZsb3c6IGF1dG87IHdoaXRlLXNwYWNlOiBwcmU7IGJvcmRlcjogMXB4IHNvbGlkIEdyYXlUZXh0OyAiICsKICAgICAgICAgICAgICAgICAgICAgICAgYGZvbnQ6IDEzcHgvMS40ICR7bW9ub3NwYWNlfTtgLAogICAgICAgICAgICAgICAgKTsKICAgICAgICAgICAgICAgIG1lc3NhZ2VfYmxvY2sudGV4dENvbnRlbnQgPSBtZXNzYWdlOwogICAgICAgICAgICAgICAgYm94LmFwcGVuZChtZXNzYWdlX2Jsb2NrKTsKICAgICAgICAgICAgICAgIHJldHVybiBib3g7CiAgICAgICAgICAgIH0KICAgICAgICAgICAgbGV0IGlzX3NvbWVncmFwaHNfb2ZmbGluZSA9IGZhbHNlOwogICAgICAgICAgICBmdW5jdGlvbiBzaG93X3NvbWVncmFwaHNfb2ZmbGluZShlcnJvcikgewogICAgICAgICAgICAgICAgY29uc29sZS5lcnJvcihlcnJvcik7CiAgICAgICAgICAgICAgICBpZiAoIWlzX3NvbWVncmFwaHNfb2ZmbGluZSkgewogICAgICAgICAgICAgICAgICAgIGlzX3NvbWVncmFwaHNfb2ZmbGluZSA9IHRydWU7CiAgICAgICAgICAgICAgICAgICAgY29uc3QgbWVzc2FnZSA9CiAgICAgICAgICAgICAgICAgICAgICAgICJUaGlzIGdyYXBoIG5lZWRzIGFuIGludGVybmV0IGNvbm5lY3Rpb247IHVzZSB0aGUgc3RhbmRhbG9uZSBIVE1MIGV4cG9ydCBpbnN0ZWFkLlxuIiArCiAgICAgICAgICAgICAgICAgICAgICAgIGVycm9yLm1lc3NhZ2U7CiAgICAgICAgICAgICAgICAgICAgY29uc3QgYm94ID0gZXJyb3JfYm94KCJBIHNjcmlwdCBvZiB0aGUgcGFnZSBjYW4ndCBiZSBsb2FkZWQuIiwgbnVsbCwgbWVzc2FnZSk7CiAgICAgICAgICAgICAgICAgICAgZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoInNvbWVncmFwaHMtZ3JhcGgiKS5yZXBsYWNlQ2hpbGRyZW4oYm94KTsKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgfQogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQKICAgICAgICAgICAgc3JjPSJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL3Bsb3RseS5qcy1kaXN0LW1pbkA0LjMuMS9wbG90bHkubWluLmpzIgogICAgICAgICAgICBpbnRlZ3JpdHk9InNoYTM4NC0yZFk5VGRoSVdiRzhzMzNUSlBQTk4yWW84Qm4yaXg4SnU0TW1IM3dqTVlHc0lTSXBLaGl0VXo1UUIxTk8xNWk0IgogICAgICAgICAgICBjcm9zc29yaWdpbj0iYW5vbnltb3VzIgogICAgICAgICAgICBvbmVycm9yPSJzaG93X3NvbWVncmFwaHNfb2ZmbGluZShuZXcgRXJyb3IoYGZhaWxlZCB0byBsb2FkICR7dGhpcy5zcmN9YCkpIgogICAgICAgID48L3NjcmlwdD4KICAgICAgICA8c2NyaXB0CiAgICAgICAgICAgIHNyYz0iaHR0cHM6Ly9jZG4uanNkZWxpdnIubmV0L25wbS9zb21lZ3JhcGhzdHNAMC4xLjAvc29tZWdyYXBocy5paWZlLmpzIgogICAgICAgICAgICBpbnRlZ3JpdHk9Int7QlVORExFX0lOVEVHUklUWX19IgogICAgICAgICAgICBjcm9zc29yaWdpbj0iYW5vbnltb3VzIgogICAgICAgICAgICBvbmVycm9yPSJzaG93X3NvbWVncmFwaHNfb2ZmbGluZShuZXcgRXJyb3IoYGZhaWxlZCB0byBsb2FkICR7dGhpcy5zcmN9YCkpIgogICAgICAgID48L3NjcmlwdD4KICAgICAgICA8c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2pzb24iIGlkPSJzb21lZ3JhcGhzLWJhc2UtcGF0aCI+CiAgICAgICAgICAgIDwhLS1TT01FR1JBUEhTX0JBU0VfUEFUSC0tPgogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vanNvbiIgaWQ9InNvbWVncmFwaHMtZ3JhcGgtbWVzc2FnZSI+CiAgICAgICAgICAgIDwhLS1TT01FR1JBUEhTX0dSQVBILS0+CiAgICAgICAgPC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiBpZD0ic29tZWdyYXBocy1wbGFjZW1lbnQtbWVzc2FnZSI+CiAgICAgICAgICAgIDwhLS1TT01FR1JBUEhTX1BMQUNFTUVOVC0tPgogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQ+CiAgICAgICAgICAgIGlmICghaXNfc29tZWdyYXBoc19vZmZsaW5lKSB7CiAgICAgICAgICAgICAgICBTb21lR3JhcGhzLnNob3dfcGFnZSgpOwogICAgICAgICAgICB9CiAgICAgICAgPC9zY3JpcHQ+CiAgICA8L2JvZHk+CjwvaHRtbD4K";
 var STANDALONE_PAGE_TEMPLATE_BASE64 = "PCFkb2N0eXBlIGh0bWw+CjwhLS0KICAgIFRoZSB0ZW1wbGF0ZSBvZiBhIHN0YW5kYWxvbmUgcGFnZSwgd2hpY2ggc2hvd3Mgb25lIGdyYXBoIGZpbGxpbmcgdGhlIHdpbmRvdywgb2ZmbGluZS4gRWFjaCBwbGFjZWhvbGRlciBpcyBhbiBIVE1MCiAgICBjb21tZW50LCB3aGljaCBgZ3JhcGhfdG9faHRtbGAgKGFuZCBlYWNoIG90aGVyIGhvc3QpIHJlcGxhY2VzIGJ5IGl0cyB2YWx1ZSAoc2VlIHRoZSB1c2FnZSBwYWdlKS4gVGhlIHNjcmlwdHMgYXJlCiAgICBpbmxpbmUgd2l0aCBubyBwYWRkaW5nLCBzbyB0aGUgYnVuZGxlIHJlYWRzIHRoZW0gYXMgdGhleSBhcmUuIFRoZSBidWlsZCB3cml0ZXMgdGhlIGludGVncml0eSBvZiB0aGUgYnVuZGxlJ3MgZmlsZQogICAgKHNlZSBzY3JpcHRzL3N0YW5kYWxvbmVfcGFnZS50cyksIHdoaWNoIHRoZSBidW5kbGUgY2FuJ3QgaG9sZC4KLS0+CjxodG1sIGxhbmc9ImVuIj4KICAgIDxoZWFkPgogICAgICAgIDxtZXRhIGNoYXJzZXQ9InV0Zi04IiAvPgogICAgICAgIDxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MSIgLz4KICAgICAgICA8dGl0bGU+PCEtLVNPTUVHUkFQSFNfVElUTEUtLT48L3RpdGxlPgogICAgICAgIDxzdHlsZT4KICAgICAgICAgICAgaHRtbCwKICAgICAgICAgICAgYm9keSwKICAgICAgICAgICAgI3NvbWVncmFwaHMtZ3JhcGggewogICAgICAgICAgICAgICAgaGVpZ2h0OiAxMDAlOwogICAgICAgICAgICAgICAgbWFyZ2luOiAwOwogICAgICAgICAgICB9CiAgICAgICAgPC9zdHlsZT4KICAgICAgICA8IS0tIHByZXR0aWVyLWlnbm9yZSAtLT4KICAgICAgICA8c2NyaXB0IGlkPSJzb21lZ3JhcGhzLXBsb3RseSI+PCEtLVNPTUVHUkFQSFNfUExPVExZLS0+PC9zY3JpcHQ+CiAgICAgICAgPCEtLSBwcmV0dGllci1pZ25vcmUgLS0+CiAgICAgICAgPHNjcmlwdCBkYXRhLWludGVncml0eT0ie3tCVU5ETEVfSU5URUdSSVRZfX0iPjwhLS1TT01FR1JBUEhTX0JVTkRMRS0tPjwvc2NyaXB0PgogICAgICAgIDwhLS0gcHJldHRpZXItaWdub3JlIC0tPgogICAgICAgIDxzY3JpcHQgaWQ9InNvbWVncmFwaHMtcGRmIj48IS0tU09NRUdSQVBIU19QREYtLT48L3NjcmlwdD4KICAgIDwvaGVhZD4KICAgIDxib2R5PgogICAgICAgIDxkaXYgaWQ9InNvbWVncmFwaHMtZ3JhcGgiPjwvZGl2PgogICAgICAgIDxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vanNvbiIgaWQ9InNvbWVncmFwaHMtZm9udHMiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19GT05UUy0tPgogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vanNvbiIgaWQ9InNvbWVncmFwaHMtYmFzZS1wYXRoIj4KICAgICAgICAgICAgPCEtLVNPTUVHUkFQSFNfQkFTRV9QQVRILS0+CiAgICAgICAgPC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiBpZD0ic29tZWdyYXBocy1ncmFwaC1tZXNzYWdlIj4KICAgICAgICAgICAgPCEtLVNPTUVHUkFQSFNfR1JBUEgtLT4KICAgICAgICA8L3NjcmlwdD4KICAgICAgICA8c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2pzb24iIGlkPSJzb21lZ3JhcGhzLXBsYWNlbWVudC1tZXNzYWdlIj4KICAgICAgICAgICAgPCEtLVNPTUVHUkFQSFNfUExBQ0VNRU5ULS0+CiAgICAgICAgPC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdD4KICAgICAgICAgICAgU29tZUdyYXBocy5zaG93X3BhZ2UoKTsKICAgICAgICA8L3NjcmlwdD4KICAgIDwvYm9keT4KPC9odG1sPgo=";
@@ -89211,80 +89291,137 @@ function validate_free_size(free_size) {
 // src/index.ts
 init_heatmap_placement();
 
+// src/render/mode_bar.ts
+var DOWNLOAD_BUTTON_NAME = "download";
+var DOWNLOAD_BUTTON_TITLE = "Download plot";
+var DOWNLOAD_ICON = {
+  width: 1e3,
+  height: 1e3,
+  path: "M440 100h120v380h180l-240 280-240-280h180z M100 640h120v140h560v-140h120v260h-800z"
+};
+var MODE_BAR_BACKGROUND_COLOR = "rgba(255, 255, 255, 0.5)";
+var ICON_COLOR = "rgba(68, 68, 68, 0.3)";
+var HOVERED_ICON_COLOR = "rgba(68, 68, 68, 0.7)";
+var shown_rows = /* @__PURE__ */ new WeakMap();
+function validate_buttons(buttons) {
+  const names = /* @__PURE__ */ new Set([DOWNLOAD_BUTTON_NAME]);
+  for (const { name } of buttons) {
+    if (names.has(name)) {
+      throw new Error(`the name of a button of the mode bar isn't unique: ${name}`);
+    }
+    names.add(name);
+  }
+}
+function show_mode_bar(element, options) {
+  const on_download = options.on_download;
+  const buttons = (options.buttons ?? []).map((button) => ({ ...button, icon: { ...button.icon } }));
+  validate_buttons(buttons);
+  shown_rows.get(element)?.();
+  const row = document.createElement("div");
+  row.setAttribute(
+    "style",
+    `position: absolute; top: 2px; right: 2px; z-index: 1001; display: flex; padding-left: 8px; opacity: 0; transition: opacity 0.3s ease 0s; background-color: ${MODE_BAR_BACKGROUND_COLOR};`
+  );
+  const download_button = mode_bar_button(DOWNLOAD_BUTTON_NAME, DOWNLOAD_BUTTON_TITLE, DOWNLOAD_ICON, () => {
+    toggle_download_menu(download_button, on_download);
+  });
+  row.append(download_button);
+  for (const { name, title, icon, on_click } of buttons) {
+    row.append(mode_bar_button(name, title, icon, on_click));
+  }
+  let is_mouse_over = false;
+  const update_opacity = () => {
+    row.style.opacity = is_mouse_over || element.contains(document.activeElement) ? "1" : "0";
+  };
+  const enter = () => {
+    is_mouse_over = true;
+    update_opacity();
+  };
+  const leave = () => {
+    is_mouse_over = false;
+    update_opacity();
+  };
+  const restore_position = getComputedStyle(element).position === "static" ? position_element(element) : null;
+  element.append(row);
+  element.addEventListener("pointerenter", enter);
+  element.addEventListener("pointerleave", leave);
+  element.addEventListener("focusin", update_opacity);
+  element.addEventListener("focusout", update_opacity);
+  let state = "shown";
+  const remove = () => {
+    row.remove();
+    element.removeEventListener("pointerenter", enter);
+    element.removeEventListener("pointerleave", leave);
+    element.removeEventListener("focusin", update_opacity);
+    element.removeEventListener("focusout", update_opacity);
+    restore_position?.();
+  };
+  shown_rows.set(element, () => {
+    state = "replaced";
+    remove();
+  });
+  return {
+    close() {
+      if (state === "replaced") {
+        throw new Error("can't close a mode bar which another show_mode_bar replaced");
+      }
+      if (state === "closed") {
+        throw new Error("can't close a mode bar twice");
+      }
+      state = "closed";
+      shown_rows.delete(element);
+      remove();
+    }
+  };
+}
+function mode_bar_button(name, title, icon, click) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.setAttribute("data-name", name);
+  button.setAttribute(
+    "style",
+    "position: relative; font-size: 16px; padding: 3px 4px; height: 22px; cursor: pointer; line-height: normal; box-sizing: border-box; border: none; background: transparent; display: grid; place-content: center;"
+  );
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${String(icon.width)} ${String(icon.height)}`);
+  svg.setAttribute("width", "1em");
+  svg.setAttribute("height", "1em");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", icon.path);
+  path.style.fill = ICON_COLOR;
+  svg.append(path);
+  button.append(svg);
+  const highlight = (is_highlighted) => {
+    path.style.fill = is_highlighted ? HOVERED_ICON_COLOR : ICON_COLOR;
+  };
+  button.addEventListener("pointerenter", () => {
+    highlight(true);
+  });
+  button.addEventListener("pointerleave", () => {
+    highlight(button === document.activeElement);
+  });
+  button.addEventListener("focus", () => {
+    highlight(true);
+  });
+  button.addEventListener("blur", () => {
+    highlight(false);
+  });
+  button.addEventListener("click", click);
+  return button;
+}
+function position_element(element) {
+  const own_position = element.style.position;
+  element.style.position = "relative";
+  return () => {
+    element.style.position = own_position;
+  };
+}
+
 // src/render/show_graph.ts
 init_heartbeats();
 init_types();
-
-// src/render/download_menu.ts
-var shown_menu = null;
-function toggle_download_menu(button, entries) {
-  const was_shown_by_button = shown_menu?.button === button;
-  shown_menu?.close();
-  if (was_shown_by_button) {
-    return;
-  }
-  const menu = document.createElement("div");
-  menu.setAttribute("role", "menu");
-  menu.setAttribute(
-    "style",
-    "position: fixed; z-index: 2147483647; display: flex; flex-direction: column; padding: 4px 0; border: 1px solid GrayText; border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3); color-scheme: light dark; background-color: Canvas; color: CanvasText; font: 13px/1.4 system-ui, sans-serif;"
-  );
-  const close = () => {
-    menu.remove();
-    document.removeEventListener("pointerdown", close_outside, true);
-    document.removeEventListener("keydown", close_on_escape, true);
-    shown_menu = null;
-  };
-  const close_outside = (event) => {
-    if (!(event.target instanceof Node) || !menu.contains(event.target) && !button.contains(event.target)) {
-      close();
-    }
-  };
-  const close_on_escape = (event) => {
-    if (event.key === "Escape") {
-      close();
-    }
-  };
-  for (const entry of entries) {
-    menu.append(menu_item(entry, close));
-  }
-  document.body.append(menu);
-  const button_box = button.getBoundingClientRect();
-  menu.style.top = `${String(button_box.bottom + 2)}px`;
-  menu.style.left = `${String(Math.max(0, button_box.right - menu.offsetWidth))}px`;
-  document.addEventListener("pointerdown", close_outside, true);
-  document.addEventListener("keydown", close_on_escape, true);
-  shown_menu = { button, close };
-  menu.firstElementChild?.focus();
-}
-function menu_item(entry, close) {
-  const item = document.createElement("button");
-  item.type = "button";
-  item.setAttribute("role", "menuitem");
-  item.setAttribute(
-    "style",
-    "display: block; width: 100%; padding: 4px 16px; border: none; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; outline: none;"
-  );
-  item.textContent = entry.label;
-  const highlight = (is_highlighted) => {
-    item.style.backgroundColor = is_highlighted ? "Highlight" : "";
-    item.style.color = is_highlighted ? "HighlightText" : "inherit";
-  };
-  item.addEventListener("pointerenter", () => {
-    item.focus();
-  });
-  item.addEventListener("focus", () => {
-    highlight(true);
-  });
-  item.addEventListener("blur", () => {
-    highlight(false);
-  });
-  item.addEventListener("click", () => {
-    close();
-    entry.choose();
-  });
-  return item;
-}
 
 // src/render/downloaded_pages.ts
 async function downloaded_page_assets(is_standalone, fonts) {
@@ -89360,7 +89497,13 @@ var FONT_LOAD_KIND = "A font of the graph can't be loaded.";
 var INTERNAL_KIND = "Internal error.";
 var ERROR_LAYER_STYLE = "position: absolute; inset: 0; z-index: 2147483647; box-sizing: border-box; padding: 8px; overflow: hidden; color-scheme: light dark; background-color: color-mix(in srgb, Canvas 70%, transparent);";
 var shown_graphs = /* @__PURE__ */ new WeakMap();
-var download_configs = /* @__PURE__ */ new WeakMap();
+var DOWNLOAD_BUTTON = {
+  name: DOWNLOAD_BUTTON_NAME,
+  title: DOWNLOAD_BUTTON_TITLE,
+  icon: DOWNLOAD_ICON,
+  click: click_download_button
+};
+var host_button_clicks = /* @__PURE__ */ new Map();
 var DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml", html: "text/html" };
 var SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
 var element_draws = /* @__PURE__ */ new WeakMap();
@@ -89463,7 +89606,14 @@ async function show_graph(element, graph, options = {}) {
   const is_stale = () => latest_calls.get(element) !== call;
   try {
     const snapshot = clone_sharing_data(graph);
-    const snapshot_options = options.placement === void 0 ? options : { ...options, placement: clone_sharing_data(options.placement) };
+    const snapshot_options = { ...options };
+    if (options.placement !== void 0) {
+      snapshot_options.placement = clone_sharing_data(options.placement);
+    }
+    if (options.buttons !== void 0) {
+      snapshot_options.buttons = options.buttons.map((button) => ({ ...button, icon: { ...button.icon } }));
+      validate_buttons(snapshot_options.buttons);
+    }
     validate_graph(snapshot);
     await load_fonts(used_fonts(snapshot), snapshot_options.fonts);
     const placed_options = snapshot instanceof HeatmapGraph && snapshot_options.placement === void 0 ? { ...snapshot_options, placement: await place_heatmap(snapshot) } : snapshot_options;
@@ -89480,6 +89630,8 @@ async function show_graph(element, graph, options = {}) {
 }
 async function show_graph_placing_labels(element, graph, options, place) {
   const plotly = options.plotly ?? global_plotly();
+  const buttons = options.buttons ?? [];
+  const mode_bar = mode_bar_config(buttons);
   const replaced_graph = shown_graphs.get(element);
   if (replaced_graph === void 0) {
     hide_error(element);
@@ -89511,7 +89663,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   const draw_figure = (is_fresh) => {
     const sizes = shown_sizes;
     announce_draw(shown_figure);
-    const drawing = is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure, plotly)) : plotly.react(element, plotly_copy(shown_figure, plotly));
+    const drawing = is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure, mode_bar)) : plotly.react(element, plotly_copy(shown_figure, mode_bar));
     return drawing.then(() => {
       drawn_sizes = sizes;
     });
@@ -89749,38 +89901,10 @@ async function show_graph_placing_labels(element, graph, options, place) {
       is_replaced = true;
       stop(false);
     },
-    download_entries: [
-      {
-        label: "PNG",
-        choose: () => {
-          void download("png");
-        }
-      },
-      {
-        label: "SVG",
-        choose: () => {
-          void download("svg");
-        }
-      },
-      {
-        label: "HTML",
-        choose: () => {
-          void download("html");
-        }
-      },
-      {
-        label: "Standalone HTML",
-        choose: () => {
-          void download("standalone_html");
-        }
-      },
-      {
-        label: "Print / PDF...",
-        choose: () => {
-          void download("pdf");
-        }
-      }
-    ]
+    download: (format) => {
+      void download(format);
+    },
+    on_click_per_button: new Map(buttons.map(({ name, on_click }) => [name, on_click]))
   };
   shown_graphs.set(element, element_graph);
   const shown_graph = {
@@ -89895,34 +90019,45 @@ function is_trace_shown(trace) {
   }
 }
 var PLOTLY_LAYOUT_DATA_ARRAYS = /* @__PURE__ */ new Set(["tickvals", "ticktext"]);
-function plotly_copy(figure, plotly) {
+function plotly_copy(figure, mode_bar) {
   const layout_entries = Object.entries(figure.layout).map(
     ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)]
   );
   return {
     data: figure.data.map((trace) => copied_objects(trace, false)),
     layout: Object.fromEntries(layout_entries),
-    config: { ...figure.config, ...download_config(plotly) },
+    config: { ...figure.config, ...mode_bar },
     frames: [...figure.frames]
   };
 }
-function download_config(plotly) {
-  let config = download_configs.get(plotly);
-  if (config === void 0) {
-    config = {
-      modeBarButtonsToRemove: ["toImage"],
-      modeBarButtonsToAdd: [
-        { name: "download", title: "Download plot", icon: plotly.Icons.camera, click: click_download_button }
-      ]
+function mode_bar_config(buttons) {
+  return {
+    modeBarButtonsToRemove: ["toImage"],
+    modeBarButtonsToAdd: [
+      DOWNLOAD_BUTTON,
+      ...buttons.map(({ name, title, icon }) => ({
+        name,
+        title,
+        icon: { width: icon.width, height: icon.height, path: icon.path },
+        click: host_button_click(name)
+      }))
+    ]
+  };
+}
+function host_button_click(name) {
+  let click = host_button_clicks.get(name);
+  if (click === void 0) {
+    click = (element) => {
+      shown_graphs.get(element)?.on_click_per_button.get(name)?.();
     };
-    download_configs.set(plotly, config);
+    host_button_clicks.set(name, click);
   }
-  return config;
+  return click;
 }
 function click_download_button(element, event) {
   const shown_graph = shown_graphs.get(element);
   if (shown_graph !== void 0 && event.currentTarget instanceof Element) {
-    toggle_download_menu(event.currentTarget, shown_graph.download_entries);
+    toggle_download_menu(event.currentTarget, shown_graph.download);
   }
 }
 function download_file(name, content) {
@@ -90827,6 +90962,7 @@ export {
   set_text_measurer,
   show_error,
   show_graph,
+  show_mode_bar,
   show_page,
   sum_float32,
   svg_to_pdf,

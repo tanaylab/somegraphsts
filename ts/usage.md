@@ -63,6 +63,16 @@ selection is a box (Plotly's box select) or a polygon (its lasso select). It is 
 the graph's `x` and `y` data, so it can be the graph's own `selection`. It holds no pixels and no points: the host finds
 the points inside it from its own data. A clear of the selection (e.g. by a double click) gives null.
 
+A host adds its own buttons to the mode bar of {@link show_graph} by its `buttons` option (e.g. an "Edit" button). Each
+is a {@link ShownGraphButton}: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and
+an `on_click`, which gets no arguments. They follow the download button, in their order. Their names are unique, and
+none is `download`.
+
+A host which shows a static image of a graph gives it the same buttons with {@link show_mode_bar}. It puts a row which
+looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
+host's `buttons`. Choosing a format in the menu calls the `on_download` option with it (a {@link DownloadFormat}), and
+the host writes the file.
+
 The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 `font_family` of the figure's configuration (see {@link FigureConfiguration}). Each text also has its own font: its
 size, and whether it is bold and whether it is italic (see {@link FontConfiguration}). In a browser, a canvas measures

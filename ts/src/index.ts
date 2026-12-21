@@ -20,9 +20,17 @@ export { announce_draw, beat, count_work } from "./heartbeats.ts";
 export { sum_float32 } from "./numerics.ts";
 export { fetched_font, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
 export { type GraphFigure, is_specified_field, type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
+export { type DownloadFormat } from "./render/download_menu.ts";
 export { svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
 export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions, is_relevant_field } from "./render/graphs.ts";
 export { place_heatmap } from "./render/heatmap_placement.ts";
+export {
+    type ModeBarIcon,
+    type ModeBarOptions,
+    show_mode_bar,
+    type ShownGraphButton,
+    type ShownModeBar,
+} from "./render/mode_bar.ts";
 export {
     base64,
     base64_bytes,

@@ -1520,7 +1520,6 @@ for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
                     },
                     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
                     toImage: (plot_element, image_options) => plotly.toImage(plot_element, image_options),
-                    Icons: plotly.Icons,
                     Fx: plotly.Fx,
                 };
                 // Record the element's visibility, and the calls of Plotly so far, in each animation frame.
@@ -1864,13 +1863,30 @@ test("show_graph stops when closed", async ({ page }) => {
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 // The labels of the entries of the download menu.
-const DOWNLOAD_MENU_LABELS = ["PNG", "SVG", "HTML", "Standalone HTML", "Print / PDF..."];
+const DOWNLOAD_MENU_LABELS = ["PNG", "Print / PDF...", "SVG", "HTML", "Standalone HTML"];
 
-// Open (or close) the download menu of the shown graph, by its button in the mode bar, which shows while the mouse is
-// over the figure.
-async function click_download_button(page: Page): Promise<void> {
+// Click a button of the mode bar of the shown graph, by its title. The mode bar shows while the mouse is over the
+// figure.
+async function click_mode_bar_button(page: Page, title: string): Promise<void> {
     await page.locator(`#${TEST_ELEMENT_ID}`).hover();
-    await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="Download plot"]`).click();
+    await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="${title}"]`).click();
+}
+
+// Open (or close) the download menu of the shown graph, by its button in the mode bar.
+async function click_download_button(page: Page): Promise<void> {
+    await click_mode_bar_button(page, "Download plot");
+}
+
+// The titles of the buttons of the mode bar of the shown graph, in their order.
+async function mode_bar_titles(page: Page): Promise<(string | null)[]> {
+    return page
+        .locator(`#${TEST_ELEMENT_ID} .modebar-btn`)
+        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-title")));
+}
+
+// The names of the host's buttons which the user clicked so far, in order.
+async function host_button_clicks(page: Page): Promise<string[]> {
+    return page.evaluate(() => [...(window as unknown as TestWindow).test_state.clicks]);
 }
 
 // The labels of the entries of the download menu which is shown, if any.
@@ -1889,13 +1905,62 @@ async function downloaded_file(page: Page, label: string): Promise<{ name: strin
 
 test("show_graph replaces Plotly's download button by its own", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
-    const titles = await page
-        .locator(`#${TEST_ELEMENT_ID} .modebar-btn`)
-        .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-title")));
+    const titles = await mode_bar_titles(page);
     expect(titles).toContain("Download plot");
     expect(titles).not.toContain("Download plot as a PNG");
+    const icon_path = await page
+        .locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="Download plot"] path`)
+        .getAttribute("d");
+    expect(icon_path).toBe("M440 100h120v380h180l-240 280-240-280h180z M100 640h120v140h560v-140h120v260h-800z");
     await click_download_button(page);
     expect(await download_menu_labels(page)).toEqual(DOWNLOAD_MENU_LABELS);
+});
+
+test("show_graph shows the host's buttons after its download button, and calls their on_click", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 }, { button_names: ["edit", "pin"] });
+    const titles = await mode_bar_titles(page);
+    // Plotly's logo is last.
+    const download_index = titles.indexOf("Download plot");
+    expect(titles.slice(download_index)).toEqual([
+        "Download plot",
+        "edit",
+        "pin",
+        expect.stringMatching(/^Produced with Plotly\.js/),
+    ]);
+    expect(await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="pin"] path`).getAttribute("d")).toBe(
+        "M2 2h6v6h-6z",
+    );
+    await click_mode_bar_button(page, "pin");
+    await click_mode_bar_button(page, "edit");
+    expect(await host_button_clicks(page)).toEqual(["pin", "edit"]);
+    expect(await download_menu_labels(page)).toEqual([]);
+});
+
+test("show_graph keeps the host's buttons when a resize draws the figure again", async ({ page }) => {
+    await show_fixture(page, "points", { width: 640, height: 480 }, { button_names: ["edit"] });
+    await page.evaluate(() => {
+        const test_window = window as unknown as TestWindow & { edit_button?: Element | null };
+        test_window.edit_button = test_window.test_state.element.querySelector('.modebar-btn[data-title="edit"]');
+        test_window.test_state.element.style.width = "700px";
+    });
+    await wait_calls(page, 2);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react"]);
+    // Plotly draws the whole figure again, with a new mode bar, if the configuration of the react differs.
+    expect(
+        await page.evaluate(
+            () => (window as unknown as TestWindow & { edit_button?: Element | null }).edit_button?.isConnected,
+        ),
+    ).toBe(true);
+    await click_mode_bar_button(page, "edit");
+    expect(await host_button_clicks(page)).toEqual(["edit"]);
+});
+
+test("show_graph fails if a name of a host's button isn't unique", async ({ page }) => {
+    for (const button_names of [["download"], ["edit", "pin", "edit"]]) {
+        await expect(show_fixture(page, "points", { width: 640, height: 480 }, { button_names })).rejects.toThrow(
+            `the name of a button of the mode bar isn't unique: ${String(button_names.at(-1))}`,
+        );
+    }
 });
 
 test("show_graph downloads the figure as a PNG and as an SVG named by the graph kind", async ({ page }) => {

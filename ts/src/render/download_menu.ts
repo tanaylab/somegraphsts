@@ -1,25 +1,37 @@
-// The menu of the download button of a shown graph: a list of entries under the button, each of which calls its action.
-// The menu is plain DOM with inline styles, so it needs neither Plotly nor the page's styles.
+// The menu of the download button of a shown graph: a list of the formats under the button, each of which downloads
+// the graph in its format. The menu is plain DOM with inline styles, so it needs neither Plotly nor the page's styles.
 
-/** An entry of a download menu: its label, and what choosing it does. */
-export interface DownloadMenuEntry {
-    readonly label: string;
-    readonly choose: () => void;
-}
+import type { FILE_SUFFIXES } from "../schema/types.ts";
+
+/**
+ * A format which a download button writes: a static image (`png`, `svg` or `pdf`), a small page (`html`) or a
+ * standalone page (`standalone_html`). These are the keys of `FILE_SUFFIXES`.
+ */
+export type DownloadFormat = keyof typeof FILE_SUFFIXES;
+
+// The entries of the menu, in their order: the label of each, and its format.
+const DOWNLOAD_MENU_ENTRIES: readonly (readonly [string, DownloadFormat])[] = [
+    ["PNG", "png"],
+    ["Print / PDF...", "pdf"],
+    ["SVG", "svg"],
+    ["HTML", "html"],
+    ["Standalone HTML", "standalone_html"],
+];
 
 // The menu which is shown, and how to close it, if any.
 let shown_menu: { readonly button: Element; readonly close: () => void } | null = null;
 
 /**
  * Show the menu of a download button, under the button, aligned to its right edge. Showing it while it is shown
- * closes it instead. Choosing an entry closes the menu, then calls its `choose`. So does a press of the mouse outside
- * the menu, or the Escape key, without choosing. The menu is in the page's body, above everything else, and its
- * colors are the system colors of the user's color scheme (light or dark).
+ * closes it instead. The menu lists the formats "PNG", "Print / PDF...", "SVG", "HTML" and "Standalone HTML". Choosing
+ * one closes the menu, then calls the `download` with its format. A press of the mouse outside the menu, or the Escape
+ * key, closes the menu without choosing. The menu is in the page's body, above everything else, and its colors are the
+ * system colors of the user's color scheme (light or dark).
  *
  * @param button The download button.
- * @param entries The entries, in their order in the menu.
+ * @param download The function which downloads the graph in a format.
  */
-export function toggle_download_menu(button: Element, entries: readonly DownloadMenuEntry[]): void {
+export function toggle_download_menu(button: Element, download: (format: DownloadFormat) => void): void {
     const was_shown_by_button = shown_menu?.button === button;
     shown_menu?.close();
     if (was_shown_by_button) {
@@ -50,8 +62,13 @@ export function toggle_download_menu(button: Element, entries: readonly Download
             close();
         }
     };
-    for (const entry of entries) {
-        menu.append(menu_item(entry, close));
+    for (const [label, format] of DOWNLOAD_MENU_ENTRIES) {
+        menu.append(
+            menu_item(label, () => {
+                close();
+                download(format);
+            }),
+        );
     }
     document.body.append(menu);
     const button_box = button.getBoundingClientRect();
@@ -63,8 +80,9 @@ export function toggle_download_menu(button: Element, entries: readonly Download
     (menu.firstElementChild as HTMLElement | null)?.focus();
 }
 
-// The item of an entry of the menu, which is highlighted while it is hovered or focused.
-function menu_item(entry: DownloadMenuEntry, close: () => void): HTMLButtonElement {
+// The item of an entry of the menu, by its label and what choosing it does. It is highlighted while it is hovered or
+// focused.
+function menu_item(label: string, choose: () => void): HTMLButtonElement {
     const item = document.createElement("button");
     item.type = "button";
     item.setAttribute("role", "menuitem");
@@ -73,7 +91,7 @@ function menu_item(entry: DownloadMenuEntry, close: () => void): HTMLButtonEleme
         "display: block; width: 100%; padding: 4px 16px; border: none; background: none; color: inherit; " +
             "font: inherit; text-align: left; white-space: nowrap; cursor: pointer; outline: none;",
     );
-    item.textContent = entry.label;
+    item.textContent = label;
     const highlight = (is_highlighted: boolean): void => {
         item.style.backgroundColor = is_highlighted ? "Highlight" : "";
         item.style.color = is_highlighted ? "HighlightText" : "inherit";
@@ -87,9 +105,6 @@ function menu_item(entry: DownloadMenuEntry, close: () => void): HTMLButtonEleme
     item.addEventListener("blur", () => {
         highlight(false);
     });
-    item.addEventListener("click", () => {
-        close();
-        entry.choose();
-    });
+    item.addEventListener("click", choose);
     return item;
 }

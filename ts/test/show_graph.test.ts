@@ -66,23 +66,20 @@ function element_figure(graph: DrawnGraph, size: Size, options: GraphToFigureOpt
     return graph_to_figure(graph, { ...options, size: new PixelSize(size) }).figure;
 }
 
-// The icon of the download button of the stub Plotly.
-const STUB_CAMERA_ICON = { name: "camera" };
-
 // The keys of the configuration of a figure which `show_graph` adds for its download button.
 const DOWNLOAD_CONFIG_KEYS = ["modeBarButtonsToRemove", "modeBarButtonsToAdd"];
 
 // A copy of a figure which a stub Plotly is given, without the configuration of its download button, after checking
-// it: it replaces Plotly's download button by one with the stub Plotly's camera icon. The button is the same object in
-// every figure which the stub Plotly is given, so it is recorded in the stub's `download_buttons`.
+// it: it replaces Plotly's download button by its own. The button is the same object in every figure which the stub
+// Plotly is given, so it is recorded in the stub's `download_buttons`.
 function recorded_figure<T extends ReactFigure>(figure: T, download_buttons: unknown[]): T {
     const config = figure.config ?? {};
     assert.deepEqual(config["modeBarButtonsToRemove"], ["toImage"]);
     const buttons = config["modeBarButtonsToAdd"] as readonly PlotlyObject[];
     assert.equal(buttons.length, 1);
     const button = buttons[0] as PlotlyObject;
+    assert.equal(button["name"], "download");
     assert.equal(button["title"], "Download plot");
-    assert.equal(button["icon"], STUB_CAMERA_ICON);
     if (!download_buttons.includes(button)) {
         download_buttons.push(button);
     }
@@ -136,7 +133,6 @@ function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
         },
         // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
         toImage: () => Promise.reject(new Error("the stub Plotly exports no images")),
-        Icons: { camera: STUB_CAMERA_ICON },
         Fx: {
             // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
             loneHover: (item: PlotlyObject, options: PlotlyObject) => {

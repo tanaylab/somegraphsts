@@ -65,8 +65,12 @@ class StubElement extends StubNode {
 // The elements of the stub page, by their ids.
 const elements = new Map<string, StubElement>();
 
-// The icon of the download button of the stub Plotly.
-const STUB_CAMERA_ICON = { name: "camera" };
+// The icon of the download button of `show_graph`: an arrow down into a tray.
+const DOWNLOAD_ICON = {
+    width: 1000,
+    height: 1000,
+    path: "M440 100h120v380h180l-240 280-240-280h180z M100 640h120v140h560v-140h120v260h-800z",
+};
 
 // A stub Plotly, which records its calls.
 const STUB_PLOTLY: PlotlyLibrary = {
@@ -79,7 +83,6 @@ const STUB_PLOTLY: PlotlyLibrary = {
     purge: () => undefined,
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     toImage: () => Promise.reject(new Error("the stub Plotly exports no images")),
-    Icons: { camera: STUB_CAMERA_ICON },
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     Fx: { loneHover: () => undefined, loneUnhover: () => undefined },
 };
@@ -165,7 +168,7 @@ function drawn_event(graph: DrawnGraph, options: GraphToFigureOptions = {}): str
     const figure = element_figure(graph, options).figure;
     const download_config = {
         modeBarButtonsToRemove: ["toImage"],
-        modeBarButtonsToAdd: [{ name: "download", title: "Download plot", icon: STUB_CAMERA_ICON }],
+        modeBarButtonsToAdd: [{ name: "download", title: "Download plot", icon: DOWNLOAD_ICON }],
     };
     return `newPlot ${JSON.stringify({ ...figure, config: { ...figure.config, ...download_config } })}`;
 }

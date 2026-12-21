@@ -6410,6 +6410,11 @@ export declare function fetched_font(font: BundledFont): Promise<Uint8Array<Arra
  */
 export declare function load_fonts(fonts: readonly BundledFont[], given_bytes: ReadonlyMap<string, Uint8Array<ArrayBuffer>> | undefined, is_replacing_changed_faces?: boolean): Promise<void>;
 /**
+ * A format which a download button writes: a static image (`png`, `svg` or `pdf`), a small page (`html`) or a
+ * standalone page (`standalone_html`). These are the keys of `FILE_SUFFIXES`.
+ */
+export type DownloadFormat = keyof typeof FILE_SUFFIXES;
+/**
  * An SVG which holds the bytes of the files of some fonts, in `@font-face` rules of a `<style>` at the start of its
  * root. So an image of the SVG draws its texts in these fonts. The page fetches the file of a font once in its life,
  * unless its bytes are given.
@@ -6502,6 +6507,66 @@ export declare function svg_to_pdf(svg: string, size: {
  * @throws {Error} If the memory of WebAssembly can't grow to what the placement needs.
  */
 export declare function place_heatmap(graph: HeatmapGraph): Promise<HeatmapGraphPlacement>;
+/**
+ * A button of a host, which the mode bar shows after its download button (see {@link show_graph} and
+ * {@link show_mode_bar}). Its `name` and `title` are as in Plotly's `modeBarButtonsToAdd`.
+ */
+export interface ShownGraphButton {
+	/** The name of the button, unique among the buttons of the mode bar. It can't be `download`. */
+	readonly name: string;
+	/** The tooltip of the button. */
+	readonly title: string;
+	/** The icon of the button. */
+	readonly icon: ModeBarIcon;
+	/** Called when the user clicks the button. */
+	readonly on_click: () => void;
+}
+/** The icon of a button of the mode bar: an SVG path in a box, as Plotly's icons are. */
+export interface ModeBarIcon {
+	/** The width of the box. */
+	readonly width: number;
+	/** The height of the box. */
+	readonly height: number;
+	/** The SVG path, whose `y` coordinates grow downward. */
+	readonly path: string;
+}
+/** The options of {@link show_mode_bar}. */
+export interface ModeBarOptions {
+	/** Called with the format which the user chose in the download menu. The host writes the file. */
+	on_download: (format: DownloadFormat) => void;
+	/** The host's own buttons, which follow the download button, in their order. By default, none. */
+	buttons?: readonly ShownGraphButton[];
+}
+/** A row of buttons which {@link show_mode_bar} shows over an element. */
+export interface ShownModeBar {
+	/**
+	 * Remove the row.
+	 *
+	 * @throws {Error} If the row is removed already, or another {@link show_mode_bar} in its element replaced it.
+	 */
+	close(): void;
+}
+/**
+ * Show a row of buttons which looks like Plotly's mode bar over an element, which shows a static image of a graph. A
+ * host gives its static images the same buttons as the graphs which {@link show_graph} draws.
+ *
+ * The row is at the top right of the element. It shows only while the mouse is over the element, or the focus is in
+ * it, as Plotly's mode bar does. Its colors are those of Plotly's mode bar over a white figure. The element is
+ * positioned (`position: relative`, unless it is positioned already) while it shows the row.
+ *
+ * The first button is the download button: the icon and the tooltip of {@link show_graph}'s. It shows the same menu
+ * of the formats. Choosing one calls the `on_download` option with it, and the host writes the file. The host's own
+ * buttons (the `buttons` option) follow it, in their order. Clicking one calls its `on_click`. Each button's title is
+ * its tooltip. The options are copied, so changing them after the call changes nothing.
+ *
+ * A row which the element shows already is replaced.
+ *
+ * @param element The element.
+ * @param options The function which writes a file, and the host's buttons.
+ * @returns The shown row, to close when it is no longer shown.
+ * @throws {Error} If a name of a host's button isn't unique, or is `download`.
+ */
+export declare function show_mode_bar(element: HTMLElement, options: ModeBarOptions): ShownModeBar;
 /**
  * The files of a page. A standalone page holds them all, so it shows its graph offline, e.g. from a `file://` URL. A
  * small page needs only its template, and ignores the other files: it loads them from jsDelivr.
@@ -6668,11 +6733,6 @@ export interface PlotlyLibrary {
 		readonly width: number;
 		readonly height: number;
 	}): Promise<string>;
-	/** Plotly's icons of the buttons of its mode bar. */
-	readonly Icons: {
-		/** The icon of Plotly's download button. */
-		readonly camera: PlotlyObject;
-	};
 	/** Plotly's hover labels. */
 	readonly Fx: {
 		/**
@@ -6722,6 +6782,8 @@ export interface ShowGraphOptions {
 	 * of a graph have the same name. By default, the graph kind's default base path (see `DEFAULT_BASE_PATHS`).
 	 */
 	base_path?: string;
+	/** The host's own buttons, which the mode bar shows after the download button, in their order. By default, none. */
+	buttons?: readonly ShownGraphButton[];
 }
 /** A graph which {@link show_graph} shows in an element. */
 export interface ShownGraph {
@@ -6816,9 +6878,13 @@ export interface ShownGraph {
  * hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
  * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
  *
- * The mode bar's download button (a camera, with the tooltip "Download plot") replaces Plotly's own. It shows a menu of
- * the formats: "PNG", "SVG", "HTML", "Standalone HTML" and "Print / PDF...". The file's name is the last part of the
- * `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g. `.standalone.html`). A PNG, an SVG and a PDF
+ * The host's own buttons (the `buttons` option) follow the download button in the mode bar, in their order. Clicking
+ * one calls its `on_click`. A name of a button which isn't unique, or which is `download`, fails the call.
+ *
+ * The mode bar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's own,
+ * whose icon is a camera. It shows a menu of the formats: "PNG", "Print / PDF...", "SVG", "HTML" and
+ * "Standalone HTML". The file's name is the last part of the `base_path` option, plus the format's suffix in
+ * `FILE_SUFFIXES` (e.g. `.standalone.html`). A PNG, an SVG and a PDF
  * hold the figure as it is shown, with the user's view, at its size. The texts of a PNG are drawn in the fonts which
  * the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..."
  * opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure alone, on a page of its size, with
@@ -6860,7 +6926,8 @@ export interface ShownGraph {
  *
  * The graph is rendered from a snapshot: a {@link clone_sharing_data} of it (and of the placement in the options),
  * taken before anything else. So the caller may set any field of the graph's structs right after the call, also while
- * the fonts load or the heatmap is placed, and this render doesn't see it. The snapshot shares the graph's arrays. An
+ * the fonts load or the heatmap is placed, and this render doesn't see it. The snapshot has a copy of the `buttons`
+ * array and of each button, too. The snapshot shares the graph's arrays. An
  * array is never changed in place once it is in a graph, since an array is known by the hash of its contents, which is
  * computed once for the array's life. A typed array given to a setter is kept, not copied, so a caller copies an array
  * out of WebAssembly memory or scratch memory before setting it.
@@ -6877,7 +6944,8 @@ export interface ShownGraph {
  * @param element The element.
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, the
- * function which gets the sizes of the drawn figure, and the base path of the downloaded files.
+ * functions which get the sizes of the drawn figure and the selections, the base path of the downloaded files, and the
+ * host's buttons.
  * @returns The shown graph, to close when it is no longer shown.
  * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
  * @throws {FontLoadError} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).

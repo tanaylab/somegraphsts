@@ -459,6 +459,8 @@ export interface TestState {
     readonly shown: somegraphs_module.ShownGraph;
     /** The selections which the `on_selection` of `show_graph` got so far, if the test records them. */
     readonly selections: (somegraphs_module.SelectionData | null)[];
+    /** The names of the host's buttons which the user clicked so far, in order, if the test has such buttons. */
+    readonly clicks: string[];
 }
 
 /**
@@ -559,13 +561,14 @@ export function page_message(wire_case: Parameters<typeof wire_case_message>[0])
  * (if any) changes the wire case of the graph first. If the page `is_measured_by_length`, it measures the width of each
  * text by its length (see {@link length_text_width}), as the tests can in Node. The `base_path` (if any) is the option
  * of `show_graph`. If the page `is_recording_selections`, the `on_selection` of `show_graph` records the selections in
- * the test's state.
+ * the test's state. Each of the `button_names` (if any) is the name and the title of a button of the host, whose clicks
+ * the test's state records.
  *
  * @param page The page.
  * @param name The fixture's name.
  * @param size The size of the element.
- * @param options The edit of the wire case, whether texts are measured by their lengths, the base path, and whether
- *     the selections are recorded.
+ * @param options The edit of the wire case, whether texts are measured by their lengths, the base path, whether the
+ *     selections are recorded, and the names of the host's buttons.
  */
 export async function show_fixture(
     page: Page,
@@ -576,6 +579,7 @@ export async function show_fixture(
         readonly is_measured_by_length?: boolean;
         readonly base_path?: string;
         readonly is_recording_selections?: boolean;
+        readonly button_names?: readonly string[];
     } = {},
 ): Promise<void> {
     const graph_input = read_graph_input(name);
@@ -585,6 +589,7 @@ export async function show_fixture(
     const length_width = (options.is_measured_by_length ?? false) ? LENGTH_WIDTH : null;
     const base_path = options.base_path ?? null;
     const is_recording_selections = options.is_recording_selections ?? false;
+    const button_names = options.button_names ?? null;
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     await page.evaluate(
@@ -595,6 +600,7 @@ export async function show_fixture(
             length_width,
             base_path,
             is_recording_selections,
+            button_names,
             element_id,
         }) => {
             const test_window = window as unknown as TestWindow;
@@ -657,7 +663,6 @@ export async function show_fixture(
                 },
                 // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
                 toImage: (plot_element, image_options) => plotly.toImage(plot_element, image_options),
-                Icons: plotly.Icons,
                 Fx: plotly.Fx,
             };
             const options: somegraphs_module.ShowGraphOptions = { plotly: recording_plotly };
@@ -673,6 +678,17 @@ export async function show_fixture(
                     selections.push(selection);
                 };
             }
+            const clicks: string[] = [];
+            if (button_names !== null) {
+                options.buttons = button_names.map((button_name) => ({
+                    name: button_name,
+                    title: button_name,
+                    icon: { width: 10, height: 10, path: "M2 2h6v6h-6z" },
+                    on_click: () => {
+                        clicks.push(button_name);
+                    },
+                }));
+            }
             const shown = await somegraphs.show_graph(element, graph, options);
             test_window.test_state = {
                 element,
@@ -683,6 +699,7 @@ export async function show_fixture(
                 plotly: recording_plotly,
                 shown,
                 selections,
+                clicks,
             };
         },
         {
@@ -692,6 +709,7 @@ export async function show_fixture(
             length_width,
             base_path,
             is_recording_selections,
+            button_names,
             element_id: TEST_ELEMENT_ID,
         },
     );
