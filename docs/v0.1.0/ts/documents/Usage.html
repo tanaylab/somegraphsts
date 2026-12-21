@@ -80,6 +80,10 @@ building one of a fractional size fails. <a href="../functions/show_graph.html" 
 typed array, <code>{&quot;dtype&quot;: ..., &quot;bdata&quot;: &lt;base64&gt;, &quot;shape&quot;: ...}</code>. A graph rendered in a format is a <a href="../classes/Drawing.html" class="tsd-kind-class"> Drawing</a>: its
 format, its content, its sizes and the graph's kind. Its content is bytes for a PNG or a PDF, and text for the other
 formats. An HTML page has no sizes, since it lays out the graph at the size it is shown at.</p>
+<p>A graph's <code>render({ format, size })</code> gives its <a href="../classes/Drawing.html" class="tsd-kind-class"> Drawing</a>. A PNG, an SVG or a PDF is drawn as a page shows the
+graph, at the size its <code>compile</code> with the same <code>size</code> lays it out at. It needs a page with plotly.js. An HTML format
+writes a page (see &quot;Pages&quot; below), and refuses any given length. A figure's <code>render({ format })</code> draws the figure at
+its own size. It refuses HTML, which renders only from a graph.</p>
 <p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> gives each selection which the user makes in a points graph to its <code>on_selection</code> option. A
 selection is a box (Plotly's box select) or a polygon (its lasso select). It is a <a href="../classes/SelectionData.html" class="tsd-kind-class"> SelectionData</a> in the units of
 the graph's <code>x</code> and <code>y</code> data, so it can be the graph's own <code>selection</code>. It holds no pixels and no points: the host finds

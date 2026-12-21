@@ -7,7 +7,8 @@ import "./text_measurer.ts";
 // The package sets the renderer, which a graph's compile calls.
 import "../src/index.ts";
 
-import { HeatmapGraph, PointsGraph, type SchemaTypes } from "../src/schema/types.ts";
+import { is_html_format, refuse_html_size } from "../src/render/rendering.ts";
+import { type DrawingFormat, HeatmapGraph, PointsGraph, type SchemaTypes } from "../src/schema/types.ts";
 import { fixture_directory, type FixtureFile } from "./fixture_files.ts";
 import { puts_graph, type PutsGraph, read_puts_graph } from "./puts_and_copies_cases.ts";
 
@@ -22,22 +23,37 @@ export interface WrapperShapeSize {
     readonly height: number | null;
 }
 
-/** What a case gives: the function, the graph with its configuration, and the size, if the call gives one. */
+/**
+ * What a case gives: the function, the graph with its configuration, the format of a render, and the size, if the call
+ * gives one.
+ */
 export interface WrapperShapeInputs {
-    /** The function: a graph's `compile`. */
-    readonly function: "compile";
+    /** The function: a graph's `compile` or `render`. */
+    readonly function: "compile" | "render";
     /** The graph. */
     readonly graph: PutsGraph;
+    /** The format of a render. */
+    readonly format?: DrawingFormat;
     /** The size of the call. Without it, the call gives no size. */
     readonly size?: WrapperShapeSize;
 }
 
-/** What a case expects: the kind of the graph of the result, and the size of the whole figure. */
+/**
+ * What a case expects: the kind of the graph of the result and the size of the whole figure, and for a render, the
+ * format of its drawing and the type of its content.
+ */
 export interface WrapperShapeExpected {
     /** The kind of the graph. */
     readonly graph_kind: string;
-    /** The width and the height of the whole figure, in pixels. */
-    readonly figure_size: { readonly width: number; readonly height: number };
+    /**
+     * The width and the height of the whole figure, in pixels. It is `null` for an HTML page, which lays out the graph
+     * at each size it is shown at.
+     */
+    readonly figure_size: { readonly width: number; readonly height: number } | null;
+    /** The format of a render's drawing. */
+    readonly format?: DrawingFormat;
+    /** The type of the content of a render's drawing: bytes for a PNG or a PDF, text for the other formats. */
+    readonly content_type?: "bytes" | "text";
 }
 
 /** A case of the fixture: its inputs, and the message of the error which TS raises if it must be refused. */
@@ -94,12 +110,38 @@ export function wrapper_shape_cases(): WrapperShapeCase[] {
             error: "can't specify the height of the size: 500\nfor graph.configuration.figure.data_size.height: 300",
         },
         compile_case("compile.heatmap", heatmap),
+        render_case("render.png", points, "PngFormat"),
+        render_case("render.svg_width", points, "SvgFormat", { width: 800, height: null }),
+        render_case("render.pdf_configured_size", sized_points, "PdfFormat"),
+        render_case("render.html", points, "HtmlFormat"),
+        render_case("render.standalone_html_heatmap", heatmap, "StandaloneHtmlFormat"),
+        {
+            ...render_case("render.width_of_configured_size", sized_points, "PngFormat", { width: 800, height: null }),
+            error: "can't specify the width of the size: 800\nfor graph.configuration.figure.size.width: 600",
+        },
+        {
+            ...render_case("render.html_height", points, "HtmlFormat", { width: null, height: 300 }),
+            error:
+                "can't specify the height of the size of an HTML render: 300\n" +
+                "(the page lays out the graph at each size it is shown at)",
+        },
     ];
 }
 
 // A case which compiles a graph, with the size of the call if it gives one.
 function compile_case(name: string, graph: SchemaTypes["Graph"], size?: WrapperShapeSize): WrapperShapeCase {
     const inputs: WrapperShapeInputs = { function: "compile", graph: puts_graph(graph, true) };
+    return { name, inputs: size === undefined ? inputs : { ...inputs, size } };
+}
+
+// A case which renders a graph in a format, with the size of the call if it gives one.
+function render_case(
+    name: string,
+    graph: SchemaTypes["Graph"],
+    format: DrawingFormat,
+    size?: WrapperShapeSize,
+): WrapperShapeCase {
+    const inputs: WrapperShapeInputs = { function: "render", graph: puts_graph(graph, true), format };
     return { name, inputs: size === undefined ? inputs : { ...inputs, size } };
 }
 
@@ -119,14 +161,33 @@ export async function wrapper_shape_file(
 }
 
 /**
- * Run a case: make its graph, call its function, and return the fields of the result.
+ * Run a case: make its graph, call its function, and return the fields of the result. A static render needs a
+ * browser, so the fields of a render are derived from the graph's compile and the format. A test of
+ * `browser_tests/small_page.spec.ts` checks that TS's render gives them.
  *
  * @param inputs The inputs of the case.
- * @returns The kind of the graph of the result, and the size of the whole figure.
+ * @returns The kind of the graph of the result and the size of the whole figure, and for a render, the format of its
+ * drawing and the type of its content.
+ * @throws {InvalidGraphError} If TS refuses the call.
  */
 export async function wrapper_shape_result(inputs: WrapperShapeInputs): Promise<WrapperShapeExpected> {
     const graph = read_puts_graph(inputs.graph);
-    const graph_figure = await graph.compile(inputs.size === undefined ? {} : { size: inputs.size });
+    const size_options = inputs.size === undefined ? {} : { size: inputs.size };
+    if (inputs.function === "compile") {
+        const graph_figure = await graph.compile(size_options);
+        const { width, height } = graph_figure.sizes.figure;
+        return { graph_kind: graph_figure.graph_kind, figure_size: { width, height } };
+    }
+    const { format } = inputs;
+    if (format === undefined) {
+        throw new Error("a render case without a format");
+    }
+    const content_type = format === "PngFormat" || format === "PdfFormat" ? "bytes" : "text";
+    if (is_html_format(format)) {
+        refuse_html_size(inputs.size ?? {});
+        return { graph_kind: graph.kind, figure_size: null, format, content_type };
+    }
+    const graph_figure = await graph.compile(size_options);
     const { width, height } = graph_figure.sizes.figure;
-    return { graph_kind: graph_figure.graph_kind, figure_size: { width, height } };
+    return { graph_kind: graph_figure.graph_kind, figure_size: { width, height }, format, content_type };
 }

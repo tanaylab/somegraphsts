@@ -11,10 +11,18 @@ import type { Page } from "@playwright/test";
 import { cdn_file } from "../../scripts/small_page.ts";
 import type * as somegraphs_module from "../src/index.ts";
 import type { DrawnGraph } from "../src/render/graphs.ts";
-import { graph_to_html, type GraphToHtmlOptions } from "../src/render/pages.ts";
+import { graph_to_html, type GraphToHtmlOptions, page_message } from "../src/render/pages.ts";
 import { PointsGraph } from "../src/schema/types.ts";
+import { read_fixture } from "../test/fixture_files.ts";
 import { read_graph_placement } from "../test/parity_fixtures.ts";
+import { read_puts_graph } from "../test/puts_and_copies_cases.ts";
 import { LATO_FONTS, LATO_WOFF2_PATHS } from "../test/text_measurer.ts";
+import {
+    wrapper_shape_cases,
+    WRAPPER_SHAPE_FIXTURE,
+    type WrapperShapeExpected,
+    type WrapperShapeInputs,
+} from "../test/wrapper_shape_cases.ts";
 import { expect, save_coverage, start_coverage, test } from "./coverage.ts";
 import {
     choose_download_entry,
@@ -361,6 +369,48 @@ test("a graph's HTML render refuses a length, a figure's render refuses HTML, an
         "HTML renders only from a graph, not from a figure: StandaloneHtmlFormat",
         "can't render a graph without plotly.js: the page has no global Plotly",
     ]);
+});
+
+test("a graph's render in a small page gives the fields of each render case of the wrapper shape's fixture", async ({
+    page,
+}) => {
+    const url = await write_page("render_cases", fixture_graph("points"));
+    await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const render_cases = wrapper_shape_cases().filter((shape_case) => shape_case.inputs.function === "render");
+    expect(render_cases.length).toBeGreaterThan(0);
+    for (const shape_case of render_cases) {
+        const file = read_fixture<WrapperShapeInputs, WrapperShapeExpected>(WRAPPER_SHAPE_FIXTURE, shape_case.name);
+        const graph_message = page_message(read_puts_graph(file.inputs.graph).to_wire());
+        const { format } = file.inputs;
+        if (format === undefined) {
+            throw new Error(`the render case ${shape_case.name} has no format`);
+        }
+        const fields = await page.evaluate(
+            async ([message, format, size]) => {
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+                const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+                const wire = bundle.page_message_wire(JSON.parse(message), { name: "graph" });
+                const graph = bundle.from_wire("Graph", wire.json, wire.buffers, { name: "graph" });
+                try {
+                    const drawing = await graph.render(size === null ? { format } : { format, size });
+                    return {
+                        graph_kind: drawing.graph_kind,
+                        figure_size:
+                            drawing.sizes === null
+                                ? null
+                                : { width: drawing.sizes.figure.width, height: drawing.sizes.figure.height },
+                        format: drawing.format,
+                        content_type: typeof drawing.content === "string" ? "text" : "bytes",
+                    };
+                } catch (error) {
+                    return { error: (error as Error).message };
+                }
+            },
+            [graph_message, format, file.inputs.size ?? null] as const,
+        );
+        expect(fields, shape_case.name).toEqual("expected" in file ? file.expected : { error: shape_case.error });
+    }
 });
 
 test("a small page whose bundle has no integrity shows an alert when it downloads a page", async ({ page }) => {

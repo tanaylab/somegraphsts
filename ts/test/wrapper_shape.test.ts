@@ -23,6 +23,18 @@ describe("the wrapper shape's fixture", () => {
         }
     });
 
+    it("refuses each case which must be refused with TS's message", async () => {
+        for (const shape_case of wrapper_shape_cases()) {
+            if (shape_case.error !== undefined) {
+                await assert.rejects(
+                    wrapper_shape_result(shape_case.inputs),
+                    { name: "InvalidGraphError", message: shape_case.error },
+                    shape_case.name,
+                );
+            }
+        }
+    });
+
     it("holds files in ASCII", () => {
         for (const name of fixture_names(WRAPPER_SHAPE_FIXTURE)) {
             assert.ok(is_fixture_ascii(fixture_file_text(WRAPPER_SHAPE_FIXTURE, name)), name);
@@ -42,18 +54,6 @@ describe("the wrapper shape's fixture", () => {
 });
 
 describe("compile", () => {
-    it("refuses with TS's messages", async () => {
-        for (const shape_case of wrapper_shape_cases()) {
-            if (shape_case.error !== undefined) {
-                await assert.rejects(
-                    wrapper_shape_result(shape_case.inputs),
-                    { name: "InvalidGraphError", message: shape_case.error },
-                    shape_case.name,
-                );
-            }
-        }
-    });
-
     it("gives the figure, its sizes and the graph's kind, and the wire message of the graph", async () => {
         const graph = new PointsGraph({ data: { x: { vector: [1, 2] }, y: { vector: [3, 4] } } });
         const graph_figure = await graph.compile({ size: { width: 640 } });

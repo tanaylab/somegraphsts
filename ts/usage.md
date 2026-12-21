@@ -89,6 +89,11 @@ typed array, `{"dtype": ..., "bdata": <base64>, "shape": ...}`. A graph rendered
 format, its content, its sizes and the graph's kind. Its content is bytes for a PNG or a PDF, and text for the other
 formats. An HTML page has no sizes, since it lays out the graph at the size it is shown at.
 
+A graph's `render({ format, size })` gives its {@link Drawing}. A PNG, an SVG or a PDF is drawn as a page shows the
+graph, at the size its `compile` with the same `size` lays it out at. It needs a page with plotly.js. An HTML format
+writes a page (see "Pages" below), and refuses any given length. A figure's `render({ format })` draws the figure at
+its own size. It refuses HTML, which renders only from a graph.
+
 {@link show_graph} gives each selection which the user makes in a points graph to its `on_selection` option. A
 selection is a box (Plotly's box select) or a polygon (its lasso select). It is a {@link SelectionData} in the units of
 the graph's `x` and `y` data, so it can be the graph's own `selection`. It holds no pixels and no points: the host finds

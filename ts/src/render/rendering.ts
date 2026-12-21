@@ -107,13 +107,23 @@ export async function render_figure(figure: GraphFigure, options: FigureRenderOp
     return new Drawing({ format, content, sizes: figure.sizes, graph_kind: figure.graph_kind });
 }
 
-// Whether a format is of an HTML page.
-function is_html_format(format: DrawingFormat): format is HtmlFormat {
+/**
+ * Whether a format is of an HTML page.
+ *
+ * @param format The format of a drawing.
+ * @returns Whether it is `"HtmlFormat"` or `"StandaloneHtmlFormat"`.
+ */
+export function is_html_format(format: DrawingFormat): format is HtmlFormat {
     return format === "HtmlFormat" || format === "StandaloneHtmlFormat";
 }
 
-// Fail if the size of an HTML render gives a length, since its page lays out the graph at each size it is shown at.
-function refuse_html_size(size: MaybePixelSize | MaybePixelSizeOptions): void {
+/**
+ * Fail if the size of an HTML render gives a length, since its page lays out the graph at each size it is shown at.
+ *
+ * @param size The size of the render.
+ * @throws {InvalidGraphError} If the size gives a width or a height.
+ */
+export function refuse_html_size(size: MaybePixelSize | MaybePixelSizeOptions): void {
     const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
     for (const dimension of ["width", "height"] as const) {
         const length = given[dimension];
