@@ -2887,6 +2887,30 @@ export declare class PointsGraph {
 	 * @returns The entities.
 	 */
 	edges_entities(): VectorEntitiesData;
+	/**
+	 * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+	 * arrays and matrices of this graph. This graph stays as it was.
+	 *
+	 * @returns The new graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes(): this;
+	/**
+	 * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+	 *
+	 * @returns This graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes_in_place(): this;
+	/**
+	 * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+	 * the clone, or of a struct it holds, leaves this graph as it is.
+	 *
+	 * @returns The clone.
+	 */
+	clone_sharing_data(): this;
 }
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
 export interface PointsGraphOptions {
@@ -3086,6 +3110,30 @@ export declare class LineGraph {
 	 * @returns The entities.
 	 */
 	points_entities(): VectorEntitiesData;
+	/**
+	 * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+	 * arrays and matrices of this graph. This graph stays as it was.
+	 *
+	 * @returns The new graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes(): this;
+	/**
+	 * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+	 *
+	 * @returns This graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes_in_place(): this;
+	/**
+	 * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+	 * the clone, or of a struct it holds, leaves this graph as it is.
+	 *
+	 * @returns The clone.
+	 */
+	clone_sharing_data(): this;
 }
 /** The fields of a new {@link LineGraph}. A field which isn't given has its default. */
 export interface LineGraphOptions {
@@ -3369,6 +3417,30 @@ export declare class LinesGraph {
 	 * @returns The view of the new part.
 	 */
 	add_line(line?: LineDataInput): LinePartFields;
+	/**
+	 * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+	 * arrays and matrices of this graph. This graph stays as it was.
+	 *
+	 * @returns The new graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes(): this;
+	/**
+	 * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+	 *
+	 * @returns This graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes_in_place(): this;
+	/**
+	 * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+	 * the clone, or of a struct it holds, leaves this graph as it is.
+	 *
+	 * @returns The clone.
+	 */
+	clone_sharing_data(): this;
 }
 /** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
 export interface LinesGraphOptions {
@@ -3616,6 +3688,30 @@ export declare class BarsGraph {
 	 * @returns The (0-based) index of the new annotation.
 	 */
 	add_annotation(annotation?: AnnotationDataInput): number;
+	/**
+	 * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+	 * arrays and matrices of this graph. This graph stays as it was.
+	 *
+	 * @returns The new graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes(): this;
+	/**
+	 * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+	 *
+	 * @returns This graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes_in_place(): this;
+	/**
+	 * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+	 * the clone, or of a struct it holds, leaves this graph as it is.
+	 *
+	 * @returns The clone.
+	 */
+	clone_sharing_data(): this;
 }
 /** The fields of a new {@link BarsGraph}. A field which isn't given has its default. */
 export interface BarsGraphOptions {
@@ -3907,6 +4003,30 @@ export declare class SeriesBarsGraph {
 	 * @returns The (0-based) index of the new annotation.
 	 */
 	add_annotation(annotation?: AnnotationDataInput): number;
+	/**
+	 * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+	 * arrays and matrices of this graph. This graph stays as it was.
+	 *
+	 * @returns The new graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes(): this;
+	/**
+	 * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+	 *
+	 * @returns This graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes_in_place(): this;
+	/**
+	 * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+	 * the clone, or of a struct it holds, leaves this graph as it is.
+	 *
+	 * @returns The clone.
+	 */
+	clone_sharing_data(): this;
 }
 /** The fields of a new {@link SeriesBarsGraph}. A field which isn't given has its default. */
 export interface SeriesBarsGraphOptions {
@@ -4341,6 +4461,30 @@ export declare class DistributionGraph {
 	 * @returns The entities.
 	 */
 	distribution_entities(): VectorEntitiesData;
+	/**
+	 * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+	 * arrays and matrices of this graph. This graph stays as it was.
+	 *
+	 * @returns The new graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes(): this;
+	/**
+	 * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+	 *
+	 * @returns This graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes_in_place(): this;
+	/**
+	 * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+	 * the clone, or of a struct it holds, leaves this graph as it is.
+	 *
+	 * @returns The clone.
+	 */
+	clone_sharing_data(): this;
 }
 /** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
 export interface DistributionGraphOptions {
@@ -4392,6 +4536,30 @@ export declare class DistributionsGraph {
 	 * @returns The view of the new part.
 	 */
 	add_distribution(distribution?: DistributionDataInput): DistributionPartFields;
+	/**
+	 * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+	 * arrays and matrices of this graph. This graph stays as it was.
+	 *
+	 * @returns The new graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes(): this;
+	/**
+	 * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+	 *
+	 * @returns This graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes_in_place(): this;
+	/**
+	 * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+	 * the clone, or of a struct it holds, leaves this graph as it is.
+	 *
+	 * @returns The clone.
+	 */
+	clone_sharing_data(): this;
 }
 /** The fields of a new {@link DistributionsGraph}. A field which isn't given has its default. */
 export interface DistributionsGraphOptions {
@@ -5112,6 +5280,30 @@ export declare class HeatmapGraph {
 	 * @returns The view.
 	 */
 	columns_order_by_vector_data_fields(): VectorDataFields;
+	/**
+	 * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+	 * arrays and matrices of this graph. This graph stays as it was.
+	 *
+	 * @returns The new graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes(): this;
+	/**
+	 * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+	 *
+	 * @returns This graph.
+	 *
+	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 */
+	flip_axes_in_place(): this;
+	/**
+	 * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+	 * the clone, or of a struct it holds, leaves this graph as it is.
+	 *
+	 * @returns The clone.
+	 */
+	clone_sharing_data(): this;
 }
 /** The fields of a new {@link HeatmapGraph}. A field which isn't given has its default. */
 export interface HeatmapGraphOptions {

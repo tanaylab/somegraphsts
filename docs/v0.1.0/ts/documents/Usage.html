@@ -46,6 +46,19 @@ new array.</p>
 <p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> and <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a> render from a snapshot of the graph: a <a href="../functions/clone_sharing_data.html" class="tsd-kind-function"> clone_sharing_data</a> of it,
 taken before anything else. It has new structs, and shares the graph's arrays. So you may set any field of the graph
 right after the call, and the render doesn't see it.</p>
+<h2 id="flipping-the-axes" class="tsd-anchor-link">Flipping the axes<a href="#flipping-the-axes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Every graph class has 3 methods. <code>flip_axes</code> returns a new graph with the axes flipped, and the graph stays as it was.
+<code>flip_axes_in_place</code> flips the graph's own axes and returns the graph. <code>clone_sharing_data</code> returns a clone of the
+graph, with new structs, which shares the graph's arrays and matrices.</p>
+<p>A points, line or lines graph swaps X and Y: their values, axes and bands. A points graph also swaps the X and Y of
+its selection, and mirrors the directions of its labels (e.g. <code>UpDirection</code> becomes <code>RightDirection</code>). A heatmap graph
+swaps its rows and its columns, and transposes its entries, the hover lines of its cells, and the <code>arrange_by</code> of each
+side. The other graphs have no axes to flip, so their flips throw a <code>TypeError</code>.</p>
+<h3 id="the-flips-fixture" class="tsd-anchor-link">The flips' fixture<a href="#the-flips-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every language's flips pass the flips' fixture. Its cases are the JSON files in <code>scripts/test/flips/</code> of this
+package's repository, one file per case. A case's <code>inputs</code> are its <code>graph</code>, in the form of the puts' and copies'
+fixture, with its whole <code>configuration</code>. It expects the flipped <code>graph</code> in the same form, or <code>&quot;error&quot;: true</code> for a graph
+which has no axes to flip. <code>make flips_fixture</code> records the fixture, and its tests run each case.</p>
 <h2 id="drawing-a-graph" class="tsd-anchor-link">Drawing a graph<a href="#drawing-a-graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p><a href="../functions/graph_to_figure.html" class="tsd-kind-function"> graph_to_figure</a> validates a graph, then lays it out as a Plotly figure. A graph which can't be drawn throws an
 <a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>. Its message says what is wrong, and its <code>path</code> names the field of the problem.</p>
@@ -471,6 +484,10 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <li><a href="#building-a-graph"><span>Building a graph</span></a></li>
 <li><a href="#and"><span> and </span></a></li>
 <li><a href="#the-dtypes"><span>The dtypes</span></a></li>
+<li><a href="#flipping-the-axes"><span>Flipping the axes</span></a></li>
+<li>
+<ul>
+<li><a href="#the-flips-fixture"><span>The flips&#39; fixture</span></a></li></ul></li>
 <li><a href="#drawing-a-graph"><span>Drawing a graph</span></a></li>
 <li><a href="#pages"><span>Pages</span></a></li>
 <li>

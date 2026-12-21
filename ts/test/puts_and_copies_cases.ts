@@ -684,10 +684,35 @@ function function_of(name: string): PutsFunction {
     return (first === "part" || first === "missing_part" ? "put_vector_data" : first) as PutsFunction;
 }
 
-// The graph of a case: its kind and its data, and its configuration if `is_configured`.
-function puts_graph(graph: SchemaTypes["Graph"], is_configured = false): PutsGraph {
+/**
+ * The graph of a case: its kind and its data, and its configuration if `is_configured`.
+ *
+ * @param graph The graph.
+ * @param is_configured Whether the case gives the configuration of the graph.
+ * @returns The graph of the case.
+ */
+export function puts_graph(graph: SchemaTypes["Graph"], is_configured = false): PutsGraph {
     const kind_and_data: PutsGraph = { kind: graph.kind, data: inline_wire_value(graph.data) };
     return is_configured ? { ...kind_and_data, configuration: inline_wire_value(graph.configuration) } : kind_and_data;
+}
+
+/**
+ * The graph which the graph of a case gives. Without a configuration, the graph has the default configuration.
+ *
+ * @param puts_graph The graph of the case.
+ * @returns The graph.
+ */
+export function read_puts_graph(puts_graph: PutsGraph): SchemaTypes["Graph"] {
+    const { kind, data, configuration } = puts_graph;
+    const graph = new GRAPH_CLASSES[kind]();
+    (graph as { data: unknown }).data = read_wire(`${kind}Data` as keyof SchemaTypes, data);
+    if (configuration !== undefined) {
+        (graph as { configuration: unknown }).configuration = read_wire(
+            `${kind}Configuration` as keyof SchemaTypes,
+            configuration,
+        );
+    }
+    return graph;
 }
 
 /**
@@ -711,15 +736,7 @@ export function puts_and_copies_file(puts_case: PutsCase): FixtureFile<PutsInput
  * @returns What the case gives.
  */
 export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
-    const { kind, data, configuration } = inputs.graph;
-    const graph = new GRAPH_CLASSES[kind]();
-    (graph as { data: unknown }).data = read_wire(`${kind}Data` as keyof SchemaTypes, data);
-    if (configuration !== undefined) {
-        (graph as { configuration: unknown }).configuration = read_wire(
-            `${kind}Configuration` as keyof SchemaTypes,
-            configuration,
-        );
-    }
+    const graph = read_puts_graph(inputs.graph);
     const sinks = resolved_sinks(graph, inputs.sinks);
     const { arguments: given } = inputs;
     switch (inputs.function) {
@@ -769,7 +786,7 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
             break;
     }
     const data_after = { data: inline_wire_value(graph.data) };
-    return configuration === undefined
+    return inputs.graph.configuration === undefined
         ? data_after
         : { ...data_after, configuration: inline_wire_value(graph.configuration) };
 }
@@ -859,14 +876,25 @@ function read_tree(value: Json): Tree | null {
     return read_wire("ArrangementData", { ...arrangement, hclust: value }).hclust;
 }
 
-// A value of a type of the schema, from the value of a wire message whose arrays are inline.
-function read_wire<Name extends keyof SchemaTypes>(type_name: Name, value: Json): SchemaTypes[Name] {
+/**
+ * A value of a type of the schema, from the value of a wire message whose arrays are inline.
+ *
+ * @param type_name The name of the type.
+ * @param value The value of the wire message.
+ * @returns The value.
+ */
+export function read_wire<Name extends keyof SchemaTypes>(type_name: Name, value: Json): SchemaTypes[Name] {
     return from_wire(type_name, JSON.stringify({ version: SCHEMA_VERSION, buffers: [], value }), []);
 }
 
-// The value of the wire message of a value of the schema, with every buffer written inline: a vector as an array, and
-// a matrix as an array of rows.
-function inline_wire_value(value: SchemaTypes[keyof SchemaTypes]): Json {
+/**
+ * The value of the wire message of a value of the schema, with every buffer written inline: a vector as an array, and
+ * a matrix as an array of rows.
+ *
+ * @param value The value.
+ * @returns The value of its wire message.
+ */
+export function inline_wire_value(value: SchemaTypes[keyof SchemaTypes]): Json {
     const wire = to_wire(value);
     const message = JSON.parse(wire.json) as { buffers: readonly Json[]; value: Json };
     return inlined(message.value, message.buffers, new WireReader(message.buffers, wire.buffers));

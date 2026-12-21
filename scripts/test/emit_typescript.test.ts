@@ -27,7 +27,13 @@ import {
 
 // The TypeScript classes of the inputs schema with these definitions.
 function typescript_of(definitions: Json): string {
-    return typescript_types(load_schema(inputs_file(definitions)), "./schema_support.ts", "./wire.ts", "./views.ts");
+    return typescript_types(
+        load_schema(inputs_file(definitions)),
+        "./schema_support.ts",
+        "./wire.ts",
+        "./views.ts",
+        "./flip_axes.ts",
+    );
 }
 
 // The TypeScript keys of the inputs schema with these definitions.
@@ -39,7 +45,6 @@ function keys_of(definitions: Json): string {
 function nullable(type: Json): Json {
     return { oneOf: [type, { type: "null" }] };
 }
-
 describe("typescript_types and typescript_keys emit", () => {
     const definitions = {
         Index: INDEX,
@@ -88,6 +93,20 @@ describe("typescript_types and typescript_keys emit", () => {
         ].join("\n");
         assert.ok(graphs.includes(`\nexport const FILE_SUFFIXES: ${suffixes_type} = {\n${suffixes}\n};\n`));
         assert.doesNotMatch(typescript, /FILE_SUFFIXES/);
+    });
+
+    it("the flips and the clone of each graph class, and the import of the flips module only for graphs", () => {
+        const graphs = typescript_of({
+            ...graph_kind("Points"),
+            Data: union("PointsGraphData"),
+            Configuration: union("PointsGraphConfiguration"),
+        });
+        assert.match(graphs, /^import \{ flip_graph_axes_in_place \} from "\.\/flip_axes\.ts";$/m);
+        assert.match(graphs, /flip_axes\(\): this \{\s*return flip_graph_axes_in_place\(clone_sharing_data\(this\)\);/);
+        assert.match(graphs, /flip_axes_in_place\(\): this \{\s*return flip_graph_axes_in_place\(this\);/);
+        assert.match(graphs, /clone_sharing_data\(\): this \{\s*return clone_sharing_data\(this\);/);
+        assert.equal(graphs.match(/\n {4}flip_axes\(\): /g)?.length, 1);
+        assert.doesNotMatch(typescript, /flip_axes/);
     });
 
     it("matrices of integers and of booleans", () => {
@@ -186,7 +205,14 @@ describe("typescript_types and typescript_keys emit", () => {
             },
         };
         assert.throws(
-            () => typescript_types(load_schema(inputs_file({ Buffer: BUFFER }), outputs), "./a.ts", "./b.ts", "./c.ts"),
+            () =>
+                typescript_types(
+                    load_schema(inputs_file({ Buffer: BUFFER }), outputs),
+                    "./a.ts",
+                    "./b.ts",
+                    "./c.ts",
+                    "./d.ts",
+                ),
             /a matrix which can't be sent as a buffer/,
         );
     });
@@ -247,7 +273,7 @@ describe("typescript_types of views", () => {
     // The TypeScript classes of the real schema files, with a changed copy of the real views file.
     function typescript_with_views(change: Parameters<typeof real_views_with>[0]): string {
         const model = real_model_with_views(real_views_with(change));
-        return typescript_types(model, "./schema_support.ts", "./wire.ts", "./views.ts");
+        return typescript_types(model, "./schema_support.ts", "./wire.ts", "./views.ts", "./flip_axes.ts");
     }
 
     it("imports the views module only for views", () => {
@@ -269,6 +295,17 @@ describe("typescript_types of views", () => {
                 };
             },
             message: /the view PointsGraph\.check has the method check, which PointsGraph already has/,
+        },
+        {
+            name: "a view method with the name of a member of every graph",
+            change: (views) => {
+                (views.PointsGraph as Json).flip_axes = {
+                    view: "arrangement",
+                    arrangement: "data.points",
+                    doc: "A clash.",
+                };
+            },
+            message: /the view PointsGraph\.flip_axes has the method flip_axes, which PointsGraph already has/,
         },
         {
             name: "a side view which isn't the rows or the columns",

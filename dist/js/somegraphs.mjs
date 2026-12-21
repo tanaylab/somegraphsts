@@ -1442,6 +1442,127 @@ var init_schema_support = __esm({
   }
 });
 
+// src/flip_axes.ts
+function flip_graph_axes_in_place(graph) {
+  const flipped = graph;
+  switch (flipped.kind) {
+    case "PointsGraph":
+      flip_points_graph(flipped);
+      break;
+    case "LineGraph":
+      flip_line_graph(flipped);
+      break;
+    case "LinesGraph":
+      flip_lines_graph(flipped);
+      break;
+    case "HeatmapGraph":
+      flip_heatmap_graph(flipped);
+      break;
+    default:
+      throw new TypeError(`can't flip the axes of a ${flipped.kind}, which has no axes to flip`);
+  }
+  return graph;
+}
+function flip_points_graph(graph) {
+  const { data, configuration } = graph;
+  [data.x, data.y] = [data.y, data.x];
+  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
+  flip_selection(data.selection);
+  const directions = data.points.label_directions;
+  if (directions !== null) {
+    data.points.label_directions = directions.map(
+      (direction) => direction === null ? null : FLIPPED_LABEL_DIRECTIONS.get(direction) ?? direction
+    );
+  }
+  [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
+  [configuration.vertical_bands, configuration.horizontal_bands] = [
+    configuration.horizontal_bands,
+    configuration.vertical_bands
+  ];
+}
+function flip_line_graph(graph) {
+  const { data, configuration } = graph;
+  [data.x, data.y] = [data.y, data.x];
+  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
+  [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
+  [configuration.vertical_bands, configuration.horizontal_bands] = [
+    configuration.horizontal_bands,
+    configuration.vertical_bands
+  ];
+}
+function flip_lines_graph(graph) {
+  const { data, configuration } = graph;
+  for (const line of data.lines) {
+    [line.x, line.y] = [line.y, line.x];
+  }
+  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
+  [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
+  [configuration.vertical_bands, configuration.horizontal_bands] = [
+    configuration.horizontal_bands,
+    configuration.vertical_bands
+  ];
+}
+function flip_heatmap_graph(graph) {
+  const { data, configuration } = graph;
+  const { entries, cells } = data;
+  if (entries.matrix !== null) {
+    entries.matrix = transposed(entries.matrix);
+  }
+  for (const line of cells.hover_lines) {
+    if (line.kind === "MatrixHoverTexts") {
+      line.texts = transposed(line.texts);
+    } else {
+      line.values = transposed(line.values);
+    }
+  }
+  [data.rows, data.columns] = [data.columns, data.rows];
+  for (const side of [data.rows, data.columns]) {
+    const { arrangement } = side;
+    if (arrangement.arrange_by !== null) {
+      arrangement.arrange_by = transposed(arrangement.arrange_by);
+    }
+  }
+  [configuration.rows, configuration.columns] = [configuration.columns, configuration.rows];
+}
+function flip_selection(selection) {
+  const { box, polygon } = selection;
+  if (box !== null) {
+    [box.x0, box.x1, box.y0, box.y1] = [box.y0, box.y1, box.x0, box.x1];
+  }
+  if (polygon !== null) {
+    for (const point of polygon) {
+      [point.x, point.y] = [point.y, point.x];
+    }
+  }
+}
+function transposed(matrix) {
+  return new Matrix({
+    values: matrix.values,
+    rows: matrix.columns,
+    columns: matrix.rows,
+    layout: matrix.layout === "row_major" ? "column_major" : "row_major"
+  });
+}
+var FLIPPED_LABEL_DIRECTIONS;
+var init_flip_axes = __esm({
+  "src/flip_axes.ts"() {
+    "use strict";
+    init_schema_support();
+    FLIPPED_LABEL_DIRECTIONS = /* @__PURE__ */ new Map([
+      ["UpDirection", "RightDirection"],
+      ["RightDirection", "UpDirection"],
+      ["DownRightDirection", "UpLeftDirection"],
+      ["UpLeftDirection", "DownRightDirection"],
+      ["DownDirection", "LeftDirection"],
+      ["LeftDirection", "DownDirection"],
+      ["AwayFromTopLeftDirection", "AwayFromBottomRightDirection"],
+      ["AwayFromBottomRightDirection", "AwayFromTopLeftDirection"],
+      ["TowardsTopLeftDirection", "TowardsBottomRightDirection"],
+      ["TowardsBottomRightDirection", "TowardsTopLeftDirection"]
+    ]);
+  }
+});
+
 // node_modules/culori/bundled/culori.cjs
 var require_culori = __commonJS({
   "node_modules/culori/bundled/culori.cjs"(exports, module) {
@@ -76419,6 +76540,7 @@ var SCHEMA_VERSION, DEFAULT_BASE_PATHS, FILE_SUFFIXES, Tree, PixelSize, MaybePix
 var init_types = __esm({
   "src/schema/types.ts"() {
     "use strict";
+    init_flip_axes();
     init_schema_support();
     init_views();
     init_wire();
@@ -79798,6 +79920,36 @@ var init_types = __esm({
       edges_entities() {
         return this.data.edges.entities;
       }
+      /**
+       * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+       * arrays and matrices of this graph. This graph stays as it was.
+       *
+       * @returns The new graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes() {
+        return flip_graph_axes_in_place(clone_sharing_data(this));
+      }
+      /**
+       * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+       *
+       * @returns This graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes_in_place() {
+        return flip_graph_axes_in_place(this);
+      }
+      /**
+       * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+       * the clone, or of a struct it holds, leaves this graph as it is.
+       *
+       * @returns The clone.
+       */
+      clone_sharing_data() {
+        return clone_sharing_data(this);
+      }
     };
     LineGraphConfiguration = class {
       /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -80173,6 +80325,36 @@ var init_types = __esm({
        */
       points_entities() {
         return this.data.points;
+      }
+      /**
+       * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+       * arrays and matrices of this graph. This graph stays as it was.
+       *
+       * @returns The new graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes() {
+        return flip_graph_axes_in_place(clone_sharing_data(this));
+      }
+      /**
+       * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+       *
+       * @returns This graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes_in_place() {
+        return flip_graph_axes_in_place(this);
+      }
+      /**
+       * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+       * the clone, or of a struct it holds, leaves this graph as it is.
+       *
+       * @returns The clone.
+       */
+      clone_sharing_data() {
+        return clone_sharing_data(this);
       }
     };
     LinesGraphConfiguration = class {
@@ -80725,6 +80907,36 @@ var init_types = __esm({
         this.data.lines.push(value);
         return new LinePartFields(this, index, value, LINES_GRAPH_LINE_PART_SHAPE);
       }
+      /**
+       * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+       * arrays and matrices of this graph. This graph stays as it was.
+       *
+       * @returns The new graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes() {
+        return flip_graph_axes_in_place(clone_sharing_data(this));
+      }
+      /**
+       * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+       *
+       * @returns This graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes_in_place() {
+        return flip_graph_axes_in_place(this);
+      }
+      /**
+       * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+       * the clone, or of a struct it holds, leaves this graph as it is.
+       *
+       * @returns The clone.
+       */
+      clone_sharing_data() {
+        return clone_sharing_data(this);
+      }
     };
     BarsConfiguration = class {
       #gap;
@@ -81145,6 +81357,36 @@ var init_types = __esm({
         const value = to_struct(annotation, `BarsGraph.data.annotations[${String(index)}]`, ANNOTATION_DATA_STRUCT);
         this.data.annotations.push(value);
         return index;
+      }
+      /**
+       * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+       * arrays and matrices of this graph. This graph stays as it was.
+       *
+       * @returns The new graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes() {
+        return flip_graph_axes_in_place(clone_sharing_data(this));
+      }
+      /**
+       * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+       *
+       * @returns This graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes_in_place() {
+        return flip_graph_axes_in_place(this);
+      }
+      /**
+       * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+       * the clone, or of a struct it holds, leaves this graph as it is.
+       *
+       * @returns The clone.
+       */
+      clone_sharing_data() {
+        return clone_sharing_data(this);
       }
     };
     SeriesBarsGraphConfiguration = class {
@@ -81633,6 +81875,36 @@ var init_types = __esm({
         );
         this.data.annotations.push(value);
         return index;
+      }
+      /**
+       * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+       * arrays and matrices of this graph. This graph stays as it was.
+       *
+       * @returns The new graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes() {
+        return flip_graph_axes_in_place(clone_sharing_data(this));
+      }
+      /**
+       * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+       *
+       * @returns This graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes_in_place() {
+        return flip_graph_axes_in_place(this);
+      }
+      /**
+       * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+       * the clone, or of a struct it holds, leaves this graph as it is.
+       *
+       * @returns The clone.
+       */
+      clone_sharing_data() {
+        return clone_sharing_data(this);
       }
     };
     DistributionConfiguration = class {
@@ -82319,6 +82591,36 @@ var init_types = __esm({
       distribution_entities() {
         return this.data.distribution.points;
       }
+      /**
+       * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+       * arrays and matrices of this graph. This graph stays as it was.
+       *
+       * @returns The new graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes() {
+        return flip_graph_axes_in_place(clone_sharing_data(this));
+      }
+      /**
+       * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+       *
+       * @returns This graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes_in_place() {
+        return flip_graph_axes_in_place(this);
+      }
+      /**
+       * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+       * the clone, or of a struct it holds, leaves this graph as it is.
+       *
+       * @returns The clone.
+       */
+      clone_sharing_data() {
+        return clone_sharing_data(this);
+      }
     };
     DistributionsGraph = class {
       /** Identifies this member of {@link Graph}. */
@@ -82402,6 +82704,36 @@ var init_types = __esm({
         );
         this.data.distributions.push(value);
         return new DistributionPartFields(this, index, value, DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE);
+      }
+      /**
+       * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+       * arrays and matrices of this graph. This graph stays as it was.
+       *
+       * @returns The new graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes() {
+        return flip_graph_axes_in_place(clone_sharing_data(this));
+      }
+      /**
+       * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+       *
+       * @returns This graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes_in_place() {
+        return flip_graph_axes_in_place(this);
+      }
+      /**
+       * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+       * the clone, or of a struct it holds, leaves this graph as it is.
+       *
+       * @returns The clone.
+       */
+      clone_sharing_data() {
+        return clone_sharing_data(this);
       }
     };
     HeatmapSideConfiguration = class {
@@ -83198,6 +83530,36 @@ var init_types = __esm({
        */
       columns_order_by_vector_data_fields() {
         return vector_data_fields(this.data.columns.arrangement.order_by, this.data.columns.entities);
+      }
+      /**
+       * A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+       * arrays and matrices of this graph. This graph stays as it was.
+       *
+       * @returns The new graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes() {
+        return flip_graph_axes_in_place(clone_sharing_data(this));
+      }
+      /**
+       * Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap.
+       *
+       * @returns This graph.
+       *
+       * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+       */
+      flip_axes_in_place() {
+        return flip_graph_axes_in_place(this);
+      }
+      /**
+       * A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+       * the clone, or of a struct it holds, leaves this graph as it is.
+       *
+       * @returns The clone.
+       */
+      clone_sharing_data() {
+        return clone_sharing_data(this);
       }
     };
     PixelRectangle = class {

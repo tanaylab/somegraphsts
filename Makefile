@@ -130,6 +130,8 @@ PAGE_FIXTURE = scripts/test/pages
 TEMPLATE_FILLER_FIXTURE = scripts/test/template_filler
 # The puts' and copies' fixture, which every language's puts and copies pass (see `make puts_and_copies_fixture`).
 PUTS_AND_COPIES_FIXTURE = scripts/test/puts_and_copies
+# The flips' fixture, which every language's flips of the axes pass (see `make flips_fixture`).
+FLIPS_FIXTURE = scripts/test/flips
 PYTHON_SCRIPTS = scripts/reference/read_python.py
 ISORT = isort --line-length 120 --force-single-line-imports
 BLACK = black --line-length 120 --target-version py311
@@ -143,7 +145,7 @@ TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
     clean reference capture capture_placements label_placement_fixture page_fixture template_filler_fixture \
-    puts_and_copies_fixture
+    puts_and_copies_fixture flips_fixture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -473,7 +475,7 @@ build/.did.determinism: $(C_TEST_NAMES:%=build/native/%) $(GENERATED_TS) ts/test
 # it). Giving c8 an exclude replaces its defaults, so those which matter are repeated.
 build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATED_TS) \
     $(wildcard $(PAGE_FIXTURE)/*.json) $(wildcard $(TEMPLATE_FILLER_FIXTURE)/*.json) \
-    $(wildcard $(PUTS_AND_COPIES_FIXTURE)/*.json) | build
+    $(wildcard $(PUTS_AND_COPIES_FIXTURE)/*.json) $(wildcard $(FLIPS_FIXTURE)/*.json) | build
 	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --temp-directory=../build/coverage/ts/tmp \
 	    --src=src --all=false --exclude 'test/**' --exclude '**/*.d.ts' --exclude 'src/schema/**' \
 	    node --test 'test/*.test.ts'
@@ -647,6 +649,12 @@ template_filler_fixture:
 puts_and_copies_fixture: $(GENERATED_TS)
 	$(NODE) scripts/record_puts_and_copies_fixture.ts $(PUTS_AND_COPIES_FIXTURE)
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PUTS_AND_COPIES_FIXTURE)
+
+# Record the flips' fixture: the cases of ts/test/flips_cases.ts, with each graph after its axes are flipped. Its tests
+# run every case, and every other language's flips pass it. The gate never runs this.
+flips_fixture: $(GENERATED_TS)
+	$(NODE) scripts/record_flips_fixture.ts $(FLIPS_FIXTURE)
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(FLIPS_FIXTURE)
 
 # Coverage: every uncovered line must be marked UNTESTED (see scripts/untested_lines.ts).
 
