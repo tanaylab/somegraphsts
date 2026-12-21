@@ -618,7 +618,7 @@ function graph_methods(context: Context): string[] {
                 "@throws {RangeError} If a value (at the path in the message) is out of its range.",
             ],
             use_wire(context, "Wire", true),
-            ['return to_wire(this, "graph");'],
+            ['return to_wire(this, { name: "graph" });'],
         ),
         method_text(
             "compile",
@@ -697,11 +697,11 @@ function view_methods(graph_name: string, view: View, context: Context): string[
             return [
                 method_text(
                     get,
-                    ["index: number"],
-                    [doc, "@param index The (0-based) index of the annotation.", "@returns The view of its colors."],
+                    [`options: ${type("IndexOptions")}`],
+                    [doc, "@param options The (0-based) index of the annotation.", "@returns The view of its colors."],
                     type("ColorsVectorFields"),
                     [
-                        `const ${view.part} = ${value("part_at")}(${at(view.array)}, index, ` +
+                        `const ${view.part} = ${value("part_at")}(${at(view.array)}, options.index, ` +
                             `${quoted(`${graph_name}.${view.array.join(".")}`)});`,
                         `return ${value("vector_fields")}(${at(view.values, view.part)}, ${at(view.entities)}, ` +
                             `${colors});`,
@@ -719,14 +719,14 @@ function view_methods(graph_name: string, view: View, context: Context): string[
             const shape = part_shape(graph_name, element, view, context);
             const fields_type = part_fields_class(graph_name, element, view, context);
             const array_path = quoted(`${graph_name}.${view.array.join(".")}`);
-            const part = `${value("part_at")}(${at(view.array)}, index, ${array_path})`;
+            const part = `${value("part_at")}(${at(view.array)}, options.index, ${array_path})`;
             return [
                 method_text(
                     get,
-                    ["index: number"],
-                    [doc, "@param index The (0-based) index of the part.", "@returns The view of the part."],
+                    [`options: ${type("IndexOptions")}`],
+                    [doc, "@param options The (0-based) index of the part.", "@returns The view of the part."],
                     fields_type,
-                    [`return new ${fields_type}(this, index, ${part}, ${shape});`],
+                    [`return new ${fields_type}(this, options.index, ${part}, ${shape});`],
                 ),
                 add_method(
                     { graph_name, name: add, part: view.part, array: view.array, element },
@@ -1766,7 +1766,7 @@ function to_wire_text(context: Context): string {
             "Each value is checked while it is written, as `check` does. Values on the wire must also be finite, " +
                 "and arrays of scalars must not be empty. Strings in a buffer must not hold a NUL.",
             "@param value The value.",
-            "@param name The name of the value in error paths.",
+            "@param options The name of the value in error paths.",
             "@returns The text of the message, and its binary buffers.",
             "@throws {TypeError} If a value (at the path in the message) is of the wrong kind.",
             "@throws {RangeError} If a value (at the path in the message) is out of its range.",
@@ -1774,12 +1774,13 @@ function to_wire_text(context: Context): string {
         "",
     );
     const wire = use_wire(context, "Wire", true);
+    const options = use_wire(context, "WireOptions", true);
     const writer = use_wire(context, "WireWriter", false);
     return (
-        `${doc}export function to_wire(value: SchemaTypes[keyof SchemaTypes], name = "value"): ${wire} {\n` +
+        `${doc}export function to_wire(value: SchemaTypes[keyof SchemaTypes], options: ${options} = {}): ${wire} {\n` +
         `${body_text([
             `const writer = new ${writer}();`,
-            "return writer.message(SCHEMA_VERSION, write_value(value, writer, name));",
+            'return writer.message(SCHEMA_VERSION, write_value(value, writer, options.name ?? "value"));',
         ])}\n}`
     );
 }
@@ -1799,8 +1800,8 @@ function from_wire_text(context: Context): string {
                 "buffer (e.g. the heights of a tree) is a `Float64Array`, since its numbers are JSON's doubles.",
             '@param type_name The name of the type, e.g. `"PointsGraph"`.',
             "@param json The text of the message.",
-            "@param buffers The binary buffers the message refers to.",
-            "@param name The name of the value in error paths.",
+            "@param buffers The binary buffers the message refers to. There are none if they aren't given.",
+            "@param options The name of the value in error paths.",
             "@returns The value.",
             "@throws {Error} If the message doesn't fit the type, naming the path of the problem. A `TypeError` or a " +
                 "`RangeError` names the path of a value of the wrong kind or out of its range.",
@@ -1808,19 +1809,21 @@ function from_wire_text(context: Context): string {
         "",
     );
     const type_error = use(context, "type_error", false);
+    const options = use_wire(context, "WireOptions", true);
     const value_from_wire = use_wire(context, "value_from_wire", false);
     return (
         `${doc}export function from_wire<Name extends keyof SchemaTypes>(\n` +
         `${body_text([
             "type_name: Name,",
             "json: string,",
-            "buffers: readonly ArrayBufferView[],",
-            'name = "value",',
+            "buffers: readonly ArrayBufferView[] = [],",
+            `options: ${options} = {},`,
         ])}\n): SchemaTypes[Name] {\n` +
         `${body_text([
             "if (!Object.hasOwn(WIRE_TYPES, type_name)) {",
             `${INDENT}throw ${type_error}("from_wire", "the name of a type of the schema", type_name);`,
             "}",
+            'const name = options.name ?? "value";',
             `return ${value_from_wire}(WIRE_TYPES[type_name], json, buffers, name, SCHEMA_VERSION);`,
         ])}\n}`
     );

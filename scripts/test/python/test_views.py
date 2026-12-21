@@ -51,9 +51,8 @@ _PLACEMENT = schema.HeatmapGraphPlacement(
 # The text of the message of a page of a value, as the SomeGraphs page writes it.
 def _page_message_text(value: schema.SchemaStruct) -> str:
     wire_json, buffers = schema.to_wire(value)
-    return json.dumps(
-        {"message": wire_json, "buffers": [base64.b64encode(buffer).decode("ascii") for buffer in buffers]}
-    )
+    message = json.loads(wire_json)
+    return json.dumps({"message": message, "buffers": [base64.b64encode(buffer).decode("ascii") for buffer in buffers]})
 
 
 # The calls which a fake driver got. It replies to each with `_PLACEMENT`. The driver is cleared after the test.
@@ -149,10 +148,10 @@ def _check_vector_fields(fields: Any, kind: str, values: Any, entities: Any, con
 
 
 # Check that asking the view of a list for an index past its end fails, naming the list.
-def _check_bad_index(graph: Any, get: Callable[[int], Any], array_path: str, size: int) -> None:
+def _check_bad_index(graph: Any, get: Callable[..., Any], array_path: str, size: int) -> None:
     path = re.escape(f"{type(graph).__name__}.{array_path}")
     with pytest.raises(IndexError, match=rf"^no {path}\[{size}\] \(there are {size}\)$"):
-        get(size)
+        get(index=size)
 
 
 # Check a view of a single role, which its method returns, holds the graph's own objects.
@@ -185,22 +184,20 @@ def _check_single_view(graph: Any, view: dict[str, Any], fields: Any) -> None:
 
 
 # Check a view of a list of annotations: adding one returns its index, and its view holds the graph's own objects.
-def _check_annotations_view(
-    graph: Any, view: dict[str, Any], get: Callable[[int], Any], add: Callable[[], Any]
-) -> None:
+def _check_annotations_view(graph: Any, view: dict[str, Any], get: Callable[..., Any], add: Callable[[], Any]) -> None:
     assert add() == 0
     annotation = _at(graph, view["array"])[0]
     values, configuration = (_at(annotation, view[key]) for key in ("values", "configuration"))
-    _check_vector_fields(get(0), "colors", values, _at(graph, view["entities"]), configuration)
+    _check_vector_fields(get(index=0), "colors", values, _at(graph, view["entities"]), configuration)
 
 
 # Check a view of a list of parts: adding one returns its view, which holds the graph's own objects, and has exactly
 # the roles of the part.
-def _check_parts_view(graph: Any, view: dict[str, Any], get: Callable[[int], Any], add: Callable[[], Any]) -> None:
+def _check_parts_view(graph: Any, view: dict[str, Any], get: Callable[..., Any], add: Callable[[], Any]) -> None:
     added = add()
     assert type(added).__name__ == _part_fields_name(view["part"])
     part = _at(graph, view["array"])[0]
-    fields = get(0)
+    fields = get(index=0)
     assert type(fields) is type(added)
     assert fields.graph is graph
     assert fields.index == 0
@@ -241,12 +238,12 @@ def test_annotations_views() -> None:
     assert graph.add_rows_annotation(schema.AnnotationData(is_shown=False)) == 1
     annotation = graph.data.rows.annotations[1]
     assert not annotation.is_shown
-    colors = graph.rows_annotations_colors_vector_fields(1)
+    colors = graph.rows_annotations_colors_vector_fields(index=1)
     assert colors.data.values is annotation.values
     assert colors.data.entities is graph.data.rows.entities
     assert colors.configuration.colors is annotation.colors
     with pytest.raises(IndexError, match=r"^no HeatmapGraph\.data\.rows\.annotations\[2\] \(there are 2\)$"):
-        graph.rows_annotations_colors_vector_fields(2)
+        graph.rows_annotations_colors_vector_fields(index=2)
 
 
 def test_parts_views() -> None:
@@ -258,7 +255,7 @@ def test_parts_views() -> None:
     assert first.data is graph.data.lines[0]
     second = graph.add_line(schema.LineData(name="second"))
     assert second.index == 1
-    line = graph.line_part_fields(1)
+    line = graph.line_part_fields(index=1)
     assert line.data is graph.data.lines[1]
     assert line.entities is line.data.points
     assert line.x.data.values is line.data.x
@@ -270,7 +267,7 @@ def test_parts_views() -> None:
     line.name = "renamed"
     assert graph.data.lines[1].name == "renamed"
     with pytest.raises(IndexError, match=r"^no LinesGraph\.data\.lines\[2\] \(there are 2\)$"):
-        graph.line_part_fields(2)
+        graph.line_part_fields(index=2)
     with pytest.raises(TypeError, match=r"LinesGraph\.data\.lines\[2\]"):
         graph.add_line(1)  # type: ignore[arg-type]
     assert len(graph.data.lines) == 2
@@ -304,7 +301,8 @@ def test_placement_asks_the_driver(driver_calls: list[tuple[str, list[Any]]]) ->
     assert call_name == "place_heatmap"
     (message,) = call_arguments
     buffers = [base64.b64decode(buffer) for buffer in message["buffers"]]
-    assert isinstance(schema.from_wire(schema.HeatmapGraph, message["message"], buffers), schema.HeatmapGraph)
+    graph_json = json.dumps(message["message"])
+    assert isinstance(schema.from_wire(schema.HeatmapGraph, graph_json, buffers), schema.HeatmapGraph)
 
 
 def test_placement_without_a_driver_names_the_package() -> None:

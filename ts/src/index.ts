@@ -130,6 +130,7 @@ export {
     type ColorsConfigurationFields,
     type ColorsVectorFields,
     HeatmapSide,
+    type IndexOptions,
     type MatrixConfigurationFields,
     type MatrixDataFields,
     type MatrixFields,
@@ -142,7 +143,7 @@ export {
     type VectorDataFields,
     type VectorFields,
 } from "./views.ts";
-export { type Wire } from "./wire.ts";
+export { type Wire, type WireOptions } from "./wire.ts";
 
 /** The version of the somegraphsts package. */
 export const VERSION = "0.1.0";

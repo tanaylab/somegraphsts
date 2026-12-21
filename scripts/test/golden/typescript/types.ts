@@ -47,6 +47,7 @@ import {
     unknown_kind,
     value_from_wire,
     type Wire,
+    type WireOptions,
     type WireReader,
     type WireType,
     WireWriter,
@@ -2090,7 +2091,7 @@ export class PointsGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -3489,7 +3490,7 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
  *
  * @param value The value.
  *
- * @param name The name of the value in error paths.
+ * @param options The name of the value in error paths.
  *
  * @returns The text of the message, and its binary buffers.
  *
@@ -3497,9 +3498,9 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
  *
  * @throws {RangeError} If a value (at the path in the message) is out of its range.
  */
-export function to_wire(value: SchemaTypes[keyof SchemaTypes], name = "value"): Wire {
+export function to_wire(value: SchemaTypes[keyof SchemaTypes], options: WireOptions = {}): Wire {
     const writer = new WireWriter();
-    return writer.message(SCHEMA_VERSION, write_value(value, writer, name));
+    return writer.message(SCHEMA_VERSION, write_value(value, writer, options.name ?? "value"));
 }
 
 /**
@@ -3516,9 +3517,9 @@ export function to_wire(value: SchemaTypes[keyof SchemaTypes], name = "value"): 
  *
  * @param json The text of the message.
  *
- * @param buffers The binary buffers the message refers to.
+ * @param buffers The binary buffers the message refers to. There are none if they aren't given.
  *
- * @param name The name of the value in error paths.
+ * @param options The name of the value in error paths.
  *
  * @returns The value.
  *
@@ -3528,12 +3529,13 @@ export function to_wire(value: SchemaTypes[keyof SchemaTypes], name = "value"): 
 export function from_wire<Name extends keyof SchemaTypes>(
     type_name: Name,
     json: string,
-    buffers: readonly ArrayBufferView[],
-    name = "value",
+    buffers: readonly ArrayBufferView[] = [],
+    options: WireOptions = {},
 ): SchemaTypes[Name] {
     if (!Object.hasOwn(WIRE_TYPES, type_name)) {
         throw type_error("from_wire", "the name of a type of the schema", type_name);
     }
+    const name = options.name ?? "value";
     return value_from_wire(WIRE_TYPES[type_name], json, buffers, name, SCHEMA_VERSION);
 }
 

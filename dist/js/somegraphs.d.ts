@@ -490,6 +490,11 @@ export interface PartShape<Graph, Part> {
 	/** The view of each role the part has. */
 	readonly roles: Readonly<Partial<Record<PartRole, (graph: Graph, part: Part) => AxisVectorFields>>>;
 }
+/** The options of a graph's view of one of its parts or annotations (e.g. `line_part_fields`). */
+export interface IndexOptions {
+	/** The (0-based) index of the part or the annotation. */
+	readonly index: number;
+}
 /**
  * The view of one part of a graph built from several such parts (a series of bars, a line, a distribution),
  * identified by its (0-based) `index` in the `graph`. The roles of the part are {@link AxisVectorFields} along the
@@ -564,6 +569,11 @@ export interface Wire {
 	readonly json: string;
 	/** The binary buffers the message refers to, in order. */
 	readonly buffers: Uint8Array[];
+}
+/** The options of the wire functions (e.g. `to_wire`). */
+export interface WireOptions {
+	/** The name of the value in error paths. It is `"value"` if it isn't given. */
+	readonly name?: string;
 }
 /** The version of the schema, which every message on the wire carries. */
 export declare const SCHEMA_VERSION = "1.0";
@@ -3726,11 +3736,11 @@ export declare class LinesGraph {
 	/**
 	 * The lines. Each line has its own points.
 	 *
-	 * @param index The (0-based) index of the part.
+	 * @param options The (0-based) index of the part.
 	 *
 	 * @returns The view of the part.
 	 */
-	line_part_fields(index: number): LinePartFields;
+	line_part_fields(options: IndexOptions): LinePartFields;
 	/**
 	 * Append a {@link LineData} to `data.lines`.
 	 *
@@ -4019,11 +4029,11 @@ export declare class BarsGraph {
 	/**
 	 * The annotations of the bars, which share the entities of the bars.
 	 *
-	 * @param index The (0-based) index of the annotation.
+	 * @param options The (0-based) index of the annotation.
 	 *
 	 * @returns The view of its colors.
 	 */
-	annotations_colors_vector_fields(index: number): ColorsVectorFields;
+	annotations_colors_vector_fields(options: IndexOptions): ColorsVectorFields;
 	/**
 	 * Append an {@link AnnotationData} to `data.annotations`.
 	 *
@@ -4333,11 +4343,11 @@ export declare class SeriesBarsGraph {
 	 * The series of bars. The entities of a series are the bars of that series alone, rather than the bars shared by
 	 * all of them.
 	 *
-	 * @param index The (0-based) index of the part.
+	 * @param options The (0-based) index of the part.
 	 *
 	 * @returns The view of the part.
 	 */
-	series_part_fields(index: number): SeriesPartFields;
+	series_part_fields(options: IndexOptions): SeriesPartFields;
 	/**
 	 * Append a {@link SeriesData} to `data.series`.
 	 *
@@ -4356,11 +4366,11 @@ export declare class SeriesBarsGraph {
 	/**
 	 * The annotations of the bars, which share the entities of the bars (the ones shared by all the series).
 	 *
-	 * @param index The (0-based) index of the annotation.
+	 * @param options The (0-based) index of the annotation.
 	 *
 	 * @returns The view of its colors.
 	 */
-	annotations_colors_vector_fields(index: number): ColorsVectorFields;
+	annotations_colors_vector_fields(options: IndexOptions): ColorsVectorFields;
 	/**
 	 * Append an {@link AnnotationData} to `data.annotations`.
 	 *
@@ -4933,11 +4943,11 @@ export declare class DistributionsGraph {
 	/**
 	 * The distributions. Each distribution has its own points.
 	 *
-	 * @param index The (0-based) index of the part.
+	 * @param options The (0-based) index of the part.
 	 *
 	 * @returns The view of the part.
 	 */
-	distribution_part_fields(index: number): DistributionPartFields;
+	distribution_part_fields(options: IndexOptions): DistributionPartFields;
 	/**
 	 * Append a {@link DistributionData} to `data.distributions`.
 	 *
@@ -5647,11 +5657,11 @@ export declare class HeatmapGraph {
 	/**
 	 * The annotations of the rows, which share the entities of the rows.
 	 *
-	 * @param index The (0-based) index of the annotation.
+	 * @param options The (0-based) index of the annotation.
 	 *
 	 * @returns The view of its colors.
 	 */
-	rows_annotations_colors_vector_fields(index: number): ColorsVectorFields;
+	rows_annotations_colors_vector_fields(options: IndexOptions): ColorsVectorFields;
 	/**
 	 * Append an {@link AnnotationData} to `data.rows.annotations`.
 	 *
@@ -5663,11 +5673,11 @@ export declare class HeatmapGraph {
 	/**
 	 * The annotations of the columns, which share the entities of the columns.
 	 *
-	 * @param index The (0-based) index of the annotation.
+	 * @param options The (0-based) index of the annotation.
 	 *
 	 * @returns The view of its colors.
 	 */
-	columns_annotations_colors_vector_fields(index: number): ColorsVectorFields;
+	columns_annotations_colors_vector_fields(options: IndexOptions): ColorsVectorFields;
 	/**
 	 * Append an {@link AnnotationData} to `data.columns.annotations`.
 	 *
@@ -6671,7 +6681,7 @@ export interface SchemaTypes {
  *
  * @param value The value.
  *
- * @param name The name of the value in error paths.
+ * @param options The name of the value in error paths.
  *
  * @returns The text of the message, and its binary buffers.
  *
@@ -6679,7 +6689,7 @@ export interface SchemaTypes {
  *
  * @throws {RangeError} If a value (at the path in the message) is out of its range.
  */
-export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], name?: string): Wire;
+export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], options?: WireOptions): Wire;
 /**
  * Read a value of a type of the schema (a struct or a union) from its wire form: the text of a message, and the binary
  * buffers it refers to. The message is `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}` (see {@link
@@ -6694,16 +6704,16 @@ export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], name?: st
  *
  * @param json The text of the message.
  *
- * @param buffers The binary buffers the message refers to.
+ * @param buffers The binary buffers the message refers to. There are none if they aren't given.
  *
- * @param name The name of the value in error paths.
+ * @param options The name of the value in error paths.
  *
  * @returns The value.
  *
  * @throws {Error} If the message doesn't fit the type, naming the path of the problem. A `TypeError` or a `RangeError`
  * names the path of a value of the wrong kind or out of its range.
  */
-export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Name, json: string, buffers: readonly ArrayBufferView[], name?: string): SchemaTypes[Name];
+export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Name, json: string, buffers?: readonly ArrayBufferView[], options?: WireOptions): SchemaTypes[Name];
 /**
  * A clone of a value of a struct of the schema, which shares its data. Every struct which it holds is a new value of
  * its class, and so is every array of structs. Every other array, and every matrix, is the value's own. So setting a
@@ -7151,10 +7161,10 @@ export declare function page_message(wire: Wire): string;
  * The wire form of a parsed message of a page (see {@link page_message}).
  *
  * @param message The parsed message.
- * @param name The name of the message in errors.
+ * @param options The name of the message in errors.
  * @returns The wire form.
  */
-export declare function page_message_wire(message: unknown, name: string): Wire;
+export declare function page_message_wire(message: unknown, options: Required<WireOptions>): Wire;
 /**
  * The bytes of a base64 text.
  *

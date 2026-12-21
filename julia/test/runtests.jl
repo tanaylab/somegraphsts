@@ -58,18 +58,18 @@ function test_view(graph_name::AbstractString, name::AbstractString, view::Abstr
         get_annotation = exported_function("$(name)_colors_vector_fields")
         @test exported_function("add_$(view["part"])!")(graph) == 1
         annotation = at_path(graph, view["array"])[1]
-        fields = get_annotation(graph, 1)
+        fields = get_annotation(graph; index = 1)
         @test fields.data.values === at_path(annotation, view["values"])
         @test fields.data.entities === at_path(graph, view["entities"])
         @test fields.configuration.colors === at_path(annotation, view["configuration"])
-        @test_throws BoundsError get_annotation(graph, 2)
+        @test_throws BoundsError get_annotation(graph; index = 2)
     else
         @assert kind == "parts"
         get_part = exported_function("$(view["part"])_part_fields")
         added = exported_function("add_$(view["part"])!")(graph)
         @test added.index == 1
         @test added.data === at_path(graph, view["array"])[1]
-        part = get_part(graph, 1)
+        part = get_part(graph; index = 1)
         @test part.data === added.data
         @test part.entities === getproperty(part.data, Symbol(view["entities"]))
         for role in ("x", "y", "values")
@@ -82,7 +82,7 @@ function test_view(graph_name::AbstractString, name::AbstractString, view::Abstr
                 @test_throws "no $(role) role for" getproperty(part, Symbol(role))
             end
         end
-        @test_throws BoundsError get_part(graph, 2)
+        @test_throws BoundsError get_part(graph; index = 2)
     end
     return nothing
 end

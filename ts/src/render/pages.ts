@@ -4,7 +4,7 @@
 
 import { count_work } from "../heartbeats.ts";
 import { HeatmapGraph, type HeatmapGraphPlacement, to_wire } from "../schema/types.ts";
-import type { Wire } from "../wire.ts";
+import type { Wire, WireOptions } from "../wire.ts";
 import { fetched_font, used_fonts } from "./bundled_fonts.ts";
 import { validate_bundled_fonts } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
@@ -212,8 +212,8 @@ export async function graph_to_html(
     const values: Partial<Record<PlaceholderName, string>> = {
         TITLE: options.title === undefined ? "" : escaped_html(options.title),
         BASE_PATH: JSON.stringify(options.base_path ?? null).replaceAll("<", "\\u003c"),
-        GRAPH: page_message(to_wire(graph, "graph")),
-        PLACEMENT: placement === undefined ? "null" : page_message(to_wire(placement, "placement")),
+        GRAPH: page_message(to_wire(graph, { name: "graph" })),
+        PLACEMENT: placement === undefined ? "null" : page_message(to_wire(placement, { name: "placement" })),
     };
     if (is_standalone) {
         values.PLOTLY = needed_asset("plotly", assets.plotly);
@@ -288,12 +288,12 @@ export function page_message(wire: Wire): string {
  * The wire form of a parsed message of a page (see {@link page_message}).
  *
  * @param message The parsed message.
- * @param name The name of the message in errors.
+ * @param options The name of the message in errors.
  * @returns The wire form.
  */
-export function page_message_wire(message: unknown, name: string): Wire {
+export function page_message_wire(message: unknown, options: Required<WireOptions>): Wire {
     if (!is_page_message(message)) {
-        throw new Error(`the ${name} of the page isn't {"message": ..., "buffers": [<base64>, ...]}`);
+        throw new Error(`the ${options.name} of the page isn't {"message": ..., "buffers": [<base64>, ...]}`);
     }
     return {
         json: JSON.stringify(message.message),

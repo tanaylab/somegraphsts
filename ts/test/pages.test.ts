@@ -138,22 +138,29 @@ describe("graph_to_html", () => {
         const graph = fixture_graph(name);
         const placement = read_graph_placement(name);
         const page = await graph_to_html(graph, ASSETS, { placement });
-        const graph_wire = page_message_wire(JSON.parse(element_text(page, GRAPH_MESSAGE_ID)), "graph");
-        assert.deepEqual(wire_contents(graph_wire), wire_contents(to_wire(graph, "graph")));
-        const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), "placement");
-        assert.deepEqual(wire_contents(placement_wire), wire_contents(to_wire(placement, "placement")));
+        const graph_wire = page_message_wire(JSON.parse(element_text(page, GRAPH_MESSAGE_ID)), { name: "graph" });
+        assert.deepEqual(wire_contents(graph_wire), wire_contents(to_wire(graph, { name: "graph" })));
+        const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), {
+            name: "placement",
+        });
+        assert.deepEqual(wire_contents(placement_wire), wire_contents(to_wire(placement, { name: "placement" })));
         const read_graph = from_wire("Graph", graph_wire.json, graph_wire.buffers);
-        assert.deepEqual(wire_contents(to_wire(read_graph, "graph")), wire_contents(to_wire(graph, "graph")));
+        assert.deepEqual(
+            wire_contents(to_wire(read_graph, { name: "graph" })),
+            wire_contents(to_wire(graph, { name: "graph" })),
+        );
     });
 
     it("places a heatmap graph without a given placement, and holds the placement", async () => {
         const graph = fixture_graph("heatmap.hclust");
         assert.ok(graph instanceof HeatmapGraph);
         const page = await graph_to_html(graph, ASSETS);
-        const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), "placement");
+        const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), {
+            name: "placement",
+        });
         assert.deepEqual(
             wire_contents(placement_wire),
-            wire_contents(to_wire(await place_heatmap(graph), "placement")),
+            wire_contents(to_wire(await place_heatmap(graph), { name: "placement" })),
         );
     });
 
@@ -185,7 +192,7 @@ describe("graph_to_html", () => {
         const message = element_text(page, GRAPH_MESSAGE_ID);
         assert.ok(!message.includes("<"));
         assert.ok(message.includes('"figure_title":"\\u003c/script>\\u003c!--a & b-->"'));
-        const wire = page_message_wire(JSON.parse(message), "graph");
+        const wire = page_message_wire(JSON.parse(message), { name: "graph" });
         assert.equal(from_wire("PointsGraph", wire.json, wire.buffers).data.figure_title, "</script><!--a & b-->");
     });
 
@@ -324,10 +331,12 @@ describe("graph_to_html", () => {
         assert.ok(!page.includes("<!--SOMEGRAPHS_"));
         assert.ok(page.startsWith("<!doctype html>\n"));
         assert.equal(page_title(page), "");
-        const graph_wire = page_message_wire(JSON.parse(element_text(page, GRAPH_MESSAGE_ID)), "graph");
-        assert.deepEqual(wire_contents(graph_wire), wire_contents(to_wire(graph, "graph")));
-        const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), "placement");
-        assert.deepEqual(wire_contents(placement_wire), wire_contents(to_wire(placement, "placement")));
+        const graph_wire = page_message_wire(JSON.parse(element_text(page, GRAPH_MESSAGE_ID)), { name: "graph" });
+        assert.deepEqual(wire_contents(graph_wire), wire_contents(to_wire(graph, { name: "graph" })));
+        const placement_wire = page_message_wire(JSON.parse(element_text(page, PLACEMENT_MESSAGE_ID)), {
+            name: "placement",
+        });
+        assert.deepEqual(wire_contents(placement_wire), wire_contents(to_wire(placement, { name: "placement" })));
         const with_assets = await graph_to_html(
             graph,
             { ...ASSETS, template: SMALL_TEMPLATE },
@@ -376,7 +385,7 @@ describe("page_message", () => {
         const wire = { json: '{"value":"<a>"}', buffers: [new Uint8Array([1, 2, 3]), new Uint8Array([])] };
         const message = page_message(wire);
         assert.equal(message, '{"message":{"value":"\\u003ca>"},"buffers":["AQID",""]}');
-        assert.deepEqual(wire_contents(page_message_wire(JSON.parse(message), "graph")), [
+        assert.deepEqual(wire_contents(page_message_wire(JSON.parse(message), { name: "graph" })), [
             '{"value":"<a>"}',
             [[1, 2, 3], []],
         ]);
@@ -385,7 +394,7 @@ describe("page_message", () => {
     it("rejects a message of another shape", () => {
         for (const message of [null, 1, "a", {}, { message: 1 }, { buffers: [] }, { message: 1, buffers: [1] }]) {
             assert.throws(
-                () => page_message_wire(message, "graph"),
+                () => page_message_wire(message, { name: "graph" }),
                 new Error('the graph of the page isn\'t {"message": ..., "buffers": [<base64>, ...]}'),
             );
         }

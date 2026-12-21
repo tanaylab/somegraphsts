@@ -138,13 +138,13 @@ end
 
 """
     from_wire(
-        type::Type,
-        text::AbstractString,
+        struct_type::Type,
+        json::AbstractString,
         buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
         name::AbstractString = "value",
     )
 
-Build a value of a `type` of the schema from its wire form: the JSON text of the message
+Build a value of a `struct_type` of the schema from its wire form: the `json` text of the message
 `{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}`, and the binary buffers it refers to, which its `buffers`
 describe. Indices become 1-based, and trees become `Hclust`.
 
@@ -159,13 +159,13 @@ Fails with an `ArgumentError` naming the path (starting with the `name`) of anyt
 message is of another version of the schema, and if a buffer isn't described or isn't referenced.
 """
 function from_wire(
-    type::Type{T},
-    text::AbstractString,
+    struct_type::Type{T},
+    json::AbstractString,
     buffers::AbstractVector{<:AbstractVector{UInt8}} = Vector{UInt8}[];
     name::AbstractString = "value",
 )::T where {T}
-    json = Core.invokelatest(JSON.parse, text; dicttype = Dict{String, Any})
-    return wire_value(type, json, buffers, String(name))
+    parsed = Core.invokelatest(JSON.parse, json; dicttype = Dict{String, Any})
+    return wire_value(struct_type, parsed, buffers, String(name))
 end
 
 # The value of a `type` of the schema, from the parsed JSON of its wire form (see `from_wire`).
@@ -205,8 +205,8 @@ actually uses (e.g. a `PyArray` in a vector field).
 """
 function precompile_wire(values...)::Nothing
     for value in values
-        text, buffers = to_wire(value)
-        from_wire(typeof(value), text, buffers)
+        json, buffers = to_wire(value)
+        from_wire(typeof(value), json, buffers)
     end
     return nothing
 end

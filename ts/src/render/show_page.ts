@@ -87,16 +87,13 @@ function read_page_graph(): PageGraph {
     if (graph_wire === null) {
         throw new Error("the page has no graph");
     }
-    const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
+    const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, { name: "graph" });
     const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
     const options: ShowGraphOptions = {};
     if (placement_wire !== null) {
-        options.placement = from_wire(
-            "HeatmapGraphPlacement",
-            placement_wire.json,
-            placement_wire.buffers,
-            "placement",
-        );
+        options.placement = from_wire("HeatmapGraphPlacement", placement_wire.json, placement_wire.buffers, {
+            name: "placement",
+        });
     }
     const fonts = held_fonts(used_fonts(graph));
     if (fonts !== null) {
@@ -123,7 +120,7 @@ function page_element(id: string): HTMLElement {
 // The wire form of the message which an element of the page holds, or null if it holds `null`.
 function element_wire(id: string, name: string): Wire | null {
     const message: unknown = JSON.parse(page_element(id).textContent);
-    return message === null ? null : page_message_wire(message, name);
+    return message === null ? null : page_message_wire(message, { name });
 }
 
 // The bytes of the fonts which a standalone page holds, by their URLs, or null for a small page. Fail if the page

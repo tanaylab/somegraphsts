@@ -199,11 +199,11 @@ export function page_fixture_inputs(page_case: PageCase): PageFixtureInputs {
         is_standalone,
         title: page_case.options.title ?? null,
         base_path: page_case.options.base_path ?? null,
-        graph: fixture_wire(to_wire(page_case.graph, "graph")),
+        graph: fixture_wire(to_wire(page_case.graph, { name: "graph" })),
         placement:
             page_case.options.placement === undefined
                 ? null
-                : fixture_wire(to_wire(page_case.options.placement, "placement")),
+                : fixture_wire(to_wire(page_case.options.placement, { name: "placement" })),
         fonts: Object.fromEntries(fonts.map(([url, bytes]) => [url, base64(bytes)])),
         plotly: is_standalone ? (page_case.assets.plotly ?? null) : null,
         bundle: is_standalone ? (page_case.assets.somegraphs ?? null) : null,

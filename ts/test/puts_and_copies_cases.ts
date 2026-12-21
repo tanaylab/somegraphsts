@@ -52,7 +52,7 @@ import {
     type Sinks,
     type VectorDataOptions,
 } from "../src/sources.ts";
-import { HeatmapSide, PartFields, type PartRole } from "../src/views.ts";
+import { HeatmapSide, type IndexOptions, PartFields, type PartRole } from "../src/views.ts";
 import { type Json, WireReader } from "../src/wire.ts";
 import { fixture_directory, type FixtureFile } from "./fixture_files.ts";
 
@@ -1024,11 +1024,11 @@ function resolved_sink(graph: SchemaTypes["Graph"], name: SinkName): Sink {
         throw new Error(`no view ${name.view} of ${kind}`);
     }
     const { get } = view_method_names({ ...view, name: name.view } as View);
-    const method = (graph as unknown as Record<string, ((index?: number) => unknown) | undefined>)[get];
+    const method = (graph as unknown as Record<string, ((options?: IndexOptions) => unknown) | undefined>)[get];
     if (method === undefined) {
         throw new Error(`no method ${get} of ${kind}`);
     }
-    let sink: unknown = name.index === undefined ? method.call(graph) : method.call(graph, name.index);
+    let sink: unknown = name.index === undefined ? method.call(graph) : method.call(graph, { index: name.index });
     if (name.role !== undefined) {
         sink = (sink as PartFields<unknown, unknown>)[name.role];
     }

@@ -150,6 +150,11 @@ describe("to_wire and from_wire", () => {
         assert.deepEqual(read.matrix.values, new Float32Array([1, 2]));
     });
 
+    it("read a message with no buffers when none are given", () => {
+        const read = from_wire("Box", to_wire(new Box({ x0: 1 })).json);
+        assert.equal(read.x0, 1);
+    });
+
     it("read 1-based indices once", () => {
         const descriptions = [{ dtype: "uint8", length: 2 }];
         const reader = new WireReader(descriptions, [new Uint8Array([2, 1])]);
@@ -195,7 +200,7 @@ describe("to_wire and from_wire", () => {
     });
 
     it("name the value in error paths", () => {
-        assert_fails_at(() => to_wire(new Box({ x0: Number.NaN }), "box"), RangeError, "box.x0");
+        assert_fails_at(() => to_wire(new Box({ x0: Number.NaN }), { name: "box" }), RangeError, "box.x0");
     });
 });
 
@@ -323,6 +328,10 @@ describe("from_wire fails", () => {
 
     it("on a message which isn't JSON", () => {
         assert.throws(() => from_wire("Box", "{", []), SyntaxError);
+    });
+
+    it("naming the value in error paths", () => {
+        assert_fails_at(() => from_wire("Box", "5", [], { name: "box" }), Error, "box");
     });
 
     it("on a message which doesn't fit its type", () => {

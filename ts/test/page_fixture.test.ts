@@ -36,7 +36,7 @@ describe("the page fixture", () => {
             assert.ok("expected" in file, name);
             const { inputs, expected } = file;
             const page_case = page_case_of_inputs(name, inputs);
-            const graph_wire = to_wire(page_case.graph, "graph");
+            const graph_wire = to_wire(page_case.graph, { name: "graph" });
             assert.equal(graph_wire.json, inputs.graph.json);
             assert.deepEqual(graph_wire.buffers.map(base64), inputs.graph.buffers);
             const page = await graph_to_html(page_case.graph, page_case.assets, page_case.options);

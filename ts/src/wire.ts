@@ -33,6 +33,12 @@ export interface Wire {
     readonly buffers: Uint8Array[];
 }
 
+/** The options of the wire functions (e.g. `to_wire`). */
+export interface WireOptions {
+    /** The name of the value in error paths. It is `"value"` if it isn't given. */
+    readonly name?: string;
+}
+
 /** How to read a type of the schema from the wire: its schema check, and its reader. */
 export interface WireType<Value> {
     /** The schema check of the type (e.g. `check_points_graph`). */

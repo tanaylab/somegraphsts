@@ -446,7 +446,7 @@ describe("julia_module of views", () => {
     });
 
     it("the views of the annotations, and the functions which append them and return their indices", () => {
-        const get = "rows_annotations_colors_vector_fields(graph::HeatmapGraph, index::Integer)::ColorsVectorFields";
+        const get = "rows_annotations_colors_vector_fields(graph::HeatmapGraph; index::Integer)::ColorsVectorFields";
         assert.ok(
             julia.includes(
                 `\nfunction ${get}\n    rows_annotation::AnnotationData = graph.data.rows.annotations[index]\n`,
@@ -463,7 +463,7 @@ describe("julia_module of views", () => {
         const part = "PartFields{LinesGraph, LineData}";
         assert.match(
             julia,
-            /^function line_part_fields\(graph::LinesGraph, index::Integer\)::PartFields\{LinesGraph, LineData\}$/m,
+            /^function line_part_fields\(graph::LinesGraph; index::Integer\)::PartFields\{LinesGraph, LineData\}$/m,
         );
         assert.ok(julia.includes(`\nfunction add_line!(graph::LinesGraph, line::LineData = LineData())::${part}\n`));
         assert.match(julia, /^export add_line!$/m);

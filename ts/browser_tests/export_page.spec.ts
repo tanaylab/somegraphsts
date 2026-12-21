@@ -152,13 +152,13 @@ function clustered_heatmap(n_rows: number, n_columns: number): HeatmapGraph {
 
 // The parsed page message of a graph, as a driver sends it.
 function graph_message(graph: DrawnGraph): unknown {
-    return JSON.parse(page_message(to_wire(graph, "graph")));
+    return JSON.parse(page_message(to_wire(graph, { name: "graph" })));
 }
 
 // The sizes of a reply, from the text of their page message.
 function reply_sizes(text: string): GraphSizes {
-    const wire = page_message_wire(JSON.parse(text), "sizes");
-    return from_wire("GraphSizes", wire.json, wire.buffers, "sizes");
+    const wire = page_message_wire(JSON.parse(text), { name: "sizes" });
+    return from_wire("GraphSizes", wire.json, wire.buffers, { name: "sizes" });
 }
 
 // The reply of a call which succeeded. Fail if it failed.
@@ -282,7 +282,7 @@ test.describe("the export page", () => {
                 [graph_message(graph)] as const,
             ),
         );
-        expect(reply.placement).toEqual(page_message(to_wire(await place_heatmap(graph), "placement")));
+        expect(reply.placement).toEqual(page_message(to_wire(await place_heatmap(graph), { name: "placement" })));
     });
 
     test("replies an internal error for a placement of a graph which isn't a heatmap", async ({ page }) => {

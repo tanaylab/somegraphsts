@@ -44,6 +44,7 @@ import {
     colors_configuration_fields,
     type ColorsVectorFields,
     HeatmapSide,
+    type IndexOptions,
     matrix_fields,
     type MatrixFields,
     part_at,
@@ -64,6 +65,7 @@ import {
     unknown_kind,
     value_from_wire,
     type Wire,
+    type WireOptions,
     type WireReader,
     type WireType,
     WireWriter,
@@ -5299,7 +5301,7 @@ export class PointsGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -5870,7 +5872,7 @@ export class LineGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -6600,15 +6602,15 @@ export class LinesGraph {
     /**
      * The lines. Each line has its own points.
      *
-     * @param index The (0-based) index of the part.
+     * @param options The (0-based) index of the part.
      *
      * @returns The view of the part.
      */
-    line_part_fields(index: number): LinePartFields {
+    line_part_fields(options: IndexOptions): LinePartFields {
         return new LinePartFields(
             this,
-            index,
-            part_at(this.data.lines, index, "LinesGraph.data.lines"),
+            options.index,
+            part_at(this.data.lines, options.index, "LinesGraph.data.lines"),
             LINES_GRAPH_LINE_PART_SHAPE,
         );
     }
@@ -6670,7 +6672,7 @@ export class LinesGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -7240,12 +7242,12 @@ export class BarsGraph {
     /**
      * The annotations of the bars, which share the entities of the bars.
      *
-     * @param index The (0-based) index of the annotation.
+     * @param options The (0-based) index of the annotation.
      *
      * @returns The view of its colors.
      */
-    annotations_colors_vector_fields(index: number): ColorsVectorFields {
-        const annotation = part_at(this.data.annotations, index, "BarsGraph.data.annotations");
+    annotations_colors_vector_fields(options: IndexOptions): ColorsVectorFields {
+        const annotation = part_at(this.data.annotations, options.index, "BarsGraph.data.annotations");
         return vector_fields(annotation.values, this.data.bars, colors_configuration_fields(annotation.colors));
     }
 
@@ -7306,7 +7308,7 @@ export class BarsGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -7922,15 +7924,15 @@ export class SeriesBarsGraph {
      * The series of bars. The entities of a series are the bars of that series alone, rather than the bars shared by
      * all of them.
      *
-     * @param index The (0-based) index of the part.
+     * @param options The (0-based) index of the part.
      *
      * @returns The view of the part.
      */
-    series_part_fields(index: number): SeriesPartFields {
+    series_part_fields(options: IndexOptions): SeriesPartFields {
         return new SeriesPartFields(
             this,
-            index,
-            part_at(this.data.series, index, "SeriesBarsGraph.data.series"),
+            options.index,
+            part_at(this.data.series, options.index, "SeriesBarsGraph.data.series"),
             SERIES_BARS_GRAPH_SERIES_PART_SHAPE,
         );
     }
@@ -7962,12 +7964,12 @@ export class SeriesBarsGraph {
     /**
      * The annotations of the bars, which share the entities of the bars (the ones shared by all the series).
      *
-     * @param index The (0-based) index of the annotation.
+     * @param options The (0-based) index of the annotation.
      *
      * @returns The view of its colors.
      */
-    annotations_colors_vector_fields(index: number): ColorsVectorFields {
-        const annotation = part_at(this.data.annotations, index, "SeriesBarsGraph.data.annotations");
+    annotations_colors_vector_fields(options: IndexOptions): ColorsVectorFields {
+        const annotation = part_at(this.data.annotations, options.index, "SeriesBarsGraph.data.annotations");
         return vector_fields(annotation.values, this.data.bars, colors_configuration_fields(annotation.colors));
     }
 
@@ -8032,7 +8034,7 @@ export class SeriesBarsGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -9086,7 +9088,7 @@ export class DistributionGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -9180,15 +9182,15 @@ export class DistributionsGraph {
     /**
      * The distributions. Each distribution has its own points.
      *
-     * @param index The (0-based) index of the part.
+     * @param options The (0-based) index of the part.
      *
      * @returns The view of the part.
      */
-    distribution_part_fields(index: number): DistributionPartFields {
+    distribution_part_fields(options: IndexOptions): DistributionPartFields {
         return new DistributionPartFields(
             this,
-            index,
-            part_at(this.data.distributions, index, "DistributionsGraph.data.distributions"),
+            options.index,
+            part_at(this.data.distributions, options.index, "DistributionsGraph.data.distributions"),
             DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE,
         );
     }
@@ -9254,7 +9256,7 @@ export class DistributionsGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -10469,12 +10471,16 @@ export class HeatmapGraph {
     /**
      * The annotations of the rows, which share the entities of the rows.
      *
-     * @param index The (0-based) index of the annotation.
+     * @param options The (0-based) index of the annotation.
      *
      * @returns The view of its colors.
      */
-    rows_annotations_colors_vector_fields(index: number): ColorsVectorFields {
-        const rows_annotation = part_at(this.data.rows.annotations, index, "HeatmapGraph.data.rows.annotations");
+    rows_annotations_colors_vector_fields(options: IndexOptions): ColorsVectorFields {
+        const rows_annotation = part_at(
+            this.data.rows.annotations,
+            options.index,
+            "HeatmapGraph.data.rows.annotations",
+        );
         return vector_fields(
             rows_annotation.values,
             this.data.rows.entities,
@@ -10503,14 +10509,14 @@ export class HeatmapGraph {
     /**
      * The annotations of the columns, which share the entities of the columns.
      *
-     * @param index The (0-based) index of the annotation.
+     * @param options The (0-based) index of the annotation.
      *
      * @returns The view of its colors.
      */
-    columns_annotations_colors_vector_fields(index: number): ColorsVectorFields {
+    columns_annotations_colors_vector_fields(options: IndexOptions): ColorsVectorFields {
         const columns_annotation = part_at(
             this.data.columns.annotations,
-            index,
+            options.index,
             "HeatmapGraph.data.columns.annotations",
         );
         return vector_fields(
@@ -10635,7 +10641,7 @@ export class HeatmapGraph {
      * @throws {RangeError} If a value (at the path in the message) is out of its range.
      */
     to_wire(): Wire {
-        return to_wire(this, "graph");
+        return to_wire(this, { name: "graph" });
     }
 
     /**
@@ -15322,7 +15328,7 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
  *
  * @param value The value.
  *
- * @param name The name of the value in error paths.
+ * @param options The name of the value in error paths.
  *
  * @returns The text of the message, and its binary buffers.
  *
@@ -15330,9 +15336,9 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
  *
  * @throws {RangeError} If a value (at the path in the message) is out of its range.
  */
-export function to_wire(value: SchemaTypes[keyof SchemaTypes], name = "value"): Wire {
+export function to_wire(value: SchemaTypes[keyof SchemaTypes], options: WireOptions = {}): Wire {
     const writer = new WireWriter();
-    return writer.message(SCHEMA_VERSION, write_value(value, writer, name));
+    return writer.message(SCHEMA_VERSION, write_value(value, writer, options.name ?? "value"));
 }
 
 /**
@@ -15349,9 +15355,9 @@ export function to_wire(value: SchemaTypes[keyof SchemaTypes], name = "value"): 
  *
  * @param json The text of the message.
  *
- * @param buffers The binary buffers the message refers to.
+ * @param buffers The binary buffers the message refers to. There are none if they aren't given.
  *
- * @param name The name of the value in error paths.
+ * @param options The name of the value in error paths.
  *
  * @returns The value.
  *
@@ -15361,12 +15367,13 @@ export function to_wire(value: SchemaTypes[keyof SchemaTypes], name = "value"): 
 export function from_wire<Name extends keyof SchemaTypes>(
     type_name: Name,
     json: string,
-    buffers: readonly ArrayBufferView[],
-    name = "value",
+    buffers: readonly ArrayBufferView[] = [],
+    options: WireOptions = {},
 ): SchemaTypes[Name] {
     if (!Object.hasOwn(WIRE_TYPES, type_name)) {
         throw type_error("from_wire", "the name of a type of the schema", type_name);
     }
+    const name = options.name ?? "value";
     return value_from_wire(WIRE_TYPES[type_name], json, buffers, name, SCHEMA_VERSION);
 }
 

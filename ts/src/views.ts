@@ -129,6 +129,12 @@ export interface PartShape<Graph, Part> {
     readonly roles: Readonly<Partial<Record<PartRole, (graph: Graph, part: Part) => AxisVectorFields>>>;
 }
 
+/** The options of a graph's view of one of its parts or annotations (e.g. `line_part_fields`). */
+export interface IndexOptions {
+    /** The (0-based) index of the part or the annotation. */
+    readonly index: number;
+}
+
 /**
  * The view of one part of a graph built from several such parts (a series of bars, a line, a distribution),
  * identified by its (0-based) `index` in the `graph`. The roles of the part are {@link AxisVectorFields} along the

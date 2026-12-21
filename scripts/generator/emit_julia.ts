@@ -508,8 +508,9 @@ function snake_name(name: string): string {
 }
 
 // A Julia call (or a function signature) `name(items...)tail`, at an indentation. It is on one line if it fits the
-// width, or else has one item per line (as JuliaFormatter lays it out). The items of a keyword call follow a `;`. A
-// comment, if any, ends the first line, where the linter reports a call.
+// width, or else has one item per line (as JuliaFormatter lays it out). The items of a keyword call follow a `;`. The
+// `keywords`, if any, follow the (positional) items after a `;`. A comment, if any, ends the first line, where the
+// linter reports a call.
 function julia_call(
     indent: string,
     name: string,
@@ -517,15 +518,22 @@ function julia_call(
     items: readonly string[],
     tail: string,
     comment = "",
+    keywords: readonly string[] = [],
 ): string {
-    const one_line = `${indent}${name}(${is_keyword && items.length > 0 ? "; " : ""}${items.join(", ")})${tail}`;
+    const keywords_text = keywords.length > 0 ? `; ${keywords.join(", ")}` : "";
+    const one_line =
+        `${indent}${name}(${is_keyword && items.length > 0 ? "; " : ""}${items.join(", ")}${keywords_text})` + tail;
     const suffix = comment === "" ? "" : `  # ${comment}`;
     if (one_line.length + suffix.length <= LINE_WIDTH) {
         return one_line + suffix;
     }
+    const last = items.length - 1;
     return [
         `${indent}${name}(${is_keyword ? ";" : ""}${suffix}`,
-        ...items.map((item) => `${indent}${INDENT}${item},`),
+        ...items.map(
+            (item, position) => `${indent}${INDENT}${item}${keywords.length > 0 && position === last ? ";" : ","}`,
+        ),
+        ...keywords.map((keyword) => `${indent}${INDENT}${keyword},`),
         `${indent})${tail}`,
     ].join("\n");
 }
@@ -1196,7 +1204,7 @@ function view_functions(graph_name: string, view: View, model: Model): string[] 
             return [
                 function_text(
                     get,
-                    [graph, "index::Integer"],
+                    [graph],
                     "ColorsVectorFields",
                     [
                         ...view.doc,
@@ -1207,6 +1215,8 @@ function view_functions(graph_name: string, view: View, model: Model): string[] 
                         `${INDENT}${view.part}::${element} = ${at(view.array)}[index]`,
                         julia_call(INDENT, "return VectorFields", false, items, ""),
                     ],
+                    [graph],
+                    ["index::Integer"],
                 ),
                 add_function(graph_name, view, element, model, {
                     type: "Int",
@@ -1221,7 +1231,7 @@ function view_functions(graph_name: string, view: View, model: Model): string[] 
             return [
                 function_text(
                     get,
-                    [graph, "index::Integer"],
+                    [graph],
                     fields_type,
                     [
                         ...view.doc,
@@ -1232,6 +1242,8 @@ function view_functions(graph_name: string, view: View, model: Model): string[] 
                         `${INDENT}${view.part}::${element} = ${at(view.array)}[index]`,
                         `${INDENT}return PartFields(graph, Int(index), ${view.part})`,
                     ],
+                    [graph],
+                    ["index::Integer"],
                 ),
                 add_function(graph_name, view, element, model, {
                     type: fields_type,
@@ -1302,7 +1314,8 @@ function add_function(
 }
 
 // A documented function: its docstring and its definition. The docstring shows the `parameters`, unless it is given the
-// `shown` ones (e.g. an optional one in brackets). A signature too long for a line has a parameter per line.
+// `shown` ones (e.g. an optional one in brackets). The `keywords` follow the parameters. A signature too long for a
+// line has a parameter per line.
 function function_text(
     name: string,
     parameters: readonly string[],
@@ -1310,13 +1323,14 @@ function function_text(
     doc: Doc,
     body: readonly string[],
     shown: readonly string[] = parameters,
+    keywords: readonly string[] = [],
 ): string {
-    const signature = julia_call(INDENT, name, false, shown, `::${result}`)
+    const signature = julia_call(INDENT, name, false, shown, `::${result}`, "", keywords)
         .split("\n")
         .map((line) => line.slice(INDENT.length));
     return (
         docstring(signature, doc, []) +
-        [julia_call("", `function ${name}`, false, parameters, `::${result}`), ...body, "end"].join("\n")
+        [julia_call("", `function ${name}`, false, parameters, `::${result}`, "", keywords), ...body, "end"].join("\n")
     );
 }
 

@@ -67639,7 +67639,7 @@ var PointsGraph = class {
    * @throws {RangeError} If a value (at the path in the message) is out of its range.
    */
   to_wire() {
-    return to_wire(this, "graph");
+    return to_wire(this, { name: "graph" });
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -68071,7 +68071,7 @@ var LineGraph = class {
    * @throws {RangeError} If a value (at the path in the message) is out of its range.
    */
   to_wire() {
-    return to_wire(this, "graph");
+    return to_wire(this, { name: "graph" });
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -68613,15 +68613,15 @@ var LinesGraph = class {
   /**
    * The lines. Each line has its own points.
    *
-   * @param index The (0-based) index of the part.
+   * @param options The (0-based) index of the part.
    *
    * @returns The view of the part.
    */
-  line_part_fields(index) {
+  line_part_fields(options) {
     return new LinePartFields(
       this,
-      index,
-      part_at(this.data.lines, index, "LinesGraph.data.lines"),
+      options.index,
+      part_at(this.data.lines, options.index, "LinesGraph.data.lines"),
       LINES_GRAPH_LINE_PART_SHAPE
     );
   }
@@ -68678,7 +68678,7 @@ var LinesGraph = class {
    * @throws {RangeError} If a value (at the path in the message) is out of its range.
    */
   to_wire() {
-    return to_wire(this, "graph");
+    return to_wire(this, { name: "graph" });
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -69094,12 +69094,12 @@ var BarsGraph = class {
   /**
    * The annotations of the bars, which share the entities of the bars.
    *
-   * @param index The (0-based) index of the annotation.
+   * @param options The (0-based) index of the annotation.
    *
    * @returns The view of its colors.
    */
-  annotations_colors_vector_fields(index) {
-    const annotation = part_at(this.data.annotations, index, "BarsGraph.data.annotations");
+  annotations_colors_vector_fields(options) {
+    const annotation = part_at(this.data.annotations, options.index, "BarsGraph.data.annotations");
     return vector_fields(annotation.values, this.data.bars, colors_configuration_fields(annotation.colors));
   }
   /**
@@ -69155,7 +69155,7 @@ var BarsGraph = class {
    * @throws {RangeError} If a value (at the path in the message) is out of its range.
    */
   to_wire() {
-    return to_wire(this, "graph");
+    return to_wire(this, { name: "graph" });
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -69597,15 +69597,15 @@ var SeriesBarsGraph = class {
    * The series of bars. The entities of a series are the bars of that series alone, rather than the bars shared by
    * all of them.
    *
-   * @param index The (0-based) index of the part.
+   * @param options The (0-based) index of the part.
    *
    * @returns The view of the part.
    */
-  series_part_fields(index) {
+  series_part_fields(options) {
     return new SeriesPartFields(
       this,
-      index,
-      part_at(this.data.series, index, "SeriesBarsGraph.data.series"),
+      options.index,
+      part_at(this.data.series, options.index, "SeriesBarsGraph.data.series"),
       SERIES_BARS_GRAPH_SERIES_PART_SHAPE
     );
   }
@@ -69634,12 +69634,12 @@ var SeriesBarsGraph = class {
   /**
    * The annotations of the bars, which share the entities of the bars (the ones shared by all the series).
    *
-   * @param index The (0-based) index of the annotation.
+   * @param options The (0-based) index of the annotation.
    *
    * @returns The view of its colors.
    */
-  annotations_colors_vector_fields(index) {
-    const annotation = part_at(this.data.annotations, index, "SeriesBarsGraph.data.annotations");
+  annotations_colors_vector_fields(options) {
+    const annotation = part_at(this.data.annotations, options.index, "SeriesBarsGraph.data.annotations");
     return vector_fields(annotation.values, this.data.bars, colors_configuration_fields(annotation.colors));
   }
   /**
@@ -69699,7 +69699,7 @@ var SeriesBarsGraph = class {
    * @throws {RangeError} If a value (at the path in the message) is out of its range.
    */
   to_wire() {
-    return to_wire(this, "graph");
+    return to_wire(this, { name: "graph" });
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -70440,7 +70440,7 @@ var DistributionGraph = class {
    * @throws {RangeError} If a value (at the path in the message) is out of its range.
    */
   to_wire() {
-    return to_wire(this, "graph");
+    return to_wire(this, { name: "graph" });
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -70511,15 +70511,15 @@ var DistributionsGraph = class {
   /**
    * The distributions. Each distribution has its own points.
    *
-   * @param index The (0-based) index of the part.
+   * @param options The (0-based) index of the part.
    *
    * @returns The view of the part.
    */
-  distribution_part_fields(index) {
+  distribution_part_fields(options) {
     return new DistributionPartFields(
       this,
-      index,
-      part_at(this.data.distributions, index, "DistributionsGraph.data.distributions"),
+      options.index,
+      part_at(this.data.distributions, options.index, "DistributionsGraph.data.distributions"),
       DISTRIBUTIONS_GRAPH_DISTRIBUTION_PART_SHAPE
     );
   }
@@ -70580,7 +70580,7 @@ var DistributionsGraph = class {
    * @throws {RangeError} If a value (at the path in the message) is out of its range.
    */
   to_wire() {
-    return to_wire(this, "graph");
+    return to_wire(this, { name: "graph" });
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -71279,12 +71279,16 @@ var HeatmapGraph = class {
   /**
    * The annotations of the rows, which share the entities of the rows.
    *
-   * @param index The (0-based) index of the annotation.
+   * @param options The (0-based) index of the annotation.
    *
    * @returns The view of its colors.
    */
-  rows_annotations_colors_vector_fields(index) {
-    const rows_annotation = part_at(this.data.rows.annotations, index, "HeatmapGraph.data.rows.annotations");
+  rows_annotations_colors_vector_fields(options) {
+    const rows_annotation = part_at(
+      this.data.rows.annotations,
+      options.index,
+      "HeatmapGraph.data.rows.annotations"
+    );
     return vector_fields(
       rows_annotation.values,
       this.data.rows.entities,
@@ -71311,14 +71315,14 @@ var HeatmapGraph = class {
   /**
    * The annotations of the columns, which share the entities of the columns.
    *
-   * @param index The (0-based) index of the annotation.
+   * @param options The (0-based) index of the annotation.
    *
    * @returns The view of its colors.
    */
-  columns_annotations_colors_vector_fields(index) {
+  columns_annotations_colors_vector_fields(options) {
     const columns_annotation = part_at(
       this.data.columns.annotations,
-      index,
+      options.index,
       "HeatmapGraph.data.columns.annotations"
     );
     return vector_fields(
@@ -71432,7 +71436,7 @@ var HeatmapGraph = class {
    * @throws {RangeError} If a value (at the path in the message) is out of its range.
    */
   to_wire() {
-    return to_wire(this, "graph");
+    return to_wire(this, { name: "graph" });
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -75106,14 +75110,15 @@ var WIRE_TYPES = {
   VectorHoverLine: { check: check_vector_hover_line, read: read_vector_hover_line },
   MatrixHoverLine: { check: check_matrix_hover_line, read: read_matrix_hover_line }
 };
-function to_wire(value, name = "value") {
+function to_wire(value, options = {}) {
   const writer = new WireWriter();
-  return writer.message(SCHEMA_VERSION, write_value(value, writer, name));
+  return writer.message(SCHEMA_VERSION, write_value(value, writer, options.name ?? "value"));
 }
-function from_wire(type_name2, json, buffers, name = "value") {
+function from_wire(type_name2, json, buffers = [], options = {}) {
   if (!Object.hasOwn(WIRE_TYPES, type_name2)) {
     throw type_error("from_wire", "the name of a type of the schema", type_name2);
   }
+  const name = options.name ?? "value";
   return value_from_wire(WIRE_TYPES[type_name2], json, buffers, name, SCHEMA_VERSION);
 }
 function clone_tree(value) {
@@ -86865,8 +86870,8 @@ async function graph_to_html(graph, assets, options = {}) {
   const values = {
     TITLE: options.title === void 0 ? "" : escaped_html(options.title),
     BASE_PATH: JSON.stringify(options.base_path ?? null).replaceAll("<", "\\u003c"),
-    GRAPH: page_message(to_wire(graph, "graph")),
-    PLACEMENT: placement === void 0 ? "null" : page_message(to_wire(placement, "placement"))
+    GRAPH: page_message(to_wire(graph, { name: "graph" })),
+    PLACEMENT: placement === void 0 ? "null" : page_message(to_wire(placement, { name: "placement" }))
   };
   if (is_standalone) {
     values.PLOTLY = needed_asset("plotly", assets.plotly);
@@ -86911,9 +86916,9 @@ function page_message(wire) {
   const buffers = wire.buffers.map((buffer) => `"${base64(buffer)}"`);
   return `{"message":${wire.json},"buffers":[${buffers.join(",")}]}`.replaceAll("<", "\\u003c");
 }
-function page_message_wire(message, name) {
+function page_message_wire(message, options) {
   if (!is_page_message(message)) {
-    throw new Error(`the ${name} of the page isn't {"message": ..., "buffers": [<base64>, ...]}`);
+    throw new Error(`the ${options.name} of the page isn't {"message": ..., "buffers": [<base64>, ...]}`);
   }
   return {
     json: JSON.stringify(message.message),
@@ -90967,16 +90972,13 @@ function read_page_graph() {
   if (graph_wire === null) {
     throw new Error("the page has no graph");
   }
-  const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, "graph");
+  const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, { name: "graph" });
   const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
   const options = {};
   if (placement_wire !== null) {
-    options.placement = from_wire(
-      "HeatmapGraphPlacement",
-      placement_wire.json,
-      placement_wire.buffers,
-      "placement"
-    );
+    options.placement = from_wire("HeatmapGraphPlacement", placement_wire.json, placement_wire.buffers, {
+      name: "placement"
+    });
   }
   const fonts = held_fonts(used_fonts(graph));
   if (fonts !== null) {
@@ -90999,7 +91001,7 @@ function page_element(id) {
 }
 function element_wire(id, name) {
   const message = JSON.parse(page_element(id).textContent);
-  return message === null ? null : page_message_wire(message, name);
+  return message === null ? null : page_message_wire(message, { name });
 }
 function held_fonts(fonts) {
   const element = document.getElementById(FONTS_ELEMENT_ID);

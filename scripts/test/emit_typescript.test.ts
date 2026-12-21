@@ -111,7 +111,7 @@ describe("typescript_types and typescript_keys emit", () => {
         assert.match(graphs, /flip_axes\(\): this \{\s*return flip_graph_axes_in_place\(clone_sharing_data\(this\)\);/);
         assert.match(graphs, /flip_axes_in_place\(\): this \{\s*return flip_graph_axes_in_place\(this\);/);
         assert.match(graphs, /clone_sharing_data\(\): this \{\s*return clone_sharing_data\(this\);/);
-        assert.match(graphs, /to_wire\(\): Wire \{\s*return to_wire\(this, "graph"\);/);
+        assert.match(graphs, /to_wire\(\): Wire \{\s*return to_wire\(this, \{ name: "graph" \}\);/);
         assert.match(
             graphs,
             /compile\(options: CompileOptions = \{\}\): Promise<GraphFigure> \{\s*return renderer\(\)/,

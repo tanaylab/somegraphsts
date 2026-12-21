@@ -37,10 +37,16 @@ _INVALID_CASES = json.loads((_ROUND_TRIP / "invalid.json").read_text())
 _REAL_CASES = sorted((Path(__file__).parents[1] / "real_round_trip").glob("*.json"))
 
 
+# The wire form of a value, with its message parsed.
+def _parsed_wire(value: schema.SchemaStruct) -> tuple[dict[str, Any], list[memoryview]]:
+    wire, buffers = schema.to_wire(value)
+    return json.loads(wire), buffers
+
+
 def test_wire_arrays() -> None:
     xs = np.array([1.5, -2], dtype=np.float32)
     data = schema.PointsGraphData(xs=xs, sizes=np.array([1.5], dtype=">f8"), names=["a"])
-    wire, buffers = schema.to_wire(data)
+    wire, buffers = _parsed_wire(data)
     assert wire["value"]["xs"] == {"$buffer": 0}
     assert wire["buffers"][0] == {"dtype": "float32", "length": 2}
     assert np.shares_memory(np.frombuffer(buffers[0], dtype=np.float32), xs)
@@ -48,9 +54,9 @@ def test_wire_arrays() -> None:
     assert wire["buffers"][1] == {"dtype": "float64", "length": 1}
     assert bytes(buffers[1]) == np.array([1.5], dtype="<f8").tobytes()
     data.xs = np.arange(4.0)[::2]
-    wire, buffers = schema.to_wire(data)
+    wire, buffers = _parsed_wire(data)
     assert bytes(buffers[0]) == np.array([0.0, 2.0], dtype="<f8").tobytes()
-    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    read = schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
     assert read.xs.dtype == np.float64
     assert read.names is not None
     assert read.names.dtype == np.dtype("T")
@@ -66,7 +72,7 @@ def test_wire_64_bit_integers() -> None:
         order=np.array([2**31 - 2, 0], dtype=np.uint64),
         matrix=np.array([[1, 2**53], [3, 4]], dtype=np.int64),
     )
-    wire, _ = schema.to_wire(data)
+    wire, _ = _parsed_wire(data)
     names = ("xs", "sizes", "counts", "order", "matrix")
     dtypes = {name: wire["buffers"][wire["value"][name]["$buffer"]]["dtype"] for name in names}
     assert dtypes == {"xs": "float64", "sizes": "float64", "counts": "int32", "order": "int32", "matrix": "float64"}
@@ -80,7 +86,7 @@ def test_wire_shared_buffers() -> None:
     xs = np.array([1.5, -2], dtype=np.float32)
     indices = np.array([1, 0], dtype=np.int32)
     data = schema.PointsGraphData(xs=xs, sizes=xs, counts=indices, order=indices, matrix=[[1]])
-    wire, buffers = schema.to_wire(data)
+    wire, buffers = _parsed_wire(data)
     assert wire["buffers"] == [
         {"dtype": "float32", "length": 2},
         {"dtype": "int32", "length": 2},
@@ -93,7 +99,7 @@ def test_wire_shared_buffers() -> None:
         {"$buffer": 1},
         {"$buffer": 1},
     ]
-    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    read = schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
     assert read.sizes is read.xs
     assert read.order is read.counts
     wire["value"]["counts"] = {"$buffer": 0}
@@ -103,7 +109,7 @@ def test_wire_shared_buffers() -> None:
     wire["value"]["matrix"] = [[1]]
     buffers = [np.array([2, 1], dtype="<i4").data.cast("B"), buffers[0]]
     wire["buffers"] = [{"dtype": "int32", "length": 2}, {"dtype": "float32", "length": 2}]
-    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    read = schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
     assert read.counts.tolist() == [2, 1]
     assert read.order.tolist() == [1, 0]
     reader = schema._WireReader([("int32", (2,), None)], [np.array([2, 1], dtype="<i4").tobytes()])
@@ -115,30 +121,30 @@ def test_wire_shared_buffers() -> None:
 def test_wire_matrices() -> None:
     rows = np.arange(6, dtype=np.float32).reshape(2, 3)
     data = schema.PointsGraphData(matrix=rows, marks=np.asfortranarray(np.array([["a", "b"], ["c", "d"]])))
-    wire, buffers = schema.to_wire(data)
+    wire, buffers = _parsed_wire(data)
     assert wire["buffers"][3] == {"dtype": "float32", "rows": 2, "columns": 3, "layout": "row_major"}
     assert np.shares_memory(np.frombuffer(buffers[3], dtype=np.float32), rows)
     assert wire["buffers"][4] == {"dtype": "string", "rows": 2, "columns": 2, "layout": "column_major"}
     assert bytes(buffers[4]) == b"a\0c\0b\0d\0"
-    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    read = schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
     assert read.matrix.tolist() == rows.tolist()
     assert read.marks is not None
     assert read.marks.flags.f_contiguous
     assert read.marks.tolist() == [["a", "b"], ["c", "d"]]
     columns = np.asfortranarray(np.arange(6.0).reshape(3, 2))
     data = schema.PointsGraphData(matrix=columns)
-    wire, buffers = schema.to_wire(data)
+    wire, buffers = _parsed_wire(data)
     assert wire["buffers"][3] == {"dtype": "float64", "rows": 3, "columns": 2, "layout": "column_major"}
     assert np.shares_memory(np.frombuffer(buffers[3], dtype=np.float64), columns)
-    read = schema.from_wire(schema.PointsGraphData, wire, buffers)
+    read = schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
     assert read.matrix.flags.f_contiguous
     assert read.matrix.tolist() == columns.tolist()
     data.matrix = np.arange(12.0).reshape(3, 4)[:, ::2]
-    wire, buffers = schema.to_wire(data)
+    wire, buffers = _parsed_wire(data)
     assert wire["buffers"][3]["layout"] == "row_major"
     assert bytes(buffers[3]) == np.array([0, 2, 4, 6, 8, 10], dtype="<f8").tobytes()
     data.matrix = np.asfortranarray(np.array([[1.0, 2.0]], dtype=">f8"))
-    wire, buffers = schema.to_wire(data)
+    wire, buffers = _parsed_wire(data)
     assert wire["buffers"][3]["layout"] == "row_major"
     assert bytes(buffers[3]) == np.array([1, 2], dtype="<f8").tobytes()
 
@@ -148,7 +154,7 @@ def test_wire_pandas() -> None:
     xs = np.array([1.5, -2], dtype=np.float32)
     columns = np.asfortranarray(np.arange(6.0).reshape(3, 2))
     data = schema.PointsGraphData(xs=pd.Series(xs, copy=False), matrix=pd.DataFrame(columns, copy=False))
-    wire, buffers = schema.to_wire(data)
+    wire, buffers = _parsed_wire(data)
     assert wire["buffers"][0] == {"dtype": "float32", "length": 2}
     assert np.shares_memory(np.frombuffer(buffers[0], dtype=np.float32), xs)
     assert wire["buffers"][3] == {"dtype": "float64", "rows": 3, "columns": 2, "layout": "column_major"}
@@ -163,7 +169,7 @@ def test_wire_pandas() -> None:
 def test_wire_tree() -> None:
     linkage_matrix = hierarchy.linkage([[0.0], [10.0], [1.0]], "average")
     data = schema.PointsGraphData(tree=schema.Tree.from_scipy(linkage_matrix, "average"))
-    wire, _ = schema.to_wire(data)
+    wire, _ = _parsed_wire(data)
     assert len(wire["value"]["tree"]["lefts"]) == 2
     assert wire["value"]["tree"]["sizes"] == [2, 3]
     assert wire["value"]["tree"]["linkage"] == "average"
@@ -259,23 +265,25 @@ def test_wire_write_failures() -> None:
 
 # The failures to read which only Python's JSON can produce, or which only Python's API has.
 def test_wire_read_failures() -> None:
-    wire, buffers = schema.to_wire(schema.PointsGraphData())
+    wire, buffers = _parsed_wire(schema.PointsGraphData())
     wire["value"]["matrix"] = [[float("inf")]]
     with pytest.raises(ValueError, match=r"^value\.matrix\[0, 0\]: is not finite: Inf$"):
-        schema.from_wire(schema.PointsGraphData, wire, buffers)
+        schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
     with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
-        schema.from_wire(int, {})  # type: ignore[type-var]
+        schema.from_wire(int, "{}")  # type: ignore[type-var]
+    with pytest.raises(TypeError, match="^from_wire: expected the JSON text of a message, got dict$"):
+        schema.from_wire(schema.PointsGraphData, {})  # type: ignore[arg-type]
     message = {"version": schema.SCHEMA_VERSION, "buffers": [5], "value": {}}
     with pytest.raises(ValueError, match=r"^value: the buffer 0 isn't described as \{dtype, length\} or \{dtype, rows"):
-        schema.from_wire(schema.PointsGraphData, message, [b"\0"])
+        schema.from_wire(schema.PointsGraphData, json.dumps(message), [b"\0"])
 
 
 # A buffer reference without the index of its buffer, which no canonical case has.
 def test_wire_reference_without_buffer() -> None:
-    wire, buffers = schema.to_wire(schema.PointsGraphData())
+    wire, buffers = _parsed_wire(schema.PointsGraphData())
     wire["value"]["xs"] = {}
     with pytest.raises(ValueError, match=r"^value\.xs\.\$buffer: is missing$"):
-        schema.from_wire(schema.PointsGraphData, wire, buffers)
+        schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
 
 
 # The calls of the SomeGraphs page go through the driver which `set_driver` sets. They carry values as messages of a
@@ -369,12 +377,12 @@ def _check_round_trip(module: ModuleType, case_path: Path) -> None:
     written = case.get("written", case)
     expected = _resolved(written["value"], *_case_buffers(written["buffers"]))
     message = {"version": module.SCHEMA_VERSION, "buffers": descriptions, "value": case["value"]}
-    values = [module.from_wire(struct_type, message, buffers)]
+    values = [module.from_wire(struct_type, json.dumps(message), buffers)]
     if case.get("is_default", False):
         values.append(struct_type())
     for value in values:
-        wire, written_buffers = module.to_wire(value)
-        wire = json.loads(json.dumps(wire))
+        wire_json, written_buffers = module.to_wire(value)
+        wire = json.loads(wire_json)
         assert wire["version"] == module.SCHEMA_VERSION
         assert _resolved(wire["value"], wire["buffers"], written_buffers) == expected
 
@@ -441,4 +449,4 @@ def test_invalid(case: dict[str, Any]) -> None:
     expected = f"{_python_path(case['error']['path'])}: {message}"
     descriptions, buffers = _invalid_buffers(case)
     with pytest.raises(ValueError, match=f"^{re.escape(expected)}$"):
-        schema.from_wire(struct_type, _invalid_message(case, descriptions), buffers)
+        schema.from_wire(struct_type, json.dumps(_invalid_message(case, descriptions)), buffers)

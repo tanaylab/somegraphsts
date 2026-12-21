@@ -343,7 +343,7 @@ function invalid_message(): unknown {
 
 // The parsed page message of a graph, as a driver sends it.
 function graph_message(graph: SomeGraphsModule.Graph): unknown {
-    return JSON.parse(SomeGraphs.page_message(SomeGraphs.to_wire(graph, "graph")));
+    return JSON.parse(SomeGraphs.page_message(SomeGraphs.to_wire(graph, { name: "graph" })));
 }
 
 // An SVG as any render of its figure gives it, so 2 renders give the same text. Plotly's random id of the figure (in

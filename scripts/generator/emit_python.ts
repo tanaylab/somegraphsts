@@ -849,7 +849,7 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
             return [
                 method_text(
                     get,
-                    ["index: int"],
+                    ["*", "index: int"],
                     [
                         doc,
                         "",
@@ -877,7 +877,7 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
             return [
                 method_text(
                     get,
-                    ["index: int"],
+                    ["*", "index: int"],
                     [
                         doc,
                         "",

@@ -512,11 +512,11 @@ def _is_array_of(value: Any, n_dimensions: int, is_elements: Sequence[Callable[[
 _UNION_MEMBERS: dict[type[SchemaStruct], dict[str, type[SchemaStruct]]] = {}
 
 
-def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], list[memoryview]]:
+def to_wire(value: SchemaStruct, *, name: str = "value") -> tuple[str, list[memoryview]]:
     """
-    Convert a value of a type of the schema to its wire form: JSON-able data (to give to ``json.dumps``), and the binary
-    buffers it refers to. The data is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
-    ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and
+    Convert a value of a type of the schema to its wire form: the JSON text of a message, and the binary buffers it
+    refers to. The message is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where ``buffers``
+    describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and
     ``{"dtype": ..., "rows": ..., "columns": ..., "layout": ...}`` for a matrix). Each array which may be a buffer is a
     buffer of its own dtype, with little-endian values. A matrix keeps its own layout: a C-ordered array is
     ``row_major``, and a Fortran-ordered one is ``column_major``. Indices are written 0-based. A contiguous
@@ -525,6 +525,12 @@ def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], l
     value which can't be on the wire, such as an empty array of scalars, a non-finite number, a string holding a NUL, or
     an invalid tree, and a ``TypeError`` for a value of the wrong type.
     """
+    message, buffers = _wire_message(value, name)
+    return dumps(message, separators=(",", ":")), buffers
+
+
+# The wire form of a value (see ``to_wire``), with its message as JSON-able data rather than as text.
+def _wire_message(value: SchemaStruct, name: str) -> tuple[dict[str, Any], list[memoryview]]:
     writer = _WireWriter()
     json = _write_struct(SchemaStruct)(value, writer, name)
     return {"version": SCHEMA_VERSION, "buffers": writer.descriptions, "value": json}, writer.buffers
@@ -532,13 +538,14 @@ def to_wire(value: SchemaStruct, name: str = "value") -> tuple[dict[str, Any], l
 
 def from_wire(
     struct_type: Callable[..., Struct],
-    json: Any,
+    json: str,
     buffers: Sequence[bytes | bytearray | memoryview] = (),
+    *,
     name: str = "value",
 ) -> Struct:
     """
-    Build a value of a ``struct_type`` of the schema from its wire form: parsed JSON (e.g. by ``json.loads``), and the
-    binary buffers it refers to. The JSON is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
+    Build a value of a ``struct_type`` of the schema from its wire form: the ``json`` text of a message, and the binary
+    buffers it refers to. The message is ``{"version": SCHEMA_VERSION, "buffers": [...], "value": ...}``, where
     ``buffers`` describes each binary buffer (``{"dtype": ..., "length": ...}`` for a vector, and
     ``{"dtype": ..., "rows": ..., "columns": ..., "layout": ...}`` for a matrix). An array given as a buffer becomes an
     array of the buffer's dtype, and a matrix keeps the buffer's layout. An inline array (a matrix is a list of rows)
@@ -549,21 +556,33 @@ def from_wire(
     version, and if a buffer isn't referenced. The ``struct_type`` may be a union, such as ``Graph``, whose value is
     any of its members.
     """
+    if not isinstance(json, str):
+        raise TypeError(f"from_wire: expected the JSON text of a message, got {type(json).__name__}")
+    return _wire_value(struct_type, loads(json), buffers, name)
+
+
+# The value of a ``struct_type`` of the schema (see ``from_wire``), from its message as parsed JSON rather than as text.
+def _wire_value(
+    struct_type: Callable[..., Struct],
+    message: Any,
+    buffers: Sequence[bytes | bytearray | memoryview],
+    name: str,
+) -> Struct:
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
         raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
     # The parameter's type takes an abstract union (which ``type[Struct]`` refuses), but it is a struct type.
     struct_class = cast(type[Struct], struct_type)
     if (
-        not isinstance(json, dict)
-        or set(json) != {"version", "buffers", "value"}
-        or not isinstance(json["buffers"], list)
+        not isinstance(message, dict)
+        or set(message) != {"version", "buffers", "value"}
+        or not isinstance(message["buffers"], list)
     ):
         raise _wire_error(name, "expected {version, buffers, value}")  # NOT F-STRING
-    if json["version"] != SCHEMA_VERSION:
-        raise _wire_error(name, f"has the schema version {dumps(json['version'])}, not {dumps(SCHEMA_VERSION)}")
-    reader = _WireReader(_read_descriptions(json["buffers"], len(buffers), name), buffers)
+    if message["version"] != SCHEMA_VERSION:
+        raise _wire_error(name, f"has the schema version {dumps(message['version'])}, not {dumps(SCHEMA_VERSION)}")
+    reader = _WireReader(_read_descriptions(message["buffers"], len(buffers), name), buffers)
     read = _read_union(struct_class) if struct_class in _UNION_MEMBERS else _read_struct(struct_class)
-    value = read(json["value"], reader, name)
+    value = read(message["value"], reader, name)
     for index, array in enumerate(reader.arrays):
         if array is None:
             raise _wire_error(name, f"the buffer {index} isn't referenced")
@@ -596,8 +615,8 @@ def _call_driver(call_name: str, call_arguments: list[Any]) -> Any:
 
 # The parsed message of a page of a value: ``{"message": <wire JSON>, "buffers": [<base64>, ...]}``.
 def _page_message(value: SchemaStruct, name: str) -> dict[str, Any]:
-    wire_json, buffers = to_wire(value, name)
-    return {"message": wire_json, "buffers": [b64encode(buffer).decode("ascii") for buffer in buffers]}
+    message, buffers = _wire_message(value, name)
+    return {"message": message, "buffers": [b64encode(buffer).decode("ascii") for buffer in buffers]}
 
 
 # The value of a type of the schema, given the text of its message of a page (see ``_page_message``).
@@ -610,7 +629,7 @@ def _page_message_value(text: Any, struct_type: type[Struct], name: str) -> Stru
         or not all(isinstance(buffer, str) for buffer in message["buffers"])
     ):
         raise _wire_error(name, 'expected the text of {"message": ..., "buffers": [<base64>, ...]}')
-    return from_wire(struct_type, message["message"], [b64decode(buffer) for buffer in message["buffers"]], name)
+    return _wire_value(struct_type, message["message"], [b64decode(buffer) for buffer in message["buffers"]], name)
 
 
 # The description of a binary buffer: its dtype, its shape (its length, or its rows and columns), and the layout of a

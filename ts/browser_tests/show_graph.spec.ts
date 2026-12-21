@@ -1790,7 +1790,7 @@ test("show_graph shows only the latest of overlapping calls on an element", asyn
     });
     const slow_graph = wire_case_value(read_graph_input("points")) as somegraphs_module.DrawnGraph;
     slow_graph.configuration.figure.fonts = [slow_font];
-    const slow_wire = to_wire(slow_graph, "graph");
+    const slow_wire = to_wire(slow_graph, { name: "graph" });
     const slow_message: PageMessage = {
         type: "PointsGraph",
         json: slow_wire.json,
@@ -2087,7 +2087,7 @@ test("show_graph downloads a PNG of an SVG which holds the graph's bundled font"
     );
     await record_image_sources(page);
     await show_fixture(page, "points", { width: 640, height: 480 });
-    const wire = to_wire(lato_graph(LATO_FONTS.regular), "graph");
+    const wire = to_wire(lato_graph(LATO_FONTS.regular), { name: "graph" });
     const lato_message: PageMessage = {
         type: "PointsGraph",
         json: wire.json,
@@ -2175,7 +2175,7 @@ test("place_heatmap places the heatmaps of SomeGraphs.jl in the browser as in No
         if (!(graph instanceof HeatmapGraph)) {
             throw new Error(`the fixture ${name} isn't a heatmap graph`);
         }
-        const node_wire = to_wire(await place_heatmap(graph), "placement");
+        const node_wire = to_wire(await place_heatmap(graph), { name: "placement" });
         const browser_wire = await page.evaluate(
             async (graph_message) => {
                 const { somegraphs } = window as unknown as TestWindow;
@@ -2184,7 +2184,7 @@ test("place_heatmap places the heatmaps of SomeGraphs.jl in the browser as in No
                     graph_message.json,
                     graph_message.buffers.map((bytes) => Uint8Array.from(bytes)),
                 ) as somegraphs_module.HeatmapGraph;
-                const wire = somegraphs.to_wire(await somegraphs.place_heatmap(browser_graph), "placement");
+                const wire = somegraphs.to_wire(await somegraphs.place_heatmap(browser_graph), { name: "placement" });
                 return { json: wire.json, buffers: wire.buffers.map((buffer) => Array.from(buffer)) };
             },
             page_message(read_graph_input(name)),

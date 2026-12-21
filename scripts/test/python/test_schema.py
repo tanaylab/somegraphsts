@@ -6,6 +6,7 @@ tested by ``test_wire``.
 
 # pylint: disable=missing-function-docstring
 
+import json
 from pathlib import Path
 
 import fixture_somegraphs_schema as schema
@@ -154,7 +155,7 @@ def test_array_shorthands() -> None:
     data.matrix_hover_lines = [pd.DataFrame({"x": pd.Categorical(["a", "b"]), "y": pd.Categorical(["c", "a"])})]
     assert data.matrix_hover_lines == [schema.MatrixHoverTexts(texts=[["a", "c"], ["b", "a"]])]
     wire, _ = schema.to_wire(data)
-    assert wire["value"]["matrix_hover_lines"] == [{"kind": "MatrixHoverTexts", "texts": {"$buffer": 6}}]
+    assert json.loads(wire)["value"]["matrix_hover_lines"] == [{"kind": "MatrixHoverTexts", "texts": {"$buffer": 6}}]
     assert round_trip(schema.PointsGraphData, data) == data
 
 
@@ -546,9 +547,10 @@ def test_numbers_or_strings() -> None:
     data.cell_hovers = pd.DataFrame(columns, copy=False)
     assert data.cell_hovers is not None
     wire, buffers = schema.to_wire(data)
-    assert wire["buffers"][4] == {"dtype": "string", "length": 3}
+    descriptions = json.loads(wire)["buffers"]
+    assert descriptions[4] == {"dtype": "string", "length": 3}
     assert bytes(buffers[4]) == b"a\0b\0a\0"
-    assert wire["buffers"][5] == {"dtype": "float64", "rows": 3, "columns": 2, "layout": "column_major"}
+    assert descriptions[5] == {"dtype": "float64", "rows": 3, "columns": 2, "layout": "column_major"}
     assert np.shares_memory(np.frombuffer(buffers[5], dtype=np.float64), columns)
     read = schema.from_wire(schema.PointsGraphData, wire, buffers)
     assert read.hovers is not None

@@ -76,10 +76,13 @@ describe("views", () => {
             (line as unknown as { width: unknown }).width = "wide";
         }, /LineData\.width/);
         assert.equal(line.points, line.entities);
-        assert.equal(graph.line_part_fields(0).data, line.data);
+        assert.equal(graph.line_part_fields({ index: 0 }).data, line.data);
         assert.equal(graph.add_line(new LineData()).index, 1);
-        assert.throws(() => graph.line_part_fields(2), /^RangeError: no LinesGraph\.data\.lines\[2\] \(there are 2\)$/);
-        assert.throws(() => graph.line_part_fields(0.5), RangeError);
+        assert.throws(
+            () => graph.line_part_fields({ index: 2 }),
+            /^RangeError: no LinesGraph\.data\.lines\[2\] \(there are 2\)$/,
+        );
+        assert.throws(() => graph.line_part_fields({ index: 0.5 }), RangeError);
     });
 
     it("a series view has a values role", () => {
@@ -96,11 +99,11 @@ describe("views", () => {
         assert.equal(graph.add_annotation({ is_shown: false }), 1);
         const annotation = graph.data.annotations[1];
         assert.equal(annotation?.is_shown, false);
-        const colors = graph.annotations_colors_vector_fields(1);
+        const colors = graph.annotations_colors_vector_fields({ index: 1 });
         assert.equal(colors.data.values, annotation.values);
         assert.equal(colors.data.entities, graph.data.bars);
         assert.equal(colors.configuration.colors, annotation.colors);
-        assert.throws(() => graph.annotations_colors_vector_fields(2), RangeError);
+        assert.throws(() => graph.annotations_colors_vector_fields({ index: 2 }), RangeError);
     });
 
     it("the views of a heatmap", async () => {
@@ -134,6 +137,6 @@ describe("views", () => {
         assert.equal((await rows.placement()).order.length, 3);
         assert.equal((await graph.columns_side().placement()).order.length, 2);
         assert.equal(graph.add_rows_annotation(), 0);
-        assert.equal(graph.rows_annotations_colors_vector_fields(0).data.entities, graph.data.rows.entities);
+        assert.equal(graph.rows_annotations_colors_vector_fields({ index: 0 }).data.entities, graph.data.rows.entities);
     });
 });

@@ -133,7 +133,7 @@ function lato_fonts(has_italic_faces: boolean): BundledFont[] {
 async function rendered(page: Page, parity_case: ParityCase, format: string): Promise<Rendered> {
     parity_case.graph.configuration.figure.font_family = "Lato, sans-serif";
     parity_case.graph.configuration.figure.fonts = lato_fonts(parity_case.has_italic_faces);
-    const graph_message: unknown = JSON.parse(page_message(to_wire(parity_case.graph, "graph")));
+    const graph_message: unknown = JSON.parse(page_message(to_wire(parity_case.graph, { name: "graph" })));
     const reply = await page.evaluate(
         async ([message, call_format, size]) =>
             await (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, call_format, size),
@@ -142,8 +142,9 @@ async function rendered(page: Page, parity_case: ParityCase, format: string): Pr
     if ("error" in reply) {
         throw new Error(`the render failed (${reply.error.kind}): ${reply.error.message}`);
     }
-    const wire = page_message_wire(JSON.parse(reply.sizes), "sizes");
-    return { content: reply.content, figure: from_wire("GraphSizes", wire.json, wire.buffers, "sizes").figure };
+    const wire = page_message_wire(JSON.parse(reply.sizes), { name: "sizes" });
+    const sizes = from_wire("GraphSizes", wire.json, wire.buffers, { name: "sizes" });
+    return { content: reply.content, figure: sizes.figure };
 }
 
 // The PDF which Chrome prints of an SVG alone in a page, on a printed page of its figure's size, with no margins, as

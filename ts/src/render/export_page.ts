@@ -153,7 +153,7 @@ async function compile(
         const figure = await graph.compile({ size });
         return {
             figure: figure.to_json(),
-            sizes: SomeGraphs.page_message(SomeGraphs.to_wire(figure.sizes, "sizes")),
+            sizes: SomeGraphs.page_message(SomeGraphs.to_wire(figure.sizes, { name: "sizes" })),
         };
     } catch (error) {
         return export_error(error);
@@ -185,7 +185,7 @@ async function render_graph(
             shown.close();
         }
         const content = reply_content(await SomeGraphs.drawing_content(svg, format, sizes, fonts));
-        return { format, content, sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")) };
+        return { format, content, sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, { name: "sizes" })) };
     } catch (error) {
         return export_error(error);
     }
@@ -199,8 +199,8 @@ async function render_figure(
 ): Promise<RenderFigureReply | ExportError> {
     try {
         check_format(format);
-        const wire = SomeGraphs.page_message_wire(JSON.parse(sizes), "sizes");
-        const graph_sizes = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, "sizes");
+        const wire = SomeGraphs.page_message_wire(JSON.parse(sizes), { name: "sizes" });
+        const graph_sizes = SomeGraphs.from_wire("GraphSizes", wire.json, wire.buffers, { name: "sizes" });
         const parsed = JSON.parse(figure) as { readonly data: unknown; readonly layout: unknown };
         const fonts = SomeGraphs.figure_fonts(parsed.layout);
         await load_replacing_fonts(fonts);
@@ -219,7 +219,7 @@ async function place_heatmap(graph_message: unknown): Promise<PlaceHeatmapReply 
             throw new Error(`can't place a ${graph.kind}, only a HeatmapGraph`);
         }
         const placement = await SomeGraphs.place_heatmap(graph);
-        return { placement: SomeGraphs.page_message(SomeGraphs.to_wire(placement, "placement")) };
+        return { placement: SomeGraphs.page_message(SomeGraphs.to_wire(placement, { name: "placement" })) };
     } catch (error) {
         return export_error(error);
     }
@@ -227,8 +227,8 @@ async function place_heatmap(graph_message: unknown): Promise<PlaceHeatmapReply 
 
 // The graph of a parsed page message.
 function message_graph(graph_message: unknown): SomeGraphsModule.Graph {
-    const wire = SomeGraphs.page_message_wire(graph_message, "graph");
-    return SomeGraphs.from_wire("Graph", wire.json, wire.buffers, "graph");
+    const wire = SomeGraphs.page_message_wire(graph_message, { name: "graph" });
+    return SomeGraphs.from_wire("Graph", wire.json, wire.buffers, { name: "graph" });
 }
 
 // Load fonts into the page. The page draws many graphs, so a face whose font changed is replaced.

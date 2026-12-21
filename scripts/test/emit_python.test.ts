@@ -360,7 +360,7 @@ describe("python_module of views", () => {
         assert.match(python, /^ {8}return HeatmapSide\(self, False\)$/m);
         assert.match(
             python,
-            /^ {4}def rows_annotations_colors_vector_fields\(self, index: int\) -> ColorsVectorFields:$/m,
+            /^ {4}def rows_annotations_colors_vector_fields\(self, \*, index: int\) -> ColorsVectorFields:$/m,
         );
         const add_annotation =
             "    def add_rows_annotation(self, rows_annotation: AnnotationData | tuple[Any, ...] | " +
@@ -372,7 +372,7 @@ describe("python_module of views", () => {
         assert.match(python, /^_LINES_GRAPH_LINE_PART_SHAPE: PartShape\[LinesGraph, LineData\] = PartShape\($/m);
         assert.match(python, /^class LinePartFields\(PartFields\[LinesGraph, LineData\]\):$/m);
         assert.match(python, /^ {4}"LinePartFields",$/m);
-        assert.match(python, /^ {4}def line_part_fields\(self, index: int\) -> LinePartFields:$/m);
+        assert.match(python, /^ {4}def line_part_fields\(self, \*, index: int\) -> LinePartFields:$/m);
         const add_line =
             "    def add_line(self, line: LineData | tuple[Any, ...] | EllipsisType = ...) -> LinePartFields:\n";
         assert.ok(python.includes(add_line));
