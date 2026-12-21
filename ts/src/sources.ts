@@ -260,13 +260,13 @@ export function put_vector_order_data(sinks: Sinks, order: NumbersInput): void {
  * Give the arrangement of the sinks (of the sides of a heatmap among them) a clustering tree of its entries, or none.
  *
  * @param sinks The sinks.
- * @param tree The tree, with (0-based) indices, or `null` for none.
+ * @param hclust The tree, with (0-based) indices, or `null` for none.
  * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
  */
-export function put_vector_tree_data(sinks: Sinks, tree: Tree | null): void {
+export function put_vector_tree_data(sinks: Sinks, hclust: Tree | null): void {
     visit_data_sinks(sinks, (leaf) => {
         if (leaf instanceof ArrangementData) {
-            leaf.hclust = tree;
+            leaf.hclust = hclust;
         } else if (is_matrix_data_leaf(leaf)) {
             throw matrix_sink_error(leaf);
         }

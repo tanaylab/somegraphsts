@@ -240,13 +240,13 @@ export function puts_and_copies_cases(): PutsCase[] {
 function result_cases(): PutsCase[] {
     const percent = inline_wire_value(new PercentFormat());
     return [
-        put_case("put_vector_data.x_axis", named_points(), { view: "x_axis" }, { values: VALUES, title: "X" }),
+        put_case("put_vector_data.x_axis", named_points(), { view: "x_axis" }, { value_per_entry: VALUES, title: "X" }),
         put_case(
             "put_vector_data.hover_title",
             named_points(),
             { view: "x_axis" },
             {
-                values: VALUES,
+                value_per_entry: VALUES,
                 title: "X",
                 hover_title: "the X",
             },
@@ -256,7 +256,7 @@ function result_cases(): PutsCase[] {
             named_points(),
             { view: "x_axis" },
             {
-                values: VALUES,
+                value_per_entry: VALUES,
                 title: "X",
                 hover_title: null,
             },
@@ -266,7 +266,7 @@ function result_cases(): PutsCase[] {
             named_points(),
             { view: "x_axis" },
             {
-                values: VALUES,
+                value_per_entry: VALUES,
                 is_hovered: false,
             },
         ),
@@ -275,33 +275,58 @@ function result_cases(): PutsCase[] {
             named_points(),
             { view: "x_axis" },
             {
-                values: [0.5, 0.25, 1],
+                value_per_entry: [0.5, 0.25, 1],
                 hover_format: percent,
             },
         ),
-        put_case("put_vector_data.strings", named_points(), { view: "points_colors" }, { values: ["p", "q", "p"] }),
-        put_case("put_vector_data.sizes", named_points(), { view: "points_sizes" }, { values: VALUES, title: "S" }),
+        put_case(
+            "put_vector_data.strings",
+            named_points(),
+            { view: "points_colors" },
+            { value_per_entry: ["p", "q", "p"] },
+        ),
+        put_case(
+            "put_vector_data.sizes",
+            named_points(),
+            { view: "points_sizes" },
+            { value_per_entry: VALUES, title: "S" },
+        ),
         put_case("put_vector_data.shared_entities", named_points(), [{ view: "x_axis" }, { view: "y_axis" }], {
-            values: VALUES,
+            value_per_entry: VALUES,
             title: "both",
         }),
-        put_case("put_vector_data.data_half", named_points(), { view: "x_axis", half: "data" }, { values: VALUES }),
+        put_case(
+            "put_vector_data.data_half",
+            named_points(),
+            { view: "x_axis", half: "data" },
+            { value_per_entry: VALUES },
+        ),
         put_case(
             "put_vector_data.configuration_half",
             named_points(),
             { view: "x_axis", half: "configuration" },
             {
-                values: VALUES,
+                value_per_entry: VALUES,
             },
         ),
-        put_case("put_vector_data.entities", named_points(), { view: "points" }, { values: VALUES, title: "hover" }),
-        put_case("put_vector_data.values", named_points(), { view: "x_axis", leaf: "values" }, { values: VALUES }),
+        put_case(
+            "put_vector_data.entities",
+            named_points(),
+            { view: "points" },
+            { value_per_entry: VALUES, title: "hover" },
+        ),
+        put_case(
+            "put_vector_data.values",
+            named_points(),
+            { view: "x_axis", leaf: "values" },
+            { value_per_entry: VALUES },
+        ),
         put_case(
             "put_vector_data.part_role",
             one_series(),
             { view: "series", index: 0, role: "values" },
             {
-                values: VALUES,
+                value_per_entry: VALUES,
                 title: "series",
             },
         ),
@@ -310,7 +335,7 @@ function result_cases(): PutsCase[] {
             one_series(),
             { view: "series", index: 0, leaf: "entities" },
             {
-                values: VALUES,
+                value_per_entry: VALUES,
             },
         ),
         put_case(
@@ -318,7 +343,7 @@ function result_cases(): PutsCase[] {
             one_annotation(),
             { view: "annotations", index: 0 },
             {
-                values: ["x", "y", "x"],
+                value_per_entry: ["x", "y", "x"],
             },
         ),
         put_case(
@@ -326,23 +351,49 @@ function result_cases(): PutsCase[] {
             named_heatmap(),
             { view: "rows_groups" },
             {
-                values: ["g", "g", "h"],
+                value_per_entry: ["g", "g", "h"],
                 is_hovered: false,
             },
         ),
-        put_case("put_vector_data.rows_side", named_heatmap(), { view: "rows_side" }, { values: VALUES, title: "row" }),
-        put_case("put_vector_names_data.points", new PointsGraph(), { view: "points" }, { names: ["a", "b", "c"] }),
-        put_case("put_vector_names_data.same_names", named_points(), { view: "x_axis" }, { names: ["a", "b", "c"] }),
+        put_case(
+            "put_vector_data.rows_side",
+            named_heatmap(),
+            { view: "rows_side" },
+            { value_per_entry: VALUES, title: "row" },
+        ),
+        put_case(
+            "put_vector_names_data.points",
+            new PointsGraph(),
+            { view: "points" },
+            {
+                name_per_entry: ["a", "b", "c"],
+            },
+        ),
+        put_case(
+            "put_vector_names_data.same_names",
+            named_points(),
+            { view: "x_axis" },
+            {
+                name_per_entry: ["a", "b", "c"],
+            },
+        ),
         put_case("get_vector_names_data.named", named_points(), [{ view: "x_axis" }, { view: "edges" }], {}),
         put_case("get_vector_names_data.unnamed", new PointsGraph(), { view: "x_axis" }, {}),
-        put_case("put_vector_mask_data.points", named_points(), { view: "points" }, { mask: [true, false, true] }),
+        put_case(
+            "put_vector_mask_data.points",
+            named_points(),
+            { view: "points" },
+            {
+                is_shown_per_entry: [true, false, true],
+            },
+        ),
         put_case("put_vector_order_data.points", named_points(), { view: "points" }, { order: [2, 0, 1] }),
         put_case(
             "put_vector_tree_data.rows_side",
             named_heatmap(),
             { view: "rows_side" },
             {
-                tree: tree_wire_value(three_leaves_tree()),
+                hclust: tree_wire_value(three_leaves_tree()),
             },
         ),
         put_case(
@@ -353,14 +404,14 @@ function result_cases(): PutsCase[] {
                 },
             }),
             { view: "rows_arrangement" },
-            { tree: null },
+            { hclust: null },
         ),
         put_case(
             "put_matrix_data.entries",
             named_heatmap(),
             { view: "entries" },
             {
-                matrix: [
+                value_per_row_per_column: [
                     [1, 2],
                     [3, 4],
                     [5, 6.5],
@@ -373,8 +424,8 @@ function result_cases(): PutsCase[] {
             new HeatmapGraph(),
             { view: "entries" },
             {
-                rows: ["r1", "r2", "r3"],
-                columns: ["c1", "c2"],
+                name_per_row: ["r1", "r2", "r3"],
+                name_per_column: ["c1", "c2"],
             },
         ),
         put_case(
@@ -403,7 +454,7 @@ function result_cases(): PutsCase[] {
             named_heatmap(),
             { view: "rows" },
             {
-                entities: inline_wire_value(
+                source: inline_wire_value(
                     new VectorEntitiesData({
                         names: ["r1", "r2", "r3"],
                         hover_lines: [["h1", "h2", "h3"]],
@@ -418,7 +469,7 @@ function result_cases(): PutsCase[] {
             named_heatmap(),
             { view: "rows_side" },
             {
-                arrangement: inline_wire_value(
+                source: inline_wire_value(
                     new ArrangementData({
                         hclust: three_leaves_tree(),
                         groups: { vector: ["g", "g", "h"] },
@@ -465,35 +516,35 @@ function refusal_cases(): PutsCase[] {
             "refuses.put_vector_data.matrix",
             named_heatmap(),
             { view: "entries" },
-            { values: VALUES },
+            { value_per_entry: VALUES },
             "can't put a value per entity into a matrix sink: MatrixValuesData",
         ),
         refused_case(
             "refuses.put_matrix_data.vector",
             named_points(),
             { view: "x_axis" },
-            { matrix: [[1, 2]] },
+            { value_per_row_per_column: [[1, 2]] },
             "can't put a value per matrix entry into a vector sink: VectorValuesData",
         ),
         refused_case(
             "refuses.put_vector_names_data.other_names",
             named_points(),
             { view: "x_axis" },
-            { names: ["a", "c", "b"] },
+            { name_per_entry: ["a", "c", "b"] },
             'the names: ["a","c","b"]\ndiffer from the names the entities already have: ["a","b","c"]',
         ),
         refused_case(
             "refuses.put_matrix_names_data.vector",
             named_points(),
             { view: "x_axis" },
-            { rows: ["r"], columns: ["c"] },
+            { name_per_row: ["r"], name_per_column: ["c"] },
             "can't name the rows and columns of a vector sink: an object with data, configuration",
         ),
         refused_case(
             "refuses.put_matrix_names_data.other_names",
             named_heatmap(),
             { view: "entries" },
-            { rows: ["r1", "r2", "r3"], columns: ["c2", "c1"] },
+            { name_per_row: ["r1", "r2", "r3"], name_per_column: ["c2", "c1"] },
             'the names: ["c2","c1"]\ndiffer from the names the entities already have: ["c1","c2"]',
         ),
         refused_case(
@@ -509,14 +560,14 @@ function refusal_cases(): PutsCase[] {
             "refuses.part",
             one_series(),
             { view: "series", index: 0 },
-            { values: VALUES },
+            { value_per_entry: VALUES },
             "a part isn't a sink, so give one of its roles or its entities: SeriesPartFields",
         ),
         refused_case(
             "refuses.missing_part",
             one_series(),
             { view: "series", index: 1, role: "values" },
-            { values: VALUES },
+            { value_per_entry: VALUES },
             "no SeriesBarsGraph.data.series[1] (there are 1)",
         ),
         refused_case(
@@ -556,7 +607,7 @@ function refusal_cases(): PutsCase[] {
             "refuses.put_matrix_names_data.side",
             named_heatmap(),
             { view: "rows_side" },
-            { rows: ["r1", "r2", "r3"], columns: ["c1", "c2"] },
+            { name_per_row: ["r1", "r2", "r3"], name_per_column: ["c1", "c2"] },
             "can't name the rows and columns of a vector sink: HeatmapSide",
         ),
         refused_case(
@@ -573,12 +624,12 @@ function refusal_cases(): PutsCase[] {
 // The cases of each put of a value per entity, which must refuse the entries of a heatmap.
 function matrix_refusal_cases(): PutsCase[] {
     const arguments_per_function: readonly (readonly [PutsFunction, Readonly<Record<string, Json>>])[] = [
-        ["put_vector_names_data", { names: ["a", "b", "c"] }],
-        ["put_vector_mask_data", { mask: [true, false, true] }],
+        ["put_vector_names_data", { name_per_entry: ["a", "b", "c"] }],
+        ["put_vector_mask_data", { is_shown_per_entry: [true, false, true] }],
         ["put_vector_order_data", { order: [2, 0, 1] }],
-        ["put_vector_tree_data", { tree: null }],
-        ["put_entities_data", { entities: inline_wire_value(new VectorEntitiesData({ names: ["a", "b", "c"] })) }],
-        ["put_arrangement_data", { arrangement: inline_wire_value(new ArrangementData()) }],
+        ["put_vector_tree_data", { hclust: null }],
+        ["put_entities_data", { source: inline_wire_value(new VectorEntitiesData({ names: ["a", "b", "c"] })) }],
+        ["put_arrangement_data", { source: inline_wire_value(new ArrangementData()) }],
     ];
     return arguments_per_function.map(([function_name, given]) =>
         refused_case(
@@ -679,25 +730,25 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
             return { rows, columns };
         }
         case "put_vector_data":
-            put_vector_data(sinks, given.values as number[] | string[], data_options(given));
+            put_vector_data(sinks, given.value_per_entry as number[] | string[], data_options(given));
             break;
         case "put_vector_names_data":
-            put_vector_names_data(sinks, given.names as string[]);
+            put_vector_names_data(sinks, given.name_per_entry as string[]);
             break;
         case "put_vector_mask_data":
-            put_vector_mask_data(sinks, given.mask as boolean[]);
+            put_vector_mask_data(sinks, given.is_shown_per_entry as boolean[]);
             break;
         case "put_vector_order_data":
             put_vector_order_data(sinks, given.order as number[]);
             break;
         case "put_vector_tree_data":
-            put_vector_tree_data(sinks, read_tree(given.tree ?? null));
+            put_vector_tree_data(sinks, read_tree(given.hclust ?? null));
             break;
         case "put_matrix_data":
-            put_matrix_data(sinks, given.matrix as number[][], data_options(given));
+            put_matrix_data(sinks, given.value_per_row_per_column as number[][], data_options(given));
             break;
         case "put_matrix_names_data":
-            put_matrix_names_data(sinks, given.rows as string[], given.columns as string[]);
+            put_matrix_names_data(sinks, given.name_per_row as string[], given.name_per_column as string[]);
             break;
         case "add_hovers":
             add_hovers(entities_sink(sinks), given.hovers as string[] | string[][], {
@@ -705,10 +756,10 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
             });
             break;
         case "put_entities_data":
-            put_entities_data(sinks, read_wire("VectorEntitiesData", given.entities ?? null));
+            put_entities_data(sinks, read_wire("VectorEntitiesData", given.source ?? null));
             break;
         case "put_arrangement_data":
-            put_arrangement_data(sinks, read_wire("ArrangementData", given.arrangement ?? null));
+            put_arrangement_data(sinks, read_wire("ArrangementData", given.source ?? null));
             break;
         case "put_placement":
             put_placement(sinks as HeatmapSide, read_wire("SidePlacement", given.placement ?? null));

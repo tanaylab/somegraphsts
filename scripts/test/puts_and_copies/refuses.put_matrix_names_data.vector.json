@@ -85,8 +85,8 @@
             "view": "x_axis"
         },
         "arguments": {
-            "rows": ["r"],
-            "columns": ["c"]
+            "name_per_row": ["r"],
+            "name_per_column": ["c"]
         }
     },
     "error": true

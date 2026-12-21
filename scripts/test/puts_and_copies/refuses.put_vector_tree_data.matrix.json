@@ -71,7 +71,7 @@
             "view": "entries"
         },
         "arguments": {
-            "tree": null
+            "hclust": null
         }
     },
     "error": true

@@ -71,7 +71,7 @@
             "view": "rows"
         },
         "arguments": {
-            "entities": {
+            "source": {
                 "names": ["r1", "r2", "r3"],
                 "hover_lines": [
                     {

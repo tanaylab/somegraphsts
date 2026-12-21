@@ -71,7 +71,7 @@
             "view": "rows_groups"
         },
         "arguments": {
-            "values": ["g", "g", "h"],
+            "value_per_entry": ["g", "g", "h"],
             "is_hovered": false
         }
     },

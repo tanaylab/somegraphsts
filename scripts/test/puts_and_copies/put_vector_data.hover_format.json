@@ -85,7 +85,7 @@
             "view": "x_axis"
         },
         "arguments": {
-            "values": [0.5, 0.25, 1],
+            "value_per_entry": [0.5, 0.25, 1],
             "hover_format": {
                 "kind": "PercentFormat",
                 "digits": null,

@@ -85,7 +85,7 @@
             "view": "points"
         },
         "arguments": {
-            "mask": [true, false, true]
+            "is_shown_per_entry": [true, false, true]
         }
     },
     "expected": {

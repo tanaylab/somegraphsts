@@ -78,7 +78,7 @@
             "view": "rows_arrangement"
         },
         "arguments": {
-            "tree": null
+            "hclust": null
         }
     },
     "expected": {

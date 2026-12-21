@@ -289,8 +289,9 @@ arrays. Rendering checks them.</p>
 <code>scripts/test/puts_and_copies/</code> of this package's repository, one file per case. A case has its <code>inputs</code>, and its
 <code>expected</code> result or <code>&quot;error&quot;: true</code>. A case with <code>&quot;error&quot;: true</code> must be refused, by an error whose message is the
 language's own.</p>
-<p>The inputs are the <code>graph</code>, the <code>function</code>, its <code>sinks</code> and its <code>arguments</code> by their names. The graph is its <code>kind</code>, its
-<code>data</code>, and maybe its whole <code>configuration</code>. Without one, its configuration is the default. The data, the
+<p>The inputs are the <code>graph</code>, the <code>function</code>, its <code>sinks</code> and its <code>arguments</code>. Each argument's key is the name of the
+function's parameter, such as <code>value_per_entry</code> or <code>hclust</code>, so a runner passes them on as they are. The graph is its
+<code>kind</code>, its <code>data</code>, and maybe its whole <code>configuration</code>. Without one, its configuration is the default. The data, the
 configuration, and every struct in the arguments, is the value of a wire message whose arrays are inline. A vector is
 an array, and a matrix is an array of its rows. A tree is written as the <code>hclust</code> of an arrangement is.</p>
 <p>A sink is <code>{&quot;view&quot;: ..., &quot;index&quot;: ..., &quot;role&quot;: ..., &quot;half&quot;: ..., &quot;leaf&quot;: ...}</code>, where only the view is required. The

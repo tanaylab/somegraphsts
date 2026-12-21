@@ -85,7 +85,7 @@
             "view": "x_axis"
         },
         "arguments": {
-            "matrix": [[1, 2]]
+            "value_per_row_per_column": [[1, 2]]
         }
     },
     "error": true

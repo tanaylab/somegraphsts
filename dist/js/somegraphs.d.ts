@@ -7131,10 +7131,10 @@ export declare function put_vector_order_data(sinks: Sinks, order: NumbersInput)
  * Give the arrangement of the sinks (of the sides of a heatmap among them) a clustering tree of its entries, or none.
  *
  * @param sinks The sinks.
- * @param tree The tree, with (0-based) indices, or `null` for none.
+ * @param hclust The tree, with (0-based) indices, or `null` for none.
  * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
  */
-export declare function put_vector_tree_data(sinks: Sinks, tree: Tree | null): void;
+export declare function put_vector_tree_data(sinks: Sinks, hclust: Tree | null): void;
 /**
  * Put a value per entry of a matrix into the sinks: as the values of the entries, with the `title`, and as a hover line
  * of the cells. The twin of {@link put_vector_data}. The entities of the rows and of the columns aren't written. Each

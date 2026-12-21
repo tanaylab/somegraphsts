@@ -71,7 +71,7 @@
             "view": "entries"
         },
         "arguments": {
-            "names": ["a", "b", "c"]
+            "name_per_entry": ["a", "b", "c"]
         }
     },
     "error": true

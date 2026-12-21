@@ -295,8 +295,9 @@ Every language's puts and copies pass the puts' and copies' fixture. Its cases a
 `expected` result or `"error": true`. A case with `"error": true` must be refused, by an error whose message is the
 language's own.
 
-The inputs are the `graph`, the `function`, its `sinks` and its `arguments` by their names. The graph is its `kind`, its
-`data`, and maybe its whole `configuration`. Without one, its configuration is the default. The data, the
+The inputs are the `graph`, the `function`, its `sinks` and its `arguments`. Each argument's key is the name of the
+function's parameter, such as `value_per_entry` or `hclust`, so a runner passes them on as they are. The graph is its
+`kind`, its `data`, and maybe its whole `configuration`. Without one, its configuration is the default. The data, the
 configuration, and every struct in the arguments, is the value of a wire message whose arrays are inline. A vector is
 an array, and a matrix is an array of its rows. A tree is written as the `hclust` of an arrangement is.
 

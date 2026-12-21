@@ -90435,10 +90435,10 @@ function put_vector_order_data(sinks, order) {
     }
   });
 }
-function put_vector_tree_data(sinks, tree) {
+function put_vector_tree_data(sinks, hclust) {
   visit_data_sinks(sinks, (leaf) => {
     if (leaf instanceof ArrangementData) {
-      leaf.hclust = tree;
+      leaf.hclust = hclust;
     } else if (is_matrix_data_leaf(leaf)) {
       throw matrix_sink_error(leaf);
     }

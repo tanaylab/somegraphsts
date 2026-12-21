@@ -71,7 +71,7 @@
             "view": "entries"
         },
         "arguments": {
-            "arrangement": {
+            "source": {
                 "hclust": null,
                 "groups": {
                     "vector": null,

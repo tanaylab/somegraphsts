@@ -71,7 +71,7 @@
             "view": "rows_side"
         },
         "arguments": {
-            "arrangement": {
+            "source": {
                 "hclust": {
                     "lefts": [0, 3],
                     "rights": [1, 2],

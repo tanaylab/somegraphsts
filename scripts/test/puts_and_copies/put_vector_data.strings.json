@@ -85,7 +85,7 @@
             "view": "points_colors"
         },
         "arguments": {
-            "values": ["p", "q", "p"]
+            "value_per_entry": ["p", "q", "p"]
         }
     },
     "expected": {

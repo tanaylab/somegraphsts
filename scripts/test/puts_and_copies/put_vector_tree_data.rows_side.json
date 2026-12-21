@@ -71,7 +71,7 @@
             "view": "rows_side"
         },
         "arguments": {
-            "tree": {
+            "hclust": {
                 "lefts": [0, 3],
                 "rights": [1, 2],
                 "heights": [1, 2.5],

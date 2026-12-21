@@ -73,7 +73,7 @@
             "index": 0
         },
         "arguments": {
-            "values": ["x", "y", "x"]
+            "value_per_entry": ["x", "y", "x"]
         }
     },
     "expected": {

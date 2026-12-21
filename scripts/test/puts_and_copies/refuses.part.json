@@ -41,7 +41,7 @@
             "index": 0
         },
         "arguments": {
-            "values": [1.5, 2, -0.25]
+            "value_per_entry": [1.5, 2, -0.25]
         }
     },
     "error": true

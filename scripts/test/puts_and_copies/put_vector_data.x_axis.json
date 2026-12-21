@@ -85,7 +85,7 @@
             "view": "x_axis"
         },
         "arguments": {
-            "values": [1.5, 2, -0.25],
+            "value_per_entry": [1.5, 2, -0.25],
             "title": "X"
         }
     },

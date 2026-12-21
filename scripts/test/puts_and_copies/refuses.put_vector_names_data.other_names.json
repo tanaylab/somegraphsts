@@ -85,7 +85,7 @@
             "view": "x_axis"
         },
         "arguments": {
-            "names": ["a", "c", "b"]
+            "name_per_entry": ["a", "c", "b"]
         }
     },
     "error": true
