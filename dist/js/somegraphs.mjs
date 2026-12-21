@@ -90893,10 +90893,7 @@ function put_arrangement_data(sinks, source) {
   });
 }
 function put_placement(target, placement) {
-  const value = target;
-  if (!(value instanceof HeatmapSide)) {
-    throw new TypeError(`can't put a placement into anything but a heatmap side: ${sink_name(value)}`);
-  }
+  check_heatmap_side(target, "can't put a placement into anything but a heatmap side");
   const data = target.data();
   data.entities.order = placement.order;
   const arrangement = data.arrangement;
@@ -90913,6 +90910,46 @@ function put_placement(target, placement) {
   }
   if (configuration.subgroups_gap === 0) {
     arrangement.subgroups.vector = null;
+  }
+}
+function copy_entities({ destination, source }) {
+  check_heatmap_side(source, "can't copy entities from anything but a heatmap side");
+  put_entities_data(destination, source.data().entities);
+}
+function copy_arrangement({ destination, source }) {
+  check_heatmap_side(source, "can't copy an arrangement from anything but a heatmap side");
+  put_arrangement_data(destination, source.data().arrangement);
+}
+function copy_annotations({ destination, source }) {
+  check_heatmap_side(destination, "can't copy annotations into anything but a heatmap side");
+  check_heatmap_side(source, "can't copy annotations from anything but a heatmap side");
+  const destination_data = destination.data();
+  const source_data = source.data();
+  destination_data.annotations = source_data.annotations.map((annotation) => clone_sharing_data(annotation));
+  destination_data.annotations_order = source_data.annotations_order;
+}
+function copy_configuration({ destination, source }) {
+  check_heatmap_side(destination, "can't copy a configuration into anything but a heatmap side");
+  check_heatmap_side(source, "can't copy a configuration from anything but a heatmap side");
+  const configuration = clone_sharing_data(source.configuration());
+  if (destination.is_rows) {
+    destination.graph.configuration.rows = configuration;
+  } else {
+    destination.graph.configuration.columns = configuration;
+  }
+}
+function copy_side({ destination, source, placement }) {
+  check_heatmap_side(destination, "can't copy a side into anything but a heatmap side");
+  check_heatmap_side(source, "can't copy a side from anything but a heatmap side");
+  copy_entities({ destination, source });
+  copy_arrangement({ destination, source });
+  copy_annotations({ destination, source });
+  copy_configuration({ destination, source });
+  put_placement(destination, placement);
+}
+function check_heatmap_side(value, message) {
+  if (!(value instanceof HeatmapSide)) {
+    throw new TypeError(`${message}: ${sink_name(value)}`);
   }
 }
 function sinks_leaves(sinks) {
@@ -91308,6 +91345,11 @@ export {
   base64_bytes,
   beat,
   clone_sharing_data,
+  copy_annotations,
+  copy_arrangement,
+  copy_configuration,
+  copy_entities,
+  copy_side,
   count_work,
   fetched_font,
   fill_template,

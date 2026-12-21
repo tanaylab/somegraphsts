@@ -120,6 +120,48 @@ export interface MatrixNames {
     readonly name_per_column: string[] | null;
 }
 
+/** The options of {@link copy_entities}. */
+export interface CopyEntitiesOptions {
+    /** The sinks to copy into. */
+    readonly destination: Sinks;
+    /** The side of a heatmap to copy from. */
+    readonly source: HeatmapSide;
+}
+
+/** The options of {@link copy_arrangement}. */
+export interface CopyArrangementOptions {
+    /** The sinks to copy into. */
+    readonly destination: Sinks;
+    /** The side of a heatmap to copy from. */
+    readonly source: HeatmapSide;
+}
+
+/** The options of {@link copy_annotations}. */
+export interface CopyAnnotationsOptions {
+    /** The side of a heatmap to copy into. */
+    readonly destination: HeatmapSide;
+    /** The side of a heatmap to copy from. */
+    readonly source: HeatmapSide;
+}
+
+/** The options of {@link copy_configuration}. */
+export interface CopyConfigurationOptions {
+    /** The side of a heatmap to copy into. */
+    readonly destination: HeatmapSide;
+    /** The side of a heatmap to copy from. */
+    readonly source: HeatmapSide;
+}
+
+/** The options of {@link copy_side}. */
+export interface CopySideOptions {
+    /** The side of a heatmap to copy into. */
+    readonly destination: HeatmapSide;
+    /** The side of a heatmap to copy from. */
+    readonly source: HeatmapSide;
+    /** The computed placement of the `source`, as `await source.placement()` gives it, taken before the copy. */
+    readonly placement: SidePlacement;
+}
+
 /**
  * Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
  * roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
@@ -452,10 +494,7 @@ export function put_arrangement_data(sinks: Sinks, source: ArrangementData): voi
  * @throws {TypeError} If the `target` isn't a {@link HeatmapSide}.
  */
 export function put_placement(target: HeatmapSide, placement: SidePlacement): void {
-    const value: unknown = target;
-    if (!(value instanceof HeatmapSide)) {
-        throw new TypeError(`can't put a placement into anything but a heatmap side: ${sink_name(value)}`);
-    }
+    check_heatmap_side(target, "can't put a placement into anything but a heatmap side");
 
     const data = target.data();
     data.entities.order = placement.order;
@@ -475,6 +514,95 @@ export function put_placement(target: HeatmapSide, placement: SidePlacement): vo
     }
     if (configuration.subgroups_gap === 0) {
         arrangement.subgroups.vector = null;
+    }
+}
+
+/**
+ * Copy the entities of a side of a heatmap into the entities of the sinks: its names, hover lines, mask and order. This
+ * is {@link put_entities_data} of the entities of the `source`.
+ *
+ * @param options The sinks to copy into, and the side to copy from.
+ * @throws {TypeError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place for a
+ * value per entity.
+ */
+export function copy_entities({ destination, source }: CopyEntitiesOptions): void {
+    check_heatmap_side(source, "can't copy entities from anything but a heatmap side");
+    put_entities_data(destination, source.data().entities);
+}
+
+/**
+ * Copy the arrangement of a side of a heatmap into the arrangement of the sinks (of the sides of a heatmap among them):
+ * its tree, groups, subgroups, `order_by` values and `arrange_by` matrix. This is {@link put_arrangement_data} of the
+ * arrangement of the `source`.
+ *
+ * @param options The sinks to copy into, and the side to copy from.
+ * @throws {TypeError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place for a
+ * value per entity.
+ */
+export function copy_arrangement({ destination, source }: CopyArrangementOptions): void {
+    check_heatmap_side(source, "can't copy an arrangement from anything but a heatmap side");
+    put_arrangement_data(destination, source.data().arrangement);
+}
+
+/**
+ * Copy the annotations of a side of a heatmap into another side, and the order they are shown in. Each annotation is a
+ * new struct, which shares the arrays of the source's.
+ *
+ * @param options The side to copy into, and the side to copy from.
+ * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ */
+export function copy_annotations({ destination, source }: CopyAnnotationsOptions): void {
+    check_heatmap_side(destination, "can't copy annotations into anything but a heatmap side");
+    check_heatmap_side(source, "can't copy annotations from anything but a heatmap side");
+    const destination_data = destination.data();
+    const source_data = source.data();
+    destination_data.annotations = source_data.annotations.map((annotation) => clone_sharing_data(annotation));
+    destination_data.annotations_order = source_data.annotations_order;
+}
+
+/**
+ * Copy the configuration of a side of a heatmap into another side. The side's configuration becomes a new struct,
+ * which is a clone of the source's.
+ *
+ * @param options The side to copy into, and the side to copy from.
+ * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ */
+export function copy_configuration({ destination, source }: CopyConfigurationOptions): void {
+    check_heatmap_side(destination, "can't copy a configuration into anything but a heatmap side");
+    check_heatmap_side(source, "can't copy a configuration from anything but a heatmap side");
+    const configuration = clone_sharing_data(source.configuration());
+    if (destination.is_rows) {
+        destination.graph.configuration.rows = configuration;
+    } else {
+        destination.graph.configuration.columns = configuration;
+    }
+}
+
+/**
+ * Copy everything about a side of a heatmap into another side: its entities, arrangement, annotations and
+ * configuration, then its placement ({@link put_placement}). The `destination` is then laid out exactly as the
+ * `source`, even when the data of their graphs differ.
+ *
+ * The `placement` is the source's, as it was before the copy. When both sides are in one graph, the copy changes the
+ * source's graph too, so take its placement first.
+ *
+ * @param options The side to copy into, the side to copy from, and the placement of the side to copy from.
+ * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ */
+export function copy_side({ destination, source, placement }: CopySideOptions): void {
+    check_heatmap_side(destination, "can't copy a side into anything but a heatmap side");
+    check_heatmap_side(source, "can't copy a side from anything but a heatmap side");
+    copy_entities({ destination, source });
+    copy_arrangement({ destination, source });
+    copy_annotations({ destination, source });
+    copy_configuration({ destination, source });
+    put_placement(destination, placement);
+}
+
+// Throw a `TypeError` with a message, followed by the kind of the value, unless the value is a side of a heatmap.
+function check_heatmap_side(value: unknown, message: string): asserts value is HeatmapSide {
+    if (!(value instanceof HeatmapSide)) {
+        throw new TypeError(`${message}: ${sink_name(value)}`);
     }
 }
 

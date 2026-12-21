@@ -7257,6 +7257,43 @@ export interface MatrixNames {
 	/** The name of each column, or `null` if the columns have no names. */
 	readonly name_per_column: string[] | null;
 }
+/** The options of {@link copy_entities}. */
+export interface CopyEntitiesOptions {
+	/** The sinks to copy into. */
+	readonly destination: Sinks;
+	/** The side of a heatmap to copy from. */
+	readonly source: HeatmapSide;
+}
+/** The options of {@link copy_arrangement}. */
+export interface CopyArrangementOptions {
+	/** The sinks to copy into. */
+	readonly destination: Sinks;
+	/** The side of a heatmap to copy from. */
+	readonly source: HeatmapSide;
+}
+/** The options of {@link copy_annotations}. */
+export interface CopyAnnotationsOptions {
+	/** The side of a heatmap to copy into. */
+	readonly destination: HeatmapSide;
+	/** The side of a heatmap to copy from. */
+	readonly source: HeatmapSide;
+}
+/** The options of {@link copy_configuration}. */
+export interface CopyConfigurationOptions {
+	/** The side of a heatmap to copy into. */
+	readonly destination: HeatmapSide;
+	/** The side of a heatmap to copy from. */
+	readonly source: HeatmapSide;
+}
+/** The options of {@link copy_side}. */
+export interface CopySideOptions {
+	/** The side of a heatmap to copy into. */
+	readonly destination: HeatmapSide;
+	/** The side of a heatmap to copy from. */
+	readonly source: HeatmapSide;
+	/** The computed placement of the `source`, as `await source.placement()` gives it, taken before the copy. */
+	readonly placement: SidePlacement;
+}
 /**
  * Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
  * roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
@@ -7423,6 +7460,53 @@ export declare function put_arrangement_data(sinks: Sinks, source: ArrangementDa
  * @throws {TypeError} If the `target` isn't a {@link HeatmapSide}.
  */
 export declare function put_placement(target: HeatmapSide, placement: SidePlacement): void;
+/**
+ * Copy the entities of a side of a heatmap into the entities of the sinks: its names, hover lines, mask and order. This
+ * is {@link put_entities_data} of the entities of the `source`.
+ *
+ * @param options The sinks to copy into, and the side to copy from.
+ * @throws {TypeError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place for a
+ * value per entity.
+ */
+export declare function copy_entities({ destination, source }: CopyEntitiesOptions): void;
+/**
+ * Copy the arrangement of a side of a heatmap into the arrangement of the sinks (of the sides of a heatmap among them):
+ * its tree, groups, subgroups, `order_by` values and `arrange_by` matrix. This is {@link put_arrangement_data} of the
+ * arrangement of the `source`.
+ *
+ * @param options The sinks to copy into, and the side to copy from.
+ * @throws {TypeError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place for a
+ * value per entity.
+ */
+export declare function copy_arrangement({ destination, source }: CopyArrangementOptions): void;
+/**
+ * Copy the annotations of a side of a heatmap into another side, and the order they are shown in. Each annotation is a
+ * new struct, which shares the arrays of the source's.
+ *
+ * @param options The side to copy into, and the side to copy from.
+ * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ */
+export declare function copy_annotations({ destination, source }: CopyAnnotationsOptions): void;
+/**
+ * Copy the configuration of a side of a heatmap into another side. The side's configuration becomes a new struct,
+ * which is a clone of the source's.
+ *
+ * @param options The side to copy into, and the side to copy from.
+ * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ */
+export declare function copy_configuration({ destination, source }: CopyConfigurationOptions): void;
+/**
+ * Copy everything about a side of a heatmap into another side: its entities, arrangement, annotations and
+ * configuration, then its placement ({@link put_placement}). The `destination` is then laid out exactly as the
+ * `source`, even when the data of their graphs differ.
+ *
+ * The `placement` is the source's, as it was before the copy. When both sides are in one graph, the copy changes the
+ * source's graph too, so take its placement first.
+ *
+ * @param options The side to copy into, the side to copy from, and the placement of the side to copy from.
+ * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ */
+export declare function copy_side({ destination, source, placement }: CopySideOptions): void;
 /**
  * What a filled template is for. Each part has a template for each, and each list of names has a form for each.
  *

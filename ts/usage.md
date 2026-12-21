@@ -310,6 +310,23 @@ So entities which 2 views share get one hover line. A part isn't a sink. Give on
 A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
 arrays. Rendering checks them.
 
+### The copies
+
+A copy writes what a side of a heatmap, its `source`, has into its `destination`. A copy takes only keywords, such as
+`copy_annotations({ destination, source })`.
+
+- {@link copy_entities} copies the entities of the source into the destination's sinks. It is
+  {@link put_entities_data} of the source's entities.
+- {@link copy_arrangement} copies the arrangement of the source into the destination's sinks. It is
+  {@link put_arrangement_data} of the source's arrangement.
+- {@link copy_annotations} copies the annotations of the source, and the order they are shown in, into a side.
+- {@link copy_configuration} copies the configuration of the source into a side.
+- {@link copy_side} copies all 4 into a side, and then puts the source's `placement` into it ({@link put_placement}).
+  The side is then laid out exactly as the source, even when the data of their graphs differ.
+
+The `placement` of `copy_side` is `await source.placement()`, taken before the copy. When both sides are in one graph,
+the copy changes the source's graph too. A copy writes new structs, which share the source's arrays.
+
 ### The puts' and copies' fixture
 
 Every language's puts and copies pass the puts' and copies' fixture. Its cases are the JSON files in
@@ -328,10 +345,13 @@ view is its name in `schema/somegraphs.views.json`. The index picks a part or an
 `values`) picks a role of a part. The half is `data` or `configuration`. The leaf is `values`, `entities`,
 `arrangement`, `rows_entities` or `columns_entities`. An array of sinks is a collection.
 
-A put expects the `data` of the graph after it, in the same form as the inputs. A case which gives the configuration
-also expects the `configuration` after the put. A get expects its `names`, or its `name_per_row` and `name_per_column`.
-Indices are 0-based. A language whose indices are 1-based shifts them. Every number is exact in a `Float32Array`.
-`make puts_and_copies_fixture` records the fixture, and its tests run each case.
+A copy's `sinks` are its `destination`. Its `source` argument is a sink too. The inputs may also give a
+`source_graph`, in the form of the `graph`. Then the source is in the `source_graph`. Otherwise it is in the `graph`.
+
+A put or a copy expects the `data` of the graph after it, in the same form as the inputs. A case which gives the
+configuration of its `graph` also expects the `configuration` after it. A get expects its `names`, or its
+`name_per_row` and `name_per_column`. Indices are 0-based. A language whose indices are 1-based shifts them. Every
+number is exact in a `Float32Array`. `make puts_and_copies_fixture` records the fixture, and its tests run each case.
 
 ## Static exports
 

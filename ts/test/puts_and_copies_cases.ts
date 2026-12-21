@@ -31,6 +31,11 @@ import {
 import { type Matrix, matrix_entry } from "../src/schema_support.ts";
 import {
     add_hovers,
+    copy_annotations,
+    copy_arrangement,
+    copy_configuration,
+    copy_entities,
+    copy_side,
     get_matrix_names_data,
     get_vector_names_data,
     put_arrangement_data,
@@ -93,7 +98,12 @@ export type PutsFunction =
     | "add_hovers"
     | "put_entities_data"
     | "put_arrangement_data"
-    | "put_placement";
+    | "put_placement"
+    | "copy_entities"
+    | "copy_arrangement"
+    | "copy_annotations"
+    | "copy_configuration"
+    | "copy_side";
 
 /** A graph of a case: its kind, its data and maybe its configuration, as values of wire messages. */
 export interface PutsGraph {
@@ -105,15 +115,23 @@ export interface PutsGraph {
     readonly configuration?: Json;
 }
 
-/** What a case gives: a graph, the function, its sinks and its arguments. */
+/** What a case gives: a graph, maybe the graph a copy copies from, the function, its sinks and its arguments. */
 export interface PutsInputs {
     /** The graph. */
     readonly graph: PutsGraph;
+    /** The graph which holds the `source` of a copy. Without it, the `source` is in the `graph`. */
+    readonly source_graph?: PutsGraph;
     /** The function. */
     readonly function: PutsFunction;
-    /** The sinks: one, or an array of them. `add_hovers` takes one, which is entities. */
+    /**
+     * The sinks: one, or an array of them. `add_hovers` takes one, which is entities. The sinks of a copy are its
+     * `destination`.
+     */
     readonly sinks: SinkName | readonly SinkName[];
-    /** The arguments of the function, by their names. Structs are given as values of wire messages. */
+    /**
+     * The arguments of the function, by their names. Structs are given as values of wire messages. The `source` of a
+     * copy is a sink name.
+     */
     readonly arguments: Readonly<Record<string, Json>>;
 }
 
@@ -225,6 +243,39 @@ function one_series(): SchemaTypes["Graph"] {
 // A bars graph of one annotation.
 function one_annotation(): SchemaTypes["Graph"] {
     return new BarsGraph({ data: { annotations: [{}] } });
+}
+
+// A heatmap graph of 3 rows and 2 columns, whose sides differ in their entities, arrangement, annotations and
+// configuration. A copy copies from it.
+function sided_heatmap(): SchemaTypes["Graph"] {
+    return new HeatmapGraph({
+        data: {
+            rows: {
+                entities: {
+                    names: ["r1", "r2", "r3"],
+                    hover_lines: [["h1", "h2", "h3"]],
+                    mask: [true, true, false],
+                    order: [1, 2, 0],
+                },
+                arrangement: {
+                    hclust: three_leaves_tree(),
+                    groups: { vector: ["g", "g", "h"], title: "G" },
+                    order_by: { vector: VALUES, title: "O" },
+                },
+                annotations: [{ values: { vector: VALUES, title: "A" } }, { values: { vector: ["x", "y", "x"] } }],
+                annotations_order: [1, 0],
+            },
+            columns: {
+                entities: { names: ["c1", "c2"], hover_lines: [["k1", "k2"]] },
+                arrangement: { subgroups: { vector: ["s", "t"], title: "S" } },
+                annotations: [{ values: { vector: [0.5, 1] }, is_shown: false }],
+            },
+        },
+        configuration: {
+            rows: { title: "Rows", groups_gap: 5, tree_source: "ClusteredTree", linkage: "AverageLinkage" },
+            columns: { title: "Columns", show_ticks: false, subgroups_gap: 3 },
+        },
+    });
 }
 
 /**
@@ -506,6 +557,38 @@ function result_cases(): PutsCase[] {
             "columns_side",
             new SidePlacement({ order: [1, 0], hclust: null }),
         ),
+        ...copy_cases(),
+    ];
+}
+
+// The cases of each copy which give a result: from the other side of the same graph, and from a side of another graph.
+function copy_cases(): PutsCase[] {
+    const rows_side = { view: "rows_side" };
+    const columns_side = { view: "columns_side" };
+    const columns_placement = new SidePlacement({ order: [1, 0], hclust: null });
+    const rows_placement = new SidePlacement({ order: [1, 2, 0], hclust: three_leaves_tree() });
+    return [
+        copy_case("copy_entities.same_graph", sided_heatmap(), rows_side, columns_side),
+        copy_case("copy_entities.points", named_points(), { view: "points" }, rows_side, {
+            source_graph: sided_heatmap(),
+        }),
+        copy_case("copy_arrangement.same_graph", sided_heatmap(), columns_side, rows_side),
+        copy_case("copy_arrangement.other_graph", named_heatmap(), rows_side, rows_side, {
+            source_graph: sided_heatmap(),
+        }),
+        copy_case("copy_annotations.same_graph", sided_heatmap(), columns_side, rows_side),
+        copy_case("copy_annotations.other_graph", named_heatmap(), rows_side, columns_side, {
+            source_graph: sided_heatmap(),
+        }),
+        copy_case("copy_configuration.same_graph", sided_heatmap(), rows_side, columns_side),
+        copy_case("copy_configuration.other_graph", named_heatmap(), columns_side, rows_side, {
+            source_graph: sided_heatmap(),
+        }),
+        copy_case("copy_side.same_graph", sided_heatmap(), rows_side, columns_side, { placement: columns_placement }),
+        copy_case("copy_side.other_graph", named_heatmap(), rows_side, rows_side, {
+            source_graph: sided_heatmap(),
+            placement: rows_placement,
+        }),
     ];
 }
 
@@ -617,6 +700,55 @@ function refusal_cases(): PutsCase[] {
             { placement: inline_wire_value(new SidePlacement({ order: [0, 1, 2], hclust: null })) },
             "can't put a placement into anything but a heatmap side: ArrangementData",
         ),
+        copy_case(
+            "refuses.copy_entities.matrix",
+            sided_heatmap(),
+            { view: "entries" },
+            { view: "rows_side" },
+            {
+                error: "can't put a value per entity into a matrix sink: MatrixValuesData",
+            },
+        ),
+        copy_case(
+            "refuses.copy_entities.from_entities",
+            sided_heatmap(),
+            { view: "rows" },
+            { view: "columns" },
+            {
+                error: "can't copy entities from anything but a heatmap side: VectorEntitiesData",
+            },
+        ),
+        copy_case(
+            "refuses.copy_arrangement.from_arrangement",
+            sided_heatmap(),
+            { view: "rows_side" },
+            { view: "columns_arrangement" },
+            { error: "can't copy an arrangement from anything but a heatmap side: ArrangementData" },
+        ),
+        copy_case(
+            "refuses.copy_annotations.into_arrangement",
+            sided_heatmap(),
+            { view: "rows_arrangement" },
+            { view: "columns_side" },
+            { error: "can't copy annotations into anything but a heatmap side: ArrangementData" },
+        ),
+        copy_case(
+            "refuses.copy_configuration.into_entities",
+            sided_heatmap(),
+            { view: "rows" },
+            { view: "columns_side" },
+            { error: "can't copy a configuration into anything but a heatmap side: VectorEntitiesData" },
+        ),
+        copy_case(
+            "refuses.copy_side.from_entities",
+            sided_heatmap(),
+            { view: "rows_side" },
+            { view: "columns" },
+            {
+                placement: new SidePlacement({ order: [1, 0], hclust: null }),
+                error: "can't copy a side from anything but a heatmap side: VectorEntitiesData",
+            },
+        ),
         ...matrix_refusal_cases(),
     ];
 }
@@ -675,6 +807,41 @@ function placement_case(name: string, graph: SchemaTypes["Graph"], view: string,
             sinks: { view },
             arguments: { placement: inline_wire_value(placement) },
         },
+    };
+}
+
+// The options of a case of a copy: the graph which holds its source, the placement of `copy_side`, and the message of
+// TS's error if the case must be refused.
+interface CopyCaseOptions {
+    readonly source_graph?: SchemaTypes["Graph"];
+    readonly placement?: SidePlacement;
+    readonly error?: string;
+}
+
+// A case of a copy into the `sinks` from the side named `source`. The source is in the `source_graph` if one is given,
+// and otherwise in the `graph`. The cases of the copies of a configuration give the configuration of each graph.
+function copy_case(
+    name: string,
+    graph: SchemaTypes["Graph"],
+    sinks: SinkName,
+    source: SinkName,
+    { source_graph, placement, error }: CopyCaseOptions = {},
+): PutsCase {
+    const function_name = function_of(name.startsWith("refuses.") ? name.slice("refuses.".length) : name);
+    const is_configured = function_name === "copy_configuration" || function_name === "copy_side";
+    return {
+        name,
+        inputs: {
+            graph: puts_graph(graph, is_configured),
+            ...(source_graph === undefined ? {} : { source_graph: puts_graph(source_graph, true) }),
+            function: function_name,
+            sinks,
+            arguments: {
+                source: { ...source },
+                ...(placement === undefined ? {} : { placement: inline_wire_value(placement) }),
+            },
+        },
+        ...(error === undefined ? {} : { error }),
     };
 }
 
@@ -784,6 +951,25 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
         case "put_placement":
             put_placement(sinks as HeatmapSide, read_wire("SidePlacement", given.placement ?? null));
             break;
+        case "copy_entities":
+            copy_entities({ destination: sinks, source: copy_source(graph, inputs) });
+            break;
+        case "copy_arrangement":
+            copy_arrangement({ destination: sinks, source: copy_source(graph, inputs) });
+            break;
+        case "copy_annotations":
+            copy_annotations({ destination: sinks as HeatmapSide, source: copy_source(graph, inputs) });
+            break;
+        case "copy_configuration":
+            copy_configuration({ destination: sinks as HeatmapSide, source: copy_source(graph, inputs) });
+            break;
+        case "copy_side":
+            copy_side({
+                destination: sinks as HeatmapSide,
+                source: copy_source(graph, inputs),
+                placement: read_wire("SidePlacement", given.placement ?? null),
+            });
+            break;
     }
     const data_after = { data: inline_wire_value(graph.data) };
     return inputs.graph.configuration === undefined
@@ -801,6 +987,12 @@ function data_options(given: Readonly<Record<string, Json>>): VectorDataOptions 
             : { hover_format: read_wire("HoverFormat", given.hover_format) }),
         ...(given.is_hovered === undefined ? {} : { is_hovered: given.is_hovered as boolean }),
     };
+}
+
+// The side which a copy copies from: in the source graph of the case if it gives one, and otherwise in its graph.
+function copy_source(graph: SchemaTypes["Graph"], inputs: PutsInputs): HeatmapSide {
+    const source_graph = inputs.source_graph === undefined ? graph : read_puts_graph(inputs.source_graph);
+    return resolved_sink(source_graph, inputs.arguments.source as unknown as SinkName) as HeatmapSide;
 }
 
 // The one sink of `add_hovers`, which must be entities.

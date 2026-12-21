@@ -301,6 +301,21 @@ matrix, and its groups and subgroups whose gap is 0.</li>
 </ul>
 <p>A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
 arrays. Rendering checks them.</p>
+<h3 id="the-copies" class="tsd-anchor-link">The copies<a href="#the-copies" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A copy writes what a side of a heatmap, its <code>source</code>, has into its <code>destination</code>. A copy takes only keywords, such as
+<code>copy_annotations({ destination, source })</code>.</p>
+<ul>
+<li><a href="../functions/copy_entities.html" class="tsd-kind-function"> copy_entities</a> copies the entities of the source into the destination's sinks. It is
+<a href="../functions/put_entities_data.html" class="tsd-kind-function"> put_entities_data</a> of the source's entities.</li>
+<li><a href="../functions/copy_arrangement.html" class="tsd-kind-function"> copy_arrangement</a> copies the arrangement of the source into the destination's sinks. It is
+<a href="../functions/put_arrangement_data.html" class="tsd-kind-function"> put_arrangement_data</a> of the source's arrangement.</li>
+<li><a href="../functions/copy_annotations.html" class="tsd-kind-function"> copy_annotations</a> copies the annotations of the source, and the order they are shown in, into a side.</li>
+<li><a href="../functions/copy_configuration.html" class="tsd-kind-function"> copy_configuration</a> copies the configuration of the source into a side.</li>
+<li><a href="../functions/copy_side.html" class="tsd-kind-function"> copy_side</a> copies all 4 into a side, and then puts the source's <code>placement</code> into it (<a href="../functions/put_placement.html" class="tsd-kind-function"> put_placement</a>).
+The side is then laid out exactly as the source, even when the data of their graphs differ.</li>
+</ul>
+<p>The <code>placement</code> of <code>copy_side</code> is <code>await source.placement()</code>, taken before the copy. When both sides are in one graph,
+the copy changes the source's graph too. A copy writes new structs, which share the source's arrays.</p>
 <h3 id="the-puts-and-copies-fixture" class="tsd-anchor-link">The puts' and copies' fixture<a href="#the-puts-and-copies-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Every language's puts and copies pass the puts' and copies' fixture. Its cases are the JSON files in
 <code>scripts/test/puts_and_copies/</code> of this package's repository, one file per case. A case has its <code>inputs</code>, and its
@@ -315,10 +330,12 @@ an array, and a matrix is an array of its rows. A tree is written as the <code>h
 view is its name in <code>schema/somegraphs.views.json</code>. The index picks a part or an annotation. The role (<code>x</code>, <code>y</code> or
 <code>values</code>) picks a role of a part. The half is <code>data</code> or <code>configuration</code>. The leaf is <code>values</code>, <code>entities</code>,
 <code>arrangement</code>, <code>rows_entities</code> or <code>columns_entities</code>. An array of sinks is a collection.</p>
-<p>A put expects the <code>data</code> of the graph after it, in the same form as the inputs. A case which gives the configuration
-also expects the <code>configuration</code> after the put. A get expects its <code>names</code>, or its <code>name_per_row</code> and <code>name_per_column</code>.
-Indices are 0-based. A language whose indices are 1-based shifts them. Every number is exact in a <code>Float32Array</code>.
-<code>make puts_and_copies_fixture</code> records the fixture, and its tests run each case.</p>
+<p>A copy's <code>sinks</code> are its <code>destination</code>. Its <code>source</code> argument is a sink too. The inputs may also give a
+<code>source_graph</code>, in the form of the <code>graph</code>. Then the source is in the <code>source_graph</code>. Otherwise it is in the <code>graph</code>.</p>
+<p>A put or a copy expects the <code>data</code> of the graph after it, in the same form as the inputs. A case which gives the
+configuration of its <code>graph</code> also expects the <code>configuration</code> after it. A get expects its <code>names</code>, or its
+<code>name_per_row</code> and <code>name_per_column</code>. Indices are 0-based. A language whose indices are 1-based shifts them. Every
+number is exact in a <code>Float32Array</code>. <code>make puts_and_copies_fixture</code> records the fixture, and its tests run each case.</p>
 <h2 id="static-exports" class="tsd-anchor-link">Static exports<a href="#static-exports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
 the page, calls the page's functions, and reads their replies. This section is the contract of every driver.</p>
@@ -505,6 +522,7 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <li><a href="#sinks-and-puts"><span>Sinks and puts</span></a></li>
 <li>
 <ul>
+<li><a href="#the-copies"><span>The copies</span></a></li>
 <li><a href="#the-puts-and-copies-fixture"><span>The puts&#39; and copies&#39; fixture</span></a></li></ul></li>
 <li><a href="#static-exports"><span>Static exports</span></a></li>
 <li>

@@ -12,6 +12,9 @@ import {
     VectorHoverTexts,
 } from "../src/schema/types.ts";
 import {
+    copy_annotations,
+    copy_configuration,
+    copy_side,
     type DataLeaf,
     put_entities_data,
     put_placement,
@@ -56,10 +59,8 @@ describe("the puts' and copies' fixture", () => {
             }
         });
     }
-});
 
-describe("the puts", () => {
-    it("refuse with TS's messages", () => {
+    it("refuses its refusals with TS's messages", () => {
         for (const puts_case of puts_and_copies_cases()) {
             if (puts_case.error !== undefined) {
                 assert.throws(
@@ -70,7 +71,9 @@ describe("the puts", () => {
             }
         }
     });
+});
 
+describe("the puts", () => {
     it("reach shared entities once, and share the values they convert", () => {
         const graph = new PointsGraph();
         put_vector_data([graph.x_axis_vector_fields(), graph.y_axis_vector_fields()], [1, 2]);
@@ -138,5 +141,45 @@ describe("the puts", () => {
         assert.throws(() => {
             put_vector_data(new PointsGraph() as unknown as Sink, [1]);
         }, /^TypeError: not a sink: PointsGraph$/);
+    });
+});
+
+describe("the copies", () => {
+    it("copy new annotations which share the source's arrays", () => {
+        const source = new HeatmapGraph({ data: { rows: { annotations: [{ values: { vector: [1, 2] } }] } } });
+        const destination = new HeatmapGraph();
+        copy_annotations({ destination: destination.columns_side(), source: source.rows_side() });
+        const [copied] = destination.data.columns.annotations;
+        const [original] = source.data.rows.annotations;
+        assert.notEqual(copied, original);
+        assert.equal(copied?.values.vector, original?.values.vector);
+    });
+
+    it("copy a configuration which changes apart from the source's", () => {
+        const graph = new HeatmapGraph({ configuration: { rows: { title: "Rows" } } });
+        copy_configuration({ destination: graph.columns_side(), source: graph.rows_side() });
+        graph.configuration.columns.title = "Columns";
+        assert.equal(graph.configuration.rows.title, "Rows");
+    });
+
+    it("copy a side by the placement taken before the copy, within one graph", async () => {
+        const graph = new HeatmapGraph({
+            data: {
+                entries: {
+                    matrix: [
+                        [1, 2],
+                        [3, 4],
+                        [5, 6],
+                    ],
+                },
+                rows: { entities: { names: ["a", "b", "c"] } },
+                columns: { entities: { names: ["x", "y"] } },
+            },
+        });
+        const source = graph.columns_side();
+        const placement = await source.placement();
+        copy_side({ destination: graph.rows_side(), source, placement });
+        assert.deepEqual(graph.data.rows.entities.names, ["x", "y"]);
+        assert.equal(graph.data.rows.entities.order, placement.order);
     });
 });
