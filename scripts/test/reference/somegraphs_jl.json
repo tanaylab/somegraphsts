@@ -1,5 +1,5 @@
 {
-    "commit": "6b696092684d8f52352c90e3a71ebdf862e069cb",
+    "commit": "b9263c6f9a74e57dd8bda02eb4d1048a0c529f95",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -63,6 +63,7 @@
             ],
             "Side": ["Left", "BottomLeft", "Bottom", "BottomRight", "Right", "TopRight", "Top", "TopLeft"],
             "Stacking": ["StackValues", "StackFractions"],
+            "TemplatePurpose": ["FileNamePurpose", "TitlePurpose", "DescriptionPurpose"],
             "TicksSource": ["EntriesTicks", "GroupsTicks", "SubgroupsTicks"],
             "TreeSource": ["GivenTree", "ClusteredTree", "OrderTree", "SameTree"],
             "ValuesOrientation": ["HorizontalValues", "VerticalValues"]
@@ -124,6 +125,7 @@
             "DataContainer",
             "DataLeaf",
             "DataSink",
+            "DescriptionPurpose",
             "DistributionConfiguration",
             "DistributionData",
             "DistributionGraph",
@@ -145,6 +147,7 @@
             "EntryOrder",
             "FigureConfiguration",
             "FigureKind",
+            "FileNamePurpose",
             "FontConfiguration",
             "GenericRange",
             "GenericSize",
@@ -242,7 +245,11 @@
             "StaticFigure",
             "SubGraphsConfiguration",
             "SubgroupsTicks",
+            "TemplateNames",
+            "TemplatePart",
+            "TemplatePurpose",
             "TicksSource",
+            "TitlePurpose",
             "TowardsBottomLeftDirection",
             "TowardsBottomRightDirection",
             "TowardsCenterDirection",
@@ -285,7 +292,7 @@
             "borders_colors_vector_fields",
             "borders_sizes_vector_fields",
             "categorical_palette",
-            "clone_sharing_data",
+            "clone_graph_sharing_data",
             "colors_vector_fields",
             "columns_annotations_colors_vector_fields",
             "columns_arrangement",
@@ -309,8 +316,9 @@
             "fill_entities!",
             "fill_placement!",
             "fill_side!",
-            "flip_axes",
-            "flip_axes!",
+            "fill_template",
+            "flip_graph_axes",
+            "flip_graph_axes!",
             "get_matrix_names_data",
             "get_vector_names_data",
             "graph_to_figure",
@@ -702,6 +710,60 @@
                     "default": "nothing",
                     "name": "mask",
                     "type": "Maybe{Union{AbstractVector{Bool}, BitVector}}"
+                }
+            ],
+            "Chrome": [
+                {
+                    "default": null,
+                    "name": "process",
+                    "type": "Base.Process"
+                },
+                {
+                    "default": null,
+                    "name": "profile_directory",
+                    "type": "String"
+                },
+                {
+                    "default": null,
+                    "name": "lock",
+                    "type": "ReentrantLock"
+                },
+                {
+                    "default": null,
+                    "name": "session_id",
+                    "type": "Maybe{String}"
+                },
+                {
+                    "default": null,
+                    "name": "next_id",
+                    "type": "Int"
+                },
+                {
+                    "default": null,
+                    "name": "reply_channel_per_id",
+                    "type": "Dict{Int, Channel{Any}}"
+                },
+                {
+                    "default": null,
+                    "name": "last_beat_time",
+                    "type": "Float64"
+                },
+                {
+                    "default": null,
+                    "name": "silence_seconds",
+                    "type": "Float64"
+                },
+                {
+                    "default": null,
+                    "name": "failure",
+                    "type": "Maybe{String}"
+                }
+            ],
+            "ChromeFailure": [
+                {
+                    "default": null,
+                    "name": "message",
+                    "type": "String"
                 }
             ],
             "ColorsConfiguration": [
@@ -2615,7 +2677,12 @@
                 {
                     "default": null,
                     "name": "labels",
-                    "type": "Vector{String}"
+                    "type": "AbstractVector{<:AbstractString}"
+                },
+                {
+                    "default": null,
+                    "name": "n_labels",
+                    "type": "Int"
                 },
                 {
                     "default": null,
@@ -2847,6 +2914,30 @@
                     "default": "10",
                     "name": "minimal_size",
                     "type": "Int"
+                }
+            ],
+            "TemplateNames": [
+                {
+                    "default": null,
+                    "name": "names",
+                    "type": "AbstractVector{<:AbstractString}"
+                },
+                {
+                    "default": null,
+                    "name": "counted",
+                    "type": "AbstractString"
+                }
+            ],
+            "TemplatePart": [
+                {
+                    "default": null,
+                    "name": "templates",
+                    "type": "AbstractDict{TemplatePurpose, <:AbstractString}"
+                },
+                {
+                    "default": null,
+                    "name": "parameters",
+                    "type": "AbstractDict{<:AbstractString}"
                 }
             ],
             "VectorDataFields": [

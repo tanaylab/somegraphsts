@@ -419,6 +419,24 @@
     },
     {
         "language": "julia",
+        "name": "TemplateNames",
+        "aspect": "only theirs",
+        "reason": "A type of the template filler, written by hand in each language. Ours is in template_filler.ts."
+    },
+    {
+        "language": "julia",
+        "name": "TemplatePart",
+        "aspect": "only theirs",
+        "reason": "A type of the template filler, written by hand in each language. Ours is in template_filler.ts."
+    },
+    {
+        "language": "julia",
+        "name": "TemplatePurpose",
+        "aspect": "only theirs",
+        "reason": "A type of the template filler, written by hand in each language. Ours is in template_filler.ts."
+    },
+    {
+        "language": "julia",
         "name": "FigureKind",
         "aspect": "only theirs",
         "reason": "The kind of figure graph_to_figure builds. It's an argument of the renderer, not a field of a graph."
@@ -512,33 +530,6 @@
         "name": "MatrixHoverTexts",
         "aspect": "only ours",
         "reason": "The schema's unions hold only structs. somegraphspy gives these texts as a matrix of strings."
-    },
-    {
-        "language": "python",
-        "name": "OrderSource",
-        "aspect": "values",
-        "reference": [
-            "GivenTreeOrder",
-            "GruvaeusWainerTreeReorder",
-            "RCompatibleTreeReorder",
-            "GivenOrder",
-            "EntryOrder",
-            "SlantedOrder",
-            "SlantedPreSquaredOrder",
-            "SameOrder"
-        ],
-        "ours": [
-            "GivenTreeOrder",
-            "BandedAntiRobinsonTreeReorder",
-            "GruvaeusWainerTreeReorder",
-            "RCompatibleTreeReorder",
-            "GivenOrder",
-            "EntryOrder",
-            "SlantedOrder",
-            "SlantedPreSquaredOrder",
-            "SameOrder"
-        ],
-        "reason": "somegraphspy lacks the new value until B7 (somegraphspy wraps the banded anti-Robinson order)."
     },
     {
         "language": "python",
@@ -659,19 +650,6 @@
         "field": "fonts",
         "aspect": "extra field",
         "reason": "somegraphspy bundles no fonts. The schema lets a figure bundle its fonts."
-    },
-    {
-        "language": "python",
-        "name": "HeatmapSideConfiguration",
-        "field": "ticks_source",
-        "aspect": "extra field",
-        "reason": "somegraphspy lacks it until B8 (somegraphspy wraps the ticks source of a heatmap side)."
-    },
-    {
-        "language": "python",
-        "name": "TicksSource",
-        "aspect": "only ours",
-        "reason": "somegraphspy lacks it until B8 (somegraphspy wraps the ticks source of a heatmap side)."
     },
     {
         "language": "python",
@@ -889,62 +867,6 @@
     },
     {
         "language": "python",
-        "name": "Graph",
-        "field": "json",
-        "aspect": "missing field",
-        "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "Graph",
-        "field": "scripted_json",
-        "aspect": "missing field",
-        "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "Graph",
-        "field": "svg",
-        "aspect": "missing field",
-        "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "Graph",
-        "field": "png",
-        "aspect": "missing field",
-        "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "Graph",
-        "field": "html",
-        "aspect": "missing field",
-        "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "Graph",
-        "field": "standalone_html",
-        "aspect": "missing field",
-        "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "Graph",
-        "field": "sizes",
-        "aspect": "missing field",
-        "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "Graph",
-        "field": "fig",
-        "aspect": "missing field",
-        "reason": "It is a result of drawing the graph, which belongs to the renderer."
-    },
-    {
-        "language": "python",
         "name": "SchemaStruct",
         "aspect": "only ours",
         "reason": "It is the base class of the structs."
@@ -969,9 +891,15 @@
     },
     {
         "language": "python",
-        "name": "HtmlText",
+        "name": "Drawing",
         "aspect": "only theirs",
-        "reason": "The text of an exported HTML page. Exporting belongs to the renderer."
+        "reason": "A result type, written by hand in each language (framework-F4-G1). Ours is in render/results.ts."
+    },
+    {
+        "language": "python",
+        "name": "GraphFigure",
+        "aspect": "only theirs",
+        "reason": "A result type, written by hand in each language (framework-F4-G1). Ours is in render/results.ts."
     },
     {
         "language": "python",
@@ -984,18 +912,6 @@
         "name": "MaybeFloatSize",
         "aspect": "only theirs",
         "reason": "A size in fractions of pixels, e.g. of a heatmap's cells. No graph field uses it."
-    },
-    {
-        "language": "python",
-        "name": "PngImage",
-        "aspect": "only theirs",
-        "reason": "The bytes of an exported PNG image. Exporting belongs to the renderer."
-    },
-    {
-        "language": "python",
-        "name": "SvgImage",
-        "aspect": "only theirs",
-        "reason": "The text of an exported SVG image. Exporting belongs to the renderer."
     },
     {
         "language": "python",

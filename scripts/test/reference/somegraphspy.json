@@ -1,5 +1,5 @@
 {
-    "commit": "85001c5a0d2cc7c4146bb5a5c8aed50de1ecaeba",
+    "commit": "0715d661d5e3a987a37f59b2020fc1bb00d67d84",
     "definitions": {
         "enums": {
             "AxisPosition": ["EdgePosition", "MinimumPosition", "ZeroPosition", "ValuePosition"],
@@ -51,6 +51,7 @@
             "LogBase": ["Log10Base", "Log2Base"],
             "OrderSource": [
                 "GivenTreeOrder",
+                "BandedAntiRobinsonTreeReorder",
                 "GruvaeusWainerTreeReorder",
                 "RCompatibleTreeReorder",
                 "GivenOrder",
@@ -60,6 +61,7 @@
                 "SameOrder"
             ],
             "Stacking": ["StackValues", "StackFractions"],
+            "TicksSource": ["EntriesTicks", "GroupsTicks", "SubgroupsTicks"],
             "TreeSource": ["GivenTree", "ClusteredTree", "OrderTree", "SameTree"],
             "ValuesOrientation": ["HorizontalValues", "VerticalValues"]
         },
@@ -109,6 +111,8 @@
             "DistributionsGraph",
             "DistributionsGraphConfiguration",
             "DistributionsGraphData",
+            "Drawing",
+            "DrawingFormat",
             "EMPTY_CATEGORY_COLOR",
             "EdgesData",
             "EntriesConfiguration",
@@ -116,6 +120,7 @@
             "FontConfiguration",
             "GenericSize",
             "Graph",
+            "GraphFigure",
             "GraphSizes",
             "HeatmapGraph",
             "HeatmapGraphConfiguration",
@@ -127,7 +132,6 @@
             "HeatmapSideConfiguration",
             "HeatmapSideData",
             "HoverFormat",
-            "HtmlText",
             "IntegersVector",
             "JlEnum",
             "JlObject",
@@ -166,12 +170,10 @@
             "PartFields",
             "PixelRectangle",
             "PixelSize",
-            "PngImage",
             "PointsData",
             "PointsGraph",
             "PointsGraphConfiguration",
             "PointsGraphData",
-            "SOME_GRAPHS_SCRIPT",
             "ScaleConfiguration",
             "ScattersConfiguration",
             "SelectionData",
@@ -188,7 +190,7 @@
             "StringsMatrix",
             "StringsVector",
             "SubGraphsConfiguration",
-            "SvgImage",
+            "TicksSource",
             "TreeSource",
             "Validated",
             "ValuesOrientation",
@@ -205,6 +207,7 @@
             "configure_julia",
             "distribution_graph",
             "distributions_graph",
+            "export_call",
             "fill_annotations",
             "fill_arrangement",
             "fill_configuration",
@@ -239,7 +242,10 @@
             "scientific_format",
             "scientific_text",
             "series_bars_graph",
+            "set_figure_defaults",
             "set_handler",
+            "start_export_driver",
+            "stop_export_driver",
             "visit_configuration_sinks",
             "visit_data_sinks",
             "visit_graph_parts",
@@ -798,6 +804,28 @@
                     "type": "BandsData"
                 }
             ],
+            "Drawing": [
+                {
+                    "default": null,
+                    "name": "format",
+                    "type": "DrawingFormat"
+                },
+                {
+                    "default": null,
+                    "name": "content",
+                    "type": "bytes | str"
+                },
+                {
+                    "default": null,
+                    "name": "sizes",
+                    "type": "GraphSizes | None"
+                },
+                {
+                    "default": null,
+                    "name": "graph_kind",
+                    "type": "str"
+                }
+            ],
             "EdgesData": [
                 {
                     "default": "DEFAULT",
@@ -918,36 +946,13 @@
                     "default": null,
                     "name": "configuration",
                     "type": "AbstractGraphConfiguration"
-                },
+                }
+            ],
+            "GraphFigure": [
                 {
                     "default": null,
-                    "name": "json",
-                    "type": "str"
-                },
-                {
-                    "default": null,
-                    "name": "scripted_json",
-                    "type": "str"
-                },
-                {
-                    "default": null,
-                    "name": "svg",
-                    "type": "SvgImage"
-                },
-                {
-                    "default": null,
-                    "name": "png",
-                    "type": "PngImage"
-                },
-                {
-                    "default": null,
-                    "name": "html",
-                    "type": "HtmlText"
-                },
-                {
-                    "default": null,
-                    "name": "standalone_html",
-                    "type": "HtmlText"
+                    "name": "figure",
+                    "type": "Figure"
                 },
                 {
                     "default": null,
@@ -956,8 +961,8 @@
                 },
                 {
                     "default": null,
-                    "name": "fig",
-                    "type": "Figure"
+                    "name": "graph_kind",
+                    "type": "str"
                 }
             ],
             "GraphSizes": [
@@ -1120,6 +1125,11 @@
                 },
                 {
                     "default": "DEFAULT",
+                    "name": "ticks_source",
+                    "type": "TicksSource"
+                },
+                {
+                    "default": "DEFAULT",
                     "name": "annotations",
                     "type": "AnnotationSize"
                 },
@@ -1201,7 +1211,6 @@
                     "type": "IntegersVector | None"
                 }
             ],
-            "HtmlText": [],
             "JlObject": [
                 {
                     "default": null,
@@ -1778,7 +1787,6 @@
                     "type": "int"
                 }
             ],
-            "PngImage": [],
             "PointsData": [
                 {
                     "default": "DEFAULT",
@@ -2209,7 +2217,6 @@
                     "type": "int"
                 }
             ],
-            "SvgImage": [],
             "Validated": [],
             "VectorDataFields": [
                 {
@@ -2285,7 +2292,23 @@
                     "name": "title",
                     "type": "str | None"
                 }
-            ]
+            ],
+            "_Chrome": [
+                {
+                    "default": null,
+                    "name": "browser",
+                    "type": "choreographer.Browser"
+                },
+                {
+                    "default": null,
+                    "name": "tab",
+                    "type": "choreographer.Tab"
+                }
+            ],
+            "_ChromeFailure": [],
+            "_ChromeLog": [],
+            "_Driver": [],
+            "_LibraryChromium": []
         }
     }
 }

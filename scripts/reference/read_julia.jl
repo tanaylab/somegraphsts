@@ -23,11 +23,17 @@ struct ModuleExports
     reexports::Vector{SyntaxNode}
 end
 
-# The field of a node in the body of a struct (which may be documented), or `nothing` if the node is an inner
-# constructor.
+# The field of a node in the body of a struct (which may be documented, or `@atomic`), or `nothing` if the node is an
+# inner constructor.
 function field_text(node::SyntaxNode)::Union{FieldText, Nothing}
     if kind(node) == K"doc"
         node = children(node)[end]
+    end
+    if kind(node) == K"macrocall"
+        macro_name, arguments... = children(node)
+        if sourcetext(macro_name) == "atomic" && length(arguments) == 1
+            node = arguments[1]
+        end
     end
     default = nothing
     if kind(node) == K"function"

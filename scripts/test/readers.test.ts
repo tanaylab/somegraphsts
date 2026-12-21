@@ -37,6 +37,7 @@ describe("read_julia.jl", () => {
                 Parametric: [
                     { name: "value", type: "T", default: "1" },
                     { name: "count", type: "Int", default: null },
+                    { name: "beats", type: "Float64", default: null },
                 ],
                 Other: [],
                 Own: [],

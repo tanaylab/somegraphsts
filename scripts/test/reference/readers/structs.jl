@@ -20,9 +20,10 @@ end
     """
     value::T = 1
     count::Int
+    @atomic beats::Float64
 
     function Parametric(value, count)
-        return new{typeof(value)}(value, count)
+        return new{typeof(value)}(value, count, 0.0)
     end
 
     Parametric(value) = Parametric(value, 0)
