@@ -14,7 +14,7 @@
 // objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a part. The
 // views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also a field.
 // Each graph class also has `flip_axes` and `flip_axes_in_place`, which call the hand-written flips (see flip_axes.ts),
-// and `clone_sharing_data`.
+// `clone_sharing_data`, `to_wire`, and `compile`, which calls the renderer (see renderer.ts).
 //
 // The module also has the wire form of the values (wire.ts has its shared part). `to_wire` writes a value through a
 // writer of each struct, which checks each field (as `check` does) while it writes it. `from_wire` checks a message
@@ -149,7 +149,13 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
 // The members of every class, which no field may take.
 const CLASS_MEMBERS: ReadonlySet<string> = new Set(["check", "constructor"]);
 // The members of every graph class, which no view may take. A graph has no fields but its data and configuration.
-const GRAPH_MEMBERS: ReadonlySet<string> = new Set(["flip_axes", "flip_axes_in_place", "clone_sharing_data"]);
+const GRAPH_MEMBERS: ReadonlySet<string> = new Set([
+    "flip_axes",
+    "flip_axes_in_place",
+    "clone_sharing_data",
+    "to_wire",
+    "compile",
+]);
 // The scalar types of a single value. A number or string is only the element of an array.
 type SingleScalar = Exclude<ScalarName, "number_or_string">;
 const SCALAR_TYPES: Readonly<Record<SingleScalar, string>> = {
@@ -193,15 +199,16 @@ const TREE_FIELD_TYPES: Readonly<Record<TreeFieldName, FieldType>> = {
 };
 
 // What the generated module uses: the names it imports from the support module, from the wire module, from the views
-// module and from the flips module (each mapped to whether only its type is used), the enums whose values it lists, the
-// structs and unions whose shapes it declares, the structs and unions whose input types it declares, and the blocks of
-// the views of the parts (their shapes and their classes).
+// module, from the flips module and from the renderer module (each mapped to whether only its type is used), the enums
+// whose values it lists, the structs and unions whose shapes it declares, the structs and unions whose input types it
+// declares, and the blocks of the views of the parts (their shapes and their classes).
 interface Context {
     readonly model: Model;
     readonly imports: Map<string, boolean>;
     readonly wire_imports: Map<string, boolean>;
     readonly view_imports: Map<string, boolean>;
     readonly flip_imports: Map<string, boolean>;
+    readonly renderer_imports: Map<string, boolean>;
     readonly view_blocks: string[];
     readonly enums: Set<string>;
     readonly struct_shapes: Set<string>;
@@ -219,6 +226,7 @@ interface Context {
  * @param wire_module The path of the wire module (`wire.ts`), relative to the generated module.
  * @param views_module The path of the views module (`views.ts`), relative to the generated module.
  * @param flips_module The path of the flips module (`flip_axes.ts`), relative to the generated module.
+ * @param renderer_module The path of the renderer module (`renderer.ts`), relative to the generated module.
  * @returns The (unformatted) source of the types module.
  * @throws {Error} If the schema can't be expressed in TypeScript (e.g. a definition named `Matrix`).
  */
@@ -228,6 +236,7 @@ export function typescript_types(
     wire_module: string,
     views_module: string,
     flips_module: string,
+    renderer_module: string,
 ): string {
     check_names(model);
     const context: Context = {
@@ -236,6 +245,7 @@ export function typescript_types(
         wire_imports: new Map(),
         view_imports: new Map(),
         flip_imports: new Map(),
+        renderer_imports: new Map(),
         view_blocks: [],
         enums: new Set(),
         struct_shapes: new Set(),
@@ -310,6 +320,7 @@ export function typescript_types(
     );
     const imports = [
         ...(context.flip_imports.size > 0 ? [import_line(context.flip_imports, flips_module)] : []),
+        ...(context.renderer_imports.size > 0 ? [import_line(context.renderer_imports, renderer_module)] : []),
         import_line(context.imports, support_module),
         ...(context.view_imports.size > 0 ? [import_line(context.view_imports, views_module)] : []),
         import_line(context.wire_imports, wire_module),
@@ -396,6 +407,12 @@ function use_view(context: Context, name: string, is_type: boolean): string {
 // Use a name of the flips module, as a type only or (also) as a value. Returns the name.
 function use_flip(context: Context, name: string, is_type: boolean): string {
     context.flip_imports.set(name, (context.flip_imports.get(name) ?? true) && is_type);
+    return name;
+}
+
+// Use a name of the renderer module, as a type only or (also) as a value. Returns the name.
+function use_renderer(context: Context, name: string, is_type: boolean): string {
+    context.renderer_imports.set(name, (context.renderer_imports.get(name) ?? true) && is_type);
     return name;
 }
 
@@ -550,7 +567,8 @@ function check_text(definition: StructDefinition, context: Context, is_tree: boo
 // The roles a part may play in a graph (`PartRole` in views.ts).
 const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
 
-// The methods of every graph class: the flips of its axes (by the flips module), and its clone which shares its data.
+// The methods of every graph class: the flips of its axes (by the flips module), its clone which shares its data, its
+// wire message, and its compile (by the renderer).
 function graph_methods(context: Context): string[] {
     const flip = use_flip(context, "flip_graph_axes_in_place", false);
     const refusal = "@throws {TypeError} If the graph is of a kind which has no axes to flip.";
@@ -588,6 +606,34 @@ function graph_methods(context: Context): string[] {
             ],
             "this",
             ["return clone_sharing_data(this);"],
+        ),
+        method_text(
+            "to_wire",
+            [],
+            [
+                "The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in " +
+                    "error paths.",
+                "@returns The text of the message, and its binary buffers.",
+                "@throws {TypeError} If a value (at the path in the message) is of the wrong kind.",
+                "@throws {RangeError} If a value (at the path in the message) is out of its range.",
+            ],
+            use_wire(context, "Wire", true),
+            ['return to_wire(this, "graph");'],
+        ),
+        method_text(
+            "compile",
+            [`options: ${use_renderer(context, "CompileOptions", true)} = {}`],
+            [
+                "Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed " +
+                    "first. The renderer keeps the placements of the sides it placed last, and reuses a side which " +
+                    "didn't change.",
+                "@param options The options: the size of the figure's free dimensions.",
+                "@returns The figure.",
+                "@throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a " +
+                    "dimension which the graph's configuration fixes.",
+            ],
+            `Promise<${use_renderer(context, "GraphFigure", true)}>`,
+            [`return ${use_renderer(context, "renderer", false)}().compile(this, options);`],
         ),
     ];
 }

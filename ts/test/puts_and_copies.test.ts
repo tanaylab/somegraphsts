@@ -1,4 +1,6 @@
 import "./plotly_globals.ts";
+// The package sets the renderer, which a heatmap side's placement calls.
+import "../src/index.ts";
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

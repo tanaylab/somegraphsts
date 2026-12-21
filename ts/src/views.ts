@@ -1,6 +1,7 @@
 // The views of a graph: the objects of a graph which play one role in it (e.g. the X coordinates of its points, with
 // their entities and their axis). A view holds the graph's own objects, so writing into them changes the graph. No
 // view can be assigned to. The generated graph classes create them (e.g. `x_axis_vector_fields`).
+import { renderer } from "./renderer.ts";
 import type {
     AxisConfiguration,
     ColorsConfiguration,
@@ -240,9 +241,7 @@ export class HeatmapSide {
      * @returns The final order of its entries, and the tree they were placed by, if one was needed.
      */
     async placement(): Promise<SidePlacement> {
-        // A static import would be a cycle (the generated graph classes import this module), which fails at loading.
-        const { place_heatmap } = await import("./render/heatmap_placement.ts");
-        const placement = await place_heatmap(this.graph);
+        const placement = await renderer().place_heatmap(this.graph);
         return this.is_rows ? placement.rows : placement.columns;
     }
 }

@@ -33,6 +33,7 @@ function typescript_of(definitions: Json): string {
         "./wire.ts",
         "./views.ts",
         "./flip_axes.ts",
+        "./renderer.ts",
     );
 }
 
@@ -96,18 +97,28 @@ describe("typescript_types and typescript_keys emit", () => {
         assert.doesNotMatch(typescript, /FILE_SUFFIXES/);
     });
 
-    it("the flips and the clone of each graph class, and the import of the flips module only for graphs", () => {
+    it("the flips, the clone, the wire message and the compile of each graph class, and their imports", () => {
         const graphs = typescript_of({
             ...graph_kind("Points"),
             Data: union("PointsGraphData"),
             Configuration: union("PointsGraphConfiguration"),
         });
         assert.match(graphs, /^import \{ flip_graph_axes_in_place \} from "\.\/flip_axes\.ts";$/m);
+        assert.match(
+            graphs,
+            /^import \{ type CompileOptions, type GraphFigure, renderer \} from "\.\/renderer\.ts";$/m,
+        );
         assert.match(graphs, /flip_axes\(\): this \{\s*return flip_graph_axes_in_place\(clone_sharing_data\(this\)\);/);
         assert.match(graphs, /flip_axes_in_place\(\): this \{\s*return flip_graph_axes_in_place\(this\);/);
         assert.match(graphs, /clone_sharing_data\(\): this \{\s*return clone_sharing_data\(this\);/);
+        assert.match(graphs, /to_wire\(\): Wire \{\s*return to_wire\(this, "graph"\);/);
+        assert.match(
+            graphs,
+            /compile\(options: CompileOptions = \{\}\): Promise<GraphFigure> \{\s*return renderer\(\)/,
+        );
+        assert.match(graphs, /return renderer\(\)\.compile\(this, options\);/);
         assert.equal(graphs.match(/\n {4}flip_axes\(\): /g)?.length, 1);
-        assert.doesNotMatch(typescript, /flip_axes/);
+        assert.doesNotMatch(typescript, /flip_axes|renderer/);
     });
 
     it("matrices of integers and of booleans", () => {
@@ -213,6 +224,7 @@ describe("typescript_types and typescript_keys emit", () => {
                     "./b.ts",
                     "./c.ts",
                     "./d.ts",
+                    "./e.ts",
                 ),
             /a matrix which can't be sent as a buffer/,
         );
@@ -274,7 +286,14 @@ describe("typescript_types of views", () => {
     // The TypeScript classes of the real schema files, with a changed copy of the real views file.
     function typescript_with_views(change: Parameters<typeof real_views_with>[0]): string {
         const model = real_model_with_views(real_views_with(change));
-        return typescript_types(model, "./schema_support.ts", "./wire.ts", "./views.ts", "./flip_axes.ts");
+        return typescript_types(
+            model,
+            "./schema_support.ts",
+            "./wire.ts",
+            "./views.ts",
+            "./flip_axes.ts",
+            "./renderer.ts",
+        );
     }
 
     it("imports the views module only for views", () => {

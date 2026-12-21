@@ -1,5 +1,6 @@
 // The graphs of every kind which is drawn: validating a graph, and drawing it as a Plotly figure, by its kind.
 
+import type { CompileOptions } from "../renderer.ts";
 import { write_key } from "../schema/keys.ts";
 import {
     type AbstractGraphConfiguration,
@@ -11,7 +12,9 @@ import {
     type HeatmapGraphPlacement,
     LineGraph,
     LinesGraph,
-    type PixelSize,
+    MaybePixelSize,
+    type MaybePixelSizeOptions,
+    PixelSize,
     PointsGraph,
     SeriesBarsGraph,
     type ValuesOrientation,
@@ -22,6 +25,8 @@ import {
     type AxisFacts,
     irrelevant_axis_field_reason,
     type LaidOutFigure,
+    PLOTLY_DEFAULT_HEIGHT,
+    PLOTLY_DEFAULT_WIDTH,
     type PlotlyFigure,
     type PlotlyObject,
     type TraceHover,
@@ -31,6 +36,7 @@ import {
     distributions_axis_facts,
     validate_any_distribution_graph,
 } from "./distributions.ts";
+import { place_heatmap } from "./heatmap_placement.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { KeyBuilder, type KeyScalar } from "./keys.ts";
 import { GraphFigure } from "./results.ts";
@@ -41,6 +47,7 @@ import {
     scatters_graph_to_figure,
     validate_scatters_graph,
 } from "./scatters.ts";
+import { InvalidGraphError, location } from "./validations.ts";
 
 /** A graph of a kind which is drawn. */
 export type DrawnGraph =
@@ -274,6 +281,60 @@ function axis_facts(configuration: AbstractGraphConfiguration, axis_field: strin
 export function graph_to_figure(graph: DrawnGraph, options: GraphToFigureOptions = {}): GraphFigure {
     const { figure, sizes } = graph_to_labeled_figure(graph, options, null, new Map());
     return new GraphFigure({ figure, sizes, graph_kind: graph.kind });
+}
+
+/**
+ * Compile a graph to its Plotly figure, as a graph's `compile` does (see {@link graph_to_figure}). A heatmap graph is
+ * placed first (see {@link place_heatmap}). The generated graph classes call it. A graph is known by its `kind`.
+ *
+ * @param graph The graph.
+ * @param options The options: the size of the figure's free dimensions.
+ * @returns The figure, with its sizes and the graph's kind.
+ * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+ * graph's configuration fixes.
+ */
+export async function compile_graph(graph: { readonly kind: string }, options: CompileOptions): Promise<GraphFigure> {
+    const drawn_graph = graph as unknown as DrawnGraph;
+    const figure_options: GraphToFigureOptions = {};
+    const free_size = compile_free_size(drawn_graph, options.size ?? {});
+    if (free_size !== null) {
+        figure_options.size = free_size;
+    }
+    if (drawn_graph instanceof HeatmapGraph) {
+        figure_options.placement = await place_heatmap(drawn_graph);
+    }
+    return graph_to_figure(drawn_graph, figure_options);
+}
+
+// The size of the free dimensions of a graph's figure, given the size of a compile, or `null` if it gives neither
+// length. A length left out is Plotly's default. Fail if a given length is for a dimension which the configuration
+// fixes, by its `size` or its `data_size`.
+function compile_free_size(graph: DrawnGraph, size: MaybePixelSize | MaybePixelSizeOptions): PixelSize | null {
+    const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
+    const figure = graph.configuration.figure;
+    for (const dimension of ["width", "height"] as const) {
+        const length = given[dimension];
+        if (length !== null) {
+            for (const field of ["size", "data_size"] as const) {
+                const fixed = figure[field][dimension];
+                if (fixed !== null) {
+                    const where = ["configuration", "figure", field, dimension];
+                    throw new InvalidGraphError(
+                        where,
+                        `can't specify the ${dimension} of the size: ${String(length)}\n` +
+                            `for ${location(where)}: ${String(fixed)}`,
+                    );
+                }
+            }
+        }
+    }
+    if (given.width === null && given.height === null) {
+        return null;
+    }
+    return new PixelSize({
+        width: given.width ?? PLOTLY_DEFAULT_WIDTH,
+        height: given.height ?? PLOTLY_DEFAULT_HEIGHT,
+    });
 }
 
 /**

@@ -87,9 +87,10 @@ interface ExportCalls {
      * Compile a graph to its figure, with its sizes. The graph's fonts are loaded first, and a heatmap graph is placed.
      *
      * @param graph_message The page message of the graph (see `page_message`), parsed.
-     * @param size The size of the figure's free dimensions.
+     * @param size The size of the figure's free dimensions, as a graph's `compile` takes it. A length which is `null`
+     * or left out is Plotly's default.
      */
-    compile(graph_message: unknown, size: CallSize): Promise<CompileReply | ExportError>;
+    compile(graph_message: unknown, size: SomeGraphsModule.MaybePixelSizeOptions): Promise<CompileReply | ExportError>;
     /**
      * Render a graph as a static drawing, as a page shows it: drawn by `show_graph` in the page's graph element, at
      * the size of the figure's free dimensions, then exported by Plotly.
@@ -157,16 +158,15 @@ const FONTS_META_KEY = "some_graphs_fonts";
 const GRAPH_ELEMENT_ID = "somegraphs-graph";
 
 // Compile a graph (see `ExportCalls.compile`).
-async function compile(graph_message: unknown, size: CallSize): Promise<CompileReply | ExportError> {
+async function compile(
+    graph_message: unknown,
+    size: SomeGraphsModule.MaybePixelSizeOptions,
+): Promise<CompileReply | ExportError> {
     try {
         const graph = message_graph(graph_message);
         const fonts = SomeGraphs.used_fonts(graph);
         await load_replacing_fonts(fonts);
-        const options: SomeGraphsModule.GraphToFigureOptions = { size: pixel_size(size) };
-        if (graph instanceof SomeGraphs.HeatmapGraph) {
-            options.placement = await SomeGraphs.place_heatmap(graph);
-        }
-        const { figure, sizes, graph_kind } = SomeGraphs.graph_to_figure(graph, options);
+        const { figure, sizes, graph_kind } = await graph.compile({ size });
         return {
             figure: new SomeGraphs.GraphFigure({ figure: with_fonts(figure, fonts), sizes, graph_kind }).to_json(),
             sizes: SomeGraphs.page_message(SomeGraphs.to_wire(sizes, "sizes")),
@@ -245,11 +245,6 @@ async function place_heatmap(graph_message: unknown): Promise<PlaceHeatmapReply 
 function message_graph(graph_message: unknown): SomeGraphsModule.Graph {
     const wire = SomeGraphs.page_message_wire(graph_message, "graph");
     return SomeGraphs.from_wire("Graph", wire.json, wire.buffers, "graph");
-}
-
-// A size of the calls as a pixel size.
-function pixel_size(size: CallSize): SomeGraphsModule.PixelSize {
-    return new SomeGraphs.PixelSize({ width: size.width, height: size.height });
 }
 
 // Load fonts into the page. The page draws many graphs, so a face whose font changed is replaced.

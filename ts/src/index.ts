@@ -16,11 +16,17 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- they are ambient declarations.
 /// <reference path="./render/pdfkit.d.ts" />
 
+import { compile_graph } from "./render/graphs.ts";
+import { place_heatmap } from "./render/heatmap_placement.ts";
+import { set_renderer } from "./renderer.ts";
+
 export { announce_draw, beat, count_work } from "./heartbeats.ts";
 export { sum_float32 } from "./numerics.ts";
 export { fetched_font, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
 export { is_specified_field, type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
 export { svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
+// TODOX: `graph_to_figure` and its options stay exported only for the browser specs, which check by it what
+// `show_graph` draws.
 export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions, is_relevant_field } from "./render/graphs.ts";
 export { place_heatmap } from "./render/heatmap_placement.ts";
 export {
@@ -56,6 +62,7 @@ export {
 export { show_page } from "./render/show_page.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";
+export { type CompileOptions } from "./renderer.ts";
 export * from "./schema/types.ts";
 export {
     type IntegerArray,
@@ -135,3 +142,6 @@ export { type Wire } from "./wire.ts";
 
 /** The version of the somegraphsts package. */
 export const VERSION = "0.1.0";
+
+// The graph objects call the renderer through the renderer module.
+set_renderer({ compile: compile_graph, place_heatmap });

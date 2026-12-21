@@ -23,7 +23,8 @@ is checked when it is given. A wrong one throws a `TypeError` or a `RangeError`,
 ## `to_wire` and `from_wire`
 
 {@link to_wire} writes a value as a message: a JSON text and its binary buffers. {@link from_wire} reads one back, given
-its type's name. Julia, Python and R read and write the same messages.
+its type's name. Julia, Python and R read and write the same messages. A graph's `to_wire()` writes the graph, with
+`graph` as its name in error paths.
 
 {@includeCode test/consumer/consumer.ts#wire}
 
@@ -69,15 +70,18 @@ which has no axes to flip. `make flips_fixture` records the fixture, and its tes
 
 ## Drawing a graph
 
-{@link graph_to_figure} validates a graph, then lays it out as a Plotly figure. A graph which can't be drawn throws an
-{@link InvalidGraphError}. Its message says what is wrong, and its `path` names the field of the problem.
+A graph's `compile(options)` validates the graph, then lays it out as a Plotly figure. It is async, since it places a
+heatmap graph first. A graph which can't be drawn rejects with an {@link InvalidGraphError}. Its message says what is
+wrong, and its `path` names the field of the problem.
 
 The figure comes with its sizes (a {@link GraphSizes}), in whole pixels, as it is laid out: the figure, the plot's
 area, the data area and the part of it the data is drawn in, the net data area, and the smallest figure the graph fits
-in. A figure whose configuration leaves its size free is laid out at Plotly's default size, or at the `size` option (a
-{@link PixelSize}). It grows if the graph needs more. A {@link PixelSize} holds whole pixels, so building one of a
-fractional size fails. {@link show_graph} gives the sizes of the figure it drew, as the shown graph's `sizes`, and to
-its `on_sizes` option when they change.
+in. A figure whose configuration leaves its size free is laid out at Plotly's default size, 700 by 450 pixels. The
+`size` of {@link CompileOptions} gives a width and a height for the free dimensions, each optional. A length left out
+is Plotly's default. A given length for a dimension which the configuration fixes, by its `size` or its `data_size`,
+is an {@link InvalidGraphError}. The figure grows if the graph needs more. A {@link PixelSize} holds whole pixels, so
+building one of a fractional size fails. {@link show_graph} gives the sizes of the figure it drew, as the shown graph's
+`sizes`, and to its `on_sizes` option when they change.
 
 The figure, its sizes and the graph's kind (e.g. `"HeatmapGraph"`) are the fields of a {@link GraphFigure}. Its
 `to_json()` gives the JSON text which Plotly reads. The rows of a matrix (e.g. the `z` of a heatmap) are one Plotly
@@ -396,11 +400,12 @@ of a static drawing: `"PngFormat"`, `"SvgFormat"` or `"PdfFormat"`. A graph is t
 | `render_figure(figure, format, sizes)` | `{"format": ..., "content": ...}`                        |
 | `place_heatmap(graph)`                 | `{"placement": <placement text>}`                        |
 
-- `compile` lays a graph out as a Plotly figure, and gives its sizes. The size is of the figure's free dimensions (see
-  "Drawing a graph" above). The figure's JSON writes each typed array as Plotly's `{"dtype": ..., "bdata": ...}`, and
-  the rows of a matrix as one, with its `"shape"`. Its `layout.meta.some_graphs_fonts` lists the fonts which the
-  figure bundles and uses, with the fields of a {@link BundledFont}. The sizes text is the page message of a
-  {@link GraphSizes}.
+- `compile` lays a graph out as a Plotly figure, and gives its sizes. The size is of the figure's free dimensions, as a
+  graph's `compile` takes it (see "Drawing a graph" above). Each of its lengths may be `null`, for Plotly's default. A
+  given length for a dimension which the configuration fixes is an `invalid_graph` error. The figure's JSON writes
+  each typed array as Plotly's `{"dtype": ..., "bdata": ...}`, and the rows of a matrix as one, with its `"shape"`.
+  Its `layout.meta.some_graphs_fonts` lists the fonts which the figure bundles and uses, with the fields of a
+  {@link BundledFont}. The sizes text is the page message of a {@link GraphSizes}.
 - `render_graph` draws a graph as a page shows it, then exports the drawing. The size is of the figure's free
   dimensions.
 - `render_figure` exports a figure which `compile` gave. It takes the sizes text which `compile` gave with it.

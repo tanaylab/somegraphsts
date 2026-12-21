@@ -111,6 +111,287 @@ export declare class Matrix<Values extends MatrixValues = MatrixValues> {
 	 */
 	static from_columns(columns: readonly (readonly boolean[])[]): Matrix<boolean[]>;
 }
+/** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
+export type Where = readonly (string | number)[];
+/**
+ * The error of a graph which can't be drawn. Its message says what is wrong, naming the `path` of the problem.
+ */
+export declare class InvalidGraphError extends Error {
+	/** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
+	readonly path: string;
+	/**
+	 * Construct the error of a problem.
+	 *
+	 * @param where Where the problem is.
+	 * @param message What is wrong.
+	 */
+	constructor(where: Where, message: string);
+}
+/**
+ * Whether the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of the configuration of a graph is
+ * specified. That is, whether it differs from the same field of the default configuration of the same kind of graph.
+ *
+ * @param configuration The configuration.
+ * @param path The names of the fields leading to the field, joined by dots.
+ * @returns Whether it is specified.
+ * @throws {Error} If the configuration has no field at the `path`.
+ */
+export declare function is_specified_field(configuration: AbstractGraphConfiguration, path: string): boolean;
+/** A Plotly object: a trace, the layout, or a part of them, as JSON. */
+export type PlotlyObject = Record<string, unknown>;
+/** A Plotly figure, as JSON: its traces, its layout, its configuration and its (empty) frames. */
+export interface PlotlyFigure {
+	/** The traces. */
+	readonly data: PlotlyObject[];
+	/** The layout. */
+	readonly layout: PlotlyObject;
+	/** The configuration of the figure's behavior in a page. */
+	readonly config: PlotlyObject;
+	/** The frames of an animation (none). */
+	readonly frames: PlotlyObject[];
+}
+/** A graph of a kind which is drawn. */
+export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
+/** The options of {@link graph_to_figure}. */
+export interface GraphToFigureOptions {
+	/**
+	 * The placement of the rows and the columns of a heatmap graph: the order of each side's entries, and the tree they
+	 * were placed by (if any), e.g. as {@link place_heatmap} computes it. A heatmap graph requires it, and any other
+	 * graph rejects it.
+	 */
+	placement?: HeatmapGraphPlacement;
+	/**
+	 * The size in whole pixels of the figure along each dimension which the graph's configuration leaves free (it
+	 * gives neither its `size` nor its `data_size`), instead of Plotly's default size. As with the default size, the
+	 * figure is grown if needed to fit the graph. The figure's layout then states its width and its height.
+	 */
+	size?: PixelSize;
+}
+/**
+ * Whether a graph draws the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of its configuration.
+ * Specifying a field which isn't relevant is an error. Only the leaf fields of the axes are checked; any other field is
+ * relevant.
+ *
+ * Each kind of graph says, for each of its axes, whether it has a title, whether it has ticks, whether it is numeric,
+ * and whether it is positioned. The `scale` fields are relevant for a numeric axis. So are its `show_grid`, and its
+ * `grid_color` if the `show_grid` is set. The `show_ticks` is relevant for an axis with ticks. If it is set, so are the
+ * `ticks_angle` and the `ticks_font`, and the `scale.ticks_digits` of a numeric axis. The `position` and
+ * `position_value` are relevant for a positioned axis. The `title` and `title_font` are relevant for an axis with a
+ * title.
+ *
+ * @param configuration The configuration of the graph.
+ * @param path The names of the fields leading to the field, joined by dots.
+ * @returns Whether the graph draws the field.
+ * @throws {Error} If the `path` is in an axis, but isn't a leaf field of the axis.
+ */
+export declare function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean;
+/**
+ * The Plotly figure of a graph, after validating it, with its sizes.
+ *
+ * The sizes (see {@link GraphSizes}) are those which the figure is laid out for, in whole pixels. A dimension which the
+ * layout doesn't state (it is `null`) is laid out at Plotly's default size, grown if the graph needs more. Plotly draws
+ * such a dimension at its own size, but the sizes hold the one it is laid out for. With the same scale, the `used_data`
+ * is the part of the data area which the plot is laid out in (see below). Plotly may shrink it again after a zoom.
+ *
+ * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
+ * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
+ * panel, right of the plot.
+ *
+ * The traces have no hovers: Plotly draws no hover label for them (the `hoverinfo` of every trace is `none`), and the
+ * figure holds no hover texts for them. A page which shows the graph by {@link show_graph} shows the hover of the
+ * hovered point, bar or cell, as described below. The labels of the points of a points graph are the one exception
+ * (see below).
+ *
+ * Each trace has a `uid`: the hex of a key of what it draws (its role, its item and its part). The layout's
+ * `uirevision` is the hex of a key of the graph's kind, the scale configuration of each of its axes, the orientation of
+ * its values (if it has one), its whole data, and the `range` and the `autorange` of each axis of the layout. So
+ * editing the figure's title, or a title which the data gives, changes the `uirevision`. So does an edit of any field
+ * of the scale of an axis (e.g. its `percent` or its `minimum`), and any other configuration edit which moves the
+ * ranges of the axes (e.g. an axis at its `ZeroPosition`). Any other configuration edit (e.g. an axis' title, or a
+ * palette) doesn't. The ranges of a heatmap with gaps depend on the figure's size, and so does its `uirevision`. When
+ * a figure of the same `uirevision` replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
+ * the user hid hidden, by its `uid` (see {@link show_graph}).
+ *
+ * The layout's `datarevision` is the hex of a key of the contents of every array of scalars and every typed array in
+ * the figure's traces and layout, each with its path. An array which holds objects or arrays (e.g. the annotations of
+ * the layout) is walked into, rather than hashed whole. So 2 figures of the same data and the same configuration have
+ * the same `datarevision`, as do 2 figures whose labels of points are placed differently. Any change to the contents
+ * of an array of data changes it (e.g. new colors after an edit of a palette). When a figure of the same
+ * `datarevision` replaces the shown one, Plotly doesn't compute its data again, and ignores which of its arrays are new
+ * objects. No trace attribute is a typed array, which Plotly would compare by identity whatever the `datarevision`.
+ * The hash of each array is computed once for its life, so an array is never changed in place once it is in a graph,
+ * or in a figure.
+ *
+ * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
+ * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
+ * the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.
+ *
+ * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
+ * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
+ * The `customdata` of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.
+ *
+ * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
+ * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
+ * borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.
+ *
+ * Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
+ * axis, which a color bar may show. Sizes data may be shown in a legend of sizes.
+ *
+ * A selection is a Plotly selection, which outlines it and highlights the points inside it.
+ *
+ * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
+ * are placed so they hide each other and the markers as little as possible. A label hovers as its point does. Its
+ * annotation holds its point's hover text, which Plotly shows on the point's color when the label is hovered.
+ *
+ * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
+ * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
+ * shows its name and its hover lines. A filled line is filled down to the bottom of the plot. On a `Log2Base` Y axis,
+ * it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
+ * fill are.
+ *
+ * A lines graph draws each shown line as in a line graph, in the order of the data's `order` (if any), so later lines
+ * are drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines
+ * may be shown in a legend. Stacked lines are drawn on top of each other, in the order. Each line is given a point at
+ * every X of every line: interpolated between its own points, or 0 before its first point and after its last one,
+ * where it steps between 0 and its value at the same X. The Xs of a stacked line can't decrease. A stacked line which
+ * repeats an X steps there, and so do the lines above it. Stacking fractions shows each line's part of the total (or
+ * its percent, on a percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is filled down to the
+ * line under it.
+ *
+ * A bars graph draws a bar per shown bar, in the order of the bars' `order` (if any), along the axis of the names of
+ * the bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows;
+ * on a `Log2Base` axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The
+ * colors of the bars are as for the points of a points graph, except that a bars graph has no categorical legend. The
+ * value bands are lines across the plot, and the fills between them. Each annotation shows a color per bar, along the
+ * bars, at the start of the value axis, with its title. A categorical annotation may have a legend of its own, and a
+ * numeric one a color bar.
+ *
+ * A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's `order` (if
+ * any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
+ * hover of a bar is the series' hover, then the shared hover of the bar, then the series' hover of the bar. By
+ * default, the series are groups of bars side by side. The names of the series may be shown in a legend; only the
+ * named series are in it. Stacked series are drawn on top of each other, in the order. Stacking fractions shows each
+ * bar's part of the total of its position (or its percent, on a percent value axis), so the value axis spans 0 to 1 (or
+ * 100). Separate sub-graphs draw each series on a value axis of its own, titled by its name. Mirrored series are pairs,
+ * whose 1st series grows away from the 2nd one, on two value axes of the same range. A pair with a hidden side still
+ * draws its other side. When all the pairs share the same two value axes, the annotations are between them.
+ *
+ * A distribution graph draws the values of its distribution which its mask shows, along the value axis, in its style.
+ * Plotly computes the density of a curve or a violin, the quartiles and outliers of a box, and the bins of a
+ * histogram. A cumulative curve is a line through the values in ascending order. Each point is at the count of the
+ * values up to it (or down to it, if descending), maybe as a fraction or a percent. A run of equal values is drawn by
+ * its two ends. A filled cumulative curve is filled down to the value axis. An unfilled curve, violin or box has a fill
+ * of no color. The hovers are shown only on the values drawn as points: along a cumulative curve, and on the outliers
+ * of a box. So a box without outliers or a histogram can't have hovers. The density axis shows the counts of a
+ * histogram or of a cumulative curve, and has no ticks otherwise. Plotly picks whatever end of the density range of a
+ * histogram isn't given. On a `Log10Base` value axis, Plotly is given the log values, on a hidden linear axis, so it
+ * computes the distribution of the logs. A twin Plotly log axis over it shows the ticks of the real values. The
+ * cumulative bands are lines across the plot at fractions of the counts, and the fills between them.
+ *
+ * A distributions graph draws each shown distribution as a distribution graph draws its distribution, in the order of
+ * the data's `order` (if any), on a shared value axis. The densities of all the distributions have the same scale. By
+ * default, each distribution is a separate sub-graph along the density axis, with a density axis of its own. The value
+ * bands are drawn in each sub-graph. The name of each distribution is shown beside its sub-graph. The series axis may
+ * have a title, past the names. Overlaid distributions share one density axis, and are drawn over each other, in the
+ * order. Overlaid histograms are half-transparent. The names of overlaid distributions may be shown in a legend; only
+ * the named distributions are in it. The box styles can't be overlaid.
+ *
+ * A heatmap graph draws a rectangle of color per cell of its matrix. Its rows are along the vertical axis, and its
+ * columns along the horizontal one. Each side shows its shown entries in the order of the placement. The `origin` says
+ * at which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put
+ * every other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a
+ * side shows a color per entry, beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
+ * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
+ * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is blank,
+ * across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
+ * at its range, and which a color bar may show. The `z` of the heatmap trace is an array of its rows, each a
+ * `Float32Array` of the colors of its cells, with `NaN` in the gaps. So the figure isn't plain JSON. The hover of a
+ * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's color in an
+ * annotation shows the entry's hover.
+ *
+ * @param graph The graph.
+ * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
+ * @returns The figure, with its sizes and the graph's kind.
+ * @throws {InvalidGraphError} If the graph can't be drawn.
+ */
+export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): GraphFigure;
+/** The name of the kind of a graph, as the wire's tag has it (e.g. `"HeatmapGraph"`). */
+export type GraphKind = DrawnGraph["kind"];
+/** The fields of a new {@link GraphFigure}. */
+export interface GraphFigureOptions {
+	/** The figure. */
+	figure: PlotlyFigure;
+	/** The sizes of the figure. */
+	sizes: GraphSizes;
+	/** The kind of the compiled graph. */
+	graph_kind: GraphKind;
+}
+/** A graph compiled to a Plotly figure, with its sizes, as {@link graph_to_figure} gives it. */
+export declare class GraphFigure {
+	/** The figure. */
+	readonly figure: PlotlyFigure;
+	/** The sizes of the figure, in whole pixels, as it is laid out. */
+	readonly sizes: GraphSizes;
+	/** The kind of the compiled graph (e.g. `"HeatmapGraph"`). */
+	readonly graph_kind: GraphKind;
+	/**
+	 * Construct a {@link GraphFigure} from its fields.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: GraphFigureOptions);
+	/**
+	 * The figure as the JSON text which Plotly reads. Each array of typed arrays of one type and one length (the rows
+	 * of a matrix) is written as Plotly's `{"dtype": ..., "bdata": <base64>, "shape": ...}`.
+	 *
+	 * @returns The JSON text.
+	 * @throws {Error} If the figure holds another typed array.
+	 */
+	to_json(): string;
+}
+/** The fields of a new {@link Drawing}. */
+export interface DrawingOptions {
+	/** The format. */
+	format: DrawingFormat;
+	/** What a file of the format holds: bytes for a PNG or a PDF, and text for the other formats. */
+	content: Uint8Array | string;
+	/** The sizes of the drawn figure, or `null` for an HTML page. */
+	sizes: GraphSizes | null;
+	/** The kind of the drawn graph. */
+	graph_kind: GraphKind;
+}
+/** A graph rendered in a format. */
+export declare class Drawing {
+	/** The format. */
+	readonly format: DrawingFormat;
+	/** What a file of the format holds: bytes for a PNG or a PDF, and text for the other formats. */
+	readonly content: Uint8Array | string;
+	/**
+	 * The sizes of the drawn figure, in whole pixels. An HTML page has none, since it lays out the graph at the size
+	 * it is shown at.
+	 */
+	readonly sizes: GraphSizes | null;
+	/** The kind of the drawn graph (e.g. `"HeatmapGraph"`). */
+	readonly graph_kind: GraphKind;
+	/**
+	 * Construct a {@link Drawing} from its fields.
+	 *
+	 * @param options The fields.
+	 * @throws {Error} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the sizes are
+	 * given for an HTML page, or missing for another format.
+	 */
+	constructor(options: DrawingOptions);
+}
+/** The options of a graph's `compile`. */
+export interface CompileOptions {
+	/**
+	 * The size in whole pixels of the figure along each dimension which the graph's configuration leaves free (it gives
+	 * neither its `size` nor its `data_size`). A length left out is Plotly's default: 700 for the width, and 450 for
+	 * the height. As with the default size, the figure is grown if needed to fit the graph. A given length for a
+	 * dimension which the configuration fixes is an error.
+	 */
+	size?: MaybePixelSize | MaybePixelSizeOptions;
+}
 /**
  * The data half of a view (see {@link VectorFields}): the values of one role of a graph (the X coordinates of its
  * points, their colors, ...) and the entities these values belong to. Several roles of the same entities (say, the X,
@@ -2908,6 +3189,28 @@ export declare class PointsGraph {
 	 * @returns The clone.
 	 */
 	clone_sharing_data(): this;
+	/**
+	 * The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in error paths.
+	 *
+	 * @returns The text of the message, and its binary buffers.
+	 *
+	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+	 *
+	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 */
+	to_wire(): Wire;
+	/**
+	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
+	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
+	 *
+	 * @param options The options: the size of the figure's free dimensions.
+	 *
+	 * @returns The figure.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes.
+	 */
+	compile(options?: CompileOptions): Promise<GraphFigure>;
 }
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
 export interface PointsGraphOptions {
@@ -3131,6 +3434,28 @@ export declare class LineGraph {
 	 * @returns The clone.
 	 */
 	clone_sharing_data(): this;
+	/**
+	 * The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in error paths.
+	 *
+	 * @returns The text of the message, and its binary buffers.
+	 *
+	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+	 *
+	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 */
+	to_wire(): Wire;
+	/**
+	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
+	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
+	 *
+	 * @param options The options: the size of the figure's free dimensions.
+	 *
+	 * @returns The figure.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes.
+	 */
+	compile(options?: CompileOptions): Promise<GraphFigure>;
 }
 /** The fields of a new {@link LineGraph}. A field which isn't given has its default. */
 export interface LineGraphOptions {
@@ -3438,6 +3763,28 @@ export declare class LinesGraph {
 	 * @returns The clone.
 	 */
 	clone_sharing_data(): this;
+	/**
+	 * The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in error paths.
+	 *
+	 * @returns The text of the message, and its binary buffers.
+	 *
+	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+	 *
+	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 */
+	to_wire(): Wire;
+	/**
+	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
+	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
+	 *
+	 * @param options The options: the size of the figure's free dimensions.
+	 *
+	 * @returns The figure.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes.
+	 */
+	compile(options?: CompileOptions): Promise<GraphFigure>;
 }
 /** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
 export interface LinesGraphOptions {
@@ -3709,6 +4056,28 @@ export declare class BarsGraph {
 	 * @returns The clone.
 	 */
 	clone_sharing_data(): this;
+	/**
+	 * The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in error paths.
+	 *
+	 * @returns The text of the message, and its binary buffers.
+	 *
+	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+	 *
+	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 */
+	to_wire(): Wire;
+	/**
+	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
+	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
+	 *
+	 * @param options The options: the size of the figure's free dimensions.
+	 *
+	 * @returns The figure.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes.
+	 */
+	compile(options?: CompileOptions): Promise<GraphFigure>;
 }
 /** The fields of a new {@link BarsGraph}. A field which isn't given has its default. */
 export interface BarsGraphOptions {
@@ -4024,6 +4393,28 @@ export declare class SeriesBarsGraph {
 	 * @returns The clone.
 	 */
 	clone_sharing_data(): this;
+	/**
+	 * The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in error paths.
+	 *
+	 * @returns The text of the message, and its binary buffers.
+	 *
+	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+	 *
+	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 */
+	to_wire(): Wire;
+	/**
+	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
+	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
+	 *
+	 * @param options The options: the size of the figure's free dimensions.
+	 *
+	 * @returns The figure.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes.
+	 */
+	compile(options?: CompileOptions): Promise<GraphFigure>;
 }
 /** The fields of a new {@link SeriesBarsGraph}. A field which isn't given has its default. */
 export interface SeriesBarsGraphOptions {
@@ -4482,6 +4873,28 @@ export declare class DistributionGraph {
 	 * @returns The clone.
 	 */
 	clone_sharing_data(): this;
+	/**
+	 * The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in error paths.
+	 *
+	 * @returns The text of the message, and its binary buffers.
+	 *
+	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+	 *
+	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 */
+	to_wire(): Wire;
+	/**
+	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
+	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
+	 *
+	 * @param options The options: the size of the figure's free dimensions.
+	 *
+	 * @returns The figure.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes.
+	 */
+	compile(options?: CompileOptions): Promise<GraphFigure>;
 }
 /** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
 export interface DistributionGraphOptions {
@@ -4557,6 +4970,28 @@ export declare class DistributionsGraph {
 	 * @returns The clone.
 	 */
 	clone_sharing_data(): this;
+	/**
+	 * The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in error paths.
+	 *
+	 * @returns The text of the message, and its binary buffers.
+	 *
+	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+	 *
+	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 */
+	to_wire(): Wire;
+	/**
+	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
+	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
+	 *
+	 * @param options The options: the size of the figure's free dimensions.
+	 *
+	 * @returns The figure.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes.
+	 */
+	compile(options?: CompileOptions): Promise<GraphFigure>;
 }
 /** The fields of a new {@link DistributionsGraph}. A field which isn't given has its default. */
 export interface DistributionsGraphOptions {
@@ -5301,6 +5736,28 @@ export declare class HeatmapGraph {
 	 * @returns The clone.
 	 */
 	clone_sharing_data(): this;
+	/**
+	 * The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in error paths.
+	 *
+	 * @returns The text of the message, and its binary buffers.
+	 *
+	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
+	 *
+	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 */
+	to_wire(): Wire;
+	/**
+	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
+	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
+	 *
+	 * @param options The options: the size of the figure's free dimensions.
+	 *
+	 * @returns The figure.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a dimension which the
+	 * graph's configuration fixes.
+	 */
+	compile(options?: CompileOptions): Promise<GraphFigure>;
 }
 /** The fields of a new {@link HeatmapGraph}. A field which isn't given has its default. */
 export interface HeatmapGraphOptions {
@@ -6347,277 +6804,6 @@ export declare class DistributionPartFields extends PartFields<DistributionsGrap
  * @returns The sum of the values.
  */
 export declare function sum_float32(values: Float32Array): Promise<number>;
-/** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
-export type Where = readonly (string | number)[];
-/**
- * The error of a graph which can't be drawn. Its message says what is wrong, naming the `path` of the problem.
- */
-export declare class InvalidGraphError extends Error {
-	/** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
-	readonly path: string;
-	/**
-	 * Construct the error of a problem.
-	 *
-	 * @param where Where the problem is.
-	 * @param message What is wrong.
-	 */
-	constructor(where: Where, message: string);
-}
-/**
- * Whether the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of the configuration of a graph is
- * specified. That is, whether it differs from the same field of the default configuration of the same kind of graph.
- *
- * @param configuration The configuration.
- * @param path The names of the fields leading to the field, joined by dots.
- * @returns Whether it is specified.
- * @throws {Error} If the configuration has no field at the `path`.
- */
-export declare function is_specified_field(configuration: AbstractGraphConfiguration, path: string): boolean;
-/** A Plotly object: a trace, the layout, or a part of them, as JSON. */
-export type PlotlyObject = Record<string, unknown>;
-/** A Plotly figure, as JSON: its traces, its layout, its configuration and its (empty) frames. */
-export interface PlotlyFigure {
-	/** The traces. */
-	readonly data: PlotlyObject[];
-	/** The layout. */
-	readonly layout: PlotlyObject;
-	/** The configuration of the figure's behavior in a page. */
-	readonly config: PlotlyObject;
-	/** The frames of an animation (none). */
-	readonly frames: PlotlyObject[];
-}
-/** The name of the kind of a graph, as the wire's tag has it (e.g. `"HeatmapGraph"`). */
-export type GraphKind = DrawnGraph["kind"];
-/** The fields of a new {@link GraphFigure}. */
-export interface GraphFigureOptions {
-	/** The figure. */
-	figure: PlotlyFigure;
-	/** The sizes of the figure. */
-	sizes: GraphSizes;
-	/** The kind of the compiled graph. */
-	graph_kind: GraphKind;
-}
-/** A graph compiled to a Plotly figure, with its sizes, as {@link graph_to_figure} gives it. */
-export declare class GraphFigure {
-	/** The figure. */
-	readonly figure: PlotlyFigure;
-	/** The sizes of the figure, in whole pixels, as it is laid out. */
-	readonly sizes: GraphSizes;
-	/** The kind of the compiled graph (e.g. `"HeatmapGraph"`). */
-	readonly graph_kind: GraphKind;
-	/**
-	 * Construct a {@link GraphFigure} from its fields.
-	 *
-	 * @param options The fields.
-	 */
-	constructor(options: GraphFigureOptions);
-	/**
-	 * The figure as the JSON text which Plotly reads. Each array of typed arrays of one type and one length (the rows
-	 * of a matrix) is written as Plotly's `{"dtype": ..., "bdata": <base64>, "shape": ...}`.
-	 *
-	 * @returns The JSON text.
-	 * @throws {Error} If the figure holds another typed array.
-	 */
-	to_json(): string;
-}
-/** The fields of a new {@link Drawing}. */
-export interface DrawingOptions {
-	/** The format. */
-	format: DrawingFormat;
-	/** What a file of the format holds: bytes for a PNG or a PDF, and text for the other formats. */
-	content: Uint8Array | string;
-	/** The sizes of the drawn figure, or `null` for an HTML page. */
-	sizes: GraphSizes | null;
-	/** The kind of the drawn graph. */
-	graph_kind: GraphKind;
-}
-/** A graph rendered in a format. */
-export declare class Drawing {
-	/** The format. */
-	readonly format: DrawingFormat;
-	/** What a file of the format holds: bytes for a PNG or a PDF, and text for the other formats. */
-	readonly content: Uint8Array | string;
-	/**
-	 * The sizes of the drawn figure, in whole pixels. An HTML page has none, since it lays out the graph at the size
-	 * it is shown at.
-	 */
-	readonly sizes: GraphSizes | null;
-	/** The kind of the drawn graph (e.g. `"HeatmapGraph"`). */
-	readonly graph_kind: GraphKind;
-	/**
-	 * Construct a {@link Drawing} from its fields.
-	 *
-	 * @param options The fields.
-	 * @throws {Error} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the sizes are
-	 * given for an HTML page, or missing for another format.
-	 */
-	constructor(options: DrawingOptions);
-}
-/** A graph of a kind which is drawn. */
-export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
-/** The options of {@link graph_to_figure}. */
-export interface GraphToFigureOptions {
-	/**
-	 * The placement of the rows and the columns of a heatmap graph: the order of each side's entries, and the tree they
-	 * were placed by (if any), e.g. as {@link place_heatmap} computes it. A heatmap graph requires it, and any other
-	 * graph rejects it.
-	 */
-	placement?: HeatmapGraphPlacement;
-	/**
-	 * The size in whole pixels of the figure along each dimension which the graph's configuration leaves free (it
-	 * gives neither its `size` nor its `data_size`), instead of Plotly's default size. As with the default size, the
-	 * figure is grown if needed to fit the graph. The figure's layout then states its width and its height.
-	 */
-	size?: PixelSize;
-}
-/**
- * Whether a graph draws the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of its configuration.
- * Specifying a field which isn't relevant is an error. Only the leaf fields of the axes are checked; any other field is
- * relevant.
- *
- * Each kind of graph says, for each of its axes, whether it has a title, whether it has ticks, whether it is numeric,
- * and whether it is positioned. The `scale` fields are relevant for a numeric axis. So are its `show_grid`, and its
- * `grid_color` if the `show_grid` is set. The `show_ticks` is relevant for an axis with ticks. If it is set, so are the
- * `ticks_angle` and the `ticks_font`, and the `scale.ticks_digits` of a numeric axis. The `position` and
- * `position_value` are relevant for a positioned axis. The `title` and `title_font` are relevant for an axis with a
- * title.
- *
- * @param configuration The configuration of the graph.
- * @param path The names of the fields leading to the field, joined by dots.
- * @returns Whether the graph draws the field.
- * @throws {Error} If the `path` is in an axis, but isn't a leaf field of the axis.
- */
-export declare function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean;
-/**
- * The Plotly figure of a graph, after validating it, with its sizes.
- *
- * The sizes (see {@link GraphSizes}) are those which the figure is laid out for, in whole pixels. A dimension which the
- * layout doesn't state (it is `null`) is laid out at Plotly's default size, grown if the graph needs more. Plotly draws
- * such a dimension at its own size, but the sizes hold the one it is laid out for. With the same scale, the `used_data`
- * is the part of the data area which the plot is laid out in (see below). Plotly may shrink it again after a zoom.
- *
- * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
- * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
- * panel, right of the plot.
- *
- * The traces have no hovers: Plotly draws no hover label for them (the `hoverinfo` of every trace is `none`), and the
- * figure holds no hover texts for them. A page which shows the graph by {@link show_graph} shows the hover of the
- * hovered point, bar or cell, as described below. The labels of the points of a points graph are the one exception
- * (see below).
- *
- * Each trace has a `uid`: the hex of a key of what it draws (its role, its item and its part). The layout's
- * `uirevision` is the hex of a key of the graph's kind, the scale configuration of each of its axes, the orientation of
- * its values (if it has one), its whole data, and the `range` and the `autorange` of each axis of the layout. So
- * editing the figure's title, or a title which the data gives, changes the `uirevision`. So does an edit of any field
- * of the scale of an axis (e.g. its `percent` or its `minimum`), and any other configuration edit which moves the
- * ranges of the axes (e.g. an axis at its `ZeroPosition`). Any other configuration edit (e.g. an axis' title, or a
- * palette) doesn't. The ranges of a heatmap with gaps depend on the figure's size, and so does its `uirevision`. When
- * a figure of the same `uirevision` replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
- * the user hid hidden, by its `uid` (see {@link show_graph}).
- *
- * The layout's `datarevision` is the hex of a key of the contents of every array of scalars and every typed array in
- * the figure's traces and layout, each with its path. An array which holds objects or arrays (e.g. the annotations of
- * the layout) is walked into, rather than hashed whole. So 2 figures of the same data and the same configuration have
- * the same `datarevision`, as do 2 figures whose labels of points are placed differently. Any change to the contents
- * of an array of data changes it (e.g. new colors after an edit of a palette). When a figure of the same
- * `datarevision` replaces the shown one, Plotly doesn't compute its data again, and ignores which of its arrays are new
- * objects. No trace attribute is a typed array, which Plotly would compare by identity whatever the `datarevision`.
- * The hash of each array is computed once for its life, so an array is never changed in place once it is in a graph,
- * or in a figure.
- *
- * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
- * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
- * the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.
- *
- * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
- * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
- * The `customdata` of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.
- *
- * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
- * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
- * borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.
- *
- * Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
- * axis, which a color bar may show. Sizes data may be shown in a legend of sizes.
- *
- * A selection is a Plotly selection, which outlines it and highlights the points inside it.
- *
- * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
- * are placed so they hide each other and the markers as little as possible. A label hovers as its point does. Its
- * annotation holds its point's hover text, which Plotly shows on the point's color when the label is hovered.
- *
- * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
- * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
- * shows its name and its hover lines. A filled line is filled down to the bottom of the plot. On a `Log2Base` Y axis,
- * it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
- * fill are.
- *
- * A lines graph draws each shown line as in a line graph, in the order of the data's `order` (if any), so later lines
- * are drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines
- * may be shown in a legend. Stacked lines are drawn on top of each other, in the order. Each line is given a point at
- * every X of every line: interpolated between its own points, or 0 before its first point and after its last one,
- * where it steps between 0 and its value at the same X. The Xs of a stacked line can't decrease. A stacked line which
- * repeats an X steps there, and so do the lines above it. Stacking fractions shows each line's part of the total (or
- * its percent, on a percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is filled down to the
- * line under it.
- *
- * A bars graph draws a bar per shown bar, in the order of the bars' `order` (if any), along the axis of the names of
- * the bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows;
- * on a `Log2Base` axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The
- * colors of the bars are as for the points of a points graph, except that a bars graph has no categorical legend. The
- * value bands are lines across the plot, and the fills between them. Each annotation shows a color per bar, along the
- * bars, at the start of the value axis, with its title. A categorical annotation may have a legend of its own, and a
- * numeric one a color bar.
- *
- * A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's `order` (if
- * any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
- * hover of a bar is the series' hover, then the shared hover of the bar, then the series' hover of the bar. By
- * default, the series are groups of bars side by side. The names of the series may be shown in a legend; only the
- * named series are in it. Stacked series are drawn on top of each other, in the order. Stacking fractions shows each
- * bar's part of the total of its position (or its percent, on a percent value axis), so the value axis spans 0 to 1 (or
- * 100). Separate sub-graphs draw each series on a value axis of its own, titled by its name. Mirrored series are pairs,
- * whose 1st series grows away from the 2nd one, on two value axes of the same range. A pair with a hidden side still
- * draws its other side. When all the pairs share the same two value axes, the annotations are between them.
- *
- * A distribution graph draws the values of its distribution which its mask shows, along the value axis, in its style.
- * Plotly computes the density of a curve or a violin, the quartiles and outliers of a box, and the bins of a
- * histogram. A cumulative curve is a line through the values in ascending order. Each point is at the count of the
- * values up to it (or down to it, if descending), maybe as a fraction or a percent. A run of equal values is drawn by
- * its two ends. A filled cumulative curve is filled down to the value axis. An unfilled curve, violin or box has a fill
- * of no color. The hovers are shown only on the values drawn as points: along a cumulative curve, and on the outliers
- * of a box. So a box without outliers or a histogram can't have hovers. The density axis shows the counts of a
- * histogram or of a cumulative curve, and has no ticks otherwise. Plotly picks whatever end of the density range of a
- * histogram isn't given. On a `Log10Base` value axis, Plotly is given the log values, on a hidden linear axis, so it
- * computes the distribution of the logs. A twin Plotly log axis over it shows the ticks of the real values. The
- * cumulative bands are lines across the plot at fractions of the counts, and the fills between them.
- *
- * A distributions graph draws each shown distribution as a distribution graph draws its distribution, in the order of
- * the data's `order` (if any), on a shared value axis. The densities of all the distributions have the same scale. By
- * default, each distribution is a separate sub-graph along the density axis, with a density axis of its own. The value
- * bands are drawn in each sub-graph. The name of each distribution is shown beside its sub-graph. The series axis may
- * have a title, past the names. Overlaid distributions share one density axis, and are drawn over each other, in the
- * order. Overlaid histograms are half-transparent. The names of overlaid distributions may be shown in a legend; only
- * the named distributions are in it. The box styles can't be overlaid.
- *
- * A heatmap graph draws a rectangle of color per cell of its matrix. Its rows are along the vertical axis, and its
- * columns along the horizontal one. Each side shows its shown entries in the order of the placement. The `origin` says
- * at which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put
- * every other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a
- * side shows a color per entry, beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
- * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
- * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is blank,
- * across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
- * at its range, and which a color bar may show. The `z` of the heatmap trace is an array of its rows, each a
- * `Float32Array` of the colors of its cells, with `NaN` in the gaps. So the figure isn't plain JSON. The hover of a
- * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's color in an
- * annotation shows the entry's hover.
- *
- * @param graph The graph.
- * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
- * @returns The figure, with its sizes and the graph's kind.
- * @throws {InvalidGraphError} If the graph can't be drawn.
- */
-export declare function graph_to_figure(graph: DrawnGraph, options?: GraphToFigureOptions): GraphFigure;
 /**
  * The error of a font which a figure bundles, which can't be fetched or loaded. Its message names the font's URL.
  */
