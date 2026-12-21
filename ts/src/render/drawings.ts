@@ -26,7 +26,7 @@ const font_bytes_by_url = new Map<string, Promise<Uint8Array<ArrayBuffer>>>();
  * holds). These fonts aren't fetched.
  * @param subset_font Makes the subset of a font which holds only the glyphs of the characters of a text. If given, the
  * SVG holds the subset of each font for the characters of its texts, rather than the whole font. The export page
- * gives it.
+ * gives it for an SVG drawing.
  * @returns The text of the SVG with the fonts.
  * @throws {FontLoadError} If the file of a font can't be fetched, or isn't of a font.
  */
@@ -95,7 +95,7 @@ export async function svg_to_png(
 
 /**
  * A PDF of an SVG, made in the page by the PDF code, which decodes WOFF2 fonts with the subsetter code's decoder. The
- * page loads both when it first makes a PDF. The PDF's one page has a size. Its texts are drawn in the fonts, and it
+ * page loads both once, unless it has them. The PDF's one page has a size. Its texts are drawn in the fonts, and it
  * embeds the subset of each font which they use. A text whose families have no font is drawn in the standard font of
  * their generic family (e.g. Helvetica for `sans-serif`), which the PDF doesn't embed. The page fetches the file of a
  * font once in its life, unless its bytes are given.

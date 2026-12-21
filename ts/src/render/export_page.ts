@@ -300,7 +300,7 @@ function page_element<T extends HTMLElement>(id: string, element_class: new () =
 
 // The content of a drawing, from the SVG which Plotly made for it: an SVG or a PNG with where the data is drawn, or a
 // PDF. The SVG holds the subset of each font for its texts. An image can't use the page's fonts, so the SVG of a PNG
-// needs them too. The PDF embeds the subsets of the fonts itself.
+// holds them too, whole, since only the PNG is kept. The PDF embeds the subsets of the fonts itself.
 async function drawing_content(
     svg: string,
     format: StaticFormat,
@@ -311,7 +311,7 @@ async function drawing_content(
         case "SvgFormat":
             return with_svg_data_area(await with_font_subsets(svg, fonts), sizes.used_data);
         case "PngFormat": {
-            const png = await SomeGraphs.svg_to_png(await with_font_subsets(svg, fonts), sizes.figure);
+            const png = await SomeGraphs.svg_to_png(await SomeGraphs.svg_with_fonts(svg, fonts), sizes.figure);
             return with_png_data_area(png, sizes.used_data);
         }
         case "PdfFormat":

@@ -410,6 +410,39 @@ test.describe("the export page", () => {
         expect(font_names).toEqual(["Lato-Regular"]);
     });
 
+    test("draws a PNG with the whole bundled fonts, and subsets only the fonts of an SVG", async ({ page }) => {
+        const graph = fixture_graph("points");
+        graph.configuration.figure.font_family = "SomeGraphs Test, sans-serif";
+        graph.configuration.figure.fonts = [served_font("lato.ttf", "SomeGraphs Test")];
+        const message = graph_message(graph);
+        // Count the subsets which the subsetter code makes.
+        await page.evaluate(() => {
+            const subset_code = SomeGraphsSubset;
+            const counted = window as unknown as { n_subsets: number };
+            counted.n_subsets = 0;
+            SomeGraphsSubset = {
+                ...subset_code,
+                subset_font: (bytes, text) => {
+                    counted.n_subsets += 1;
+                    return subset_code.subset_font(bytes, text);
+                },
+            };
+        });
+        // The number of subsets made so far, after rendering the graph in a format.
+        const n_subsets_after = async (format: string): Promise<number> => {
+            succeeded(
+                await page.evaluate(
+                    async ([message, format, size]) =>
+                        (window as unknown as ExportWindow).SomeGraphsExport.render_graph(message, format, size),
+                    [message, format, SIZE] as const,
+                ),
+            );
+            return page.evaluate(() => (window as unknown as { n_subsets: number }).n_subsets);
+        };
+        expect(await n_subsets_after("PngFormat")).toBe(0);
+        expect(await n_subsets_after("SvgFormat")).toBe(1);
+    });
+
     test("embeds in an SVG the subset of each bundled font for its texts, which draws as the whole font", async ({
         page,
     }) => {
