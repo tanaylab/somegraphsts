@@ -643,6 +643,14 @@ def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
     )
 
 
+# The check of a value of a struct, which converts a tuple of its fields (see `_to_struct`).
+def _check_struct(struct_type: type[Struct]) -> Callable[[Any, str], Struct]:
+    def check(value: Any, path: str) -> Struct:
+        return _to_struct(value, path, struct_type)
+
+    return check
+
+
 # The check of a value of a union, which converts its shorthands: a scalar, a map, an array (a vector or a matrix), or a
 # list of pairs. Each array member has its number of dimensions and the predicates of the kinds of its elements.
 def _check_union(
@@ -2271,12 +2279,12 @@ class FigureConfiguration(SchemaStruct):
         "paper_color",
         "legends_gap",
         "font_family",
-        "fonts",
         "_margins",
         "_size",
         "_data_size",
         "_minimal_net_data_size",
         "_title_font",
+        "_fonts",
     )
 
     __match_args__ = (
@@ -2297,7 +2305,6 @@ class FigureConfiguration(SchemaStruct):
         "paper_color": _check_str,
         "legends_gap": _check_scalar_int,
         "font_family": _check_str,
-        "fonts": _check_sequence(_check_instance(BundledFont)),
     }
 
     _IS_ABSTRACT = False
@@ -2336,11 +2343,6 @@ class FigureConfiguration(SchemaStruct):
     The CSS font-family list of all the figure's texts.
     """
 
-    fonts: Sequence[BundledFont]
-    """
-    The fonts the figure bundles, a :py:obj:`BundledFont` each.
-    """
-
     def __init__(
         self,
         *,
@@ -2353,7 +2355,7 @@ class FigureConfiguration(SchemaStruct):
         title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         legends_gap: int = 10,
         font_family: str = 'Arial, "Liberation Sans", Arimo, Helvetica, "Nimbus Sans", sans-serif',
-        fonts: Sequence[BundledFont] = (),
+        fonts: Sequence[BundledFont | tuple[Any, ...]] = (),
     ) -> None:
         setattr(self, "margins", MarginsConfiguration() if isinstance(margins, EllipsisType) else margins)
         setattr(self, "size", MaybePixelSize() if isinstance(size, EllipsisType) else size)
@@ -2447,6 +2449,20 @@ class FigureConfiguration(SchemaStruct):
         The font of the figure's title.
         """
         self._title_font = _to_struct(value, "FigureConfiguration.title_font", FontConfiguration)
+
+    @property
+    def fonts(self) -> Sequence[BundledFont]:
+        """
+        The fonts the figure bundles, a :py:obj:`BundledFont` each.
+        """
+        return self._fonts
+
+    @fonts.setter
+    def fonts(self, value: Sequence[BundledFont | tuple[Any, ...]]) -> None:
+        """
+        The fonts the figure bundles, a :py:obj:`BundledFont` each.
+        """
+        self._fonts = _check_sequence(_check_struct(BundledFont))(value, "FigureConfiguration.fonts")
 
 
 class ScaleConfiguration(SchemaStruct):
@@ -5347,12 +5363,11 @@ class EdgesData(SchemaStruct):
     didn't find (m)any use cases for them.
     """
 
-    __slots__ = ("points", "styles", "_colors", "_sizes", "_entities")
+    __slots__ = ("styles", "_points", "_colors", "_sizes", "_entities")
 
     __match_args__ = ("points", "colors", "sizes", "styles", "entities")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "points": _check_maybe(_check_sequence(_check_instance(Edge))),
         "styles": _check_maybe(_check_sequence(_check_instance(LineStyle))),
     }
 
@@ -5370,11 +5385,6 @@ class EdgesData(SchemaStruct):
         ("entities", _write_struct(VectorEntitiesData), _read_struct(VectorEntitiesData)),
     )
 
-    points: Sequence[Edge] | None
-    """
-    The pairs of point indices to draw edges between, an :py:obj:`Edge` each.
-    """
-
     styles: Sequence[LineStyle] | None
     """
     The style of each edge.
@@ -5383,7 +5393,7 @@ class EdgesData(SchemaStruct):
     def __init__(
         self,
         *,
-        points: Sequence[Edge] | None = None,
+        points: Sequence[Edge | tuple[Any, ...]] | None = None,
         colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         sizes: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         styles: Sequence[LineStyle] | None = None,
@@ -5394,6 +5404,20 @@ class EdgesData(SchemaStruct):
         setattr(self, "sizes", VectorValuesData() if isinstance(sizes, EllipsisType) else sizes)
         setattr(self, "styles", styles)
         setattr(self, "entities", VectorEntitiesData() if isinstance(entities, EllipsisType) else entities)
+
+    @property
+    def points(self) -> Sequence[Edge] | None:
+        """
+        The pairs of point indices to draw edges between, an :py:obj:`Edge` each.
+        """
+        return self._points
+
+    @points.setter
+    def points(self, value: Sequence[Edge | tuple[Any, ...]] | None) -> None:
+        """
+        The pairs of point indices to draw edges between, an :py:obj:`Edge` each.
+        """
+        self._points = None if value is None else _check_sequence(_check_struct(Edge))(value, "EdgesData.points")
 
     @property
     def colors(self) -> VectorValuesData:
@@ -5541,13 +5565,11 @@ class SelectionData(SchemaStruct):
     selection.
     """
 
-    __slots__ = ("polygon", "_box")
+    __slots__ = ("_box", "_polygon")
 
     __match_args__ = ("box", "polygon")
 
-    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "polygon": _check_maybe(_check_sequence(_check_instance(Point))),
-    }
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
     _IS_ABSTRACT = False
 
@@ -5560,12 +5582,9 @@ class SelectionData(SchemaStruct):
         ),
     )
 
-    polygon: Sequence[Point] | None
-    """
-    A selected polygon, in the units of the ``x`` and ``y`` data.
-    """
-
-    def __init__(self, *, box: Box | tuple[Any, ...] | None = None, polygon: Sequence[Point] | None = None) -> None:
+    def __init__(
+        self, *, box: Box | tuple[Any, ...] | None = None, polygon: Sequence[Point | tuple[Any, ...]] | None = None
+    ) -> None:
         setattr(self, "box", box)
         setattr(self, "polygon", polygon)
 
@@ -5582,6 +5601,20 @@ class SelectionData(SchemaStruct):
         A selected box, in the units of the ``x`` and ``y`` data.
         """
         self._box = None if value is None else _to_struct(value, "SelectionData.box", Box)
+
+    @property
+    def polygon(self) -> Sequence[Point] | None:
+        """
+        A selected polygon, in the units of the ``x`` and ``y`` data.
+        """
+        return self._polygon
+
+    @polygon.setter
+    def polygon(self, value: Sequence[Point | tuple[Any, ...]] | None) -> None:
+        """
+        A selected polygon, in the units of the ``x`` and ``y`` data.
+        """
+        self._polygon = None if value is None else _check_sequence(_check_struct(Point))(value, "SelectionData.polygon")
 
 
 class PointsGraphData(AbstractGraphData):
@@ -6888,13 +6921,12 @@ class LinesGraphData(AbstractGraphData):
     above) earlier ones.
     """
 
-    __slots__ = ("figure_title", "lines", "_order", "_vertical_bands", "_horizontal_bands", "_diagonal_bands")
+    __slots__ = ("figure_title", "_lines", "_order", "_vertical_bands", "_horizontal_bands", "_diagonal_bands")
 
     __match_args__ = ("figure_title", "lines", "order", "vertical_bands", "horizontal_bands", "diagonal_bands")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
-        "lines": _check_sequence(_check_instance(LineData)),
     }
 
     _KIND = "LinesGraphData"
@@ -6915,16 +6947,11 @@ class LinesGraphData(AbstractGraphData):
     The title of the figure.
     """
 
-    lines: Sequence[LineData]
-    """
-    The lines to show.
-    """
-
     def __init__(
         self,
         *,
         figure_title: str | None = None,
-        lines: Sequence[LineData] = (),
+        lines: Sequence[LineData | tuple[Any, ...]] = (),
         order: npt.ArrayLike | None = None,
         vertical_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
         horizontal_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
@@ -6938,6 +6965,20 @@ class LinesGraphData(AbstractGraphData):
             self, "horizontal_bands", BandsData() if isinstance(horizontal_bands, EllipsisType) else horizontal_bands
         )
         setattr(self, "diagonal_bands", BandsData() if isinstance(diagonal_bands, EllipsisType) else diagonal_bands)
+
+    @property
+    def lines(self) -> Sequence[LineData]:
+        """
+        The lines to show.
+        """
+        return self._lines
+
+    @lines.setter
+    def lines(self, value: Sequence[LineData | tuple[Any, ...]]) -> None:
+        """
+        The lines to show.
+        """
+        self._lines = _check_sequence(_check_struct(LineData))(value, "LinesGraphData.lines")
 
     @property
     def order(self) -> npt.NDArray[np.integer[Any]] | None:
@@ -7344,13 +7385,12 @@ class BarsGraphData(AbstractGraphData):
     including the ones that are not ``is_shown``.
     """
 
-    __slots__ = ("figure_title", "annotations", "_values", "_bars", "_colors", "_annotations_order", "_value_bands")
+    __slots__ = ("figure_title", "_values", "_bars", "_colors", "_annotations", "_annotations_order", "_value_bands")
 
     __match_args__ = ("figure_title", "values", "bars", "colors", "annotations", "annotations_order", "value_bands")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
-        "annotations": _check_sequence(_check_instance(AnnotationData)),
     }
 
     _KIND = "BarsGraphData"
@@ -7372,11 +7412,6 @@ class BarsGraphData(AbstractGraphData):
     The title of the figure.
     """
 
-    annotations: Sequence[AnnotationData]
-    """
-    Annotations shown next to the bars.
-    """
-
     def __init__(
         self,
         *,
@@ -7384,7 +7419,7 @@ class BarsGraphData(AbstractGraphData):
         values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
         colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
-        annotations: Sequence[AnnotationData] = (),
+        annotations: Sequence[AnnotationData | tuple[Any, ...]] = (),
         annotations_order: npt.ArrayLike | None = None,
         value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
@@ -7437,6 +7472,20 @@ class BarsGraphData(AbstractGraphData):
         The color of each bar; their title is the color scale title.
         """
         self._colors = _to_struct(value, "BarsGraphData.colors", VectorValuesData)
+
+    @property
+    def annotations(self) -> Sequence[AnnotationData]:
+        """
+        Annotations shown next to the bars.
+        """
+        return self._annotations
+
+    @annotations.setter
+    def annotations(self, value: Sequence[AnnotationData | tuple[Any, ...]]) -> None:
+        """
+        Annotations shown next to the bars.
+        """
+        self._annotations = _check_sequence(_check_struct(AnnotationData))(value, "BarsGraphData.annotations")
 
     @property
     def annotations_order(self) -> npt.NDArray[np.integer[Any]] | None:
@@ -7920,14 +7969,12 @@ class SeriesBarsGraphData(AbstractGraphData):
     the bar in the series, skipping whichever is not specified.
     """
 
-    __slots__ = ("figure_title", "series", "annotations", "_order", "_bars", "_annotations_order")
+    __slots__ = ("figure_title", "_series", "_order", "_bars", "_annotations", "_annotations_order")
 
     __match_args__ = ("figure_title", "series", "order", "bars", "annotations", "annotations_order")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
-        "series": _check_sequence(_check_instance(SeriesData)),
-        "annotations": _check_sequence(_check_instance(AnnotationData)),
     }
 
     _KIND = "SeriesBarsGraphData"
@@ -7948,24 +7995,14 @@ class SeriesBarsGraphData(AbstractGraphData):
     The title of the figure.
     """
 
-    series: Sequence[SeriesData]
-    """
-    The series of bars.
-    """
-
-    annotations: Sequence[AnnotationData]
-    """
-    Annotations shown next to the bars.
-    """
-
     def __init__(
         self,
         *,
         figure_title: str | None = None,
-        series: Sequence[SeriesData] = (),
+        series: Sequence[SeriesData | tuple[Any, ...]] = (),
         order: npt.ArrayLike | None = None,
         bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
-        annotations: Sequence[AnnotationData] = (),
+        annotations: Sequence[AnnotationData | tuple[Any, ...]] = (),
         annotations_order: npt.ArrayLike | None = None,
     ) -> None:
         setattr(self, "figure_title", figure_title)
@@ -7974,6 +8011,20 @@ class SeriesBarsGraphData(AbstractGraphData):
         setattr(self, "bars", VectorEntitiesData() if isinstance(bars, EllipsisType) else bars)
         setattr(self, "annotations", annotations)
         setattr(self, "annotations_order", annotations_order)
+
+    @property
+    def series(self) -> Sequence[SeriesData]:
+        """
+        The series of bars.
+        """
+        return self._series
+
+    @series.setter
+    def series(self, value: Sequence[SeriesData | tuple[Any, ...]]) -> None:
+        """
+        The series of bars.
+        """
+        self._series = _check_sequence(_check_struct(SeriesData))(value, "SeriesBarsGraphData.series")
 
     @property
     def order(self) -> npt.NDArray[np.integer[Any]] | None:
@@ -8002,6 +8053,20 @@ class SeriesBarsGraphData(AbstractGraphData):
         The names, hovers and mask of the bars, shared by all the series.
         """
         self._bars = _to_struct(value, "SeriesBarsGraphData.bars", VectorEntitiesData)
+
+    @property
+    def annotations(self) -> Sequence[AnnotationData]:
+        """
+        Annotations shown next to the bars.
+        """
+        return self._annotations
+
+    @annotations.setter
+    def annotations(self, value: Sequence[AnnotationData | tuple[Any, ...]]) -> None:
+        """
+        Annotations shown next to the bars.
+        """
+        self._annotations = _check_sequence(_check_struct(AnnotationData))(value, "SeriesBarsGraphData.annotations")
 
     @property
     def annotations_order(self) -> npt.NDArray[np.integer[Any]] | None:
@@ -8790,7 +8855,7 @@ class DistributionsGraphData(AbstractGraphData):
     specified; with separate sub-graphs, whichever is given is used to title the series axis.
     """
 
-    __slots__ = ("figure_title", "distributions", "density_axis_title", "series_axis_title", "_order", "_value_bands")
+    __slots__ = ("figure_title", "density_axis_title", "series_axis_title", "_distributions", "_order", "_value_bands")
 
     __match_args__ = (
         "figure_title",
@@ -8803,7 +8868,6 @@ class DistributionsGraphData(AbstractGraphData):
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "figure_title": _check_maybe_str,
-        "distributions": _check_sequence(_check_instance(DistributionData)),
         "density_axis_title": _check_maybe_str,
         "series_axis_title": _check_maybe_str,
     }
@@ -8830,11 +8894,6 @@ class DistributionsGraphData(AbstractGraphData):
     The title of the figure.
     """
 
-    distributions: Sequence[DistributionData]
-    """
-    The distributions to show.
-    """
-
     density_axis_title: str | None
     """
     The title of the axis showing the density.
@@ -8849,7 +8908,7 @@ class DistributionsGraphData(AbstractGraphData):
         self,
         *,
         figure_title: str | None = None,
-        distributions: Sequence[DistributionData] = (),
+        distributions: Sequence[DistributionData | tuple[Any, ...]] = (),
         order: npt.ArrayLike | None = None,
         density_axis_title: str | None = None,
         series_axis_title: str | None = None,
@@ -8861,6 +8920,22 @@ class DistributionsGraphData(AbstractGraphData):
         setattr(self, "density_axis_title", density_axis_title)
         setattr(self, "series_axis_title", series_axis_title)
         setattr(self, "value_bands", BandsData() if isinstance(value_bands, EllipsisType) else value_bands)
+
+    @property
+    def distributions(self) -> Sequence[DistributionData]:
+        """
+        The distributions to show.
+        """
+        return self._distributions
+
+    @distributions.setter
+    def distributions(self, value: Sequence[DistributionData | tuple[Any, ...]]) -> None:
+        """
+        The distributions to show.
+        """
+        self._distributions = _check_sequence(_check_struct(DistributionData))(
+            value, "DistributionsGraphData.distributions"
+        )
 
     @property
     def order(self) -> npt.NDArray[np.integer[Any]] | None:
@@ -9805,13 +9880,11 @@ class HeatmapSideData(SchemaStruct):
     hide the same entries. At least one entry must be shown.
     """
 
-    __slots__ = ("annotations", "_entities", "_arrangement", "_annotations_order")
+    __slots__ = ("_entities", "_arrangement", "_annotations", "_annotations_order")
 
     __match_args__ = ("entities", "arrangement", "annotations", "annotations_order")
 
-    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
-        "annotations": _check_sequence(_check_instance(AnnotationData)),
-    }
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
     _IS_ABSTRACT = False
 
@@ -9822,17 +9895,12 @@ class HeatmapSideData(SchemaStruct):
         ("annotations_order", _write_maybe(_write_array(_INDICES)), _read_maybe(_read_array(_INDICES))),
     )
 
-    annotations: Sequence[AnnotationData]
-    """
-    Annotations shown next to the entries.
-    """
-
     def __init__(
         self,
         *,
         entities: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
         arrangement: ArrangementData | tuple[Any, ...] | EllipsisType = ...,
-        annotations: Sequence[AnnotationData] = (),
+        annotations: Sequence[AnnotationData | tuple[Any, ...]] = (),
         annotations_order: npt.ArrayLike | None = None,
     ) -> None:
         setattr(self, "entities", VectorEntitiesData() if isinstance(entities, EllipsisType) else entities)
@@ -9867,6 +9935,20 @@ class HeatmapSideData(SchemaStruct):
         What else the entries are arranged by.
         """
         self._arrangement = _to_struct(value, "HeatmapSideData.arrangement", ArrangementData)
+
+    @property
+    def annotations(self) -> Sequence[AnnotationData]:
+        """
+        Annotations shown next to the entries.
+        """
+        return self._annotations
+
+    @annotations.setter
+    def annotations(self, value: Sequence[AnnotationData | tuple[Any, ...]]) -> None:
+        """
+        Annotations shown next to the entries.
+        """
+        self._annotations = _check_sequence(_check_struct(AnnotationData))(value, "HeatmapSideData.annotations")
 
     @property
     def annotations_order(self) -> npt.NDArray[np.integer[Any]] | None:

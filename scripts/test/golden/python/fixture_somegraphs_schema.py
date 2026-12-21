@@ -552,6 +552,14 @@ def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
     )
 
 
+# The check of a value of a struct, which converts a tuple of its fields (see `_to_struct`).
+def _check_struct(struct_type: type[Struct]) -> Callable[[Any, str], Struct]:
+    def check(value: Any, path: str) -> Struct:
+        return _to_struct(value, path, struct_type)
+
+    return check
+
+
 # The check of a value of a union, which converts its shorthands: a scalar, a map, an array (a vector or a matrix), or a
 # list of pairs. Each array member has its number of dimensions and the predicates of the kinds of its elements.
 def _check_union(
@@ -1718,7 +1726,7 @@ class AbstractGraphData(SchemaStruct):
 
     @polygon.setter
     @abstractmethod
-    def polygon(self, value: Sequence[Point] | None) -> None:
+    def polygon(self, value: Sequence[Point | tuple[Any, ...]] | None) -> None:
         """
         The selected polygon, a :py:obj:`Point` per vertex, if any.
         """
@@ -1732,7 +1740,7 @@ class AbstractGraphData(SchemaStruct):
 
     @edges.setter
     @abstractmethod
-    def edges(self, value: Sequence[Edge] | None) -> None:
+    def edges(self, value: Sequence[Edge | tuple[Any, ...]] | None) -> None:
         """
         The edges between the points, an :py:obj:`Edge` each, if any.
         """
@@ -1788,7 +1796,7 @@ class AbstractGraphData(SchemaStruct):
 
     @lines.setter
     @abstractmethod
-    def lines(self, value: Sequence[LineData]) -> None:
+    def lines(self, value: Sequence[LineData | tuple[Any, ...]]) -> None:
         """
         The lines, a :py:obj:`LineData` each.
         """
@@ -2826,12 +2834,9 @@ class PointsGraphData(AbstractGraphData):
     __slots__ = (
         "highlighted",
         "tree",
-        "polygon",
-        "edges",
         "edge_styles",
         "outline_styles",
         "styles",
-        "lines",
         "_xs",
         "_sizes",
         "_counts",
@@ -2846,6 +2851,9 @@ class PointsGraphData(AbstractGraphData):
         "_hover_lines",
         "_matrix_hover_lines",
         "_selection",
+        "_polygon",
+        "_edges",
+        "_lines",
     )
 
     __match_args__ = (
@@ -2876,12 +2884,9 @@ class PointsGraphData(AbstractGraphData):
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
         "highlighted": _check_maybe(_check_scalar_index),
         "tree": _check_maybe(_check_instance(Tree)),
-        "polygon": _check_maybe(_check_sequence(_check_instance(Point))),
-        "edges": _check_maybe(_check_sequence(_check_instance(Edge))),
         "edge_styles": _check_maybe(_check_sequence(_check_instance(LineStyle))),
         "outline_styles": _check_maybe(_check_sequence(_check_maybe(_check_instance(LineStyle)))),
         "styles": _check_sequence(_check_instance(LineStyle)),
-        "lines": _check_sequence(_check_instance(LineData)),
     }
 
     _KIND = "PointsGraphData"
@@ -2947,16 +2952,6 @@ class PointsGraphData(AbstractGraphData):
     The :py:obj:`Tree` of the points, if any.
     """
 
-    polygon: Sequence[Point] | None
-    """
-    The selected polygon, a :py:obj:`Point` per vertex, if any.
-    """
-
-    edges: Sequence[Edge] | None
-    """
-    The edges between the points, an :py:obj:`Edge` each, if any.
-    """
-
     edge_styles: Sequence[LineStyle] | None
     """
     The :py:obj:`LineStyle` of each edge, if any.
@@ -2970,11 +2965,6 @@ class PointsGraphData(AbstractGraphData):
     styles: Sequence[LineStyle]
     """
     The :py:obj:`LineStyle` of each line.
-    """
-
-    lines: Sequence[LineData]
-    """
-    The lines, a :py:obj:`LineData` each.
     """
 
     def __init__(
@@ -2996,12 +2986,12 @@ class PointsGraphData(AbstractGraphData):
         matrix_hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] = (),
         selection: Box | tuple[Any, ...] | None = None,
         tree: Tree | None = None,
-        polygon: Sequence[Point] | None = None,
-        edges: Sequence[Edge] | None = None,
+        polygon: Sequence[Point | tuple[Any, ...]] | None = None,
+        edges: Sequence[Edge | tuple[Any, ...]] | None = None,
         edge_styles: Sequence[LineStyle] | None = None,
         outline_styles: Sequence[LineStyle | None] | None = None,
         styles: Sequence[LineStyle] = (LineStyle.SolidLine,),
-        lines: Sequence[LineData] = (),
+        lines: Sequence[LineData | tuple[Any, ...]] = (),
     ) -> None:
         setattr(self, "xs", xs)
         setattr(self, "sizes", sizes)
@@ -3235,6 +3225,50 @@ class PointsGraphData(AbstractGraphData):
         The selected :py:obj:`Box`, if any.
         """
         self._selection = None if value is None else _to_struct(value, "PointsGraphData.selection", Box)
+
+    @property
+    def polygon(self) -> Sequence[Point] | None:
+        """
+        The selected polygon, a :py:obj:`Point` per vertex, if any.
+        """
+        return self._polygon
+
+    @polygon.setter
+    def polygon(self, value: Sequence[Point | tuple[Any, ...]] | None) -> None:
+        """
+        The selected polygon, a :py:obj:`Point` per vertex, if any.
+        """
+        self._polygon = (
+            None if value is None else _check_sequence(_check_struct(Point))(value, "PointsGraphData.polygon")
+        )
+
+    @property
+    def edges(self) -> Sequence[Edge] | None:
+        """
+        The edges between the points, an :py:obj:`Edge` each, if any.
+        """
+        return self._edges
+
+    @edges.setter
+    def edges(self, value: Sequence[Edge | tuple[Any, ...]] | None) -> None:
+        """
+        The edges between the points, an :py:obj:`Edge` each, if any.
+        """
+        self._edges = None if value is None else _check_sequence(_check_struct(Edge))(value, "PointsGraphData.edges")
+
+    @property
+    def lines(self) -> Sequence[LineData]:
+        """
+        The lines, a :py:obj:`LineData` each.
+        """
+        return self._lines
+
+    @lines.setter
+    def lines(self, value: Sequence[LineData | tuple[Any, ...]]) -> None:
+        """
+        The lines, a :py:obj:`LineData` each.
+        """
+        self._lines = _check_sequence(_check_struct(LineData))(value, "PointsGraphData.lines")
 
 
 class PointsGraphConfiguration(AbstractGraphConfiguration):

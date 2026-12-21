@@ -442,6 +442,14 @@ def _to_struct(value: Any, path: str, struct_type: type[Struct]) -> Struct:
     )
 
 
+# The check of a value of a struct, which converts a tuple of its fields (see `_to_struct`).
+def _check_struct(struct_type: type[Struct]) -> Callable[[Any, str], Struct]:
+    def check(value: Any, path: str) -> Struct:
+        return _to_struct(value, path, struct_type)
+
+    return check
+
+
 # The check of a value of a union, which converts its shorthands: a scalar, a map, an array (a vector or a matrix), or a
 # list of pairs. Each array member has its number of dimensions and the predicates of the kinds of its elements.
 def _check_union(

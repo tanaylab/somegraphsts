@@ -127,6 +127,15 @@ def test_shorthands() -> None:
     assert data.selection is None
 
 
+# Each element of a list of structs may be a tuple of the struct's fields.
+def test_tuple_elements() -> None:
+    data = schema.PointsGraphData(polygon=[(1, 2), schema.Point(x=3, y=4)], edges=[(0, 1)])
+    assert data.polygon == [schema.Point(x=1, y=2), schema.Point(x=3, y=4)]
+    assert data.edges == [schema.Edge(source=0, target=1)]
+    with pytest.raises(TypeError, match=r"PointsGraphData\.edges\[0\]"):
+        schema.PointsGraphData(edges=[(1, 2, 3)])
+
+
 # An array of the rank of a member's only field, whose first element fits it, is that member. So is each element of a
 # list of unions.
 def test_array_shorthands() -> None:

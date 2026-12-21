@@ -543,7 +543,13 @@ end
         data = PointsGraphData()
         data.selection = (1, 2)
         @test data.selection isa Box
-        @test_throws MethodError configuration.palette = Dict("A" => "red")
+        configuration.palette = Dict("B" => "blue", "A" => "red", "C" => "green")
+        @test configuration.palette isa CategoricalPalette
+        @test configuration.palette.keys == ["A", "B", "C"]
+        @test configuration.palette.colors == ["red", "blue", "green"]
+        configuration.palette = OrderedDict("B" => "blue", "A" => "red")
+        @test configuration.palette.keys == ["B", "A"]
+        @test_throws MethodError configuration.palette = Dict(1 => "red")
         @test_throws MethodError configuration.palette = ["A" => "red"]
         @test_throws MethodError configuration.box = (1, 2, 3)
         @test_throws MethodError configuration.shape = "round"
@@ -640,6 +646,22 @@ end
         @test data.polygon[1].y == 2
         @test data.styles == [DashLine]
         @test data.lines[1].name === nothing
+        data = PointsGraphData(; polygon = [(1, 2), Point(; x = 3, y = 4)], edges = [(1, 2)])
+        @test data.polygon isa Vector{Point}
+        @test data.polygon[1].y == 2
+        @test data.polygon[2].x == 3
+        @test data.edges[1].target == 2
+        data.edges = [(2, 3), Edge(; source = 3, target = 4)]
+        @test data.edges isa Vector{Edge}
+        @test data.edges[1].source == 2
+        @test data.edges[2].source == 3
+        points = [Point(; x = 5, y = 6)]
+        data.polygon = points
+        @test data.polygon === points
+        lines = [LineData()]
+        data.lines = lines
+        @test data.lines === lines
+        @test_throws MethodError data.edges = [(1, 2, 3)]
         configuration = convert(
             PointsGraphConfiguration,
             (

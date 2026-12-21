@@ -1106,12 +1106,12 @@ The data of a [`PointsGraph`](@ref).
             checked_elements(MatrixHoverLine, matrix_hover_lines),
             selection,
             tree,
-            polygon,
-            edges,
+            (polygon === nothing ? nothing : checked_elements(Point, polygon)),
+            (edges === nothing ? nothing : checked_elements(Edge, edges)),
             edge_styles,
             outline_styles,
             styles,
-            lines,
+            checked_elements(LineData, lines),
         )
     end
 end
@@ -1236,6 +1236,33 @@ function Base.setproperty!(value::PointsGraphData, name::Symbol, field_value)
             value,
             :matrix_hover_lines,
             convert(fieldtype(PointsGraphData, :matrix_hover_lines), checked_elements(MatrixHoverLine, field_value)),
+        )
+    end
+    if name === :polygon
+        return setfield!(
+            value,
+            :polygon,
+            convert(
+                fieldtype(PointsGraphData, :polygon),
+                (field_value === nothing ? nothing : checked_elements(Point, field_value)),
+            ),
+        )
+    end
+    if name === :edges
+        return setfield!(
+            value,
+            :edges,
+            convert(
+                fieldtype(PointsGraphData, :edges),
+                (field_value === nothing ? nothing : checked_elements(Edge, field_value)),
+            ),
+        )
+    end
+    if name === :lines
+        return setfield!(
+            value,
+            :lines,
+            convert(fieldtype(PointsGraphData, :lines), checked_elements(LineData, field_value)),
         )
     end
     return setfield!(value, name, convert(fieldtype(PointsGraphData, name), field_value))
@@ -1480,6 +1507,11 @@ end
 function Base.convert(::Type{Palette}, value::NamedVector)::CategoricalPalette
     names_of_keys = collect(Base.keys(value.dicts[1]))
     return CategoricalPalette(; keys = names_of_keys, colors = collect(value.array))
+end
+
+function Base.convert(::Type{Palette}, value::Dict)::CategoricalPalette
+    sorted = sort!(OrderedDict(value))
+    return CategoricalPalette(; keys = collect(Base.keys(sorted)), colors = collect(Base.values(sorted)))
 end
 
 function Base.convert(::Type{Palette}, value::AbstractVector{<:Union{Pair, Tuple{Any, Any}}})::ContinuousPalette

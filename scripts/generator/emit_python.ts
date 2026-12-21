@@ -696,7 +696,7 @@ function needs_property(type: FieldType): boolean {
         case "matrix":
             return true;
         case "array":
-            return type.buffer !== null || is_scalar_array(type) || is_union_array(type);
+            return type.buffer !== null || is_scalar_array(type) || is_shorthand_array(type);
         case "nullable":
             return needs_property(type.inner);
         case "scalar":
@@ -1134,10 +1134,10 @@ function is_scalar_array(type: ArrayType): boolean {
     return element.kind === "scalar" || element.kind === "index";
 }
 
-// Whether an array holds unions (or nulls), each of which may be given by a shorthand.
-function is_union_array(type: ArrayType): boolean {
+// Whether an array holds unions or structs (or nulls), each of which may be given by a shorthand.
+function is_shorthand_array(type: ArrayType): boolean {
     const element = type.element.kind === "nullable" ? type.element.inner : type.element;
-    return element.kind === "union";
+    return element.kind === "union" || element.kind === "struct";
 }
 
 // The Python constant of the elements of a matrix, which is always sent as a buffer.
@@ -1193,7 +1193,7 @@ function input_type(type: FieldType, model: Model): string {
             if (type.buffer !== null) {
                 return "npt.ArrayLike";
             }
-            if (is_union_array(type)) {
+            if (is_shorthand_array(type)) {
                 return `Sequence[${input_type(type.element, model)}]`;
             }
             // `npt.ArrayLike` has no `None` elements, so the sequence of the stored type stays.
@@ -1253,6 +1253,7 @@ function check_expression(type: FieldType): string {
         case "tree":
             return `_check_instance(${TREE_NAME})`;
         case "struct":
+            return `_check_struct(${type.name})`;
         case "union":
         case "enum":
             return `_check_instance(${type.name})`;
@@ -1359,7 +1360,7 @@ function convert_expression(type: FieldType, value: string, path: string, model:
 }
 
 // The Python expression of the check of an element of an array which is a property. A union (or null) element also
-// converts its shorthands.
+// converts its shorthands, as a struct element converts a tuple of its fields.
 function element_check_expression(type: FieldType, model: Model): string {
     if (type.kind === "union") {
         return union_check_expression(type.name, model);

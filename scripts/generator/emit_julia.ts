@@ -1046,7 +1046,7 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
 // expression), or null if the field isn't checked. A number field fails if it overflows a `Float32`, and an integer or
 // index field if R's integers can't hold it. A vector or matrix field of numbers, integers or indices converts 64-bit
 // integers. A vector or matrix field of strings converts a categorical array to strings, and one of numbers or strings
-// does both. A vector field of a union converts each element, which may be a shorthand.
+// does both. A vector field of a union or a struct converts each element, which may be a shorthand.
 function field_check(field: Field, value: string, path: string): string | null {
     const is_nullable = field.type.kind === "nullable";
     const type = field.type.kind === "nullable" ? field.type.inner : field.type;
@@ -1063,7 +1063,7 @@ function field_check(field: Field, value: string, path: string): string | null {
         check = `checked_numbers(${value}, ${path})`;
     } else if ((type.kind === "array" || type.kind === "matrix") && is_integer_element(type.element)) {
         check = `checked_integers(${value}, ${path})`;
-    } else if (type.kind === "array" && type.element.kind === "union") {
+    } else if (type.kind === "array" && (type.element.kind === "union" || type.element.kind === "struct")) {
         check = `checked_elements(${type.element.name}, ${value})`;
     } else {
         return null;
@@ -1072,14 +1072,15 @@ function field_check(field: Field, value: string, path: string): string | null {
 }
 
 // Whether the check of a field (see `field_check`) leaves some values for the field type, which `convert` checks: a
-// vector or matrix field of strings, numbers, integers or indices, or a vector field of a union, or a nullable one.
+// vector or matrix field of strings, numbers, integers or indices, or a vector field of a union or a struct, or a
+// nullable one.
 function is_partly_checked(type: FieldType): boolean {
     const inner = type.kind === "nullable" ? type.inner : type;
     return (
         is_strings_field(inner) ||
         ((inner.kind === "array" || inner.kind === "matrix") &&
             (is_number_element(inner.element) || is_integer_element(inner.element))) ||
-        (inner.kind === "array" && inner.element.kind === "union")
+        (inner.kind === "array" && (inner.element.kind === "union" || inner.element.kind === "struct"))
     );
 }
 
@@ -1587,10 +1588,10 @@ function struct_value(definition: StructDefinition, value: JsonValue | undefined
 
 // The `Base.convert` methods of the shorthand rules: wrapping a scalar (or a categorical string, as its string) in the
 // one member of a union with a single field of its type; wrapping a vector or a matrix (or a categorical one of
-// strings) in the one member of a union whose only field is a vector or a matrix of its elements; an ordered map into
-// the one member of a union with exactly two array fields, the first of strings; a vector of pairs into the one such
-// member whose first array is of numbers; and a tuple into a struct, by its fields in order. The loader rejects a union
-// where a rule matches more than one member.
+// strings) in the one member of a union whose only field is a vector or a matrix of its elements; an ordered map (or a
+// `Dict`, by its sorted keys) into the one member of a union with exactly two array fields, the first of strings; a
+// vector of pairs into the one such member whose first array is of numbers; and a tuple into a struct, by its fields in
+// order. The loader rejects a union where a rule matches more than one member.
 function shorthand_conversions(model: Model, layout: GraphLayout | null): Conversion[] {
     const conversions: Conversion[] = [];
     for (const definition of model.definitions.values()) {
@@ -1673,9 +1674,12 @@ function union_conversions(union: UnionDefinition, model: Model): Conversion[] {
     });
     if (map !== null) {
         const names_statement = "names_of_keys = collect(Base.keys(value.dicts[1]))";
+        // A `Dict` has no order of its own, so its keys are sorted.
+        const sorted_statement = "sorted = sort!(OrderedDict(value))";
         conversions.push(
             conversion(map, "OrderedDict", [], "collect(Base.keys(value))", "collect(Base.values(value))"),
             conversion(map, "NamedVector", [names_statement], "names_of_keys", "collect(value.array)"),
+            conversion(map, "Dict", [sorted_statement], "collect(Base.keys(sorted))", "collect(Base.values(sorted))"),
         );
     }
     if (pairs !== null) {

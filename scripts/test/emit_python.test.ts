@@ -166,12 +166,13 @@ describe("python_module emits", () => {
         assert.match(defaults, /texts: npt\.ArrayLike = \("a",\)/);
     });
 
-    it("the check of an array of structs, which is a plain field", () => {
+    it("the check of an array of structs, which converts each tuple of a struct's fields", () => {
         const boxes = python_of({
             Box: struct({ x0: field(NUMBER, 0) }),
             Boxes: struct({ boxes: field({ type: "array", items: ref("Box") }, []) }),
         });
-        assert.match(boxes, /"boxes": _check_sequence\(_check_instance\(Box\)\),/);
+        assert.ok(boxes.includes('self._boxes = _check_sequence(_check_struct(Box))(value, "Boxes.boxes")'));
+        assert.match(boxes, /def boxes\(self, value: Sequence\[Box \| tuple\[Any, \.\.\.\]\]\) -> None:/);
     });
 
     it("the default of an array of structs, which each instance builds anew", () => {
@@ -179,7 +180,8 @@ describe("python_module emits", () => {
             Box: struct({ x0: field(NUMBER, 0) }),
             Boxes: struct({ boxes: field({ type: "array", items: ref("Box") }, [{ x0: 1 }]) }),
         });
-        assert.match(boxes, /def __init__\(self, \*, boxes: Sequence\[Box\] \| EllipsisType = \.\.\.\) -> None:/);
+        const init = "def __init__(self, *, boxes: Sequence[Box | tuple[Any, ...]] | EllipsisType = ...) -> None:";
+        assert.ok(boxes.includes(init));
         assert.match(
             boxes,
             /setattr\(self, "boxes", \(Box\(x0=1\),\) if isinstance\(boxes, EllipsisType\) else boxes\)/,
