@@ -1,7 +1,8 @@
 // The cases of the puts' and copies' fixture, which every language's puts and copies pass. Each case gives a graph, a
 // function, its sinks (by the names of their views) and its arguments. It expects the data of the graph after the
-// function, and its configuration if the case gives one, or what a get returns. A case which must be refused has
-// `"error": true` in its file.
+// function, and its configuration if the case gives one, or what a get returns. A case of `clone_sharing_data` changes
+// the clone, and also expects the clone after its changes. A case which must be refused has `"error": true` in its
+// file.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -103,7 +104,8 @@ export type PutsFunction =
     | "copy_arrangement"
     | "copy_annotations"
     | "copy_configuration"
-    | "copy_side";
+    | "copy_side"
+    | "clone_sharing_data";
 
 /** A graph of a case: its kind, its data and maybe its configuration, as values of wire messages. */
 export interface PutsGraph {
@@ -133,15 +135,36 @@ export interface PutsInputs {
      * copy is a sink name.
      */
     readonly arguments: Readonly<Record<string, Json>>;
+    /** What `clone_sharing_data` changes in the clone of the graph, after it clones it. */
+    readonly clone_changes?: CloneChanges;
+}
+
+/**
+ * What a case of `clone_sharing_data` changes in the clone of its graph. Each is at a path of field names from the
+ * clone.
+ */
+export interface CloneChanges {
+    /** A field of the clone to set to a value. */
+    readonly field: { readonly path: readonly string[]; readonly value: Json };
+    /** An entry of a data vector of the clone to change in place, by its (0-based) index. */
+    readonly entry: { readonly path: readonly string[]; readonly index: number; readonly value: Json };
+}
+
+/** The data of a graph, as the value of a wire message, and its configuration if the case gives one. */
+export interface PutsGraphState {
+    /** The data of the graph. */
+    readonly data: Json;
+    /** The configuration of the graph. */
+    readonly configuration?: Json;
 }
 
 /**
  * What a case expects: the data of the graph after a put, as the value of a wire message, or what a get returns. A
- * case which gives the configuration of its graph also expects the configuration after the put. The arrays of a wire
- * message are all inline.
+ * case which gives the configuration of its graph also expects the configuration after the put. A case of
+ * `clone_sharing_data` also expects the clone after its changes. The arrays of a wire message are all inline.
  */
 export type PutsExpected =
-    | { readonly data: Json; readonly configuration?: Json }
+    | (PutsGraphState & { readonly clone?: PutsGraphState })
     | { readonly names: Json }
     | { readonly name_per_row: Json; readonly name_per_column: Json };
 
@@ -558,6 +581,23 @@ function result_cases(): PutsCase[] {
             new SidePlacement({ order: [1, 0], hclust: null }),
         ),
         ...copy_cases(),
+        ...clone_cases(),
+    ];
+}
+
+// The cases of `clone_sharing_data`: a field set in the clone stays out of the graph, and an entry of a data vector
+// changed in the clone is changed in the graph too.
+function clone_cases(): PutsCase[] {
+    const points = new PointsGraph({ data: { x: { vector: VALUES }, y: { vector: VALUES } } });
+    return [
+        clone_case("clone_sharing_data.points", points, {
+            field: { path: ["data", "figure_title"], value: "Clone" },
+            entry: { path: ["data", "x", "vector"], index: 0, value: 9 },
+        }),
+        clone_case("clone_sharing_data.heatmap", sided_heatmap(), {
+            field: { path: ["configuration", "rows", "title"], value: "Clone" },
+            entry: { path: ["data", "rows", "arrangement", "order_by", "vector"], index: 1, value: 7 },
+        }),
     ];
 }
 
@@ -845,6 +885,20 @@ function copy_case(
     };
 }
 
+// A case of `clone_sharing_data`, which gives the configuration of its graph, and the changes of the clone.
+function clone_case(name: string, graph: SchemaTypes["Graph"], clone_changes: CloneChanges): PutsCase {
+    return {
+        name,
+        inputs: {
+            graph: puts_graph(graph, true),
+            function: "clone_sharing_data",
+            sinks: [],
+            arguments: {},
+            clone_changes,
+        },
+    };
+}
+
 // The function of a case, which its name starts with. A refusal which names no function puts vector data.
 function function_of(name: string): PutsFunction {
     const [first] = name.split(".");
@@ -970,11 +1024,38 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
                 placement: read_wire("SidePlacement", given.placement ?? null),
             });
             break;
+        case "clone_sharing_data": {
+            const clone = graph.clone_sharing_data();
+            change_clone(clone, inputs.clone_changes ?? missing("the clone changes of a clone_sharing_data case"));
+            return { ...graph_state(graph, inputs), clone: graph_state(clone, inputs) };
+        }
     }
-    const data_after = { data: inline_wire_value(graph.data) };
+    return graph_state(graph, inputs);
+}
+
+// The data of a graph after a case, and its configuration if the case gives one.
+function graph_state(graph: SchemaTypes["Graph"], inputs: PutsInputs): PutsGraphState {
+    const data = { data: inline_wire_value(graph.data) };
     return inputs.graph.configuration === undefined
-        ? data_after
-        : { ...data_after, configuration: inline_wire_value(graph.configuration) };
+        ? data
+        : { ...data, configuration: inline_wire_value(graph.configuration) };
+}
+
+// Set the field of the clone of a case, and change the entry of its data vector in place.
+function change_clone(clone: SchemaTypes["Graph"], { field, entry }: CloneChanges): void {
+    const field_name = field.path.at(-1) ?? missing("the field name of the clone changes");
+    (value_at(clone, field.path.slice(0, -1)) as Record<string, unknown>)[field_name] = field.value;
+    (value_at(clone, entry.path) as unknown[])[entry.index] = entry.value;
+}
+
+// The value at a path of field names from a value.
+function value_at(value: unknown, path: readonly string[]): unknown {
+    return path.reduce((holder, name) => (holder as Record<string, unknown>)[name], value);
+}
+
+// Fail for something which a case lacks.
+function missing(what: string): never {
+    throw new Error(`no ${what}`);
 }
 
 // The options of a data put, from the arguments of a case.

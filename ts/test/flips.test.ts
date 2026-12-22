@@ -69,11 +69,4 @@ describe("the flips", () => {
             }
         }
     });
-
-    it("clone a graph sharing its data", () => {
-        const graph = read_puts_graph(flips_cases()[0]?.inputs.graph ?? assert.fail("no cases"));
-        const clone = graph.clone_sharing_data();
-        assert.notEqual(clone, graph);
-        assert.deepEqual(puts_graph(clone, true), puts_graph(graph, true));
-    });
 });
