@@ -1635,6 +1635,47 @@ MaybePixelSize <- function(width = NULL, height = NULL) {
     )
 )
 
+#' A width and a height in pixels, which are 1/96 of an inch. Each may be a fraction of a pixel.
+#'
+#' @param width The width.
+#' @param height The height.
+#' @return A new \code{FloatSize}.
+#' @export
+FloatSize <- function(width, height) {
+    .new_struct(c("FloatSize", "SchemaStruct"), list(width = width, height = height))
+}
+
+.struct_fields$FloatSize <- list(width = .check_float, height = .check_float)
+
+.struct_wire$FloatSize <- list(
+    kind = NULL,
+    fields = list(
+        width = list(write = .write_number, read = .read_float),
+        height = list(write = .write_number, read = .read_float)
+    )
+)
+
+#' A width and a height in pixels, which are 1/96 of an inch. Each may be a fraction of a pixel. Either or both may be
+#' given. A dimension which is \code{NULL} isn't given. By default, neither is given.
+#'
+#' @param width The width, if given.
+#' @param height The height, if given.
+#' @return A new \code{MaybeFloatSize}.
+#' @export
+MaybeFloatSize <- function(width = NULL, height = NULL) {
+    .new_struct(c("MaybeFloatSize", "SchemaStruct"), list(width = width, height = height))
+}
+
+.struct_fields$MaybeFloatSize <- list(width = .check_maybe(.check_float), height = .check_maybe(.check_float))
+
+.struct_wire$MaybeFloatSize <- list(
+    kind = NULL,
+    fields = list(
+        width = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float)),
+        height = list(write = .write_maybe(.write_number), read = .read_maybe(.read_float))
+    )
+)
+
 #' Configure the margins of the graph. Sizes are in pixels (1/96th of an inch). Each margin is the space beyond what
 #' lies on its side of the plot's area: the tick labels and titles of the axes, the titles of the annotations, the
 #' figure's title (above) and the side panel (to the right). The space these take is estimated from their texts, for the

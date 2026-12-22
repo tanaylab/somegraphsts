@@ -31,6 +31,7 @@ import {
     EdgesData,
     EntriesConfiguration,
     FigureConfiguration,
+    FloatSize,
     FontConfiguration,
     GraphSizes,
     HeatmapGraph,
@@ -55,6 +56,7 @@ import {
     MatrixHoverTexts,
     MatrixHoverValues,
     MatrixValuesData,
+    MaybeFloatSize,
     MaybePixelSize,
     NamedPalette,
     NumberFormat,
@@ -786,6 +788,8 @@ export function struct_parts(value: unknown): object[] | null {
     if (
         value instanceof PixelSize ||
         value instanceof MaybePixelSize ||
+        value instanceof FloatSize ||
+        value instanceof MaybeFloatSize ||
         value instanceof MarginsConfiguration ||
         value instanceof FontConfiguration ||
         value instanceof BundledFont ||

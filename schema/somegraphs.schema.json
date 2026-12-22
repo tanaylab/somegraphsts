@@ -137,6 +137,33 @@
                 }
             }
         },
+        "FloatSize": {
+            "description": "A width and a height in pixels, which are 1/96 of an inch. Each may be a fraction of a pixel.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["width", "height"],
+            "properties": {
+                "width": { "description": "The width.", "type": "number" },
+                "height": { "description": "The height.", "type": "number" }
+            }
+        },
+        "MaybeFloatSize": {
+            "description": "A width and a height in pixels, which are 1/96 of an inch. Each may be a fraction of a pixel. Either or both may be given. A dimension which is {null} isn't given. By default, neither is given.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "width": {
+                    "description": "The width, if given.",
+                    "oneOf": [{ "type": "number" }, { "type": "null" }],
+                    "default": null
+                },
+                "height": {
+                    "description": "The height, if given.",
+                    "oneOf": [{ "type": "number" }, { "type": "null" }],
+                    "default": null
+                }
+            }
+        },
         "MarginsConfiguration": {
             "description": "Configure the margins of the graph. Sizes are in pixels (1/96th of an inch). Each margin is the space beyond what lies on its side of the plot's area: the tick labels and titles of the axes, the titles of the annotations, the figure's title (above) and the side panel (to the right). The space these take is estimated from their texts, for the widest labels Plotly may draw. If an estimate falls short and something is clipped, increase that side's margin.",
             "type": "object",

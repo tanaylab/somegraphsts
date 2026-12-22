@@ -33,6 +33,12 @@ export declare const check_pixel_size: SchemaCheck;
 /** Check a complete `MaybePixelSize` value. */
 export declare const check_maybe_pixel_size: SchemaCheck;
 
+/** Check a complete `FloatSize` value. */
+export declare const check_float_size: SchemaCheck;
+
+/** Check a complete `MaybeFloatSize` value. */
+export declare const check_maybe_float_size: SchemaCheck;
+
 /** Check a complete `MarginsConfiguration` value. */
 export declare const check_margins_configuration: SchemaCheck;
 

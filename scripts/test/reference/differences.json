@@ -31,6 +31,18 @@
     },
     {
         "language": "julia",
+        "name": "FloatSize",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl gives a size in fractions of pixels as a GenericSize{Float32}."
+    },
+    {
+        "language": "julia",
+        "name": "MaybeFloatSize",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl gives a size in fractions of pixels as a GenericSize{Float32}."
+    },
+    {
+        "language": "julia",
         "name": "FigureConfiguration",
         "field": "minimal_net_data_size",
         "aspect": "default",
@@ -909,9 +921,9 @@
     },
     {
         "language": "python",
-        "name": "MaybeFloatSize",
-        "aspect": "only theirs",
-        "reason": "A size in fractions of pixels, e.g. of a heatmap's cells. No graph field uses it."
+        "name": "FloatSize",
+        "aspect": "only ours",
+        "reason": "Of the sizes in fractions of pixels, somegraphspy has only MaybeFloatSize."
     },
     {
         "language": "python",

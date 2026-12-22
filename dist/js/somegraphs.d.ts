@@ -453,6 +453,69 @@ export interface MaybePixelSizeOptions {
 	/** The height, if given. */
 	height?: number | null;
 }
+/** A width and a height in pixels, which are 1/96 of an inch. Each may be a fraction of a pixel. */
+export declare class FloatSize {
+	#private;
+	/**
+	 * Construct a {@link FloatSize} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields.
+	 */
+	constructor(options: FloatSizeOptions);
+	/** The width. */
+	get width(): number;
+	set width(value: number);
+	/** The height. */
+	get height(): number;
+	set height(value: number);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link FloatSize}. */
+export interface FloatSizeOptions {
+	/** The width. */
+	width: number;
+	/** The height. */
+	height: number;
+}
+/**
+ * A width and a height in pixels, which are 1/96 of an inch. Each may be a fraction of a pixel. Either or both may be
+ * given. A dimension which is `null` isn't given. By default, neither is given.
+ */
+export declare class MaybeFloatSize {
+	#private;
+	/**
+	 * Construct a {@link MaybeFloatSize} from its fields. Each field is checked (and converted) as when it is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options?: MaybeFloatSizeOptions);
+	/** The width, if given. */
+	get width(): number | null;
+	set width(value: number | null);
+	/** The height, if given. */
+	get height(): number | null;
+	set height(value: number | null);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link MaybeFloatSize}. A field which isn't given has its default. */
+export interface MaybeFloatSizeOptions {
+	/** The width, if given. */
+	width?: number | null;
+	/** The height, if given. */
+	height?: number | null;
+}
 /**
  * Configure the margins of the graph. Sizes are in pixels (1/96th of an inch). Each margin is the space beyond what
  * lies on its side of the plot's area: the tick labels and titles of the axes, the titles of the annotations, the
@@ -6597,6 +6660,10 @@ export interface SchemaTypes {
 	PixelSize: PixelSize;
 	/** A {@link MaybePixelSize}. */
 	MaybePixelSize: MaybePixelSize;
+	/** A {@link FloatSize}. */
+	FloatSize: FloatSize;
+	/** A {@link MaybeFloatSize}. */
+	MaybeFloatSize: MaybeFloatSize;
 	/** A {@link MarginsConfiguration}. */
 	MarginsConfiguration: MarginsConfiguration;
 	/** A {@link FontConfiguration}. */

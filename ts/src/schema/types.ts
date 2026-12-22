@@ -419,6 +419,127 @@ export interface MaybePixelSizeOptions {
     height?: number | null;
 }
 
+/** A width and a height in pixels, which are 1/96 of an inch. Each may be a fraction of a pixel. */
+export class FloatSize {
+    #width: number;
+
+    #height: number;
+
+    /**
+     * Construct a {@link FloatSize} from its fields. Each field is checked (and converted) as when it is set.
+     *
+     * @param options The fields.
+     */
+    constructor(options: FloatSizeOptions) {
+        check_options(options, "FloatSize", ["width", "height"]);
+        this.#width = check_number(options.width, "FloatSize.width");
+        this.#height = check_number(options.height, "FloatSize.height");
+    }
+
+    /** The width. */
+    get width(): number {
+        return this.#width;
+    }
+
+    set width(value: number) {
+        this.#width = check_number(value, "FloatSize.width");
+    }
+
+    /** The height. */
+    get height(): number {
+        return this.#height;
+    }
+
+    set height(value: number) {
+        this.#height = check_number(value, "FloatSize.height");
+    }
+
+    /**
+     * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+     * or in an array in place. It fails at the first wrong value, naming its path.
+     *
+     * @param path The path of this value, in the errors.
+     */
+    check(path = "value"): void {
+        check_number(this.#width, `${path}.width`);
+        check_number(this.#height, `${path}.height`);
+    }
+}
+
+/** The fields of a new {@link FloatSize}. */
+export interface FloatSizeOptions {
+    /** The width. */
+    width: number;
+    /** The height. */
+    height: number;
+}
+
+/**
+ * A width and a height in pixels, which are 1/96 of an inch. Each may be a fraction of a pixel. Either or both may be
+ * given. A dimension which is `null` isn't given. By default, neither is given.
+ */
+export class MaybeFloatSize {
+    #width: number | null;
+
+    #height: number | null;
+
+    /**
+     * Construct a {@link MaybeFloatSize} from its fields. Each field is checked (and converted) as when it is set.
+     *
+     * @param options The fields. A field which isn't given has its default.
+     */
+    constructor(options: MaybeFloatSizeOptions = {}) {
+        check_options(options, "MaybeFloatSize", ["width", "height"]);
+        this.#width = check_maybe(
+            options.width === undefined ? null : options.width,
+            "MaybeFloatSize.width",
+            (value_1, path_1) => check_number(value_1, path_1),
+        );
+        this.#height = check_maybe(
+            options.height === undefined ? null : options.height,
+            "MaybeFloatSize.height",
+            (value_1, path_1) => check_number(value_1, path_1),
+        );
+    }
+
+    /** The width, if given. */
+    get width(): number | null {
+        return this.#width;
+    }
+
+    set width(value: number | null) {
+        this.#width = check_maybe(value, "MaybeFloatSize.width", (value_1, path_1) => check_number(value_1, path_1));
+    }
+
+    /** The height, if given. */
+    get height(): number | null {
+        return this.#height;
+    }
+
+    set height(value: number | null) {
+        this.#height = check_maybe(value, "MaybeFloatSize.height", (value_1, path_1) => check_number(value_1, path_1));
+    }
+
+    /**
+     * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+     * or in an array in place. It fails at the first wrong value, naming its path.
+     *
+     * @param path The path of this value, in the errors.
+     */
+    check(path = "value"): void {
+        check_maybe(this.#width, `${path}.width`, (value_1, path_1) => check_number(value_1, path_1));
+        check_maybe(this.#height, `${path}.height`, (value_1, path_1) => check_number(value_1, path_1));
+    }
+}
+
+/** The fields of a new {@link MaybeFloatSize}. A field which isn't given has its default. */
+export interface MaybeFloatSizeOptions {
+    /** The width, if given. */
+    width?: number | null;
+    /** The height, if given. */
+    height?: number | null;
+}
+
 /**
  * Configure the margins of the graph. Sizes are in pixels (1/96th of an inch). Each margin is the space beyond what
  * lies on its side of the plot's area: the tick labels and titles of the axes, the titles of the annotations, the
@@ -12189,6 +12310,44 @@ function read_maybe_pixel_size(json: unknown, _reader: WireReader, path: string)
     });
 }
 
+// Write a FloatSize to the wire, checking each field and each value it holds.
+function write_float_size(value: FloatSize, _writer: WireWriter, path: string): Json {
+    return {
+        width: finite_number(check_number(value.width, `${path}.width`), `${path}.width`),
+        height: finite_number(check_number(value.height, `${path}.height`), `${path}.height`),
+    };
+}
+
+// Read a FloatSize from the wire, converting each field at its path.
+function read_float_size(json: unknown, _reader: WireReader, path: string): FloatSize {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new FloatSize({
+        width: check_number(fields.width, `${path}.width`),
+        height: check_number(fields.height, `${path}.height`),
+    });
+}
+
+// Write a MaybeFloatSize to the wire, checking each field and each value it holds.
+function write_maybe_float_size(value: MaybeFloatSize, _writer: WireWriter, path: string): Json {
+    return {
+        width: check_maybe(value.width, `${path}.width`, (value_1, path_1) =>
+            finite_number(check_number(value_1, path_1), path_1),
+        ),
+        height: check_maybe(value.height, `${path}.height`, (value_1, path_1) =>
+            finite_number(check_number(value_1, path_1), path_1),
+        ),
+    };
+}
+
+// Read a MaybeFloatSize from the wire, converting each field at its path.
+function read_maybe_float_size(json: unknown, _reader: WireReader, path: string): MaybeFloatSize {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new MaybeFloatSize({
+        width: check_maybe(fields.width, `${path}.width`, (value_1, path_1) => check_number(value_1, path_1)),
+        height: check_maybe(fields.height, `${path}.height`, (value_1, path_1) => check_number(value_1, path_1)),
+    });
+}
+
 // Write a MarginsConfiguration to the wire, checking each field and each value it holds.
 function write_margins_configuration(value: MarginsConfiguration, _writer: WireWriter, path: string): Json {
     return {
@@ -15255,6 +15414,12 @@ function write_value(value: unknown, writer: WireWriter, path: string): Json {
     if (value instanceof MaybePixelSize) {
         return write_maybe_pixel_size(value, writer, path);
     }
+    if (value instanceof FloatSize) {
+        return write_float_size(value, writer, path);
+    }
+    if (value instanceof MaybeFloatSize) {
+        return write_maybe_float_size(value, writer, path);
+    }
     if (value instanceof MarginsConfiguration) {
         return write_margins_configuration(value, writer, path);
     }
@@ -15499,6 +15664,10 @@ export interface SchemaTypes {
     PixelSize: PixelSize;
     /** A {@link MaybePixelSize}. */
     MaybePixelSize: MaybePixelSize;
+    /** A {@link FloatSize}. */
+    FloatSize: FloatSize;
+    /** A {@link MaybeFloatSize}. */
+    MaybeFloatSize: MaybeFloatSize;
     /** A {@link MarginsConfiguration}. */
     MarginsConfiguration: MarginsConfiguration;
     /** A {@link FontConfiguration}. */
@@ -15680,6 +15849,8 @@ export interface SchemaTypes {
 const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[Name]> } = {
     PixelSize: { check: checks.check_pixel_size, read: read_pixel_size },
     MaybePixelSize: { check: checks.check_maybe_pixel_size, read: read_maybe_pixel_size },
+    FloatSize: { check: checks.check_float_size, read: read_float_size },
+    MaybeFloatSize: { check: checks.check_maybe_float_size, read: read_maybe_float_size },
     MarginsConfiguration: { check: checks.check_margins_configuration, read: read_margins_configuration },
     FontConfiguration: { check: checks.check_font_configuration, read: read_font_configuration },
     BundledFont: { check: checks.check_bundled_font, read: read_bundled_font },
@@ -15866,6 +16037,16 @@ function clone_pixel_size(value: PixelSize): PixelSize {
 // Clone a MaybePixelSize: a new value, of the clone of each field.
 function clone_maybe_pixel_size(value: MaybePixelSize): MaybePixelSize {
     return new MaybePixelSize({ width: value.width, height: value.height });
+}
+
+// Clone a FloatSize: a new value, of the clone of each field.
+function clone_float_size(value: FloatSize): FloatSize {
+    return new FloatSize({ width: value.width, height: value.height });
+}
+
+// Clone a MaybeFloatSize: a new value, of the clone of each field.
+function clone_maybe_float_size(value: MaybeFloatSize): MaybeFloatSize {
+    return new MaybeFloatSize({ width: value.width, height: value.height });
 }
 
 // Clone a MarginsConfiguration: a new value, of the clone of each field.
@@ -16691,6 +16872,12 @@ function clone_value(value: unknown): unknown {
     }
     if (value instanceof MaybePixelSize) {
         return clone_maybe_pixel_size(value);
+    }
+    if (value instanceof FloatSize) {
+        return clone_float_size(value);
+    }
+    if (value instanceof MaybeFloatSize) {
+        return clone_maybe_float_size(value);
     }
     if (value instanceof MarginsConfiguration) {
         return clone_margins_configuration(value);

@@ -33,6 +33,7 @@ import {
     EdgesData,
     EntriesConfiguration,
     FigureConfiguration,
+    FloatSize,
     FontConfiguration,
     GraphSizes,
     HeatmapGraph,
@@ -57,6 +58,7 @@ import {
     MatrixHoverTexts,
     MatrixHoverValues,
     MatrixValuesData,
+    MaybeFloatSize,
     MaybePixelSize,
     NamedPalette,
     NumberFormat,
@@ -108,6 +110,20 @@ function write_pixel_size_key(value: PixelSize, builder: KeyBuilder): void {
 // Write a MaybePixelSize to a key: its name, then each field.
 function write_maybe_pixel_size_key(value: MaybePixelSize, builder: KeyBuilder): void {
     builder.struct("MaybePixelSize");
+    builder.number(value.width);
+    builder.number(value.height);
+}
+
+// Write a FloatSize to a key: its name, then each field.
+function write_float_size_key(value: FloatSize, builder: KeyBuilder): void {
+    builder.struct("FloatSize");
+    builder.number(value.width);
+    builder.number(value.height);
+}
+
+// Write a MaybeFloatSize to a key: its name, then each field.
+function write_maybe_float_size_key(value: MaybeFloatSize, builder: KeyBuilder): void {
+    builder.struct("MaybeFloatSize");
     builder.number(value.width);
     builder.number(value.height);
 }
@@ -955,6 +971,14 @@ export function write_key(value: SchemaTypes[keyof SchemaTypes], builder: KeyBui
     }
     if (value instanceof MaybePixelSize) {
         write_maybe_pixel_size_key(value, builder);
+        return;
+    }
+    if (value instanceof FloatSize) {
+        write_float_size_key(value, builder);
+        return;
+    }
+    if (value instanceof MaybeFloatSize) {
+        write_maybe_float_size_key(value, builder);
         return;
     }
     if (value instanceof MarginsConfiguration) {
