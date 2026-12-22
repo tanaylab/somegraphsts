@@ -2,11 +2,12 @@
 // graph gives.
 
 import { count_work } from "../heartbeats.ts";
-import { type FigureRenderOptions, renderer } from "../renderer.ts";
+import { type DrawingSaveOptions, type FigureRenderOptions, renderer } from "../renderer.ts";
 import { DEFAULT_BASE_PATHS, type DrawingFormat, type GraphSizes } from "../schema/types.ts";
 import type { PlotlyFigure } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { base64 } from "./pages.ts";
+import { save_drawing } from "./saves.ts";
 
 /** The name of the kind of a graph, as the wire's tag has it (e.g. `"HeatmapGraph"`). */
 export type GraphKind = DrawnGraph["kind"];
@@ -156,6 +157,19 @@ export class Drawing {
         this.content = options.content;
         this.sizes = options.sizes;
         this.graph_kind = options.graph_kind;
+    }
+
+    /**
+     * Save the drawing: the browser downloads its file, as the download button does. The file's name is the base
+     * path, plus the suffix of the format (`.png`, `.svg`, `.pdf`, `.html` or `.standalone.html`). Saving the same
+     * name twice in a page is an error. Pass another base path to save another file.
+     *
+     * @param options The options: the base path.
+     * @throws {InvalidGraphError} If a directory is given, if the base path has a directory part or ends with the
+     * suffix of a format, or if this page already saved a file of the name.
+     */
+    save(options: DrawingSaveOptions = {}): void {
+        save_drawing(this, options);
     }
 }
 

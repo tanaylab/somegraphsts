@@ -97,7 +97,7 @@ describe("typescript_types and typescript_keys emit", () => {
         assert.doesNotMatch(typescript, /FILE_SUFFIXES/);
     });
 
-    it("the flips, the clone, the wire message and the compile of each graph class, and their imports", () => {
+    it("the flips, the clone, the wire message and the drawing methods of each graph class, and their imports", () => {
         const graphs = typescript_of({
             ...graph_kind("Points"),
             Data: union("PointsGraphData"),
@@ -109,7 +109,7 @@ describe("typescript_types and typescript_keys emit", () => {
             new RegExp(
                 [
                     String.raw`^import \{ type CompileOptions, type Drawing, type GraphFigure,`,
-                    String.raw` renderer, type RenderOptions \}`,
+                    String.raw` renderer, type RenderOptions, type SaveOptions \}`,
                     String.raw` from "\.\/renderer\.ts";$`,
                 ].join(""),
                 "m",
@@ -127,6 +127,10 @@ describe("typescript_types and typescript_keys emit", () => {
         assert.match(
             graphs,
             /render\(options: RenderOptions\): Promise<Drawing> \{\s*return renderer\(\)\.render\(this, options\);/,
+        );
+        assert.match(
+            graphs,
+            /save\(options: SaveOptions = \{\}\): Promise<void> \{\s*return renderer\(\)\.save\(this, options\);/,
         );
         assert.equal(graphs.match(/\n {4}flip_axes\(\): /g)?.length, 1);
         assert.doesNotMatch(typescript, /flip_axes|renderer/);

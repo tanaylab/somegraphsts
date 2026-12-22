@@ -97,6 +97,14 @@ graph, at the size its `compile` with the same `size` lays it out at. It needs a
 writes a page (see "Pages" below), and refuses any given length. A figure's `render({ format })` draws the figure at
 its own size. It refuses HTML, which renders only from a graph.
 
+A graph's `save({ format, size, base_path })` renders the graph, then saves the drawing. A drawing's
+`save({ base_path })` saves it. In a page, a save is a download: the browser saves the file into its own download
+folder, as the download button does. So a given `directory` is an {@link InvalidGraphError}, and so is a base path
+with a directory part. The file's name is the base path plus the suffix of the format (e.g. `.png`). The default base
+path is the graph kind's (e.g. `heatmap`). A base path which ends with the suffix of a format is an error. Saving a
+file of the same name twice in a page is an error too. Pass another base path to save another file. The default format
+is a PNG, and {@link set_figure_defaults} sets another.
+
 {@link show_graph} gives each selection which the user makes in a points graph to its `on_selection` option. A
 selection is a box (Plotly's box select) or a polygon (its lasso select). It is a {@link SelectionData} in the units of
 the graph's `x` and `y` data, so it can be the graph's own `selection`. It holds no pixels and no points: the host finds

@@ -568,7 +568,7 @@ function check_text(definition: StructDefinition, context: Context, is_tree: boo
 const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
 
 // The methods of every graph class: the flips of its axes (by the flips module), its clone which shares its data, its
-// wire message, and its compile and its render (by the renderer).
+// wire message, and its compile, its render and its save (by the renderer).
 function graph_methods(context: Context): string[] {
     const flip = use_flip(context, "flip_graph_axes_in_place", false);
     const refusal = "@throws {TypeError} If the graph is of a kind which has no axes to flip.";
@@ -650,6 +650,22 @@ function graph_methods(context: Context): string[] {
             ],
             `Promise<${use_renderer(context, "Drawing", true)}>`,
             [`return ${use_renderer(context, "renderer", false)}().render(this, options);`],
+        ),
+        method_text(
+            "save",
+            [`options: ${use_renderer(context, "SaveOptions", true)} = {}`],
+            [
+                "Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its " +
+                    "file (see the drawing's `save`). By default, the format is the one `set_figure_defaults` sets, " +
+                    "which is first a PNG, and the base path is the graph kind's (e.g. `heatmap`).",
+                "@param options The options: the format, the size of the figure's free dimensions, and the base path.",
+                "@throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a " +
+                    "directory is given, or the base path has a directory part or ends with the suffix of a format, " +
+                    "or if this page already saved a file of the name.",
+                "@throws {FontLoadError} If a font can't be fetched or loaded.",
+            ],
+            "Promise<void>",
+            [`return ${use_renderer(context, "renderer", false)}().save(this, options);`],
         ),
     ];
 }

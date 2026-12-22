@@ -20,7 +20,7 @@
 
 import { compile_graph } from "./render/graphs.ts";
 import { place_heatmap } from "./render/heatmap_placement.ts";
-import { render_figure, render_graph } from "./render/rendering.ts";
+import { render_figure, render_graph, save_graph } from "./render/rendering.ts";
 import { set_renderer } from "./renderer.ts";
 
 export { announce_draw, beat, count_work } from "./heartbeats.ts";
@@ -48,6 +48,7 @@ export {
     type GraphFigureOptions,
     type GraphKind,
 } from "./render/results.ts";
+export { type FigureDefaultsOptions, set_figure_defaults } from "./render/saves.ts";
 export {
     type PlotlyLibrary,
     show_error,
@@ -58,7 +59,13 @@ export {
 export { show_page } from "./render/show_page.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";
-export { type CompileOptions, type FigureRenderOptions, type RenderOptions } from "./renderer.ts";
+export {
+    type CompileOptions,
+    type DrawingSaveOptions,
+    type FigureRenderOptions,
+    type RenderOptions,
+    type SaveOptions,
+} from "./renderer.ts";
 export * from "./schema/types.ts";
 export {
     type IntegerArray,
@@ -141,4 +148,4 @@ export { type Wire, type WireOptions } from "./wire.ts";
 export const VERSION = "0.1.0";
 
 // The graph objects call the renderer through the renderer module.
-set_renderer({ compile: compile_graph, render: render_graph, render_figure, place_heatmap });
+set_renderer({ compile: compile_graph, render: render_graph, save: save_graph, render_figure, place_heatmap });

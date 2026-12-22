@@ -87,6 +87,13 @@ formats. An HTML page has no sizes, since it lays out the graph at the size it i
 graph, at the size its <code>compile</code> with the same <code>size</code> lays it out at. It needs a page with plotly.js. An HTML format
 writes a page (see &quot;Pages&quot; below), and refuses any given length. A figure's <code>render({ format })</code> draws the figure at
 its own size. It refuses HTML, which renders only from a graph.</p>
+<p>A graph's <code>save({ format, size, base_path })</code> renders the graph, then saves the drawing. A drawing's
+<code>save({ base_path })</code> saves it. In a page, a save is a download: the browser saves the file into its own download
+folder, as the download button does. So a given <code>directory</code> is an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>, and so is a base path
+with a directory part. The file's name is the base path plus the suffix of the format (e.g. <code>.png</code>). The default base
+path is the graph kind's (e.g. <code>heatmap</code>). A base path which ends with the suffix of a format is an error. Saving a
+file of the same name twice in a page is an error too. Pass another base path to save another file. The default format
+is a PNG, and <a href="../functions/set_figure_defaults.html" class="tsd-kind-function"> set_figure_defaults</a> sets another.</p>
 <p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> gives each selection which the user makes in a points graph to its <code>on_selection</code> option. A
 selection is a box (Plotly's box select) or a polygon (its lasso select). It is a <a href="../classes/SelectionData.html" class="tsd-kind-class"> SelectionData</a> in the units of
 the graph's <code>x</code> and <code>y</code> data, so it can be the graph's own <code>selection</code>. It holds no pixels and no points: the host finds

@@ -413,6 +413,117 @@ test("a graph's render in a small page gives the fields of each render case of t
     }
 });
 
+test("a graph's save in a small page downloads the file of each save case of the wrapper shape's fixture", async ({
+    page,
+}) => {
+    const url = await write_page("save_cases", fixture_graph("points"));
+    await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
+    const downloaded_names: string[] = [];
+    page.on("download", (download) => {
+        downloaded_names.push(download.suggestedFilename());
+    });
+    const save_cases = wrapper_shape_cases().filter((shape_case) => shape_case.inputs.function === "save");
+    expect(save_cases.length).toBeGreaterThan(0);
+    for (const shape_case of save_cases) {
+        // Each case saves in a fresh page, since the cases save files of the same names.
+        await page.reload();
+        await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+        downloaded_names.length = 0;
+        const file = read_fixture<WrapperShapeInputs, WrapperShapeExpected>(WRAPPER_SHAPE_FIXTURE, shape_case.name);
+        const { inputs } = file;
+        const error = await page.evaluate(
+            async ([message, format, size, base_path, default_format, is_saved_twice]) => {
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+                const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+                const wire = bundle.page_message_wire(JSON.parse(message), { name: "graph" });
+                const graph = bundle.from_wire("Graph", wire.json, wire.buffers, { name: "graph" });
+                const options = {
+                    ...(format === null ? {} : { format }),
+                    ...(size === null ? {} : { size }),
+                    ...(base_path === null ? {} : { base_path }),
+                };
+                try {
+                    if (default_format !== null) {
+                        bundle.set_figure_defaults({ format: default_format });
+                    }
+                    await graph.save(options);
+                    if (is_saved_twice) {
+                        await graph.save(options);
+                    }
+                    return null;
+                } catch (error) {
+                    return (error as Error).message;
+                }
+            },
+            [
+                page_message(read_puts_graph(inputs.graph).to_wire()),
+                inputs.format ?? null,
+                inputs.size ?? null,
+                inputs.base_path ?? null,
+                inputs.default_format ?? null,
+                inputs.is_saved_twice ?? false,
+            ] as const,
+        );
+        if ("expected" in file) {
+            expect(error, shape_case.name).toBeNull();
+            const file_name = "file_name" in file.expected ? file.expected.file_name : null;
+            await expect.poll(() => [...downloaded_names], shape_case.name).toEqual([file_name]);
+        } else {
+            expect(error, shape_case.name).toEqual(shape_case.error);
+        }
+    }
+});
+
+test("a drawing's save in a small page downloads its content, and a save refuses a directory", async ({ page }) => {
+    const url = await write_page("save_drawing", fixture_graph("points"));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const download = page.waitForEvent("download");
+    const saved = await page.evaluate(async () => {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+        const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+        const graph = new bundle.PointsGraph({ data: { x: { vector: [1, 2] }, y: { vector: [3, 4] } } });
+        const drawing = await graph.render({ format: "SvgFormat" });
+        drawing.save({ base_path: "umap" });
+        const saves: (() => unknown)[] = [
+            async () => {
+                await graph.save({ directory: "figures" });
+            },
+            () => {
+                drawing.save({ base_path: "figures/umap" });
+            },
+            () => {
+                drawing.save({ base_path: "umap" });
+            },
+        ];
+        const failures: string[] = [];
+        for (const save of saves) {
+            failures.push(
+                await Promise.resolve()
+                    .then(save)
+                    .then(
+                        () => "saved",
+                        (error: unknown) => (error as Error).message,
+                    ),
+            );
+        }
+        return { content: drawing.content as string, failures };
+    });
+    const downloaded = await download;
+    expect({ name: downloaded.suggestedFilename(), text: readFileSync(await downloaded.path(), "utf8") }).toEqual({
+        name: "umap.svg",
+        text: saved.content,
+    });
+    expect(saved.failures).toEqual([
+        "a page can't save into a directory: figures\n(the browser saves into its own download folder)",
+        "a page can't save into a directory: the base path has a directory part: figures/umap\n" +
+            "(the browser saves into its own download folder)",
+        "the file was already saved by another call: umap.svg\n(pass another base_path to save another file)",
+    ]);
+    expect(opened.errors).toEqual([]);
+    expect(opened.logged_errors).toEqual([]);
+});
+
 test("a small page whose bundle has no integrity shows an alert when it downloads a page", async ({ page }) => {
     const url = await write_page("no_integrity", fixture_graph("points"));
     const path = fileURLToPath(url);

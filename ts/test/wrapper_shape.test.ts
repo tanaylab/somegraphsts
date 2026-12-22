@@ -1,7 +1,10 @@
+import "./plotly_globals.ts";
+
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { PointsGraph } from "../src/schema/types.ts";
+import { picked_format, saved_file_name, set_figure_defaults } from "../src/render/saves.ts";
+import { type DrawingFormat, PointsGraph } from "../src/schema/types.ts";
 import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture } from "./fixture_files.ts";
 import { read_puts_graph } from "./puts_and_copies_cases.ts";
 import {
@@ -51,6 +54,55 @@ describe("the wrapper shape's fixture", () => {
             }
         });
     }
+});
+
+describe("save", () => {
+    it("refuses a directory, in a save and in the figure defaults, since a page can't name one", () => {
+        const message = "a page can't save into a directory: figures\n(the browser saves into its own download folder)";
+        assert.throws(() => saved_file_name("PointsGraph", "PngFormat", { directory: "figures" }), {
+            name: "InvalidGraphError",
+            message,
+        });
+        assert.throws(
+            () => {
+                set_figure_defaults({ format: "SvgFormat", directory: "figures" });
+            },
+            { name: "InvalidGraphError", message },
+        );
+        assert.equal(picked_format(undefined), "PngFormat");
+    });
+
+    it("refuses a base path with a directory part", () => {
+        for (const base_path of ["figures/umap", "figures\\umap"]) {
+            assert.throws(() => saved_file_name("PointsGraph", "PngFormat", { base_path }), {
+                name: "InvalidGraphError",
+                message:
+                    `a page can't save into a directory: the base path has a directory part: ${base_path}\n` +
+                    "(the browser saves into its own download folder)",
+            });
+        }
+    });
+
+    it("refuses a default format which isn't one of a drawing", () => {
+        assert.throws(
+            () => {
+                set_figure_defaults({ format: "GifFormat" as DrawingFormat });
+            },
+            { name: "InvalidGraphError", message: "not a format of a drawing: GifFormat" },
+        );
+        assert.equal(picked_format(undefined), "PngFormat");
+    });
+
+    it("keeps the default format when the figure defaults leave it out", () => {
+        set_figure_defaults({ format: "PdfFormat" });
+        try {
+            set_figure_defaults();
+            assert.equal(picked_format(undefined), "PdfFormat");
+            assert.equal(picked_format("SvgFormat"), "SvgFormat");
+        } finally {
+            set_figure_defaults({ format: "PngFormat" });
+        }
+    });
 });
 
 describe("compile", () => {

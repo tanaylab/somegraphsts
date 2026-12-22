@@ -56,6 +56,7 @@ import {
     validate_buttons,
 } from "./mode_bar.ts";
 import { base64_bytes, graph_to_html } from "./pages.ts";
+import { download_file, DOWNLOAD_TYPES } from "./saves.ts";
 import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 import { axis_data_value } from "./utilities.ts";
 import { InvalidGraphError } from "./validations.ts";
@@ -285,9 +286,6 @@ const DOWNLOAD_BUTTON = {
 // The `click` of the host's buttons, by their names. Each name has one function, for the same reason as the download
 // button's `click`. It calls the `on_click` of the button of that name of the graph which the element shows.
 const host_button_clicks = new Map<string, (element: HTMLElement) => void>();
-
-// The formats which the download button writes at once, with the MIME types of their files.
-const DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml", html: "text/html" } as const;
 
 // The start of the data URL of an SVG which Plotly's `toImage` gives.
 const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
@@ -956,7 +954,7 @@ export async function show_graph_placing_labels(
                 case "SvgFormat":
                     download_file(
                         `${name}${FILE_SUFFIXES.SvgFormat}`,
-                        new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg }),
+                        new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.SvgFormat }),
                     );
                     break;
                 case "PngFormat": {
@@ -964,7 +962,7 @@ export async function show_graph_placing_labels(
                     const png = await svg_to_png(svg, size);
                     download_file(
                         `${name}${FILE_SUFFIXES.PngFormat}`,
-                        new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png }),
+                        new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.PngFormat }),
                     );
                     break;
                 }
@@ -978,7 +976,10 @@ export async function show_graph_placing_labels(
                         assets,
                         placement === undefined ? page_options : { ...page_options, placement },
                     );
-                    download_file(`${name}${FILE_SUFFIXES[format]}`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
+                    download_file(
+                        `${name}${FILE_SUFFIXES[format]}`,
+                        new Blob([html], { type: DOWNLOAD_TYPES[format] }),
+                    );
                     break;
                 }
                 case "PdfFormat":
@@ -1211,18 +1212,6 @@ function click_download_button(element: HTMLElement, event: MouseEvent): void {
     if (shown_graph !== undefined && event.currentTarget instanceof Element) {
         toggle_download_menu(event.currentTarget, shown_graph.download);
     }
-}
-
-// Download a file: its name, and its content.
-function download_file(name: string, content: Blob): void {
-    const url = URL.createObjectURL(content);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
 }
 
 // The text of the SVG which Plotly exports of the figure an element shows, drawn again at a size.

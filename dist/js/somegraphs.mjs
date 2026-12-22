@@ -67683,6 +67683,22 @@ var PointsGraph = class {
   render(options) {
     return renderer().render(this, options);
   }
+  /**
+   * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+   * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+   * base path is the graph kind's (e.g. `heatmap`).
+   *
+   * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+   * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+   * file of the name.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  save(options = {}) {
+    return renderer().save(this, options);
+  }
 };
 var LineGraphConfiguration = class {
   /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -68131,6 +68147,22 @@ var LineGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+   * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+   * base path is the graph kind's (e.g. `heatmap`).
+   *
+   * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+   * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+   * file of the name.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  save(options = {}) {
+    return renderer().save(this, options);
   }
 };
 var LinesGraphConfiguration = class {
@@ -68756,6 +68788,22 @@ var LinesGraph = class {
   render(options) {
     return renderer().render(this, options);
   }
+  /**
+   * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+   * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+   * base path is the graph kind's (e.g. `heatmap`).
+   *
+   * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+   * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+   * file of the name.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  save(options = {}) {
+    return renderer().save(this, options);
+  }
 };
 var BarsConfiguration = class {
   #gap;
@@ -69249,6 +69297,22 @@ var BarsGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+   * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+   * base path is the graph kind's (e.g. `heatmap`).
+   *
+   * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+   * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+   * file of the name.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  save(options = {}) {
+    return renderer().save(this, options);
   }
 };
 var SeriesBarsGraphConfiguration = class {
@@ -69810,6 +69874,22 @@ var SeriesBarsGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+   * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+   * base path is the graph kind's (e.g. `heatmap`).
+   *
+   * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+   * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+   * file of the name.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  save(options = {}) {
+    return renderer().save(this, options);
   }
 };
 var DistributionConfiguration = class {
@@ -70569,6 +70649,22 @@ var DistributionGraph = class {
   render(options) {
     return renderer().render(this, options);
   }
+  /**
+   * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+   * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+   * base path is the graph kind's (e.g. `heatmap`).
+   *
+   * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+   * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+   * file of the name.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  save(options = {}) {
+    return renderer().save(this, options);
+  }
 };
 var DistributionsGraph = class {
   /** Identifies this member of {@link Graph}. */
@@ -70725,6 +70821,22 @@ var DistributionsGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+   * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+   * base path is the graph kind's (e.g. `heatmap`).
+   *
+   * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+   * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+   * file of the name.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  save(options = {}) {
+    return renderer().save(this, options);
   }
 };
 var HeatmapSideConfiguration = class {
@@ -71598,6 +71710,22 @@ var HeatmapGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+   * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+   * base path is the graph kind's (e.g. `heatmap`).
+   *
+   * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+   * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+   * file of the name.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  save(options = {}) {
+    return renderer().save(this, options);
   }
 };
 var PixelRectangle = class {
@@ -87139,6 +87267,81 @@ function decoded_entity(entity, name) {
   return code_point === void 0 || code_point > 1114111 ? entity : String.fromCodePoint(code_point);
 }
 
+// src/render/saves.ts
+var DOWNLOAD_TYPES = {
+  PngFormat: "image/png",
+  SvgFormat: "image/svg+xml",
+  PdfFormat: "application/pdf",
+  HtmlFormat: "text/html",
+  StandaloneHtmlFormat: "text/html"
+};
+var default_format = "PngFormat";
+var saved_file_names = /* @__PURE__ */ new Set();
+function set_figure_defaults(options = {}) {
+  refuse_directory(options.directory);
+  if (options.format !== void 0) {
+    if (!Object.hasOwn(FILE_SUFFIXES, options.format)) {
+      throw new InvalidGraphError([], `not a format of a drawing: ${options.format}`);
+    }
+    default_format = options.format;
+  }
+}
+function picked_format(format) {
+  return format ?? default_format;
+}
+function saved_file_name(graph_kind, format, options) {
+  refuse_directory(options.directory);
+  const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph_kind];
+  if (/[/\\]/.test(base_path)) {
+    throw new InvalidGraphError(
+      [],
+      `a page can't save into a directory: the base path has a directory part: ${base_path}
+(the browser saves into its own download folder)`
+    );
+  }
+  for (const suffix of Object.values(FILE_SUFFIXES)) {
+    if (base_path.endsWith(suffix)) {
+      throw new InvalidGraphError([], `the base path ends with the suffix of a format (${suffix}): ${base_path}`);
+    }
+  }
+  return base_path + FILE_SUFFIXES[format];
+}
+function claim_file_name(name) {
+  if (saved_file_names.has(name)) {
+    throw new InvalidGraphError(
+      [],
+      `the file was already saved by another call: ${name}
+(pass another base_path to save another file)`
+    );
+  }
+  saved_file_names.add(name);
+}
+function save_drawing(drawing, options) {
+  const name = saved_file_name(drawing.graph_kind, drawing.format, options);
+  claim_file_name(name);
+  const content = typeof drawing.content === "string" ? drawing.content : new Uint8Array(drawing.content);
+  download_file(name, new Blob([content], { type: DOWNLOAD_TYPES[drawing.format] }));
+}
+function download_file(name, content) {
+  const url = URL.createObjectURL(content);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+function refuse_directory(directory) {
+  if (directory !== void 0) {
+    throw new InvalidGraphError(
+      [],
+      `a page can't save into a directory: ${String(directory)}
+(the browser saves into its own download folder)`
+    );
+  }
+}
+
 // src/render/results.ts
 var KIND_META_KEY = "some_graphs_kind";
 function figure_with_kind(figure, graph_kind) {
@@ -87236,6 +87439,18 @@ var Drawing = class {
     this.content = options.content;
     this.sizes = options.sizes;
     this.graph_kind = options.graph_kind;
+  }
+  /**
+   * Save the drawing: the browser downloads its file, as the download button does. The file's name is the base
+   * path, plus the suffix of the format (`.png`, `.svg`, `.pdf`, `.html` or `.standalone.html`). Saving the same
+   * name twice in a page is an error. Pass another base path to save another file.
+   *
+   * @param options The options: the base path.
+   * @throws {InvalidGraphError} If a directory is given, if the base path has a directory part or ends with the
+   * suffix of a format, or if this page already saved a file of the name.
+   */
+  save(options = {}) {
+    save_drawing(this, options);
   }
 };
 var PLOTLY_DTYPES = /* @__PURE__ */ new Map([
@@ -90343,7 +90558,6 @@ var DOWNLOAD_BUTTON = {
   click: click_download_button
 };
 var host_button_clicks = /* @__PURE__ */ new Map();
-var DOWNLOAD_TYPES = { png: "image/png", svg: "image/svg+xml", html: "text/html" };
 var SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
 var element_draws = /* @__PURE__ */ new WeakMap();
 function request_draw(element, request) {
@@ -90698,7 +90912,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
         case "SvgFormat":
           download_file(
             `${name}${FILE_SUFFIXES.SvgFormat}`,
-            new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.svg })
+            new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.SvgFormat })
           );
           break;
         case "PngFormat": {
@@ -90706,7 +90920,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
           const png = await svg_to_png(svg, size);
           download_file(
             `${name}${FILE_SUFFIXES.PngFormat}`,
-            new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.png })
+            new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.PngFormat })
           );
           break;
         }
@@ -90720,7 +90934,10 @@ async function show_graph_placing_labels(element, graph, options, place) {
             assets,
             placement === void 0 ? page_options : { ...page_options, placement }
           );
-          download_file(`${name}${FILE_SUFFIXES[format]}`, new Blob([html], { type: DOWNLOAD_TYPES.html }));
+          download_file(
+            `${name}${FILE_SUFFIXES[format]}`,
+            new Blob([html], { type: DOWNLOAD_TYPES[format] })
+          );
           break;
         }
         case "PdfFormat":
@@ -90900,16 +91117,6 @@ function click_download_button(element, event) {
   if (shown_graph !== void 0 && event.currentTarget instanceof Element) {
     toggle_download_menu(event.currentTarget, shown_graph.download);
   }
-}
-function download_file(name, content) {
-  const url = URL.createObjectURL(content);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
 }
 async function exported_svg(plotly, element, size) {
   announce_draw({ data: element.data });
@@ -91149,6 +91356,13 @@ async function render_graph(graph, options) {
   } finally {
     element.remove();
   }
+}
+async function save_graph(graph, options) {
+  const { format, size, ...save_options } = options;
+  const picked = picked_format(format);
+  saved_file_name(graph.kind, picked, save_options);
+  const drawing = await render_graph(graph, size === void 0 ? { format: picked } : { format: picked, size });
+  save_drawing(drawing, save_options);
 }
 async function render_figure(figure, options) {
   const { format } = options;
@@ -91785,7 +91999,7 @@ function names_text(names, form) {
 
 // src/index.ts
 var VERSION = "0.1.0";
-set_renderer({ compile: compile_graph, render: render_graph, render_figure, place_heatmap });
+set_renderer({ compile: compile_graph, render: render_graph, save: save_graph, render_figure, place_heatmap });
 export {
   AnnotationData,
   AnnotationSize,
@@ -91919,6 +92133,7 @@ export {
   put_vector_names_data,
   put_vector_order_data,
   put_vector_tree_data,
+  set_figure_defaults,
   set_text_measurer,
   show_error,
   show_graph,

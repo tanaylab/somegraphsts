@@ -402,6 +402,16 @@ export declare class Drawing {
 	 * given for an HTML page, or missing for another format.
 	 */
 	constructor(options: DrawingOptions);
+	/**
+	 * Save the drawing: the browser downloads its file, as the download button does. The file's name is the base
+	 * path, plus the suffix of the format (`.png`, `.svg`, `.pdf`, `.html` or `.standalone.html`). Saving the same
+	 * name twice in a page is an error. Pass another base path to save another file.
+	 *
+	 * @param options The options: the base path.
+	 * @throws {InvalidGraphError} If a directory is given, if the base path has a directory part or ends with the
+	 * suffix of a format, or if this page already saved a file of the name.
+	 */
+	save(options?: DrawingSaveOptions): void;
 }
 /** The options of a graph's `compile`. */
 export interface CompileOptions {
@@ -421,6 +431,26 @@ export interface RenderOptions {
 	 * The size of the figure's free dimensions, as {@link CompileOptions.size} gives it. An HTML page takes no length,
 	 * since it lays out the graph at each size it is shown at.
 	 */
+	size?: MaybePixelSize | MaybePixelSizeOptions;
+}
+/** The options of a drawing's `save`. */
+export interface DrawingSaveOptions {
+	/**
+	 * The name of the file, without the suffix of its format (e.g. `.png`). It has no directory part, and doesn't end
+	 * with the suffix of a format. By default, it is the graph kind's (e.g. `heatmap`).
+	 */
+	base_path?: string;
+	/**
+	 * The directory of the file. A page can't name a directory, since the browser saves into its own download folder,
+	 * so a given directory is an error.
+	 */
+	directory?: string | null;
+}
+/** The options of a graph's `save`. */
+export interface SaveOptions extends DrawingSaveOptions {
+	/** The format of the drawing. By default, it is the one `set_figure_defaults` sets, which is first a PNG. */
+	format?: DrawingFormat;
+	/** The size of the figure's free dimensions, as {@link RenderOptions.size} gives it. */
 	size?: MaybePixelSize | MaybePixelSizeOptions;
 }
 /** The options of a figure's `render`. */
@@ -3272,6 +3302,20 @@ export declare class PointsGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	render(options: RenderOptions): Promise<Drawing>;
+	/**
+	 * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+	 * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+	 * base path is the graph kind's (e.g. `heatmap`).
+	 *
+	 * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+	 * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+	 * file of the name.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	save(options?: SaveOptions): Promise<void>;
 }
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
 export interface PointsGraphOptions {
@@ -3532,6 +3576,20 @@ export declare class LineGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	render(options: RenderOptions): Promise<Drawing>;
+	/**
+	 * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+	 * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+	 * base path is the graph kind's (e.g. `heatmap`).
+	 *
+	 * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+	 * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+	 * file of the name.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	save(options?: SaveOptions): Promise<void>;
 }
 /** The fields of a new {@link LineGraph}. A field which isn't given has its default. */
 export interface LineGraphOptions {
@@ -3876,6 +3934,20 @@ export declare class LinesGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	render(options: RenderOptions): Promise<Drawing>;
+	/**
+	 * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+	 * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+	 * base path is the graph kind's (e.g. `heatmap`).
+	 *
+	 * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+	 * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+	 * file of the name.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	save(options?: SaveOptions): Promise<void>;
 }
 /** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
 export interface LinesGraphOptions {
@@ -4184,6 +4256,20 @@ export declare class BarsGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	render(options: RenderOptions): Promise<Drawing>;
+	/**
+	 * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+	 * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+	 * base path is the graph kind's (e.g. `heatmap`).
+	 *
+	 * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+	 * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+	 * file of the name.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	save(options?: SaveOptions): Promise<void>;
 }
 /** The fields of a new {@link BarsGraph}. A field which isn't given has its default. */
 export interface BarsGraphOptions {
@@ -4536,6 +4622,20 @@ export declare class SeriesBarsGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	render(options: RenderOptions): Promise<Drawing>;
+	/**
+	 * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+	 * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+	 * base path is the graph kind's (e.g. `heatmap`).
+	 *
+	 * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+	 * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+	 * file of the name.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	save(options?: SaveOptions): Promise<void>;
 }
 /** The fields of a new {@link SeriesBarsGraph}. A field which isn't given has its default. */
 export interface SeriesBarsGraphOptions {
@@ -5031,6 +5131,20 @@ export declare class DistributionGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	render(options: RenderOptions): Promise<Drawing>;
+	/**
+	 * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+	 * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+	 * base path is the graph kind's (e.g. `heatmap`).
+	 *
+	 * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+	 * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+	 * file of the name.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	save(options?: SaveOptions): Promise<void>;
 }
 /** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
 export interface DistributionGraphOptions {
@@ -5143,6 +5257,20 @@ export declare class DistributionsGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	render(options: RenderOptions): Promise<Drawing>;
+	/**
+	 * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+	 * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+	 * base path is the graph kind's (e.g. `heatmap`).
+	 *
+	 * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+	 * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+	 * file of the name.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	save(options?: SaveOptions): Promise<void>;
 }
 /** The fields of a new {@link DistributionsGraph}. A field which isn't given has its default. */
 export interface DistributionsGraphOptions {
@@ -5924,6 +6052,20 @@ export declare class HeatmapGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	render(options: RenderOptions): Promise<Drawing>;
+	/**
+	 * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+	 * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+	 * base path is the graph kind's (e.g. `heatmap`).
+	 *
+	 * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+	 * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+	 * file of the name.
+	 *
+	 * @throws {FontLoadError} If a font can't be fetched or loaded.
+	 */
+	save(options?: SaveOptions): Promise<void>;
 }
 /** The fields of a new {@link HeatmapGraph}. A field which isn't given has its default. */
 export interface HeatmapGraphOptions {
@@ -7213,6 +7355,23 @@ export declare function base64_bytes(text: string): Uint8Array<ArrayBuffer>;
  * @returns Their base64.
  */
 export declare function base64(bytes: Uint8Array): string;
+/** The options of {@link set_figure_defaults}. */
+export interface FigureDefaultsOptions {
+	/** The default format of a graph's save. By default, it stays as it is. Until set, it is a PNG. */
+	format?: DrawingFormat;
+	/**
+	 * The default directory of a save. A page can't name a directory, since the browser saves into its own download
+	 * folder, so a given directory is an error.
+	 */
+	directory?: string | null;
+}
+/**
+ * Set the default format of a graph's save. A left-out option keeps its default.
+ *
+ * @param options The options: the default format.
+ * @throws {InvalidGraphError} If the format isn't one of a drawing, or if a directory is given.
+ */
+export declare function set_figure_defaults(options?: FigureDefaultsOptions): void;
 /**
  * The parts of plotly.js which {@link show_graph} uses. A page gets them from a plotly.js bundle (e.g.
  * `plotly.js-dist-min`), which defines the global `Plotly`.

@@ -7,6 +7,7 @@ import {
     type GraphFigure,
     renderer,
     type RenderOptions,
+    type SaveOptions,
 } from "../../../../ts/src/renderer.ts";
 import {
     check_array,
@@ -2131,6 +2132,23 @@ export class PointsGraph {
      */
     render(options: RenderOptions): Promise<Drawing> {
         return renderer().render(this, options);
+    }
+
+    /**
+     * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
+     * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
+     * base path is the graph kind's (e.g. `heatmap`).
+     *
+     * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+     * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+     * file of the name.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    save(options: SaveOptions = {}): Promise<void> {
+        return renderer().save(this, options);
     }
 }
 

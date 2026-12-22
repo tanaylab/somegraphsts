@@ -33,6 +33,28 @@ export interface RenderOptions {
     size?: MaybePixelSize | MaybePixelSizeOptions;
 }
 
+/** The options of a drawing's `save`. */
+export interface DrawingSaveOptions {
+    /**
+     * The name of the file, without the suffix of its format (e.g. `.png`). It has no directory part, and doesn't end
+     * with the suffix of a format. By default, it is the graph kind's (e.g. `heatmap`).
+     */
+    base_path?: string;
+    /**
+     * The directory of the file. A page can't name a directory, since the browser saves into its own download folder,
+     * so a given directory is an error.
+     */
+    directory?: string | null;
+}
+
+/** The options of a graph's `save`. */
+export interface SaveOptions extends DrawingSaveOptions {
+    /** The format of the drawing. By default, it is the one `set_figure_defaults` sets, which is first a PNG. */
+    format?: DrawingFormat;
+    /** The size of the figure's free dimensions, as {@link RenderOptions.size} gives it. */
+    size?: MaybePixelSize | MaybePixelSizeOptions;
+}
+
 /** The options of a figure's `render`. */
 export interface FigureRenderOptions {
     /** The format of the drawing: a PNG, an SVG or a PDF, since HTML renders only from a graph. */
@@ -57,6 +79,14 @@ export interface Renderer {
      * @returns The drawing.
      */
     render(graph: { readonly kind: string }, options: RenderOptions): Promise<Drawing>;
+    /**
+     * Render a graph as a drawing, then save the drawing: the browser downloads its file. A graph is known by its
+     * `kind`.
+     *
+     * @param graph The graph.
+     * @param options The options.
+     */
+    save(graph: { readonly kind: string }, options: SaveOptions): Promise<void>;
     /**
      * Render a figure as a static drawing, at its own size.
      *

@@ -1,8 +1,9 @@
 // Rendering a graph or a figure as a drawing. A graph renders as a page shows it: it is drawn in a hidden element, and
-// Plotly exports the drawn figure. A figure renders as Plotly exports it. A graph also renders as an HTML page.
+// Plotly exports the drawn figure. A figure renders as Plotly exports it. A graph also renders as an HTML page. And
+// saving a graph's drawing.
 
 import { announce_draw } from "../heartbeats.ts";
-import type { FigureRenderOptions, RenderOptions } from "../renderer.ts";
+import type { FigureRenderOptions, RenderOptions, SaveOptions } from "../renderer.ts";
 import { type DrawingFormat, MaybePixelSize, type MaybePixelSizeOptions, PixelSize } from "../schema/types.ts";
 import { figure_fonts, load_fonts, used_fonts } from "./bundled_fonts.ts";
 import { PLOTLY_DEFAULT_HEIGHT, PLOTLY_DEFAULT_WIDTH, type PlotlyFigure } from "./common.ts";
@@ -11,6 +12,7 @@ import { drawing_content } from "./drawings.ts";
 import { compile_free_size, type DrawnGraph } from "./graphs.ts";
 import { graph_to_html } from "./pages.ts";
 import { Drawing, type GraphFigure } from "./results.ts";
+import { picked_format, save_drawing, saved_file_name } from "./saves.ts";
 import { show_graph } from "./show_graph.ts";
 import { InvalidGraphError } from "./validations.ts";
 
@@ -82,6 +84,26 @@ export async function render_graph(graph: { readonly kind: string }, options: Re
     } finally {
         element.remove();
     }
+}
+
+/**
+ * Render a graph as a drawing, then save the drawing, as a graph's `save` does: the browser downloads its file (see
+ * `save_drawing`). The format is the given one, or else the default which `set_figure_defaults` sets. The file's name
+ * is checked before the graph is rendered. The generated graph classes call it. A graph is known by its `kind`.
+ *
+ * @param graph The graph.
+ * @param options The options: the format, the size of the figure's free dimensions, and the base path.
+ * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length it can't, or a directory is
+ * given, or the base path has a directory part or ends with the suffix of a format, or if this page already saved a
+ * file of the name.
+ * @throws {FontLoadError} If a font can't be fetched or loaded.
+ */
+export async function save_graph(graph: { readonly kind: string }, options: SaveOptions): Promise<void> {
+    const { format, size, ...save_options } = options;
+    const picked = picked_format(format);
+    saved_file_name((graph as unknown as DrawnGraph).kind, picked, save_options);
+    const drawing = await render_graph(graph, size === undefined ? { format: picked } : { format: picked, size });
+    save_drawing(drawing, save_options);
 }
 
 /**
