@@ -90833,8 +90833,8 @@ function may_follow_fresh_draw(figure, axis_lines, labels) {
   return y_axis_layout?.["scaleanchor"] !== void 0 && (axis_lines.size > 0 || labels.placed !== null);
 }
 var latest_calls = /* @__PURE__ */ new WeakMap();
-var REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show_graph replaced";
-var REPLACED_SIZES_ERROR_MESSAGE = "can't get the sizes of a shown graph which another show_graph replaced";
+var REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show replaced";
+var REPLACED_SIZES_ERROR_MESSAGE = "can't get the sizes of a shown graph which another show replaced";
 var STALE_GRAPH = {
   get sizes() {
     throw new Error(REPLACED_SIZES_ERROR_MESSAGE);

@@ -432,10 +432,10 @@ function may_follow_fresh_draw(
 const latest_calls = new WeakMap<HTMLElement, number>();
 
 // The error of closing a shown graph which another `show_graph` replaced.
-const REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show_graph replaced";
+const REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show replaced";
 
 // The error of getting the sizes of a shown graph which another `show_graph` replaced.
-const REPLACED_SIZES_ERROR_MESSAGE = "can't get the sizes of a shown graph which another show_graph replaced";
+const REPLACED_SIZES_ERROR_MESSAGE = "can't get the sizes of a shown graph which another show replaced";
 
 // The shown graph of a call of `show_graph` which a later call on its element made stale before it drew anything.
 const STALE_GRAPH: ShownGraph = {

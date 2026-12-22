@@ -60,7 +60,7 @@ type PlotlyCall = readonly [string, ...unknown[]];
 type ReactFigure = Parameters<PlotlyLibrary["react"]>[1];
 
 // The error of getting the sizes of a shown graph which a later call replaced.
-const REPLACED_SIZES_ERROR = new Error("can't get the sizes of a shown graph which another show_graph replaced");
+const REPLACED_SIZES_ERROR = new Error("can't get the sizes of a shown graph which another show replaced");
 
 // The figure of a graph at the client size of its element, with the other options of `graph_to_figure`.
 function element_figure(graph: DrawnGraph, size: Size, options: GraphToFigureOptions = {}): PlotlyFigure {
@@ -659,7 +659,7 @@ describe("show_graph", () => {
         assert.equal(observers[1]?.observed, element);
         assert.throws(() => {
             shown.close();
-        }, new Error("can't close a shown graph which another show_graph replaced"));
+        }, new Error("can't close a shown graph which another show replaced"));
         assert.throws(() => shown.sizes, REPLACED_SIZES_ERROR);
         next_shown.close();
         assert.deepEqual(calls.slice(2), [["purge"]]);
@@ -726,7 +726,7 @@ describe("show_graph", () => {
             );
             assert.throws(() => {
                 shown.close();
-            }, new Error("can't close a shown graph which another show_graph replaced"));
+            }, new Error("can't close a shown graph which another show replaced"));
         }
     });
 
@@ -995,7 +995,7 @@ describe("show_graph", () => {
             assert.equal(observers[1]?.observed, element);
             assert.throws(() => {
                 shown.close();
-            }, new Error("can't close a shown graph which another show_graph replaced"));
+            }, new Error("can't close a shown graph which another show replaced"));
             next_shown.close();
             assert.deepEqual(calls.slice(4), [["purge"]]);
         });
@@ -1044,7 +1044,7 @@ describe("show_graph", () => {
             );
             assert.throws(() => {
                 shown.close();
-            }, new Error("can't close a shown graph which another show_graph replaced"));
+            }, new Error("can't close a shown graph which another show replaced"));
         });
 
         it("closes a graph which Plotly fails to draw over the shown one, and shows the error alone", async () => {
@@ -1075,7 +1075,7 @@ describe("show_graph", () => {
             );
             assert.throws(() => {
                 shown.close();
-            }, new Error("can't close a shown graph which another show_graph replaced"));
+            }, new Error("can't close a shown graph which another show replaced"));
             await show_graph(element.element, fixture_graph("points"), { plotly });
             assert.deepEqual(
                 calls.map(([name]) => name),
@@ -1092,7 +1092,7 @@ describe("show_graph", () => {
             });
 
             // The error of closing a shown graph which a later call replaced.
-            const REPLACED_ERROR = new Error("can't close a shown graph which another show_graph replaced");
+            const REPLACED_ERROR = new Error("can't close a shown graph which another show replaced");
 
             // A fetch which waits until the test settles it: with the font's bytes, or with a failure.
             interface HeldFetch {
