@@ -13,7 +13,7 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="is_relevant_field"><span class="tsd-kind-call-signature">is_relevant_field</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">configuration</span><span class="tsd-signature-symbol">:</span> <a href="../types/AbstractGraphConfiguration.html" class="tsd-signature-type tsd-kind-type-alias">AbstractGraphConfiguration</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">path</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><a href="#is_relevant_field" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="is_relevant_field"><span class="tsd-kind-call-signature">is_relevant_field</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">configuration</span><span class="tsd-signature-symbol">:</span> <a href="../types/AbstractGraphConfiguration.html" class="tsd-signature-type tsd-kind-type-alias">AbstractGraphConfiguration</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/PathOptions.html" class="tsd-signature-type tsd-kind-interface">PathOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><a href="#is_relevant_field" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Whether a graph draws the field at the <code>path</code> (e.g., <code>&quot;density_axis.ticks_font.size&quot;</code>) of its configuration.
 Specifying a field which isn't relevant is an error. Only the leaf fields of the axes are checked; any other field is
@@ -31,8 +31,8 @@ title.</p>
 <li><span><span class="tsd-kind-parameter">configuration</span>: <a href="../types/AbstractGraphConfiguration.html" class="tsd-signature-type tsd-kind-type-alias">AbstractGraphConfiguration</a></span>
 <div class="tsd-comment tsd-typography"><p>The configuration of the graph.</p>
 </div></li>
-<li><span><span class="tsd-kind-parameter">path</span>: <span class="tsd-signature-type">string</span></span>
-<div class="tsd-comment tsd-typography"><p>The names of the fields leading to the field, joined by dots.</p>
+<li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/PathOptions.html" class="tsd-signature-type tsd-kind-interface">PathOptions</a></span>
+<div class="tsd-comment tsd-typography"><p>The options: the path of the field.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">boolean</span></h4><p>Whether the graph draws the field.</p>
 

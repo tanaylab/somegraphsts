@@ -6907,15 +6907,47 @@ export declare class DistributionPartFields extends PartFields<DistributionsGrap
 	set color(value: string | null);
 }
 /**
+ * The color of the entities whose categorical value is empty, by default. The `HSV` color scale of a computed palette
+ * holds only fully saturated colors, and this isn't one of them.
+ */
+export declare const EMPTY_CATEGORY_COLOR = "grey";
+/** The options of {@link categorical_palette}, which computes a palette. */
+export interface ComputedCategoricalPaletteOptions {
+	/** The named palette (see {@link NamedPalette}) the colors are taken from. By default, it is `HSV`. */
+	palette?: string;
+	/**
+	 * The color of the empty value. If it is `null`, the values can't be empty. By default, it is
+	 * {@link EMPTY_CATEGORY_COLOR}.
+	 */
+	empty_color?: string | null;
+}
+/**
+ * A categorical palette of some values: each of the (unique) non-empty values, in sorted order, gets its color from the
+ * color scale of a named palette. The `index` (from 1) of a value out of `n` values gets the color at `index / n` of
+ * the scale, so the colors of a cyclical scale (such as the default `HSV`) don't repeat. The empty value takes none of
+ * these colors. If it is one of the values, it gets the `empty_color`, after the others.
+ *
+ * @param values The values.
+ * @param options The options: the named palette, and the color of the empty value.
+ * @returns The color of each value.
+ * @throws {InvalidGraphError} If the palette isn't a named palette, or if a value is empty without an `empty_color`.
+ */
+export declare function categorical_palette(values: readonly string[], options?: ComputedCategoricalPaletteOptions): ReadonlyMap<string, string>;
+/** The options of {@link is_specified_field} and `is_relevant_field`. */
+export interface PathOptions {
+	/** The names of the fields leading to a field of a configuration, joined by dots. */
+	readonly path: string;
+}
+/**
  * Whether the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of the configuration of a graph is
  * specified. That is, whether it differs from the same field of the default configuration of the same kind of graph.
  *
  * @param configuration The configuration.
- * @param path The names of the fields leading to the field, joined by dots.
+ * @param options The options: the path of the field.
  * @returns Whether it is specified.
  * @throws {InvalidGraphError} If the configuration has no field at the `path`.
  */
-export declare function is_specified_field(configuration: AbstractGraphConfiguration, path: string): boolean;
+export declare function is_specified_field(configuration: AbstractGraphConfiguration, options: PathOptions): boolean;
 /** A Plotly object: a trace, the layout, or a part of them, as JSON. */
 export type PlotlyObject = Record<string, unknown>;
 /** A Plotly figure, as JSON: its traces, its layout, its configuration and its (empty) frames. */
@@ -6944,11 +6976,11 @@ export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | Seri
  * title.
  *
  * @param configuration The configuration of the graph.
- * @param path The names of the fields leading to the field, joined by dots.
+ * @param options The options: the path of the field.
  * @returns Whether the graph draws the field.
  * @throws {InvalidGraphError} If the `path` is in an axis, but isn't a leaf field of the axis.
  */
-export declare function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean;
+export declare function is_relevant_field(configuration: AbstractGraphConfiguration, options: PathOptions): boolean;
 /** A drawing which a drawing's `show` shows in an element. */
 export interface ShownDrawing {
 	/** Remove the shown drawing from its element, and free its URL. Closing it again does nothing. */

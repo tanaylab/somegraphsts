@@ -26,6 +26,7 @@ import {
     type AxisFacts,
     irrelevant_axis_field_reason,
     type LaidOutFigure,
+    type PathOptions,
     PLOTLY_DEFAULT_HEIGHT,
     PLOTLY_DEFAULT_WIDTH,
     type PlotlyFigure,
@@ -118,12 +119,12 @@ function not_drawn_graph_error(): InvalidGraphError {
  * title.
  *
  * @param configuration The configuration of the graph.
- * @param path The names of the fields leading to the field, joined by dots.
+ * @param options The options: the path of the field.
  * @returns Whether the graph draws the field.
  * @throws {InvalidGraphError} If the `path` is in an axis, but isn't a leaf field of the axis.
  */
-export function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean {
-    const [axis_field = "", ...axis_path_fields] = path.split(".");
+export function is_relevant_field(configuration: AbstractGraphConfiguration, options: PathOptions): boolean {
+    const [axis_field = "", ...axis_path_fields] = options.path.split(".");
     const axis = (configuration as unknown as Record<string, unknown>)[axis_field];
     if (axis_path_fields.length === 0 || !(axis instanceof AxisConfiguration)) {
         return true;

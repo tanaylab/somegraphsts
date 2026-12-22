@@ -1066,30 +1066,31 @@ describe("the relevant fields of a configuration", () => {
     it("are the fields which the graph draws", () => {
         const configuration = new DistributionsGraphConfiguration();
         configuration.distribution.style = "CurveDistribution";
-        assert.equal(is_relevant_field(configuration, "series_axis.ticks_angle"), true);
-        assert.equal(is_relevant_field(configuration, "series_axis.scale.percent"), false);
-        assert.equal(is_relevant_field(configuration, "value_axis.show_grid"), true);
-        assert.equal(is_relevant_field(configuration, "value_axis.position"), false);
-        assert.equal(is_relevant_field(configuration, "density_axis.scale.ticks_digits"), false);
-        assert.equal(is_relevant_field(configuration, "density_axis.title"), false);
-        assert.equal(is_relevant_field(configuration, "figure.margins.left"), true);
+        assert.equal(is_relevant_field(configuration, { path: "series_axis.ticks_angle" }), true);
+        assert.equal(is_relevant_field(configuration, { path: "series_axis.scale.percent" }), false);
+        assert.equal(is_relevant_field(configuration, { path: "value_axis.show_grid" }), true);
+        assert.equal(is_relevant_field(configuration, { path: "value_axis.position" }), false);
+        assert.equal(is_relevant_field(configuration, { path: "density_axis.scale.ticks_digits" }), false);
+        assert.equal(is_relevant_field(configuration, { path: "density_axis.title" }), false);
+        assert.equal(is_relevant_field(configuration, { path: "figure.margins.left" }), true);
 
         configuration.sub_graphs.separate = false;
-        assert.equal(is_relevant_field(configuration, "series_axis.ticks_angle"), false);
-        assert.equal(is_relevant_field(configuration, "density_axis.title"), true);
+        assert.equal(is_relevant_field(configuration, { path: "series_axis.ticks_angle" }), false);
+        assert.equal(is_relevant_field(configuration, { path: "density_axis.title" }), true);
     });
 
     it("depend on the kind of graph", () => {
-        assert.equal(is_relevant_field(new BarsGraphConfiguration(), "bar_axis.show_grid"), false);
-        assert.equal(is_relevant_field(new BarsGraphConfiguration(), "bar_axis.position"), true);
-        assert.equal(is_relevant_field(new SeriesBarsGraphConfiguration(), "value_axis.position"), false);
-        assert.equal(is_relevant_field(new DistributionGraphConfiguration(), "density_axis.title"), true);
-        assert.equal(is_relevant_field(new LineGraphConfiguration(), "y_axis.position"), true);
-        assert.equal(is_relevant_field(new HeatmapGraphConfiguration(), "figure.margins.left"), true);
+        assert.equal(is_relevant_field(new BarsGraphConfiguration(), { path: "bar_axis.show_grid" }), false);
+        assert.equal(is_relevant_field(new BarsGraphConfiguration(), { path: "bar_axis.position" }), true);
+        assert.equal(is_relevant_field(new SeriesBarsGraphConfiguration(), { path: "value_axis.position" }), false);
+        assert.equal(is_relevant_field(new DistributionGraphConfiguration(), { path: "density_axis.title" }), true);
+        assert.equal(is_relevant_field(new LineGraphConfiguration(), { path: "y_axis.position" }), true);
+        assert.equal(is_relevant_field(new HeatmapGraphConfiguration(), { path: "figure.margins.left" }), true);
     });
 
     it("are checked only for the leaf fields of an axis", () => {
-        assert.throws(() => is_relevant_field(new DistributionsGraphConfiguration(), "density_axis.ticks_font"), {
+        const configuration = new DistributionsGraphConfiguration();
+        assert.throws(() => is_relevant_field(configuration, { path: "density_axis.ticks_font" }), {
             name: "InvalidGraphError",
             message: "not a leaf field of an axis: density_axis.ticks_font",
         });

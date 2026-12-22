@@ -244,13 +244,36 @@ describe("categorical_palette", () => {
     it("colors the empty value by its own color, which takes none of the scale's colors", () => {
         const colors = [...categorical_palette(["b", "a"])];
         assert.deepEqual([...categorical_palette(["b", "", "a", ""])], [...colors, ["", EMPTY_CATEGORY_COLOR]]);
-        assert.deepEqual([...categorical_palette(["b", "", "a"], "black")], [...colors, ["", "black"]]);
-        assert.deepEqual([...categorical_palette([""])], [["", EMPTY_CATEGORY_COLOR]]);
-        assert.deepEqual([...categorical_palette(["b", "a"], null)], colors);
-        assert.throws(
-            () => categorical_palette(["b", ""], null),
-            new Error("an empty value of a categorical palette without an empty color"),
+        assert.deepEqual(
+            [...categorical_palette(["b", "", "a"], { empty_color: "black" })],
+            [...colors, ["", "black"]],
         );
+        assert.deepEqual([...categorical_palette([""])], [["", EMPTY_CATEGORY_COLOR]]);
+        assert.deepEqual([...categorical_palette(["b", "a"], { empty_color: null })], colors);
+        assert.throws(() => categorical_palette(["b", ""], { empty_color: null }), {
+            name: "InvalidGraphError",
+            message: "categorical_palette.values: an empty value without an empty_color",
+        });
+    });
+
+    it("colors the values from another named palette, and refuses a name which isn't of a named palette", () => {
+        assert.deepEqual(
+            [...categorical_palette(["c", "b", "a", "d"], { palette: "HSV_r" })],
+            [
+                ["a", "#8404FF"],
+                ["b", "#00DFD6"],
+                ["c", "#9AFF00"],
+                ["d", "#FF0000"],
+            ],
+        );
+        assert.throws(() => categorical_palette(["a"], { palette: "Plaid" }), {
+            name: "InvalidGraphError",
+            message: "categorical_palette.palette: not a named palette: Plaid",
+        });
+        assert.throws(() => categorical_palette(["a"], { palette: "HSV_x" }), {
+            name: "InvalidGraphError",
+            message: "categorical_palette.palette: not a named palette: HSV_x",
+        });
     });
 });
 
@@ -690,18 +713,18 @@ describe("AXIS_FIELD_PATHS", () => {
 describe("is_specified_field", () => {
     it("compares a field with the default configuration of the same kind of graph", () => {
         const configuration = new PointsGraphConfiguration();
-        assert.equal(is_specified_field(configuration, "x_axis.position"), false);
-        assert.equal(is_specified_field(configuration, "x_axis.ticks_font.size"), false);
+        assert.equal(is_specified_field(configuration, { path: "x_axis.position" }), false);
+        assert.equal(is_specified_field(configuration, { path: "x_axis.ticks_font.size" }), false);
 
         configuration.x_axis.position = "EdgePosition";
         configuration.x_axis.ticks_font.size = 20;
-        assert.equal(is_specified_field(configuration, "x_axis.position"), true);
-        assert.equal(is_specified_field(configuration, "x_axis.ticks_font.size"), true);
-        assert.equal(is_specified_field(configuration, "y_axis.position"), false);
+        assert.equal(is_specified_field(configuration, { path: "x_axis.position" }), true);
+        assert.equal(is_specified_field(configuration, { path: "x_axis.ticks_font.size" }), true);
+        assert.equal(is_specified_field(configuration, { path: "y_axis.position" }), false);
     });
 
     it("rejects a path which isn't a field of the configuration", () => {
-        assert.throws(() => is_specified_field(new PointsGraphConfiguration(), "x_axis.color"), {
+        assert.throws(() => is_specified_field(new PointsGraphConfiguration(), { path: "x_axis.color" }), {
             name: "InvalidGraphError",
             message: "not a field of the configuration: x_axis.color",
         });

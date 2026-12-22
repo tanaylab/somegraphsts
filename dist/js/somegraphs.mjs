@@ -79232,15 +79232,20 @@ function categorical_colors_dict(palette) {
   return new Map(palette.keys.map((key, index) => [key, palette.colors[index]]));
 }
 var EMPTY_CATEGORY_COLOR = "grey";
-function categorical_palette(values, empty_color = EMPTY_CATEGORY_COLOR) {
+function categorical_palette(values, options = {}) {
+  const palette_name = options.palette ?? "HSV";
+  const empty_color = options.empty_color === void 0 ? EMPTY_CATEGORY_COLOR : options.empty_color;
+  if (!is_named_palette(palette_name)) {
+    throw new InvalidGraphError(null, `categorical_palette.palette: not a named palette: ${palette_name}`);
+  }
   const unique_values = new Set(values);
   const has_empty = unique_values.delete("");
   if (has_empty && empty_color === null) {
-    throw new Error("an empty value of a categorical palette without an empty color");
+    throw new InvalidGraphError(null, "categorical_palette.values: an empty value without an empty_color");
   }
   const sorted_values = [...unique_values].sort();
   const fraction = 1 / sorted_values.length;
-  const scale = ensure_cached_scale("HSV");
+  const scale = ensure_cached_scale(palette_name);
   const palette = new Map(
     sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)])
   );
@@ -79492,7 +79497,8 @@ function default_configuration(configuration) {
   const configuration_class = configuration.constructor;
   return new configuration_class();
 }
-function is_specified_field(configuration, path) {
+function is_specified_field(configuration, options) {
+  const { path } = options;
   return !Object.is(field_value(configuration, path), field_value(default_configuration(configuration), path));
 }
 function irrelevant_axis_field_reason(axis_field, axis, axis_path, facts) {
@@ -79708,6 +79714,10 @@ function validate_named_palette(where, name) {
       throw new InvalidGraphError(where, `invalid ${location(where)}: ${name}`);
     }
   }
+}
+function is_named_palette(name) {
+  const [scale_name = "", ...suffixes] = name.split("_");
+  return NAMED_COLOR_SCALES.has(scale_name) && suffixes.every((suffix) => is_palette_suffix(suffix.split(":")));
 }
 function is_palette_suffix(parts) {
   const [kind, first, second] = parts;
@@ -83328,7 +83338,7 @@ function configured_colors(options) {
       case "AutomaticColors":
         final_categorical_palette = categorical_palette(
           palette.empty_color === null ? non_empty_strings(colors_values) : colors_values,
-          palette.empty_color
+          { empty_color: palette.empty_color }
         );
         break;
       case "CategoricalPalette":
@@ -90023,8 +90033,8 @@ function not_drawn_graph_error() {
     "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, DistributionsGraph or HeatmapGraph"
   );
 }
-function is_relevant_field(configuration, path) {
-  const [axis_field = "", ...axis_path_fields] = path.split(".");
+function is_relevant_field(configuration, options) {
+  const [axis_field = "", ...axis_path_fields] = options.path.split(".");
   const axis = configuration[axis_field];
   if (axis_path_fields.length === 0 || !(axis instanceof AxisConfiguration)) {
     return true;
@@ -92863,6 +92873,7 @@ export {
   DistributionsGraphConfiguration,
   DistributionsGraphData,
   Drawing,
+  EMPTY_CATEGORY_COLOR,
   Edge,
   EdgesData,
   EntriesConfiguration,
@@ -92932,6 +92943,7 @@ export {
   base64,
   base64_bytes,
   beat,
+  categorical_palette,
   clone_sharing_data,
   copy_annotations,
   copy_arrangement,

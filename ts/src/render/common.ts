@@ -622,29 +622,45 @@ export function categorical_colors_dict(palette: CategoricalPalette): ReadonlyMa
  */
 export const EMPTY_CATEGORY_COLOR = "grey";
 
+/** The options of {@link categorical_palette}, which computes a palette. */
+export interface ComputedCategoricalPaletteOptions {
+    /** The named palette (see {@link NamedPalette}) the colors are taken from. By default, it is `HSV`. */
+    palette?: string;
+    /**
+     * The color of the empty value. If it is `null`, the values can't be empty. By default, it is
+     * {@link EMPTY_CATEGORY_COLOR}.
+     */
+    empty_color?: string | null;
+}
+
 /**
  * A categorical palette of some values: each of the (unique) non-empty values, in sorted order, gets its color from the
- * `HSV` color scale. The `index` (from 1) of a value out of `n` values gets the color at `index / n` of the scale, so
- * the colors of a cyclical scale don't repeat. The empty value takes none of these colors. If it is one of the values,
- * it gets the `empty_color`, after the others.
+ * color scale of a named palette. The `index` (from 1) of a value out of `n` values gets the color at `index / n` of
+ * the scale, so the colors of a cyclical scale (such as the default `HSV`) don't repeat. The empty value takes none of
+ * these colors. If it is one of the values, it gets the `empty_color`, after the others.
  *
  * @param values The values.
- * @param empty_color The color of the empty value. If it is `null`, the values can't be empty.
+ * @param options The options: the named palette, and the color of the empty value.
  * @returns The color of each value.
- * @throws {Error} If a value is empty, without an `empty_color`.
+ * @throws {InvalidGraphError} If the palette isn't a named palette, or if a value is empty without an `empty_color`.
  */
 export function categorical_palette(
     values: readonly string[],
-    empty_color: string | null = EMPTY_CATEGORY_COLOR,
+    options: ComputedCategoricalPaletteOptions = {},
 ): ReadonlyMap<string, string> {
+    const palette_name = options.palette ?? "HSV";
+    const empty_color = options.empty_color === undefined ? EMPTY_CATEGORY_COLOR : options.empty_color;
+    if (!is_named_palette(palette_name)) {
+        throw new InvalidGraphError(null, `categorical_palette.palette: not a named palette: ${palette_name}`);
+    }
     const unique_values = new Set(values);
     const has_empty = unique_values.delete("");
     if (has_empty && empty_color === null) {
-        throw new Error("an empty value of a categorical palette without an empty color");
+        throw new InvalidGraphError(null, "categorical_palette.values: an empty value without an empty_color");
     }
     const sorted_values = [...unique_values].sort();
     const fraction = 1 / sorted_values.length;
-    const scale = ensure_cached_scale("HSV");
+    const scale = ensure_cached_scale(palette_name);
     const palette = new Map(
         sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)]),
     );
@@ -1046,16 +1062,23 @@ function default_configuration(configuration: AbstractGraphConfiguration): Abstr
     return new configuration_class();
 }
 
+/** The options of {@link is_specified_field} and `is_relevant_field`. */
+export interface PathOptions {
+    /** The names of the fields leading to a field of a configuration, joined by dots. */
+    readonly path: string;
+}
+
 /**
  * Whether the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of the configuration of a graph is
  * specified. That is, whether it differs from the same field of the default configuration of the same kind of graph.
  *
  * @param configuration The configuration.
- * @param path The names of the fields leading to the field, joined by dots.
+ * @param options The options: the path of the field.
  * @returns Whether it is specified.
  * @throws {InvalidGraphError} If the configuration has no field at the `path`.
  */
-export function is_specified_field(configuration: AbstractGraphConfiguration, path: string): boolean {
+export function is_specified_field(configuration: AbstractGraphConfiguration, options: PathOptions): boolean {
+    const { path } = options;
     return !Object.is(field_value(configuration, path), field_value(default_configuration(configuration), path));
 }
 
@@ -1391,6 +1414,12 @@ export function validate_named_palette(where: Where, name: string): void {
             throw new InvalidGraphError(where, `invalid ${location(where)}: ${name}`);
         }
     }
+}
+
+// Whether a name is of a named palette: a name of `NAMED_COLOR_SCALES`, then valid suffixes (see `NamedPalette`).
+function is_named_palette(name: string): boolean {
+    const [scale_name = "", ...suffixes] = name.split("_");
+    return NAMED_COLOR_SCALES.has(scale_name) && suffixes.every((suffix) => is_palette_suffix(suffix.split(":")));
 }
 
 // Whether the parts of a suffix of a named palette (split by `:`) are a valid suffix.

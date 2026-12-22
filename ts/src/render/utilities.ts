@@ -4734,7 +4734,7 @@ export function configured_colors(options: {
                 // Without an empty color, only the hidden entities may have an empty value, which needs no color.
                 final_categorical_palette = categorical_palette(
                     palette.empty_color === null ? non_empty_strings(colors_values) : colors_values,
-                    palette.empty_color,
+                    { empty_color: palette.empty_color },
                 );
                 break;
             case "CategoricalPalette":
