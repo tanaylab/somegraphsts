@@ -17,6 +17,9 @@ the <code>points</code> of the <a href="PointsGraphConfiguration.html" class="ts
 <p>The <code>label_directions</code> give the points shown with a label (see <a href="LabelsConfiguration.html" class="tsd-kind-class">LabelsConfiguration</a>). Each is the general
 direction of the label of its point (see <a href="../types/LabelDirection.html" class="tsd-kind-type-alias">LabelDirection</a>), or <code>null</code> for no label. The label is the point's
 name, so specifying any direction requires the names. Hidden points have no labels.</p>
+<p>The figure may split the points between several traces (e.g., one per category of colors). Each trace holds in its
+<code>customdata</code> the index of the entity of each of its points. This index is 1-based in every language. So a selection
+in an interactive figure maps back to the entities.</p>
 </div></section>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">

@@ -2510,6 +2510,10 @@ SizesConfiguration <- function(
 #' be shown in a color scale. Either takes its place in the side panel (see \link{FigureConfiguration}). A color scale
 #' is half the plot's height by default.
 #'
+#' A categorical legend has an entry per category of the shown entities, except the empty one, so it lists only what is
+#' drawn. The legend of an annotation lists its entries in the order of the palette. A legend without entries isn't
+#' shown at all.
+#'
 #' If `title` is specified, it will be used when showing the legend (whatever it is). However, in some cases the correct
 #' title depends on the data set, so you can override this in the data.
 #'
@@ -3409,6 +3413,10 @@ PointsGraphConfiguration <- function(
 #' The `label_directions` give the points shown with a label (see \link{LabelsConfiguration}). Each is the general
 #' direction of the label of its point (see \link{LabelDirection}), or \code{NULL} for no label. The label is the
 #' point's name, so specifying any direction requires the names. Hidden points have no labels.
+#'
+#' The figure may split the points between several traces (e.g., one per category of colors). Each trace holds in its
+#' `customdata` the index of the entity of each of its points. This index is 1-based in every language. So a selection
+#' in an interactive figure maps back to the entities.
 #'
 #' @param colors The color of each point; their title is the legend title.
 #' @param sizes The size of each point; their title is the sizes legend title.
