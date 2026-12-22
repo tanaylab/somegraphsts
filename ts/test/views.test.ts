@@ -1,10 +1,10 @@
 import "./plotly_globals.ts";
-// The package sets the renderer, which a heatmap side's placement calls.
-import "../src/index.ts";
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+// The package sets the renderer, which a heatmap side's placement calls. Its exports are checked too.
+import * as package_exports from "../src/index.ts";
 import {
     BarsGraph,
     HeatmapGraph,
@@ -138,5 +138,10 @@ describe("views", () => {
         assert.equal((await graph.columns_side().placement()).order.length, 2);
         assert.equal(graph.add_rows_annotation(), 0);
         assert.equal(graph.rows_annotations_colors_vector_fields({ index: 0 }).data.entities, graph.data.rows.entities);
+    });
+
+    it("are types only in the package, so a user gets them only from a graph", () => {
+        assert.ok(!("HeatmapSide" in package_exports));
+        assert.ok(!("PartFields" in package_exports));
     });
 });
