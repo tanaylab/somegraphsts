@@ -6,7 +6,7 @@ import type { DrawingFormat } from "../schema/types.ts";
 import { toggle_download_menu } from "./download_menu.ts";
 
 /**
- * A button of a host, which the mode bar shows after its download button (see {@link show_graph} and
+ * A button of a host, which the mode bar shows after its download button (see {@link ShowOptions} and
  * {@link show_mode_bar}). Its `name` and `title` are as in Plotly's `modeBarButtonsToAdd`.
  */
 export interface ShownGraphButton {
@@ -87,13 +87,13 @@ export function validate_buttons(buttons: readonly ShownGraphButton[]): void {
 
 /**
  * Show a row of buttons which looks like Plotly's mode bar over an element, which shows a static image of a graph. A
- * host gives its static images the same buttons as the graphs which {@link show_graph} draws.
+ * host gives its static images the same buttons as the graphs which a graph's `show` draws.
  *
  * The row is at the top right of the element. It shows only while the mouse is over the element, or the focus is in
  * it, as Plotly's mode bar does. Its colors are those of Plotly's mode bar over a white figure. The element is
  * positioned (`position: relative`, unless it is positioned already) while it shows the row.
  *
- * The first button is the download button: the icon and the tooltip of {@link show_graph}'s. It shows the same menu
+ * The first button is the download button: the icon and the tooltip of a shown graph's. It shows the same menu
  * of the formats. Choosing one calls the `on_download` option with it, and the host writes the file. The host's own
  * buttons (the `buttons` option) follow it, in their order. Clicking one calls its `on_click`. Each button's title is
  * its tooltip. The options are copied, so changing them after the call changes nothing.

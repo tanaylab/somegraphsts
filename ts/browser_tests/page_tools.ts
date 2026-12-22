@@ -1,5 +1,5 @@
 // The code which the browser tests share. The tests of the standalone and the small pages share their fixtures, what a
-// page drew, and the error box it shows (which the tests of `show_graph` also read). The tests of `show_graph` share
+// page drew, and the error box it shows (which the tests of a graph's `show` also read). The tests of `show` share
 // how a test page shows a graph, and how the mouse acts on the figure, as the user does. The tests of the export page
 // share the local server of their fonts.
 import { createHash } from "node:crypto";
@@ -432,7 +432,7 @@ export interface PageMessage {
     readonly buffers: readonly (readonly number[])[];
 }
 
-/** A call of the plotly.js which the page gives `show_graph`: its name, and the JSON of its figure (if any). */
+/** A call of the plotly.js which the page gives a graph's `show`: its name, and the JSON of its figure (if any). */
 export type PlotlyCall = readonly [string, string];
 
 /**
@@ -455,16 +455,17 @@ export interface TestState {
     readonly all_calls: PlotlyCall[];
     /** The plotly.js which records the calls. */
     readonly plotly: somegraphs_module.PlotlyLibrary;
-    /** What `show_graph` returned. */
+    /** What the graph's `show` returned. */
     readonly shown: somegraphs_module.ShownGraph;
-    /** The selections which the `on_selection` of `show_graph` got so far, if the test records them. */
+    /** The selections which the `on_selection` of the graph's `show` got so far, if the test records them. */
     readonly selections: (somegraphs_module.SelectionData | null)[];
     /** The names of the host's buttons which the user clicked so far, in order, if the test has such buttons. */
     readonly clicks: string[];
 }
 
 /**
- * The plotly.js of the page: the parts which `show_graph` uses, and the relayout by which a test acts as the user does.
+ * The plotly.js of the page: the parts which a graph's `show` uses, and the relayout by which a test acts as the user
+ * does.
  */
 export interface PagePlotly extends somegraphs_module.PlotlyLibrary {
     /**
@@ -481,6 +482,14 @@ export interface PagePlotly extends somegraphs_module.PlotlyLibrary {
 export interface TestWindow {
     /** The published bundle. */
     readonly somegraphs: typeof somegraphs_module;
+    /**
+     * The figure which a graph's `show` draws in an element of a size: the figure of its `compile` for the size along
+     * each free dimension, without the `meta` of its layout (see `page.html`).
+     */
+    readonly shown_figure: (
+        graph: somegraphs_module.DrawnGraph,
+        size?: { readonly width: number; readonly height: number },
+    ) => Promise<somegraphs_module.PlotlyFigure>;
     /** The pinned plotly.js. */
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     readonly Plotly: PagePlotly;
@@ -560,7 +569,7 @@ export function page_message(wire_case: Parameters<typeof wire_case_message>[0])
  * Show the graph of a fixture in a new element of a size, with a plotly.js which records its calls. The `edit_input`
  * (if any) changes the wire case of the graph first. If the page `is_measured_by_length`, it measures the width of each
  * text by its length (see {@link length_text_width}), as the tests can in Node. The `base_path` (if any) is the option
- * of `show_graph`. If the page `is_recording_selections`, the `on_selection` of `show_graph` records the selections in
+ * of the graph's `show`. If the page `is_recording_selections`, the `on_selection` of `show` records the selections in
  * the test's state. Each of the `button_names` (if any) is the name and the title of a button of the host, whose clicks
  * the test's state records.
  *
@@ -640,7 +649,7 @@ export async function show_fixture(
                 }
                 is_last_drawn_hidden = is_hidden && call[0] !== "purge";
             };
-            // The JSON text of a figure, without the configuration of the download button which `show_graph` adds.
+            // The JSON text of a figure, without the configuration of the download button which `show` adds.
             const recorded_json = (figure: object & { readonly config?: object }): string => {
                 const config = Object.entries(figure.config ?? {}).filter(
                     ([key]) => key !== "modeBarButtonsToRemove" && key !== "modeBarButtonsToAdd",
@@ -665,7 +674,7 @@ export async function show_fixture(
                 toImage: (plot_element, image_options) => plotly.toImage(plot_element, image_options),
                 Fx: plotly.Fx,
             };
-            const options: somegraphs_module.ShowGraphOptions = { plotly: recording_plotly };
+            const options: somegraphs_module.ShowOptions = { plotly: recording_plotly };
             if (placement !== undefined) {
                 options.placement = placement;
             }
@@ -689,7 +698,7 @@ export async function show_fixture(
                     },
                 }));
             }
-            const shown = await somegraphs.show_graph(element, graph, options);
+            const shown = await graph.show(element, options);
             test_window.test_state = {
                 element,
                 graph,
@@ -750,10 +759,7 @@ export async function show_again(
                     : (value_of(shown_placement_message) as somegraphs_module.HeatmapGraphPlacement);
             const options = placement === undefined ? {} : { placement };
             try {
-                const shown = await somegraphs.show_graph(test_state.element, graph, {
-                    ...options,
-                    plotly: test_state.plotly,
-                });
+                const shown = await graph.show(test_state.element, { ...options, plotly: test_state.plotly });
                 test_window.test_state = { ...test_state, graph, placement, shown };
                 return null;
             } catch (error) {

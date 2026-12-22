@@ -151,128 +151,7 @@ function axis_facts(configuration: AbstractGraphConfiguration, axis_field: strin
 }
 
 /**
- * The Plotly figure of a graph, after validating it, with its sizes.
- *
- * The sizes (see {@link GraphSizes}) are those which the figure is laid out for, in whole pixels. A dimension which the
- * layout doesn't state (it is `null`) is laid out at Plotly's default size, grown if the graph needs more. Plotly draws
- * such a dimension at its own size, but the sizes hold the one it is laid out for. With the same scale, the `used_data`
- * is the part of the data area which the plot is laid out in (see below). Plotly may shrink it again after a zoom.
- *
- * In all of them, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across the
- * plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
- * panel, right of the plot.
- *
- * The traces have no hovers: Plotly draws no hover label for them (the `hoverinfo` of every trace is `none`), and the
- * figure holds no hover texts for them. A page which shows the graph by {@link show_graph} shows the hover of the
- * hovered point, bar or cell, as described below. The labels of the points of a points graph are the one exception
- * (see below).
- *
- * Each trace has a `uid`: the hex of a key of what it draws (its role, its item and its part). The layout's
- * `uirevision` is the hex of a key of the graph's kind, the scale configuration of each of its axes, the orientation of
- * its values (if it has one), its whole data, and the `range` and the `autorange` of each axis of the layout. So
- * editing the figure's title, or a title which the data gives, changes the `uirevision`. So does an edit of any field
- * of the scale of an axis (e.g. its `percent` or its `minimum`), and any other configuration edit which moves the
- * ranges of the axes (e.g. an axis at its `ZeroPosition`). Any other configuration edit (e.g. an axis' title, or a
- * palette) doesn't. The ranges of a heatmap with gaps depend on the figure's size, and so does its `uirevision`. When
- * a figure of the same `uirevision` replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which
- * the user hid hidden, by its `uid` (see {@link show_graph}).
- *
- * The layout's `datarevision` is the hex of a key of the contents of every array of scalars and every typed array in
- * the figure's traces and layout, each with its path. An array which holds objects or arrays (e.g. the annotations of
- * the layout) is walked into, rather than hashed whole. So 2 figures of the same data and the same configuration have
- * the same `datarevision`, as do 2 figures whose labels of points are placed differently. Any change to the contents
- * of an array of data changes it (e.g. new colors after an edit of a palette). When a figure of the same
- * `datarevision` replaces the shown one, Plotly doesn't compute its data again, and ignores which of its arrays are new
- * objects. No trace attribute is a typed array, which Plotly would compare by identity whatever the `datarevision`.
- * The hash of each array is computed once for its life, so an array is never changed in place once it is in a graph,
- * or in a figure.
- *
- * In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
- * axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
- * the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.
- *
- * In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the
- * plot's border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines.
- * The `customdata` of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.
- *
- * A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
- * points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
- * borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.
- *
- * Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color
- * axis, which a color bar may show. Sizes data may be shown in a legend of sizes.
- *
- * A selection is a Plotly selection, which outlines it and highlights the points inside it.
- *
- * A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
- * are placed so they hide each other and the markers as little as possible. A label hovers as its point does. Its
- * annotation holds its point's hover text, which Plotly shows on the point's color when the label is hovered.
- *
- * In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
- * line goes straight between the shown points around it. The points may be shown as markers. The hover of a point
- * shows its name and its hover lines. A filled line is filled down to the bottom of the plot. On a `Log2Base` Y axis,
- * it is filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its
- * fill are.
- *
- * A lines graph draws each shown line as in a line graph, in the order of the data's `order` (if any), so later lines
- * are drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines
- * may be shown in a legend. Stacked lines are drawn on top of each other, in the order. Each line is given a point at
- * every X of every line: interpolated between its own points, or 0 before its first point and after its last one,
- * where it steps between 0 and its value at the same X. The Xs of a stacked line can't decrease. A stacked line which
- * repeats an X steps there, and so do the lines above it. Stacking fractions shows each line's part of the total (or
- * its percent, on a percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is filled down to the
- * line under it.
- *
- * A bars graph draws a bar per shown bar, in the order of the bars' `order` (if any), along the axis of the names of
- * the bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows;
- * on a `Log2Base` axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The
- * colors of the bars are as for the points of a points graph, except that a bars graph has no categorical legend. The
- * value bands are lines across the plot, and the fills between them. Each annotation shows a color per bar, along the
- * bars, at the start of the value axis, with its title. A categorical annotation may have a legend of its own, and a
- * numeric one a color bar.
- *
- * A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's `order` (if
- * any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
- * hover of a bar is the series' hover, then the shared hover of the bar, then the series' hover of the bar. By
- * default, the series are groups of bars side by side. The names of the series may be shown in a legend; only the
- * named series are in it. Stacked series are drawn on top of each other, in the order. Stacking fractions shows each
- * bar's part of the total of its position (or its percent, on a percent value axis), so the value axis spans 0 to 1 (or
- * 100). Separate sub-graphs draw each series on a value axis of its own, titled by its name. Mirrored series are pairs,
- * whose 1st series grows away from the 2nd one, on two value axes of the same range. A pair with a hidden side still
- * draws its other side. When all the pairs share the same two value axes, the annotations are between them.
- *
- * A distribution graph draws the values of its distribution which its mask shows, along the value axis, in its style.
- * Plotly computes the density of a curve or a violin, the quartiles and outliers of a box, and the bins of a
- * histogram. A cumulative curve is a line through the values in ascending order. Each point is at the count of the
- * values up to it (or down to it, if descending), maybe as a fraction or a percent. A run of equal values is drawn by
- * its two ends. A filled cumulative curve is filled down to the value axis. An unfilled curve, violin or box has a fill
- * of no color. The hovers are shown only on the values drawn as points: along a cumulative curve, and on the outliers
- * of a box. So a box without outliers or a histogram can't have hovers. The density axis shows the counts of a
- * histogram or of a cumulative curve, and has no ticks otherwise. Plotly picks whatever end of the density range of a
- * histogram isn't given. On a `Log10Base` value axis, Plotly is given the log values, on a hidden linear axis, so it
- * computes the distribution of the logs. A twin Plotly log axis over it shows the ticks of the real values. The
- * cumulative bands are lines across the plot at fractions of the counts, and the fills between them.
- *
- * A distributions graph draws each shown distribution as a distribution graph draws its distribution, in the order of
- * the data's `order` (if any), on a shared value axis. The densities of all the distributions have the same scale. By
- * default, each distribution is a separate sub-graph along the density axis, with a density axis of its own. The value
- * bands are drawn in each sub-graph. The name of each distribution is shown beside its sub-graph. The series axis may
- * have a title, past the names. Overlaid distributions share one density axis, and are drawn over each other, in the
- * order. Overlaid histograms are half-transparent. The names of overlaid distributions may be shown in a legend; only
- * the named distributions are in it. The box styles can't be overlaid.
- *
- * A heatmap graph draws a rectangle of color per cell of its matrix. Its rows are along the vertical axis, and its
- * columns along the horizontal one. Each side shows its shown entries in the order of the placement. The `origin` says
- * at which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put
- * every other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a
- * side shows a color per entry, beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws
- * the placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A
- * dendrogram's line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is blank,
- * across the heatmap and the side's annotations. The colors are Float32 values on a color axis, which caps them
- * at its range, and which a color bar may show. The `z` of the heatmap trace is an array of its rows, each a
- * `Float32Array` of the colors of its cells, with `NaN` in the gaps. So the figure isn't plain JSON. The hover of a
- * cell shows its hover lines, then the hovers of its row and of its column. The hover of an entry's color in an
- * annotation shows the entry's hover.
+ * The Plotly figure of a graph, after validating it, with its sizes. "The figure" in the usage page says what it holds.
  *
  * @param graph The graph.
  * @param options The options: the placement of a heatmap graph, and the size of the figure's free dimensions.
@@ -347,6 +226,28 @@ export function compile_free_size(graph: DrawnGraph, size: MaybePixelSize | Mayb
         width: given.width ?? PLOTLY_DEFAULT_WIDTH,
         height: given.height ?? PLOTLY_DEFAULT_HEIGHT,
     });
+}
+
+/**
+ * Fail if the size of a call gives a length, since what the call makes lays out the graph at each size it is shown
+ * at: an HTML page, or a graph shown in an element.
+ *
+ * @param size The size of the call.
+ * @param call What the call makes, as the message names it (e.g. `an HTML render`).
+ * @param reason Why it takes no length, as the message gives it.
+ * @throws {InvalidGraphError} If the size gives a width or a height.
+ */
+export function refuse_any_size(size: MaybePixelSize | MaybePixelSizeOptions, call: string, reason: string): void {
+    const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
+    for (const dimension of ["width", "height"] as const) {
+        const length = given[dimension];
+        if (length !== null) {
+            throw new InvalidGraphError(
+                [],
+                `can't specify the ${dimension} of the size of ${call}: ${String(length)}\n(${reason})`,
+            );
+        }
+    }
 }
 
 /**

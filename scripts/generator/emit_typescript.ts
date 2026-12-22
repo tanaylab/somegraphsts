@@ -14,7 +14,8 @@
 // objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a part. The
 // views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also a field.
 // Each graph class also has `flip_axes` and `flip_axes_in_place`, which call the hand-written flips (see flip_axes.ts),
-// `clone_sharing_data`, `to_wire`, and `compile` and `render`, which call the renderer (see renderer.ts).
+// `clone_sharing_data`, `to_wire`, and `compile`, `render`, `show` and `save`, which call the renderer (see
+// renderer.ts).
 //
 // The module also has the wire form of the values (wire.ts has its shared part). `to_wire` writes a value through a
 // writer of each struct, which checks each field (as `check` does) while it writes it. `from_wire` checks a message
@@ -568,7 +569,7 @@ function check_text(definition: StructDefinition, context: Context, is_tree: boo
 const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
 
 // The methods of every graph class: the flips of its axes (by the flips module), its clone which shares its data, its
-// wire message, and its compile, its render and its save (by the renderer).
+// wire message, and its compile, its render, its show and its save (by the renderer).
 function graph_methods(context: Context): string[] {
     const flip = use_flip(context, "flip_graph_axes_in_place", false);
     const refusal = "@throws {TypeError} If the graph is of a kind which has no axes to flip.";
@@ -650,6 +651,23 @@ function graph_methods(context: Context): string[] {
             ],
             `Promise<${use_renderer(context, "Drawing", true)}>`,
             [`return ${use_renderer(context, "renderer", false)}().render(this, options);`],
+        ),
+        method_text(
+            "show",
+            ["element: HTMLElement", `options: ${use_renderer(context, "ShowOptions", true)} = {}`],
+            [
+                "Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each " +
+                    "size of the element. Its mode bar's download button downloads the files which `render` and " +
+                    '`save` make. "Showing a graph" in the usage page says how the shown graph behaves.',
+                "@param element The element. It may hold nothing else.",
+                "@param options The options: the base path of the downloads, and what a host gives (e.g. its own " +
+                    "buttons). The size may give no length.",
+                "@returns The shown graph, to close when it is no longer shown.",
+                "@throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.",
+                "@throws {FontLoadError} If a font can't be fetched or loaded.",
+            ],
+            `Promise<${use_renderer(context, "ShownGraph", true)}>`,
+            [`return ${use_renderer(context, "renderer", false)}().show(this, element, options);`],
         ),
         method_text(
             "save",

@@ -16,11 +16,11 @@
 <div class="tsd-signature tsd-anchor-link" id="show_mode_bar"><span class="tsd-kind-call-signature">show_mode_bar</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">element</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLElement</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/ModeBarOptions.html" class="tsd-signature-type tsd-kind-interface">ModeBarOptions</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/ShownModeBar.html" class="tsd-signature-type tsd-kind-interface">ShownModeBar</a><a href="#show_mode_bar" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Show a row of buttons which looks like Plotly's mode bar over an element, which shows a static image of a graph. A
-host gives its static images the same buttons as the graphs which <a href="show_graph.html" class="tsd-kind-function">show_graph</a> draws.</p>
+host gives its static images the same buttons as the graphs which a graph's <code>show</code> draws.</p>
 <p>The row is at the top right of the element. It shows only while the mouse is over the element, or the focus is in
 it, as Plotly's mode bar does. Its colors are those of Plotly's mode bar over a white figure. The element is
 positioned (<code>position: relative</code>, unless it is positioned already) while it shows the row.</p>
-<p>The first button is the download button: the icon and the tooltip of <a href="show_graph.html" class="tsd-kind-function">show_graph</a>'s. It shows the same menu
+<p>The first button is the download button: the icon and the tooltip of a shown graph's. It shows the same menu
 of the formats. Choosing one calls the <code>on_download</code> option with it, and the host writes the file. The host's own
 buttons (the <code>buttons</code> option) follow it, in their order. Clicking one calls its <code>on_click</code>. Each button's title is
 its tooltip. The options are copied, so changing them after the call changes nothing.</p>

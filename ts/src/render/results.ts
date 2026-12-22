@@ -56,7 +56,10 @@ export interface GraphFigureOptions {
     graph_kind: GraphKind;
 }
 
-/** A graph compiled to a Plotly figure, with its sizes, as {@link graph_to_figure} gives it. */
+/**
+ * A graph compiled to a Plotly figure, with its sizes, as a graph's `compile` gives it. "The figure" in the usage page
+ * says what it holds.
+ */
 export class GraphFigure {
     /** The figure. */
     readonly figure: PlotlyFigure;

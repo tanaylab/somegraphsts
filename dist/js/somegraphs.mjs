@@ -67684,6 +67684,25 @@ var PointsGraph = class {
     return renderer().render(this, options);
   }
   /**
+   * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * the usage page says how the shown graph behaves.
+   *
+   * @param element The element. It may hold nothing else.
+   *
+   * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+   * size may give no length.
+   *
+   * @returns The shown graph, to close when it is no longer shown.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  show(element, options = {}) {
+    return renderer().show(this, element, options);
+  }
+  /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
    * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
    * base path is the graph kind's (e.g. `heatmap`).
@@ -68147,6 +68166,25 @@ var LineGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * the usage page says how the shown graph behaves.
+   *
+   * @param element The element. It may hold nothing else.
+   *
+   * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+   * size may give no length.
+   *
+   * @returns The shown graph, to close when it is no longer shown.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  show(element, options = {}) {
+    return renderer().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -68789,6 +68827,25 @@ var LinesGraph = class {
     return renderer().render(this, options);
   }
   /**
+   * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * the usage page says how the shown graph behaves.
+   *
+   * @param element The element. It may hold nothing else.
+   *
+   * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+   * size may give no length.
+   *
+   * @returns The shown graph, to close when it is no longer shown.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  show(element, options = {}) {
+    return renderer().show(this, element, options);
+  }
+  /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
    * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
    * base path is the graph kind's (e.g. `heatmap`).
@@ -69297,6 +69354,25 @@ var BarsGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * the usage page says how the shown graph behaves.
+   *
+   * @param element The element. It may hold nothing else.
+   *
+   * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+   * size may give no length.
+   *
+   * @returns The shown graph, to close when it is no longer shown.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  show(element, options = {}) {
+    return renderer().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -69874,6 +69950,25 @@ var SeriesBarsGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * the usage page says how the shown graph behaves.
+   *
+   * @param element The element. It may hold nothing else.
+   *
+   * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+   * size may give no length.
+   *
+   * @returns The shown graph, to close when it is no longer shown.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  show(element, options = {}) {
+    return renderer().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -70650,6 +70745,25 @@ var DistributionGraph = class {
     return renderer().render(this, options);
   }
   /**
+   * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * the usage page says how the shown graph behaves.
+   *
+   * @param element The element. It may hold nothing else.
+   *
+   * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+   * size may give no length.
+   *
+   * @returns The shown graph, to close when it is no longer shown.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  show(element, options = {}) {
+    return renderer().show(this, element, options);
+  }
+  /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
    * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
    * base path is the graph kind's (e.g. `heatmap`).
@@ -70821,6 +70935,25 @@ var DistributionsGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * the usage page says how the shown graph behaves.
+   *
+   * @param element The element. It may hold nothing else.
+   *
+   * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+   * size may give no length.
+   *
+   * @returns The shown graph, to close when it is no longer shown.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  show(element, options = {}) {
+    return renderer().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -71710,6 +71843,25 @@ var HeatmapGraph = class {
    */
   render(options) {
     return renderer().render(this, options);
+  }
+  /**
+   * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * the usage page says how the shown graph behaves.
+   *
+   * @param element The element. It may hold nothing else.
+   *
+   * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+   * size may give no length.
+   *
+   * @returns The shown graph, to close when it is no longer shown.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+   *
+   * @throws {FontLoadError} If a font can't be fetched or loaded.
+   */
+  show(element, options = {}) {
+    return renderer().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -89844,6 +89996,19 @@ for ${location(where)}: ${String(fixed)}`
     height: given.height ?? PLOTLY_DEFAULT_HEIGHT
   });
 }
+function refuse_any_size(size, call, reason) {
+  const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
+  for (const dimension of ["width", "height"]) {
+    const length = given[dimension];
+    if (length !== null) {
+      throw new InvalidGraphError(
+        [],
+        `can't specify the ${dimension} of the size of ${call}: ${String(length)}
+(${reason})`
+      );
+    }
+  }
+}
 function graph_to_labeled_figure(graph, options, labels, hover_per_trace, axis_lines = null) {
   const graph_figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
   const figure = graph_figure.figure;
@@ -90616,6 +90781,7 @@ async function show_graph(element, graph, options = {}) {
   latest_calls.set(element, call);
   const is_stale = () => latest_calls.get(element) !== call;
   try {
+    refuse_any_size(options.size ?? {}, "a shown graph", "it is laid out at each size of its element");
     const snapshot = clone_sharing_data(graph);
     const snapshot_options = { ...options };
     if (options.placement !== void 0) {
@@ -91297,6 +91463,9 @@ async function render_graph(graph, options) {
     element.remove();
   }
 }
+function show_graph_object(graph, element, options) {
+  return show_graph(element, graph, options);
+}
 async function save_graph(graph, options) {
   const { format, size, ...save_options } = options;
   const picked = picked_format(format);
@@ -91319,17 +91488,7 @@ function is_html_format(format) {
   return format === "HtmlFormat" || format === "StandaloneHtmlFormat";
 }
 function refuse_html_size(size) {
-  const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
-  for (const dimension of ["width", "height"]) {
-    const length = given[dimension];
-    if (length !== null) {
-      throw new InvalidGraphError(
-        [],
-        `can't specify the ${dimension} of the size of an HTML render: ${String(length)}
-(the page lays out the graph at each size it is shown at)`
-      );
-    }
-  }
+  refuse_any_size(size, "an HTML render", "the page lays out the graph at each size it is shown at");
 }
 async function exported_svg2(figure_or_element, size) {
   announce_draw(
@@ -91366,7 +91525,7 @@ async function show_page() {
     throw error;
   }
   set_default_title(page_graph.graph);
-  return show_graph(element, page_graph.graph, { ...page_graph.options, on_sizes: set_body_data_area });
+  return page_graph.graph.show(element, { ...page_graph.options, on_sizes: set_body_data_area });
 }
 function set_default_title(graph) {
   if (document.title === "") {
@@ -91939,7 +92098,14 @@ function names_text(names, form) {
 
 // src/index.ts
 var VERSION = "0.1.0";
-set_renderer({ compile: compile_graph, render: render_graph, save: save_graph, render_figure, place_heatmap });
+set_renderer({
+  compile: compile_graph,
+  render: render_graph,
+  show: show_graph_object,
+  save: save_graph,
+  render_figure,
+  place_heatmap
+});
 export {
   AnnotationData,
   AnnotationSize,
@@ -92056,7 +92222,6 @@ export {
   from_wire,
   get_matrix_names_data,
   get_vector_names_data,
-  graph_to_figure,
   is_relevant_field,
   is_specified_field,
   load_fonts,
@@ -92076,7 +92241,6 @@ export {
   set_figure_defaults,
   set_text_measurer,
   show_error,
-  show_graph,
   show_mode_bar,
   show_page,
   sum_float32,

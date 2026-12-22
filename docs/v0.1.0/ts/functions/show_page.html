@@ -17,16 +17,16 @@
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Show the graph of a page which an HTML <code>render</code> wrote, in the element which fills the window. The page calls
 this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
-the graph through <a href="show_graph.html" class="tsd-kind-function">show_graph</a>. A standalone page holds the bytes of each bundled font which the figure uses,
-so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.</p>
+the graph by its <code>show</code>. A standalone page holds the bytes of each bundled font which the figure uses, so these
+fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.</p>
 <p>A page whose writer gave it no title (see <code>GraphToHtmlOptions.title</code>) is titled by its figure's title as plain text
 (see <code>plain_text</code>). Its title is &quot;SomeGraphs graph&quot; if the figure has none, or if its graph can't be read.</p>
 <p>The page's <code>&lt;body&gt;</code> holds where the graph's data is drawn (the <code>used_data</code> of its sizes, see <a href="../classes/GraphSizes.html" class="tsd-kind-class">GraphSizes</a>) as
 the attributes <code>data-left</code>, <code>data-top</code>, <code>data-width</code> and <code>data-height</code>, in whole pixels from the figure's top-left
 corner. They are set once the figure is first drawn, and again whenever a resize changes them (see the <code>on_sizes</code>
-of <a href="show_graph.html" class="tsd-kind-function">show_graph</a>).</p>
+of <a href="../interfaces/ShowOptions.html" class="tsd-kind-interface">ShowOptions</a>).</p>
 <p>Any error is shown in the element by <a href="show_error.html" class="tsd-kind-function">show_error</a>, and thrown. This includes the errors of reading the page,
-and those of <a href="show_graph.html" class="tsd-kind-function">show_graph</a> (e.g. an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class">InvalidGraphError</a>, or a <a href="../classes/FontLoadError.html" class="tsd-kind-class">FontLoadError</a>).</p>
+and those of the graph's <code>show</code> (e.g. an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class">InvalidGraphError</a>, or a <a href="../classes/FontLoadError.html" class="tsd-kind-class">FontLoadError</a>).</p>
 </div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">Promise</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ShownGraph.html" class="tsd-signature-type tsd-kind-interface">ShownGraph</a><span class="tsd-signature-symbol">&gt;</span></h4><p>The shown graph.</p>
 

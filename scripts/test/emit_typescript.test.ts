@@ -109,7 +109,7 @@ describe("typescript_types and typescript_keys emit", () => {
             new RegExp(
                 [
                     String.raw`^import \{ type CompileOptions, type Drawing, type GraphFigure,`,
-                    String.raw` renderer, type RenderOptions, type SaveOptions \}`,
+                    String.raw` renderer, type RenderOptions, type SaveOptions, type ShownGraph, type ShowOptions \}`,
                     String.raw` from "\.\/renderer\.ts";$`,
                 ].join(""),
                 "m",
@@ -127,6 +127,15 @@ describe("typescript_types and typescript_keys emit", () => {
         assert.match(
             graphs,
             /render\(options: RenderOptions\): Promise<Drawing> \{\s*return renderer\(\)\.render\(this, options\);/,
+        );
+        assert.match(
+            graphs,
+            new RegExp(
+                [
+                    String.raw`show\(element: HTMLElement, options: ShowOptions = \{\}\): Promise<ShownGraph> \{`,
+                    String.raw`\s*return renderer\(\)\.show\(this, element, options\);`,
+                ].join(""),
+            ),
         );
         assert.match(
             graphs,

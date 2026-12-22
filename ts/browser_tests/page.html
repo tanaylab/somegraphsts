@@ -11,6 +11,21 @@
             // Load the published bundle, as a consumer would, and expose it to the tests.
             import * as somegraphs from "/dist/js/somegraphs.js";
             window.somegraphs = somegraphs;
+            // The figure which a graph's `show` draws in an element of a size: the figure of the graph's `compile`
+            // for the size along each dimension which its configuration leaves free, without the `meta` of its
+            // layout, which `show` doesn't draw.
+            window.shown_figure = async (graph, size = {}) => {
+                const { size: configured_size, data_size } = graph.configuration.figure;
+                const free_size = {};
+                for (const dimension of ["width", "height"]) {
+                    if (configured_size[dimension] === null && data_size[dimension] === null) {
+                        free_size[dimension] = size[dimension] ?? null;
+                    }
+                }
+                const { figure } = await graph.compile({ size: free_size });
+                const { meta, ...layout } = figure.layout;
+                return { ...figure, layout };
+            };
         </script>
     </body>
 </html>

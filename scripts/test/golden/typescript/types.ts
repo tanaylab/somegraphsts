@@ -8,6 +8,8 @@ import {
     renderer,
     type RenderOptions,
     type SaveOptions,
+    type ShownGraph,
+    type ShowOptions,
 } from "../../../../ts/src/renderer.ts";
 import {
     check_array,
@@ -2132,6 +2134,26 @@ export class PointsGraph {
      */
     render(options: RenderOptions): Promise<Drawing> {
         return renderer().render(this, options);
+    }
+
+    /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
     }
 
     /**

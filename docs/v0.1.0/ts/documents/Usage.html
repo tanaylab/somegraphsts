@@ -13,7 +13,7 @@
 <p>The package is <code>somegraphs</code>. Its entry is an ES module with its TypeScript declarations. A minified bundle,
 <code>somegraphs.js</code>, is beside it, for direct use in a page. The declarations use the page's types (e.g. <code>HTMLElement</code>),
 so a TypeScript project which uses them includes the <code>DOM</code> library.</p>
-<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-2">from_wire</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">graph_to_figure</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">InvalidGraphError</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">NamedPalette</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">PointsGraph</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">PointsGraphData</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">set_text_measurer</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">to_wire</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&quot;somegraphsts&quot;</span><span class="hl-1">;</span>
+<pre><code class="ts"><span class="hl-0">import</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-2">from_wire</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">InvalidGraphError</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">NamedPalette</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">PointsGraph</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">PointsGraphData</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">set_text_measurer</span><span class="hl-1">,</span><br/><span class="hl-1">    </span><span class="hl-2">to_wire</span><span class="hl-1">,</span><br/><span class="hl-1">} </span><span class="hl-0">from</span><span class="hl-1"> </span><span class="hl-3">&quot;somegraphsts&quot;</span><span class="hl-1">;</span>
 </code><button type="button">Copy</button></pre>
 
 <p>The examples below are from a test, which the gate type-checks and runs against the packed package.</p>
@@ -47,9 +47,10 @@ in full, and a floating point number with 3 significant digits. Booleans are <co
 which it computes once for the array's life, so it would miss a change in place. A setter keeps a typed array it is
 given, so copy an array out of WebAssembly memory or scratch memory before setting it. To change some values, set a
 new array.</p>
-<p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> and <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a> render from a snapshot of the graph: a <a href="../functions/clone_sharing_data.html" class="tsd-kind-function"> clone_sharing_data</a> of it,
+<p>A graph's <code>show</code> and <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a> render from a snapshot of the graph: a <a href="../functions/clone_sharing_data.html" class="tsd-kind-function"> clone_sharing_data</a> of it,
 taken before anything else. It has new structs, and shares the graph's arrays. So you may set any field of the graph
-right after the call, and the render doesn't see it.</p>
+right after the call, also while the fonts load or the heatmap is placed, and the render doesn't see it. The snapshot
+of <code>show</code> also has a copy of the placement and of the <code>buttons</code> it is given.</p>
 <h2 id="flipping-the-axes" class="tsd-anchor-link">Flipping the axes<a href="#flipping-the-axes" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Every graph class has 3 methods. <code>flip_axes</code> returns a new graph with the axes flipped, and the graph stays as it was.
 <code>flip_axes_in_place</code> flips the graph's own axes and returns the graph. <code>clone_sharing_data</code> returns a clone of the
@@ -76,7 +77,7 @@ in. A figure whose configuration leaves its size free is laid out at Plotly's de
 <code>size</code> of <a href="../interfaces/CompileOptions.html" class="tsd-kind-interface"> CompileOptions</a> gives a width and a height for the free dimensions, each optional. A length left out
 is Plotly's default. A given length for a dimension which the configuration fixes, by its <code>size</code> or its <code>data_size</code>,
 is an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>. The figure grows if the graph needs more. A <a href="../classes/PixelSize.html" class="tsd-kind-class"> PixelSize</a> holds whole pixels, so
-building one of a fractional size fails. <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> gives the sizes of the figure it drew, as the shown graph's
+building one of a fractional size fails. A graph's <code>show</code> gives the sizes of the figure it drew, as the shown graph's
 <code>sizes</code>, and to its <code>on_sizes</code> option when they change.</p>
 <p>The figure, its sizes and the graph's kind (e.g. <code>&quot;HeatmapGraph&quot;</code>) are the fields of a <a href="../classes/GraphFigure.html" class="tsd-kind-class"> GraphFigure</a>. Its
 <code>to_json()</code> gives the JSON text which Plotly reads. The rows of a matrix (e.g. the <code>z</code> of a heatmap) are one Plotly
@@ -94,18 +95,6 @@ with a directory part. The file's name is the base path plus the suffix of the f
 path is the graph kind's (e.g. <code>heatmap</code>). A base path which ends with the suffix of a format is an error. Saving a
 file of the same name twice in a page is an error too. Pass another base path to save another file. The default format
 is a PNG, and <a href="../functions/set_figure_defaults.html" class="tsd-kind-function"> set_figure_defaults</a> sets another.</p>
-<p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> gives each selection which the user makes in a points graph to its <code>on_selection</code> option. A
-selection is a box (Plotly's box select) or a polygon (its lasso select). It is a <a href="../classes/SelectionData.html" class="tsd-kind-class"> SelectionData</a> in the units of
-the graph's <code>x</code> and <code>y</code> data, so it can be the graph's own <code>selection</code>. It holds no pixels and no points: the host finds
-the points inside it from its own data. A clear of the selection (e.g. by a double click) gives null.</p>
-<p>A host adds its own buttons to the mode bar of <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> by its <code>buttons</code> option (e.g. an &quot;Edit&quot; button). Each
-is a <a href="../interfaces/ShownGraphButton.html" class="tsd-kind-interface"> ShownGraphButton</a>: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and
-an <code>on_click</code>, which gets no arguments. They follow the download button, in their order. Their names are unique, and
-none is <code>download</code>.</p>
-<p>A host which shows a static image of a graph gives it the same buttons with <a href="../functions/show_mode_bar.html" class="tsd-kind-function"> show_mode_bar</a>. It puts a row which
-looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
-host's <code>buttons</code>. Choosing a format in the menu calls the <code>on_download</code> option with it (a <a href="../types/DrawingFormat.html" class="tsd-kind-type-alias"> DrawingFormat</a>), and
-the host writes the file.</p>
 <p>The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 <code>font_family</code> of the figure's configuration (see <a href="../classes/FigureConfiguration.html" class="tsd-kind-class"> FigureConfiguration</a>). Each text also has its own font: its
 size, and whether it is bold and whether it is italic (see <a href="../classes/FontConfiguration.html" class="tsd-kind-class"> FontConfiguration</a>). In a browser, a canvas measures
@@ -113,9 +102,222 @@ the texts (<code>measureText</code>) in the face the browser draws them with, so
 Without a browser (e.g. in Node), give a measurer first with <a href="../functions/set_text_measurer.html" class="tsd-kind-function"> set_text_measurer</a>. It measures a text in a font
 (its size, bold and italic) in a font family (a CSS font-family list). It must pick the face of the family as a
 browser would.</p>
-<pre><code class="ts"><span class="hl-4">// In a browser, a canvas measures the texts of the figure. Elsewhere, a measurer must be set first. This one counts</span><br/><span class="hl-4">// each character as half the font size wide. A real one would shape the texts in the figures&#39; font, in the face of the</span><br/><span class="hl-4">// text&#39;s font (bold, italic, both or neither).</span><br/><span class="hl-7">set_text_measurer</span><span class="hl-1">((</span><span class="hl-2">text</span><span class="hl-1">, </span><span class="hl-2">font</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> (</span><span class="hl-2">text</span><span class="hl-1">.</span><span class="hl-2">length</span><span class="hl-1"> * </span><span class="hl-2">font</span><span class="hl-1">.</span><span class="hl-2">size</span><span class="hl-1">) / </span><span class="hl-8">2</span><span class="hl-1">);</span><br/><span class="hl-4">// The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames. It comes with</span><br/><span class="hl-4">// its sizes in whole pixels, e.g. where its data area is.</span><br/><span class="hl-5">const</span><span class="hl-1"> { </span><span class="hl-6">figure</span><span class="hl-1">, </span><span class="hl-6">sizes</span><span class="hl-1"> } = </span><span class="hl-7">graph_to_figure</span><span class="hl-1">(</span><span class="hl-2">graph</span><span class="hl-1">);</span><br/><span class="hl-4">// An invalid graph throws an InvalidGraphError, whose path names the problem.</span><br/><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-2">data</span><span class="hl-1">.</span><span class="hl-2">y</span><span class="hl-1">.</span><span class="hl-2">vector</span><span class="hl-1"> = [</span><span class="hl-8">4</span><span class="hl-1">, </span><span class="hl-8">5</span><span class="hl-1">];</span><br/><span class="hl-5">let</span><span class="hl-1"> </span><span class="hl-2">path</span><span class="hl-1"> = </span><span class="hl-3">&quot;&quot;</span><span class="hl-1">;</span><br/><span class="hl-0">try</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-7">graph_to_figure</span><span class="hl-1">(</span><span class="hl-2">graph</span><span class="hl-1">);</span><br/><span class="hl-1">} </span><span class="hl-0">catch</span><span class="hl-1"> (</span><span class="hl-2">error</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-0">if</span><span class="hl-1"> (!(</span><span class="hl-2">error</span><span class="hl-1"> </span><span class="hl-5">instanceof</span><span class="hl-1"> </span><span class="hl-9">InvalidGraphError</span><span class="hl-1">)) {</span><br/><span class="hl-1">        </span><span class="hl-0">throw</span><span class="hl-1"> </span><span class="hl-2">error</span><span class="hl-1">;</span><br/><span class="hl-1">    }</span><br/><span class="hl-1">    </span><span class="hl-2">path</span><span class="hl-1"> = </span><span class="hl-2">error</span><span class="hl-1">.</span><span class="hl-2">path</span><span class="hl-1">;</span><br/><span class="hl-1">}</span>
+<pre><code class="ts"><span class="hl-4">// In a browser, a canvas measures the texts of the figure. Elsewhere, a measurer must be set first. This one counts</span><br/><span class="hl-4">// each character as half the font size wide. A real one would shape the texts in the figures&#39; font, in the face of the</span><br/><span class="hl-4">// text&#39;s font (bold, italic, both or neither).</span><br/><span class="hl-7">set_text_measurer</span><span class="hl-1">((</span><span class="hl-2">text</span><span class="hl-1">, </span><span class="hl-2">font</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> (</span><span class="hl-2">text</span><span class="hl-1">.</span><span class="hl-2">length</span><span class="hl-1"> * </span><span class="hl-2">font</span><span class="hl-1">.</span><span class="hl-2">size</span><span class="hl-1">) / </span><span class="hl-8">2</span><span class="hl-1">);</span><br/><span class="hl-4">// The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames. It comes with</span><br/><span class="hl-4">// its sizes in whole pixels, e.g. where its data area is.</span><br/><span class="hl-5">const</span><span class="hl-1"> { </span><span class="hl-6">figure</span><span class="hl-1">, </span><span class="hl-6">sizes</span><span class="hl-1"> } = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-7">compile</span><span class="hl-1">();</span><br/><span class="hl-4">// An invalid graph throws an InvalidGraphError, whose path names the problem.</span><br/><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-2">data</span><span class="hl-1">.</span><span class="hl-2">y</span><span class="hl-1">.</span><span class="hl-2">vector</span><span class="hl-1"> = [</span><span class="hl-8">4</span><span class="hl-1">, </span><span class="hl-8">5</span><span class="hl-1">];</span><br/><span class="hl-5">let</span><span class="hl-1"> </span><span class="hl-2">path</span><span class="hl-1"> = </span><span class="hl-3">&quot;&quot;</span><span class="hl-1">;</span><br/><span class="hl-0">try</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-7">compile</span><span class="hl-1">();</span><br/><span class="hl-1">} </span><span class="hl-0">catch</span><span class="hl-1"> (</span><span class="hl-2">error</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-0">if</span><span class="hl-1"> (!(</span><span class="hl-2">error</span><span class="hl-1"> </span><span class="hl-5">instanceof</span><span class="hl-1"> </span><span class="hl-9">InvalidGraphError</span><span class="hl-1">)) {</span><br/><span class="hl-1">        </span><span class="hl-0">throw</span><span class="hl-1"> </span><span class="hl-2">error</span><span class="hl-1">;</span><br/><span class="hl-1">    }</span><br/><span class="hl-1">    </span><span class="hl-2">path</span><span class="hl-1"> = </span><span class="hl-2">error</span><span class="hl-1">.</span><span class="hl-2">path</span><span class="hl-1">;</span><br/><span class="hl-1">}</span>
 </code><button type="button">Copy</button></pre>
 
+<h3 id="the-figure" class="tsd-anchor-link">The figure<a href="#the-figure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The sizes are those which the figure is laid out for. A dimension which the layout doesn't state (it is <code>null</code>) is laid
+out at Plotly's default size, grown if the graph needs more. Plotly draws such a dimension at its own size, but the
+sizes hold the one it is laid out for. With the same scale, the <code>used_data</code> is the part of the data area which the plot
+is laid out in (see below). Plotly may shrink it again after a zoom.</p>
+<p>In all the graphs, a <code>Log10Base</code> axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across
+the plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
+panel, right of the plot.</p>
+<p>The traces have no hovers: Plotly draws no hover label for them (the <code>hoverinfo</code> of every trace is <code>none</code>), and the
+figure holds no hover texts for them. A graph's <code>show</code> shows the hover of the hovered point, bar or cell, as described
+below. The labels of the points of a points graph are the one exception (see below).</p>
+<p>Each trace has a <code>uid</code>: the hex of a key of what it draws (its role, its item and its part). The layout's <code>uirevision</code>
+is the hex of a key of the graph's kind, the scale configuration of each of its axes, the orientation of its values (if
+it has one), its whole data, and the <code>range</code> and the <code>autorange</code> of each axis of the layout. So editing the figure's
+title, or a title which the data gives, changes the <code>uirevision</code>. So does an edit of any field of the scale of an axis
+(e.g. its <code>percent</code> or its <code>minimum</code>), and any other configuration edit which moves the ranges of the axes (e.g. an
+axis at its <code>ZeroPosition</code>). Any other configuration edit (e.g. an axis' title, or a palette) doesn't. The ranges of a
+heatmap with gaps depend on the figure's size, and so does its <code>uirevision</code>. When a figure of the same <code>uirevision</code>
+replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which the user hid hidden, by its <code>uid</code> (see
+&quot;The user's view&quot; below).</p>
+<p>The layout's <code>datarevision</code> is the hex of a key of the contents of every array of scalars and every typed array in the
+figure's traces and layout, each with its path. An array which holds objects or arrays (e.g. the annotations of the
+layout) is walked into, rather than hashed whole. So 2 figures of the same data and the same configuration have the
+same <code>datarevision</code>, as do 2 figures whose labels of points are placed differently. Any change to the contents of an
+array of data changes it (e.g. new colors after an edit of a palette). When a figure of the same <code>datarevision</code>
+replaces the shown one, Plotly doesn't compute its data again, and ignores which of its arrays are new objects. No
+trace attribute is a typed array, which Plotly would compare by identity whatever the <code>datarevision</code>. The hash of each
+array is computed once for its life, so an array is never changed in place once it is in a graph, or in a figure.</p>
+<p>In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
+axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
+the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.</p>
+<p>In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the plot's
+border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines. The
+<code>customdata</code> of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.</p>
+<p>A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
+points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
+borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.</p>
+<p>Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color axis,
+which a color bar may show. Sizes data may be shown in a legend of sizes.</p>
+<p>A selection is a Plotly selection, which outlines it and highlights the points inside it.</p>
+<p>A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
+are placed so they hide each other and the markers as little as possible. A label hovers as its point does. Its
+annotation holds its point's hover text, which Plotly shows on the point's color when the label is hovered.</p>
+<p>In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
+line goes straight between the shown points around it. The points may be shown as markers. The hover of a point shows
+its name and its hover lines. A filled line is filled down to the bottom of the plot. On a <code>Log2Base</code> Y axis, it is
+filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its fill are.</p>
+<p>A lines graph draws each shown line as in a line graph, in the order of the data's <code>order</code> (if any), so later lines are
+drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines may
+be shown in a legend. Stacked lines are drawn on top of each other, in the order. Each line is given a point at every X
+of every line: interpolated between its own points, or 0 before its first point and after its last one, where it steps
+between 0 and its value at the same X. The Xs of a stacked line can't decrease. A stacked line which repeats an X steps
+there, and so do the lines above it. Stacking fractions shows each line's part of the total (or its percent, on a
+percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is filled down to the line under it.</p>
+<p>A bars graph draws a bar per shown bar, in the order of the bars' <code>order</code> (if any), along the axis of the names of the
+bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows; on a
+<code>Log2Base</code> axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The colors of the
+bars are as for the points of a points graph, except that a bars graph has no categorical legend. The value bands are
+lines across the plot, and the fills between them. Each annotation shows a color per bar, along the bars, at the start
+of the value axis, with its title. A categorical annotation may have a legend of its own, and a numeric one a color
+bar.</p>
+<p>A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's <code>order</code> (if
+any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
+hover of a bar is the series' hover, then the shared hover of the bar, then the series' hover of the bar. By default,
+the series are groups of bars side by side. The names of the series may be shown in a legend; only the named series
+are in it. Stacked series are drawn on top of each other, in the order. Stacking fractions shows each bar's part of the
+total of its position (or its percent, on a percent value axis), so the value axis spans 0 to 1 (or 100). Separate
+sub-graphs draw each series on a value axis of its own, titled by its name. Mirrored series are pairs, whose 1st series
+grows away from the 2nd one, on two value axes of the same range. A pair with a hidden side still draws its other side.
+When all the pairs share the same two value axes, the annotations are between them.</p>
+<p>A distribution graph draws the values of its distribution which its mask shows, along the value axis, in its style.
+Plotly computes the density of a curve or a violin, the quartiles and outliers of a box, and the bins of a histogram. A
+cumulative curve is a line through the values in ascending order. Each point is at the count of the values up to it
+(or down to it, if descending), maybe as a fraction or a percent. A run of equal values is drawn by its two ends. A
+filled cumulative curve is filled down to the value axis. An unfilled curve, violin or box has a fill of no color. The
+hovers are shown only on the values drawn as points: along a cumulative curve, and on the outliers of a box. So a box
+without outliers or a histogram can't have hovers. The density axis shows the counts of a histogram or of a cumulative
+curve, and has no ticks otherwise. Plotly picks whatever end of the density range of a histogram isn't given. On a
+<code>Log10Base</code> value axis, Plotly is given the log values, on a hidden linear axis, so it computes the distribution of the
+logs. A twin Plotly log axis over it shows the ticks of the real values. The cumulative bands are lines across the plot
+at fractions of the counts, and the fills between them.</p>
+<p>A distributions graph draws each shown distribution as a distribution graph draws its distribution, in the order of the
+data's <code>order</code> (if any), on a shared value axis. The densities of all the distributions have the same scale. By
+default, each distribution is a separate sub-graph along the density axis, with a density axis of its own. The value
+bands are drawn in each sub-graph. The name of each distribution is shown beside its sub-graph. The series axis may
+have a title, past the names. Overlaid distributions share one density axis, and are drawn over each other, in the
+order. Overlaid histograms are half-transparent. The names of overlaid distributions may be shown in a legend; only the
+named distributions are in it. The box styles can't be overlaid.</p>
+<p>A heatmap graph draws a rectangle of color per cell of its matrix. Its rows are along the vertical axis, and its
+columns along the horizontal one. Each side shows its shown entries in the order of the placement. The <code>origin</code> says at
+which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put every
+other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a side
+shows a color per entry, beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws the
+placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A dendrogram's
+line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is blank, across the heatmap
+and the side's annotations. The colors are Float32 values on a color axis, which caps them at its range, and which a
+color bar may show. The <code>z</code> of the heatmap trace is an array of its rows, each a <code>Float32Array</code> of the colors of its
+cells, with <code>NaN</code> in the gaps. So the figure isn't plain JSON. The hover of a cell shows its hover lines, then the
+hovers of its row and of its column. The hover of an entry's color in an annotation shows the entry's hover.</p>
+<h2 id="showing-a-graph" class="tsd-anchor-link">Showing a graph<a href="#showing-a-graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>A graph's <code>show(element, options)</code> draws the graph in an element of a page, with Plotly. It returns a
+<a href="../interfaces/ShownGraph.html" class="tsd-kind-interface"> ShownGraph</a>, to close when the graph is no longer shown. Its options are a <a href="../interfaces/ShowOptions.html" class="tsd-kind-interface"> ShowOptions</a>. First, the graph
+is validated, and the fonts which its figure bundles (see <code>FigureConfiguration.fonts</code>) and its texts use (see
+<code>BundledFont</code>) are loaded into the page: from their bytes if the options give them. Otherwise, they are fetched from
+their URLs. Either way, their bytes are checked against their integrity. A heatmap graph without a placement in the
+options is placed by <a href="../functions/place_heatmap.html" class="tsd-kind-function"> place_heatmap</a>. Then the graph is drawn, measuring its texts in these fonts.</p>
+<p>Each dimension which the graph's configuration leaves free (it gives neither its <code>size</code> nor its <code>data_size</code>) is of the
+element's client size (inside its borders), but never less than the graph needs. A dimension which the configuration
+gives keeps its size. The element may hold nothing else. The graph is laid out at each size of its element, as an HTML
+page is at each size it is shown at. So the <code>size</code> option may give no length: a given length is an
+<a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>. The figure is drawn again whenever the element's client size changes, at most once per
+animation frame.</p>
+<p>The shown graph's <code>sizes</code> are those of the latest figure which Plotly drew (as <code>compile</code> gives them). The <code>on_sizes</code>
+option (if any) is called with them once the figure is first drawn, before <code>show</code> returns. It is called again each
+time a resize draws a figure with other sizes. A zoom, a pan, or placing the labels of the points again keeps the
+sizes, so it doesn't call it. It isn't called once the graph is closed or replaced.</p>
+<h3 id="the-users-view" class="tsd-anchor-link">The user's view<a href="#the-users-view" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
+legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
+again, and when a graph shown next in the element has the same data, the same scale configuration of each axis, and
+the same ranges of its axes. So a configuration edit which keeps the scales and the ranges (e.g. an axis' title, or a
+configured palette) keeps the view. A data edit resets it. So does an edit of any field of the scale of an axis (e.g.
+its percent, its minimum or its log base), a configuration edit which moves the ranges (e.g. an axis at its
+<code>ZeroPosition</code>), another kind of graph, or another orientation of the values (see the figure's <code>uirevision</code>). The
+figure's title is data, and so are the titles which the data gives, so editing one resets the view. A host which wants
+a fresh view closes the shown graph before it shows the next one. A trace which is new to a hidden group of the legend
+(e.g. the clamped points of a hidden category) is shown until it is clicked, as Plotly does.</p>
+<p>A double click on the plot resets the axes to the ranges of the figure which Plotly drew first in the element. A graph
+shown next which resets the view is drawn fresh (see below), so a double click returns to its ranges. A resize keeps the
+view. Each axis which the user zoomed or panned keeps its range, and every other axis shows the range for the new size.
+After a resize, a double click returns to the ranges of the size the graph was shown at. The ranges differ by the size
+only for a heatmap with gaps.</p>
+<p>The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a label
+doesn't move the other labels.</p>
+<p>A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the points
+move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a figure drawn
+again. The labels are placed again only when the size of the data area or the ranges differ from those of their last
+placement. An axis which the user reverses (by typing an end into its range box) gets the labels placed for its
+reversed range. While an axis shows an empty range (whose ends are equal), the labels stay as they are.</p>
+<p>The line of an axis which is drawn across the plot (at a <code>MinimumPosition</code>, a <code>ZeroPosition</code> or a <code>ValuePosition</code>)
+stays at its value of the other axis through a zoom or a pan. While that value is out of view, the line is at the
+nearest edge of the plot. The lines move in the same draw as the labels of the points.</p>
+<h3 id="drags-selections-and-hovers" class="tsd-anchor-link">Drags, selections and hovers<a href="#drags-selections-and-hovers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A drag which starts inside the plot area zooms, pans or selects there. This holds also over the line of an axis inside
+the plot area (e.g. at the other axis' zero), where Plotly's drag box of that axis would take the drag. So such an axis
+can't be dragged by its middle or its ends.</p>
+<p>No drag box of the axes of a subplot (the middle or an end of an axis, or a corner) lies over a drag box of another
+subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked subplots of
+series bars) can't be dragged by its corners. Its axes can still be dragged by their middles and their ends.</p>
+<p>The log axis of a distribution is a twin axis. It is drawn over a hidden linear axis of the logs of the values, and
+always shows its range. A drag of the middle or an end of the axis drags the linear axis, and a zoom or a pan moves
+both. The log axis follows the linear axis in the same draw as the labels of the points and the lines of the axes.</p>
+<p>Inside a drawn selection (one the graph gives, see <a href="../classes/SelectionData.html" class="tsd-kind-class"> SelectionData</a>, or one the user draws), Plotly takes the
+mouse for the selection, in every drag mode. There, a drag, the wheel or a double click changes no axis, and the points
+show no hover. A click on the selection makes it the active one. So does a drag which starts and ends inside it. A drag
+inside the active selection moves it, also in the zoom or the pan mode. A selection the user just drew is the active
+one.</p>
+<p><code>show</code> gives each selection which the user makes in a points graph to its <code>on_selection</code> option. A selection is a box
+(Plotly's box select) or a polygon (its lasso select). It is a <a href="../classes/SelectionData.html" class="tsd-kind-class"> SelectionData</a> in the units of the graph's <code>x</code>
+and <code>y</code> data, so it can be the graph's own <code>selection</code>. It holds no pixels and no points: the host finds the points
+inside it from its own data. A clear of the selection (e.g. by a double click) gives null.</p>
+<p>The traces of the figure have no hovers. Instead, the hover of the point, bar or cell closest to the mouse is built when
+it is hovered, and shown in a label which Plotly draws itself, as it would draw it for the point. The label is filled
+with the color the point is drawn in, as Plotly's own label is. A point without a hover shows no label. The labels of
+the points (their names in boxes) are the one exception: the figure holds the hover text of each, and Plotly shows it
+when the label is hovered. Placing the labels again keeps their hover texts.</p>
+<h3 id="the-mode-bar" class="tsd-anchor-link">The mode bar<a href="#the-mode-bar" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A host adds its own buttons to the mode bar by the <code>buttons</code> option (e.g. an &quot;Edit&quot; button). Each is a
+<a href="../interfaces/ShownGraphButton.html" class="tsd-kind-interface"> ShownGraphButton</a>: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and an
+<code>on_click</code>, which gets no arguments. They follow the download button, in their order. Clicking one calls its
+<code>on_click</code>. Their names are unique, and none is <code>download</code>. A name of a button which isn't unique, or which is
+<code>download</code>, fails the call.</p>
+<p>The mode bar's download button (an arrow down into a tray, with the tooltip &quot;Download plot&quot;) replaces Plotly's own,
+whose icon is a camera. It shows a menu of the formats: &quot;PNG&quot;, &quot;PDF&quot;, &quot;SVG&quot;, &quot;HTML&quot; and &quot;Standalone HTML&quot;. The file's
+name is the last part of the <code>base_path</code> option, plus the format's suffix in <code>FILE_SUFFIXES</code> (e.g. <code>.standalone.html</code>).
+A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They are the files which a
+graph's <code>render</code> and <code>save</code> make: their texts are in the fonts which the figure bundles, which Plotly's own PNG lacks.
+An SVG and a PDF hold the subsets of these fonts, so they need the subsetter code, and a PDF also the PDF code, which
+the page loads unless it has them.</p>
+<p>&quot;HTML&quot; and &quot;Standalone HTML&quot; write the graph as a small page or a standalone page (as an HTML <code>render</code> does), with its
+placement and the <code>base_path</code> option. The page shows the graph afresh, without the user's view. Only a page which loads
+the classic-script bundle <code>somegraphs.iife.js</code> by a script element can write them: by its <code>src</code> with its <code>integrity</code>,
+or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the page's own
+Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and the shown graph
+stays as it is.</p>
+<p>A host which shows a static image of a graph gives it the same buttons with <a href="../functions/show_mode_bar.html" class="tsd-kind-function"> show_mode_bar</a>. It puts a row which
+looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
+host's <code>buttons</code>. Choosing a format in the menu calls the <code>on_download</code> option with it (a <a href="../types/DrawingFormat.html" class="tsd-kind-type-alias"> DrawingFormat</a>), and
+the host writes the file.</p>
+<h3 id="showing-the-next-graph" class="tsd-anchor-link">Showing the next graph<a href="#showing-the-next-graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>The element may show a graph already, from an earlier <code>show</code>. The new graph replaces it only once its figure is built:
+then the earlier graph is closed, and the new one is drawn. If the same plotly.js drew the earlier graph, and the new
+figure keeps the user's view (it has the same <code>uirevision</code>), the new figure is drawn over it (by Plotly's <code>react</code>).
+Otherwise the earlier figure is removed first (by Plotly's <code>purge</code>), and the new one is drawn fresh. Removing a figure
+also removes the handlers of Plotly's events which a host attached (by Plotly's <code>on</code>). The handlers of the element's DOM
+events stay. So a host attaches its handlers of Plotly's events again after each <code>show</code>. If Plotly fails to draw, the
+new graph is closed. A failure before that keeps the earlier graph (see &quot;Errors&quot; below).</p>
+<p>Plotly draws in an element one call at a time, since a call while another is pending may show the ranges of an earlier
+figure. A draw which is needed while Plotly draws (e.g. to place the labels again after a zoom, after a resize, or of a
+graph shown next) waits until Plotly is done. The draws which wait are done as one, of what is shown then.</p>
+<p>With the same scale, Plotly lengthens the ranges of a points graph, which may move its labels and the lines of its axes
+which are drawn across the plot. So a graph with the same scale and such labels or lines, when it is drawn fresh, may
+be drawn again at once. The element is hidden (its inline <code>visibility</code> is <code>hidden</code>) until then, so the user sees only
+the final figure. Then the element's own inline <code>visibility</code> is restored, also if Plotly fails to draw, and <code>show</code>
+returns. Once a graph is drawn, the page starts loading the code which only the downloads need (the PDF code and the
+subsetter code), unless it has that code.</p>
+<p>The figure's <code>datarevision</code> tells Plotly whether its data changed. So drawing it again after a resize which keeps its
+arrays, after a configuration edit which keeps them (e.g. the background color), or to place the labels of its points
+again doesn't compute its data again.</p>
+<p>Only the latest <code>show</code> on an element changes it. A call is stale if a later call on the same element started before
+this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
+replaced already, so closing it throws. If it fails, it still throws its error. A call which drew its figure before a
+later call started keeps the figure: the later call replaces it, or shows its error box over it.</p>
 <h2 id="pages" class="tsd-anchor-link">Pages<a href="#pages" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A graph's <code>render</code> in the format <code>&quot;StandaloneHtmlFormat&quot;</code> or <code>&quot;HtmlFormat&quot;</code> writes it as an HTML page. It takes the
 files of the page from the bundle, so it needs <code>somegraphs.iife.js</code> loaded by a classic <code>&lt;script&gt;</code> element. When the
@@ -137,7 +339,7 @@ connection; use the standalone HTML export instead.&quot; The page logs the erro
 <p>A figure may bundle fonts: the <code>fonts</code> of its configuration (see <a href="../classes/BundledFont.html" class="tsd-kind-class"> BundledFont</a>). Each is one face of a family
 (bold or not, and italic or not), the URL of its file, and the file's subresource integrity. A family with several faces
 has a font per face. The URL is <code>http:</code> or <code>https:</code>. A page served over <code>https:</code> (e.g. a notebook's) can't fetch an
-<code>http:</code> font, so its fonts must be <code>https:</code>. Before <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> draws a graph, it loads the fonts which
+<code>http:</code> font, so its fonts must be <code>https:</code>. Before a graph's <code>show</code> draws the graph, it loads the fonts which
 the figure's texts use into the page. So the texts are drawn and measured in them. The texts use the regular face (the
 hover labels are in it), and the face of each font of the configuration (see <a href="../classes/FontConfiguration.html" class="tsd-kind-class"> FontConfiguration</a>), whether its
 part is shown or not. A text in a face which the figure doesn't bundle is drawn in a face which the browser synthesizes
@@ -148,7 +350,7 @@ offline, or if its file was changed) is an error, which the page shows.</p>
 <p>A standalone page holds the bytes of each font which its figure uses, so it loads them without a request. It checks
 them against their integrity as it loads them. A small page holds none, so it loads them from their URLs. Without
 bundled fonts, the browser draws the texts with the machine's fonts, and the layout measures them in the same fonts.</p>
-<p>The download button of <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> also writes the shown graph as a small page or a standalone page. The bundle
+<p>The download button of a shown graph also writes the graph as a small page or a standalone page. The bundle
 holds both templates for this. It takes its own integrity from the script element which loaded it: the <code>integrity</code> of
 a script loaded by its <code>src</code>, or the <code>data-integrity</code> which the build writes in the standalone template. So a page
 which loads <code>somegraphs.iife.js</code> by its <code>src</code> gives it its <code>integrity</code>. A page which loads this package as a module
@@ -158,20 +360,22 @@ and the subsetter code. The bundle takes their texts from the shown page, or els
 <p>Only the downloads need the PDF code and the subsetter code. The button's SVG needs the subsetter code, and its PDF
 needs the PDF code. Its PNG needs neither. A page which loads this package as a module can't load them, so there the
 download of an SVG or a PDF shows an alert. A page which loads <code>somegraphs.iife.js</code> by its <code>src</code> loads both from beside
-it once <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> drew a graph, so after the graph's fonts. The two load in parallel.
+it once a graph's <code>show</code> drew the graph, so after the graph's fonts. The two load in parallel.
 The subsetter code's fetch has a high priority, for browsers which honor one. A download waits for the code it needs.
 A page which holds the code (a standalone page) loads nothing.</p>
 <h3 id="errors" class="tsd-anchor-link">Errors<a href="#errors" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<p><a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> shows any failure in its element, in an error box, then throws it. The box has the title &quot;This graph
+<p>A graph's <code>show</code> shows any failure (validating the graph or the options, loading a font, placing a heatmap, or
+drawing) in its element, in an error box (by <a href="../functions/show_error.html" class="tsd-kind-function"> show_error</a>), then throws it. The box has the title &quot;This graph
 can't be drawn&quot;. Then it says the kind of the error: an invalid graph (<a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>), a font which can't
 be loaded (<a href="../classes/FontLoadError.html" class="tsd-kind-class"> FontLoadError</a>), or an internal error. The box of an invalid graph also shows the field's path. Last
 is the message, in a monospace block which keeps its line breaks and can be copied. The box is plain DOM with inline
 styles, readable in light and dark color schemes.</p>
-<p>If the element shows a graph already, a failed <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> keeps that graph, dimmed under the box. The graph
-still follows the element's size. The next <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> on the element which succeeds removes the box, and
-replaces the graph. A host shows its own errors (e.g. of a data source) in the same box with <a href="../functions/show_error.html" class="tsd-kind-function"> show_error</a>.</p>
-<p>Only the latest <a href="../functions/show_graph.html" class="tsd-kind-function"> show_graph</a> on an element changes it. An earlier call which finishes later draws nothing and
-shows no box. It still throws its own error, if it has one.</p>
+<p>If the element shows a graph already, a failed <code>show</code> keeps that graph, dimmed under the box. The graph still follows
+the element's size, and closing it removes the box too. The next <code>show</code> on the element which succeeds removes the box,
+and replaces the graph. It also removes the box of an element which shows no graph. A host shows its own errors (e.g.
+of a data source) in the same box with <a href="../functions/show_error.html" class="tsd-kind-function"> show_error</a>.</p>
+<p>Only the latest <code>show</code> on an element changes it. An earlier call which finishes later draws nothing and shows no box.
+It still throws its own error, if it has one.</p>
 <h3 id="the-page-templates" class="tsd-anchor-link">The page templates<a href="#the-page-templates" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The templates are <code>somegraphs.standalone.html</code> and <code>somegraphs.small.html</code>, beside the bundles. Every language writes a
 page the same way: it replaces each placeholder of the template by its value, as plain text. Each placeholder is an
@@ -549,6 +753,16 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <ul>
 <li><a href="#the-flips-fixture"><span>The flips&#39; fixture</span></a></li></ul></li>
 <li><a href="#drawing-a-graph"><span>Drawing a graph</span></a></li>
+<li>
+<ul>
+<li><a href="#the-figure"><span>The figure</span></a></li></ul></li>
+<li><a href="#showing-a-graph"><span>Showing a graph</span></a></li>
+<li>
+<ul>
+<li><a href="#the-users-view"><span>The user&#39;s view</span></a></li>
+<li><a href="#drags-selections-and-hovers"><span>Drags, selections and hovers</span></a></li>
+<li><a href="#the-mode-bar"><span>The mode bar</span></a></li>
+<li><a href="#showing-the-next-graph"><span>Showing the next graph</span></a></li></ul></li>
 <li><a href="#pages"><span>Pages</span></a></li>
 <li>
 <ul>

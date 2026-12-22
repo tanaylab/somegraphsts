@@ -1,6 +1,7 @@
 // The renderer, as the graph objects reach it. The renderer's modules import the generated graph classes, so the
 // classes can't import the renderer back. The package sets the renderer when it loads (see index.ts).
 import type { Drawing, GraphFigure } from "./render/results.ts";
+import type { ShownGraph, ShowOptions } from "./render/show_graph.ts";
 import type {
     DrawingFormat,
     HeatmapGraph,
@@ -9,7 +10,7 @@ import type {
     MaybePixelSizeOptions,
 } from "./schema/types.ts";
 
-export type { Drawing, GraphFigure };
+export type { Drawing, GraphFigure, ShownGraph, ShowOptions };
 
 /** The options of a graph's `compile`. */
 export interface CompileOptions {
@@ -79,6 +80,15 @@ export interface Renderer {
      * @returns The drawing.
      */
     render(graph: { readonly kind: string }, options: RenderOptions): Promise<Drawing>;
+    /**
+     * Show a graph in an element of a page, interactively. A graph is known by its `kind`.
+     *
+     * @param graph The graph.
+     * @param element The element.
+     * @param options The options.
+     * @returns The shown graph.
+     */
+    show(graph: { readonly kind: string }, element: HTMLElement, options: ShowOptions): Promise<ShownGraph>;
     /**
      * Render a graph as a drawing, then save the drawing: the browser downloads its file. A graph is known by its
      * `kind`.

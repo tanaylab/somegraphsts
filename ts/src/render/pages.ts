@@ -45,7 +45,7 @@ export const SUBSET_ELEMENT_ID = "somegraphs-subset";
 
 /**
  * The id of the element of a page which holds the base path of the files which its download button writes (see
- * `ShowGraphOptions.base_path`), as a JSON string, or `null` for the graph kind's default.
+ * `ShowOptions.base_path`), as a JSON string, or `null` for the graph kind's default.
  */
 export const BASE_PATH_ELEMENT_ID = "somegraphs-base-path";
 
@@ -140,7 +140,7 @@ export interface PageAssets {
 /** The options of {@link graph_to_html}. */
 export interface GraphToHtmlOptions {
     /**
-     * The placement of the rows and the columns of a heatmap graph (see {@link show_graph}). Without it, a heatmap
+     * The placement of the rows and the columns of a heatmap graph (see {@link ShowOptions}). Without it, a heatmap
      * graph is placed by {@link place_heatmap}.
      */
     placement?: HeatmapGraphPlacement;
@@ -155,7 +155,7 @@ export interface GraphToHtmlOptions {
      */
     title?: string;
     /**
-     * The base path of the files which the page's download button writes (see `ShowGraphOptions.base_path`). A
+     * The base path of the files which the page's download button writes (see `ShowOptions.base_path`). A
      * wrapper's save gives its own base path, so the downloads of a saved page have the saved file's name. By default,
      * the graph kind's default base path.
      */
@@ -164,19 +164,18 @@ export interface GraphToHtmlOptions {
 
 /**
  * Write a graph as an HTML page, which shows it filling the window. When the page loads, it calls {@link show_page},
- * which shows the graph through {@link show_graph}. Any error (e.g. an {@link InvalidGraphError}) is shown in the
- * page, in the error box of {@link show_error}.
+ * which shows the graph by its `show`. Any error (e.g. an {@link InvalidGraphError}) is shown in the page, in the error
+ * box of {@link show_error}.
  *
  * A standalone page holds all its assets, so it works offline. These include the bytes of each font which the figure
  * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`). They are fetched, unless they are
  * given. Fetched bytes are checked against the font's integrity, and given ones aren't. The page checks the bytes of
- * each font against its integrity when it loads them (see {@link show_graph}).
+ * each font against its integrity when it loads them (see "Showing a graph" in the usage page).
  *
  * A small page loads plotly.js and the bundle from jsDelivr, each at the exact version which this package's build
  * pinned, and checks each by its subresource integrity. Without them (e.g. offline), it shows an error box which asks
  * for the standalone page instead. The box looks as that of {@link show_error}, since the template holds a copy of its
- * code. A small page holds no font: it loads the figure's used fonts from their URLs when it shows the graph (see
- * {@link show_graph}).
+ * code. A small page holds no font: it loads the figure's used fonts from their URLs when it shows the graph.
  *
  * A figure which bundles no fonts is drawn with the browser's own fonts, and the layout measures its texts in the same
  * fonts.
@@ -185,8 +184,8 @@ export interface GraphToHtmlOptions {
  * page holds the placement, so it doesn't place the graph again.
  *
  * This fills the placeholders of the page template, as every other language fills them (see the usage page). The graph
- * and its placement are checked as {@link to_wire} checks them, and the fonts of a standalone page as
- * {@link show_graph} checks them. The page validates the graph when it shows it.
+ * and its placement are checked as {@link to_wire} checks them, and the fonts of a standalone page as a graph's `show`
+ * checks them. The page validates the graph when it shows it.
  *
  * @param graph The graph.
  * @param assets The files of the page. A small page needs only the template.

@@ -20,7 +20,7 @@
 
 import { compile_graph } from "./render/graphs.ts";
 import { place_heatmap } from "./render/heatmap_placement.ts";
-import { render_figure, render_graph, save_graph } from "./render/rendering.ts";
+import { render_figure, render_graph, save_graph, show_graph_object } from "./render/rendering.ts";
 import { set_renderer } from "./renderer.ts";
 
 export { announce_draw, beat, count_work } from "./heartbeats.ts";
@@ -28,9 +28,7 @@ export { sum_float32 } from "./numerics.ts";
 export { fetched_font, figure_fonts, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
 export { is_specified_field, type PlotlyFigure, type PlotlyObject } from "./render/common.ts";
 export { svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
-// TODOX: `graph_to_figure` and its options stay exported only for the browser specs, which check by it what
-// `show_graph` draws.
-export { type DrawnGraph, graph_to_figure, type GraphToFigureOptions, is_relevant_field } from "./render/graphs.ts";
+export { type DrawnGraph, is_relevant_field } from "./render/graphs.ts";
 export { place_heatmap } from "./render/heatmap_placement.ts";
 export {
     type ModeBarIcon,
@@ -49,13 +47,7 @@ export {
     type GraphKind,
 } from "./render/results.ts";
 export { type FigureDefaultsOptions, set_figure_defaults } from "./render/saves.ts";
-export {
-    type PlotlyLibrary,
-    show_error,
-    show_graph,
-    type ShowGraphOptions,
-    type ShownGraph,
-} from "./render/show_graph.ts";
+export { type PlotlyLibrary, show_error, type ShownGraph, type ShowOptions } from "./render/show_graph.ts";
 export { show_page } from "./render/show_page.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";
@@ -148,4 +140,11 @@ export { type Wire, type WireOptions } from "./wire.ts";
 export const VERSION = "0.1.0";
 
 // The graph objects call the renderer through the renderer module.
-set_renderer({ compile: compile_graph, render: render_graph, save: save_graph, render_figure, place_heatmap });
+set_renderer({
+    compile: compile_graph,
+    render: render_graph,
+    show: show_graph_object,
+    save: save_graph,
+    render_figure,
+    place_heatmap,
+});

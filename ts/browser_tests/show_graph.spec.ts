@@ -130,7 +130,7 @@ async function show_failing(page: Page, graph_message: PageMessage, size: Size):
             element.style.height = `${String(element_size.height)}px`;
             document.body.append(element);
             try {
-                await somegraphs.show_graph(element, graph);
+                await graph.show(element);
             } catch (error) {
                 return String(error);
             }
@@ -151,11 +151,9 @@ function brightness(color: string): number {
 
 // The JSON of the figure of the graph for the size of its free dimensions.
 async function expected_figure(page: Page, size: { width: number; height: number }): Promise<string> {
-    return page.evaluate((free_size) => {
-        const { somegraphs, test_state } = window as unknown as TestWindow;
-        const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
-        const pixel_size = new somegraphs.PixelSize(free_size);
-        return JSON.stringify(somegraphs.graph_to_figure(test_state.graph, { ...options, size: pixel_size }).figure);
+    return page.evaluate(async (free_size) => {
+        const { shown_figure, test_state } = window as unknown as TestWindow;
+        return JSON.stringify(await shown_figure(test_state.graph, free_size));
     }, size);
 }
 
@@ -241,11 +239,9 @@ async function expect_point_label_like_plotly(
     await page.mouse.move(0, 0);
     await page.evaluate(
         async ({ hovered_trace_index, hover_texts, free_size }) => {
-            const { somegraphs, Plotly: plotly, test_state } = window as unknown as TestWindow;
+            const { shown_figure, Plotly: plotly, test_state } = window as unknown as TestWindow;
             test_state.shown.close();
-            const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
-            const pixel_size = new somegraphs.PixelSize(free_size);
-            const figure = somegraphs.graph_to_figure(test_state.graph, { ...options, size: pixel_size }).figure;
+            const figure = await shown_figure(test_state.graph, free_size);
             const trace = figure.data[hovered_trace_index];
             if (trace === undefined) {
                 throw new Error("no hovered trace");
@@ -498,14 +494,14 @@ function expect_close_ranges(ranges: readonly [Range, Range], expected_ranges: r
     }
 }
 
-test("show_graph draws the figure at the element's size", async ({ page }) => {
+test("show draws the figure at the element's size", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await wait_frames(page, 3);
     expect(await plotly_calls(page)).toEqual([["newPlot", await expected_figure(page, { width: 640, height: 480 })]]);
     expect(await drawn_size(page)).toEqual([640, 480]);
 });
 
-test("show_graph draws the figure again at the element's new size", async ({ page }) => {
+test("show draws the figure again at the element's new size", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await resize_element(page, { width: 800, height: 500 });
     await wait_calls(page, 2);
@@ -513,7 +509,7 @@ test("show_graph draws the figure again at the element's new size", async ({ pag
     expect(await drawn_size(page)).toEqual([800, 500]);
 });
 
-test("show_graph keeps a dimension which the graph fixes", async ({ page }) => {
+test("show keeps a dimension which the graph fixes", async ({ page }) => {
     await show_fixture(page, "points.continuous.log2.legend.width", { width: 640, height: 480 });
     expect(await drawn_size(page)).toEqual([900, 480]);
     await resize_element(page, { width: 700, height: 520 });
@@ -522,7 +518,7 @@ test("show_graph keeps a dimension which the graph fixes", async ({ page }) => {
     expect(await drawn_size(page)).toEqual([900, 520]);
 });
 
-test("show_graph draws several resizes within an animation frame once", async ({ page }) => {
+test("show draws several resizes within an animation frame once", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await page.evaluate(() => {
         const element = (window as unknown as TestWindow).test_state.element;
@@ -538,7 +534,7 @@ test("show_graph draws several resizes within an animation frame once", async ({
     expect(calls[1]).toEqual(["react", await expected_figure(page, { width: 720, height: 480 })]);
 });
 
-test("show_graph shows the hover of a heatmap's cell in a label like Plotly's own", async ({ page }) => {
+test("show shows the hover of a heatmap's cell in a label like Plotly's own", async ({ page }) => {
     await show_fixture(page, HEATMAP, { width: 640, height: 480 });
     await hover_cell(page, 2, 3);
     await wait_label(page, true);
@@ -548,11 +544,9 @@ test("show_graph shows the hover of a heatmap's cell in a label like Plotly's ow
     // Plotly's own label, for the same figure whose cells have this text as their hover.
     await page.mouse.move(0, 0);
     await page.evaluate(async () => {
-        const { somegraphs, Plotly: plotly, test_state } = window as unknown as TestWindow;
+        const { shown_figure, Plotly: plotly, test_state } = window as unknown as TestWindow;
         test_state.shown.close();
-        const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
-        const size = new somegraphs.PixelSize({ width: 640, height: 480 });
-        const figure = somegraphs.graph_to_figure(test_state.graph, { ...options, size }).figure;
+        const figure = await shown_figure(test_state.graph, { width: 640, height: 480 });
         const cells_trace = figure.data.find((trace) => trace["type"] === "heatmap" && trace["hoverinfo"] === "none");
         if (cells_trace === undefined) {
             throw new Error("no cells trace");
@@ -568,7 +562,7 @@ test("show_graph shows the hover of a heatmap's cell in a label like Plotly's ow
     expect(our_label).toEqual(await shown_label(page));
 });
 
-test("show_graph shows the hover of a heatmap's cell in the figure's font family", async ({ page }) => {
+test("show shows the hover of a heatmap's cell in the figure's font family", async ({ page }) => {
     await show_fixture(page, HEATMAP, { width: 640, height: 480 });
     await hover_cell(page, 2, 3);
     await wait_label(page, true);
@@ -589,7 +583,7 @@ test("show_graph shows the hover of a heatmap's cell in the figure's font family
     }
 });
 
-test("show_graph shows no label for a gap between a heatmap's groups", async ({ page }) => {
+test("show shows no label for a gap between a heatmap's groups", async ({ page }) => {
     await show_fixture(page, HEATMAP, { width: 640, height: 480 });
     await hover_cell(page, 2, 3);
     await wait_label(page, true);
@@ -600,20 +594,18 @@ test("show_graph shows no label for a gap between a heatmap's groups", async ({ 
     await wait_label(page, false);
 });
 
-test("show_graph shows the hover of a point in a label like Plotly's own", async ({ page }) => {
+test("show shows the hover of a point in a label like Plotly's own", async ({ page }) => {
     await expect_point_label_like_plotly(page, "points.hovers", 0, 1);
 });
 
-test("show_graph shows the hover of a point of a color scale in a label like Plotly's own", async ({ page }) => {
+test("show shows the hover of a point of a color scale in a label like Plotly's own", async ({ page }) => {
     // The labels of the points could cover the hovered point.
     await expect_point_label_like_plotly(page, "points.labels.continuous", 0, 3, (input) => {
         (input.value as { data: { points: { label_directions: unknown } } }).data.points.label_directions = null;
     });
 });
 
-test("show_graph shows the hover of a translucent or a transparent point in a label like Plotly's own", async ({
-    page,
-}) => {
+test("show shows the hover of a translucent or a transparent point in a label like Plotly's own", async ({ page }) => {
     const name = "points.hovers";
     const n_points = (wire_case_value(read_graph_input(name)) as PointsGraph).data.x.vector?.length ?? 0;
     // Every other point is red at 10% opacity, or transparent (`NO_COLOR`), and each has a blue outline.
@@ -636,24 +628,22 @@ test("show_graph shows the hover of a translucent or a transparent point in a la
     expect(label_path?.computed).toContain("fill: rgb(0, 0, 255)");
 });
 
-test("show_graph shows the hover of a bar in a label like Plotly's own", async ({ page }) => {
+test("show shows the hover of a bar in a label like Plotly's own", async ({ page }) => {
     // The 2nd bar is of 0, so it has no area to hover.
     await expect_point_label_like_plotly(page, "bars.vertical.hovers", 0, 2);
 });
 
-test("show_graph shows the hover of a box's point in a label like Plotly's own", async ({ page }) => {
+test("show shows the hover of a box's point in a label like Plotly's own", async ({ page }) => {
     await expect_point_label_like_plotly(page, "distribution.hovers.box_outliers", 0, 0);
 });
 
-test("show_graph shows the hover of an entry of a heatmap's annotation in a label like Plotly's own", async ({
-    page,
-}) => {
+test("show shows the hover of an entry of a heatmap's annotation in a label like Plotly's own", async ({ page }) => {
     // A categorical annotation, then a numeric one.
     await expect_point_label_like_plotly(page, "heatmap.annotations.gaps", 2, 0);
     await expect_point_label_like_plotly(page, "heatmap.annotations.gaps", 1, 1);
 });
 
-test("show_graph shows no label for an annotation of a heatmap without hovers", async ({ page }) => {
+test("show shows no label for an annotation of a heatmap without hovers", async ({ page }) => {
     const errors: Error[] = [];
     page.on("pageerror", (error) => {
         errors.push(error);
@@ -704,9 +694,7 @@ async function legend_heights(page: Page): Promise<{ box: number; kept: number; 
     });
 }
 
-test("show_graph keeps a place for a categorical legend as tall as the entries which Plotly draws", async ({
-    page,
-}) => {
+test("show keeps a place for a categorical legend as tall as the entries which Plotly draws", async ({ page }) => {
     // Neither a key of no point, nor the empty category of shown points, has an entry.
     for (const [key, category] of [
         ["Qux", null],
@@ -758,7 +746,7 @@ async function drawn_trace_fills(page: Page): Promise<Record<string, string[]>> 
     });
 }
 
-test("show_graph draws the empty value of automatic colors in grey, and the other categories in their colors", async ({
+test("show draws the empty value of automatic colors in grey, and the other categories in their colors", async ({
     page,
 }) => {
     await show_fixture(page, "points.automatic", { width: 640, height: 480 }, { edit_input: edit_empty_points(true) });
@@ -770,7 +758,7 @@ test("show_graph draws the empty value of automatic colors in grey, and the othe
     });
 });
 
-test("show_graph shows the labels of a trace only while the legend shows the trace", async ({ page }) => {
+test("show shows the labels of a trace only while the legend shows the trace", async ({ page }) => {
     await show_fixture(
         page,
         "points.labels.categorical",
@@ -793,7 +781,7 @@ test("show_graph shows the labels of a trace only while the legend shows the tra
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
 });
 
-test("show_graph keeps a hidden trace and its labels hidden when the figure is drawn again", async ({ page }) => {
+test("show keeps a hidden trace and its labels hidden when the figure is drawn again", async ({ page }) => {
     await show_fixture(
         page,
         "points.labels.categorical",
@@ -815,7 +803,7 @@ test("show_graph keeps a hidden trace and its labels hidden when the figure is d
     expect(Object.keys(await drawn_annotations(page)).sort()).toEqual(["A", "C", "E", "I", "K"]);
 });
 
-test("show_graph places the labels again for the ranges which a zoom, a pan or a reset shows", async ({ page }) => {
+test("show places the labels again for the ranges which a zoom, a pan or a reset shows", async ({ page }) => {
     const graph = free_points_graph("points.labels");
     await show_fixture(
         page,
@@ -885,7 +873,7 @@ async function shown_hover_texts(page: Page): Promise<readonly unknown[]> {
     });
 }
 
-test("show_graph shows the hover of a label of a point on the point's color, also after placing it again", async ({
+test("show shows the hover of a label of a point on the point's color, also after placing it again", async ({
     page,
 }) => {
     await show_fixture(page, "points.labels", { width: 640, height: 480 });
@@ -977,9 +965,7 @@ async function watched_redraws(page: Page, n_redraws: number): Promise<Watched> 
     return page.evaluate(() => (window as unknown as WatchedWindow).watched);
 }
 
-test("show_graph moves the labels without a relayout, and without computing or plotting the traces", async ({
-    page,
-}) => {
+test("show moves the labels without a relayout, and without computing or plotting the traces", async ({ page }) => {
     await show_fixture(
         page,
         "points.labels.categorical",
@@ -1035,7 +1021,7 @@ function edit_blues_palette(input: ReturnType<typeof read_graph_input>): void {
     value.configuration.points.colors["palette"] = { kind: "NamedPalette", name: "Blues" };
 }
 
-test("show_graph doesn't compute the traces again when the arrays keep their contents, and does when not", async ({
+test("show doesn't compute the traces again when the arrays keep their contents, and does when not", async ({
     page,
 }) => {
     const name = "points.continuous.named";
@@ -1074,7 +1060,7 @@ async function drawn_labels(page: Page): Promise<{ boxes: Record<string, readonl
     return { boxes, html };
 }
 
-test("show_graph draws the labels after a zoom and a click on the legend as Plotly's relayout of them does", async ({
+test("show draws the labels after a zoom and a click on the legend as Plotly's relayout of them does", async ({
     page,
 }) => {
     const size = { width: 640, height: 480 };
@@ -1092,7 +1078,7 @@ test("show_graph draws the labels after a zoom and a click on the legend as Plot
     // The same figure, drawn afresh, with the same ranges and visibility of the traces, and the same offsets and
     // visibility of the labels set by relayouts.
     await page.evaluate(async (free_size) => {
-        const { somegraphs, Plotly: plotly, test_state } = window as unknown as TestWindow;
+        const { shown_figure, Plotly: plotly, test_state } = window as unknown as TestWindow;
         const element = test_state.element as unknown as {
             readonly data: readonly PlotlyObject[];
             readonly layout: PlotlyObject;
@@ -1111,9 +1097,7 @@ test("show_graph draws the labels after a zoom and a click on the legend as Plot
         });
         const traces_visibility = element.data.map((trace) => trace["visible"]);
         test_state.shown.close();
-        const figure = somegraphs.graph_to_figure(test_state.graph, {
-            size: new somegraphs.PixelSize(free_size),
-        }).figure;
+        const figure = await shown_figure(test_state.graph, free_size);
         traces_visibility.forEach((visible, trace_index) => {
             if (visible !== undefined) {
                 (figure.data[trace_index] as PlotlyObject)["visible"] = visible;
@@ -1127,9 +1111,7 @@ test("show_graph draws the labels after a zoom and a click on the legend as Plot
     expect(await drawn_labels(page)).toEqual(reacted);
 });
 
-test("show_graph keeps the ranges which the axes show, and places the labels for them, on a resize", async ({
-    page,
-}) => {
+test("show keeps the ranges which the axes show, and places the labels for them, on a resize", async ({ page }) => {
     const graph = free_points_graph("points.labels");
     await show_fixture(
         page,
@@ -1203,7 +1185,7 @@ async function expect_bar_hidden(page: Page, is_hidden: boolean): Promise<void> 
     await expect.poll(async () => Object.keys(await drawn_annotations(page)).sort()).toEqual(texts);
 }
 
-test("show_graph keeps the user's zoom after a configuration edit, and places the labels for it", async ({ page }) => {
+test("show keeps the user's zoom after a configuration edit, and places the labels for it", async ({ page }) => {
     const edits = [edit_free_size, edit_background];
     const graph = edited_points_graph("points.labels", (input) => {
         for (const edit of edits) {
@@ -1229,7 +1211,7 @@ test("show_graph keeps the user's zoom after a configuration edit, and places th
     await expect.poll(async () => shown_ranges(page)).toEqual(full_ranges);
 });
 
-test("show_graph keeps a hidden category and its labels hidden after a configuration edit", async ({ page }) => {
+test("show keeps a hidden category and its labels hidden after a configuration edit", async ({ page }) => {
     await show_fixture(
         page,
         "points.labels.categorical",
@@ -1253,7 +1235,7 @@ for (const [description, edit] of [
     ["a change of the log base of an axis", edit_log_x],
     ["a configuration edit which moves the ranges", edit_percent_x],
 ] as const) {
-    test(`show_graph resets the user's zoom and hidden traces after ${description}`, async ({ page }) => {
+    test(`show resets the user's zoom and hidden traces after ${description}`, async ({ page }) => {
         await show_fixture(
             page,
             "points.labels.categorical",
@@ -1292,7 +1274,7 @@ for (const [description, edit] of [
     });
 }
 
-test("show_graph keeps the zoom and the hidden traces after a label update, when the figure is drawn again", async ({
+test("show keeps the zoom and the hidden traces after a label update, when the figure is drawn again", async ({
     page,
 }) => {
     await show_fixture(
@@ -1319,9 +1301,7 @@ test("show_graph keeps the zoom and the hidden traces after a label update, when
     expect((await plotly_calls(page)).length).toBe(6);
 });
 
-test("show_graph keeps the zoom and the hidden traces on a resize, and places the labels for them", async ({
-    page,
-}) => {
+test("show keeps the zoom and the hidden traces on a resize, and places the labels for them", async ({ page }) => {
     await show_fixture(
         page,
         "points.labels.categorical",
@@ -1343,8 +1323,8 @@ test("show_graph keeps the zoom and the hidden traces on a resize, and places th
     expect((await plotly_calls(page)).length).toBe(5);
 });
 
-// The graphs with the same scale which show_graph draws again at once when it draws them fresh. Plotly lengthens their
-// ranges, which moves the lines of their axes.
+// The graphs with the same scale which a graph's `show` draws again at once when it draws them fresh. Plotly lengthens
+// their ranges, which moves the lines of their axes.
 const REDRAWN_SAME_SCALE_FIXTURES = [
     "points.labels.same_scale",
     "points.labels.same_scale.maximum",
@@ -1420,15 +1400,14 @@ async function load_graph(page: Page, name: string): Promise<void> {
 }
 
 for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
-    // show_graph hides the element while it draws such a graph fresh, which must not change how Plotly lays it out.
+    // A graph's `show` hides the element while it draws such a graph fresh. This must not change how Plotly lays it
+    // out.
     test(`Plotly lays out ${name} in a hidden element as in a shown one`, async ({ page }) => {
         await load_graph(page, name);
         await page.evaluate(
             async ({ element_ids, size }) => {
                 const test_window = window as unknown as TestWindow & { test_graph: somegraphs_module.DrawnGraph };
-                const figure = test_window.somegraphs.graph_to_figure(test_window.test_graph, {
-                    size: new test_window.somegraphs.PixelSize(size),
-                }).figure;
+                const figure = await test_window.shown_figure(test_window.test_graph, size);
                 for (const [element_id, visibility] of element_ids) {
                     const element = document.createElement("div");
                     element.id = element_id;
@@ -1452,7 +1431,7 @@ for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
         ).toBe(0);
     });
 
-    test(`show_graph draws ${name} in its hidden element as Plotly draws the final figure in a shown one`, async ({
+    test(`show draws ${name} in its hidden element as Plotly draws the final figure in a shown one`, async ({
         page,
     }) => {
         await show_fixture(page, name, { width: 640, height: 480 });
@@ -1486,7 +1465,7 @@ for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
         ).toBe("visible");
     });
 
-    test(`show_graph shows ${name} in no animation frame before it draws it again`, async ({ page }) => {
+    test(`show shows ${name} in no animation frame before it draws it again`, async ({ page }) => {
         await load_graph(page, name);
         const when_shown = await page.evaluate(
             async ({ element_id, size }) => {
@@ -1536,7 +1515,7 @@ for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
                     }
                 };
                 requestAnimationFrame(record_frame);
-                await test_window.somegraphs.show_graph(element, test_window.test_graph, { plotly: recording_plotly });
+                await test_window.test_graph.show(element, { plotly: recording_plotly });
                 return { call_visibilities, visibility: getComputedStyle(element).visibility, n_started, n_done };
             },
             { element_id: TEST_ELEMENT_ID, size: { width: 640, height: 480 } },
@@ -1564,7 +1543,7 @@ for (const name of REDRAWN_SAME_SCALE_FIXTURES) {
     });
 }
 
-test("show_graph settles after a double click on a same_scale graph with labels", async ({ page }) => {
+test("show settles after a double click on a same_scale graph with labels", async ({ page }) => {
     await show_fixture(page, "points.labels.same_scale", { width: 640, height: 480 }, { is_measured_by_length: true });
     await page.waitForTimeout(DOUBLE_CLICK_WAIT);
     // The user sees one draw. Plotly lengthens the x axis, which moves the line of the y axis while the element is
@@ -1587,9 +1566,9 @@ test("show_graph settles after a double click on a same_scale graph with labels"
     expect((await plotly_calls(page)).slice(1).every(([name]) => name === "react")).toBe(true);
 });
 
-// The page's first use of the WebAssembly module places the labels, within the synchronous `graph_to_figure`, which
-// compiles the module synchronously.
-test("graph_to_figure places the labels of points in a page as in Node, compiling WebAssembly synchronously", async ({
+// The page's first use of the WebAssembly module places the labels, within the synchronous building of the figure by
+// a graph's `compile`, which compiles the module synchronously.
+test("compile places the labels of points in a page as in Node, compiling WebAssembly synchronously", async ({
     page,
 }) => {
     const graph_input = read_graph_input("points.labels");
@@ -1597,7 +1576,7 @@ test("graph_to_figure places the labels of points in a page as in Node, compilin
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     const annotations = await page.evaluate(
-        ({ graph_message, length_width }) => {
+        async ({ graph_message, length_width }) => {
             const { somegraphs } = window as unknown as TestWindow;
             somegraphs.set_text_measurer((text, font) => text.length * font.size * length_width);
             const graph = somegraphs.from_wire(
@@ -1605,7 +1584,7 @@ test("graph_to_figure places the labels of points in a page as in Node, compilin
                 graph_message.json,
                 graph_message.buffers.map((bytes) => Uint8Array.from(bytes)),
             ) as somegraphs_module.DrawnGraph;
-            return somegraphs.graph_to_figure(graph).figure.layout.annotations;
+            return (await graph.compile()).figure.layout.annotations;
         },
         { graph_message, length_width: LENGTH_WIDTH },
     );
@@ -1634,7 +1613,7 @@ for (const [bounds_description, x_bounds, y_bounds] of SAME_SCALE_BOUNDS) {
         }
     }
 
-    test(`show_graph places same_scale labels for the ranges which Plotly shows, for ${bounds_description}`, async ({
+    test(`show places same_scale labels for the ranges which Plotly shows, for ${bounds_description}`, async ({
         page,
     }) => {
         const edit_input = same_scale_edit(x_bounds, y_bounds, null);
@@ -1658,7 +1637,7 @@ for (const [bounds_description, x_bounds, y_bounds] of SAME_SCALE_BOUNDS) {
     });
 }
 
-test("show_graph shows the error of an invalid graph in an error box which fits its element, and throws it", async ({
+test("show shows the error of an invalid graph in an error box which fits its element, and throws it", async ({
     page,
 }) => {
     const message = page_message(read_invalid_fixture(INVALID_FIXTURE));
@@ -1689,7 +1668,7 @@ test("show_graph shows the error of an invalid graph in an error box which fits 
 });
 
 for (const color_scheme of ["light", "dark"] as const) {
-    test(`show_graph's error box is readable in the ${color_scheme} color scheme`, async ({ page }) => {
+    test(`show's error box is readable in the ${color_scheme} color scheme`, async ({ page }) => {
         await page.emulateMedia({ colorScheme: color_scheme });
         await show_failing(page, page_message(read_invalid_fixture(INVALID_FIXTURE)), { width: 640, height: 480 });
         const [background, text] = (await shown_error_box(page, `#${TEST_ELEMENT_ID}`))?.colors ?? ["", ""];
@@ -1699,7 +1678,7 @@ for (const color_scheme of ["light", "dark"] as const) {
     });
 }
 
-test("show_graph keeps the shown figure, dimmed under an error box, when an update fails, until one succeeds", async ({
+test("show keeps the shown figure, dimmed under an error box, when an update fails, until one succeeds", async ({
     page,
 }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
@@ -1773,7 +1752,7 @@ test("show_graph keeps the shown figure, dimmed under an error box, when an upda
     expect(await drawn_size(page)).toEqual([640, 480]);
 });
 
-test("show_graph shows only the latest of overlapping calls on an element", async ({ page }) => {
+test("show shows only the latest of overlapping calls on an element", async ({ page }) => {
     // The earlier call's graph bundles a font, whose request is held until the later call is shown, then fails.
     const slow_font = new BundledFont({
         family: "Slow Font",
@@ -1814,11 +1793,13 @@ test("show_graph shows only the latest of overlapping calls on an element", asyn
             element.style.width = "640px";
             element.style.height = "480px";
             document.body.append(element);
-            overlap_window.earlier_result = somegraphs.show_graph(element, value_of(earlier_message)).then(
-                () => "shown",
-                (error: unknown) => String(error),
-            );
-            await somegraphs.show_graph(element, value_of(later_message));
+            overlap_window.earlier_result = value_of(earlier_message)
+                .show(element)
+                .then(
+                    () => "shown",
+                    (error: unknown) => String(error),
+                );
+            await value_of(later_message).show(element);
         },
         {
             earlier_message: slow_message,
@@ -1846,7 +1827,7 @@ test("show_graph shows only the latest of overlapping calls on an element", asyn
     ).toEqual([1, "900", "480"]);
 });
 
-test("show_graph stops when closed", async ({ page }) => {
+test("show stops when closed", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await page.evaluate(() => {
         (window as unknown as TestWindow).test_state.shown.close();
@@ -1910,7 +1891,7 @@ async function downloaded_file(page: Page, label: string): Promise<{ name: strin
     return { name: downloaded.suggestedFilename(), bytes: readFileSync(await downloaded.path()) };
 }
 
-test("show_graph replaces Plotly's download button by its own", async ({ page }) => {
+test("show replaces Plotly's download button by its own", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     const titles = await mode_bar_titles(page);
     expect(titles).toContain("Download plot");
@@ -1923,7 +1904,7 @@ test("show_graph replaces Plotly's download button by its own", async ({ page })
     expect(await download_menu_labels(page)).toEqual(DOWNLOAD_MENU_LABELS);
 });
 
-test("show_graph shows the host's buttons after its download button, and calls their on_click", async ({ page }) => {
+test("show shows the host's buttons after its download button, and calls their on_click", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 }, { button_names: ["edit", "pin"] });
     const titles = await mode_bar_titles(page);
     // Plotly's logo is last.
@@ -1943,7 +1924,7 @@ test("show_graph shows the host's buttons after its download button, and calls t
     expect(await download_menu_labels(page)).toEqual([]);
 });
 
-test("show_graph keeps the host's buttons when a resize draws the figure again", async ({ page }) => {
+test("show keeps the host's buttons when a resize draws the figure again", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 }, { button_names: ["edit"] });
     await page.evaluate(() => {
         const test_window = window as unknown as TestWindow & { edit_button?: Element | null };
@@ -1962,7 +1943,7 @@ test("show_graph keeps the host's buttons when a resize draws the figure again",
     expect(await host_button_clicks(page)).toEqual(["edit"]);
 });
 
-test("show_graph fails if a name of a host's button isn't unique", async ({ page }) => {
+test("show fails if a name of a host's button isn't unique", async ({ page }) => {
     for (const button_names of [["download"], ["edit", "pin", "edit"]]) {
         await expect(show_fixture(page, "points", { width: 640, height: 480 }, { button_names })).rejects.toThrow(
             `the name of a button of the mode bar isn't unique: ${String(button_names.at(-1))}`,
@@ -1970,7 +1951,7 @@ test("show_graph fails if a name of a host's button isn't unique", async ({ page
     }
 });
 
-test("show_graph downloads the figure as a PNG, an SVG and a PDF, as render makes them", async ({ page }) => {
+test("show downloads the figure as a PNG, an SVG and a PDF, as render makes them", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await add_download_code(page);
     const png = await downloaded_file(page, "PNG");
@@ -1990,14 +1971,14 @@ test("show_graph downloads the figure as a PNG, an SVG and a PDF, as render make
     expect(await download_menu_labels(page)).toEqual([]);
 });
 
-test("show_graph names a download by the last part of its base path", async ({ page }) => {
+test("show names a download by the last part of its base path", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 }, { base_path: "figures/the_points" });
     await add_download_code(page);
     expect((await downloaded_file(page, "SVG")).name).toBe("the_points.svg");
     expect((await downloaded_file(page, "PDF")).name).toBe("the_points.pdf");
 });
 
-test("show_graph in a page which loaded the bundle as a module alerts when it downloads an SVG or a PDF", async ({
+test("show in a page which loaded the bundle as a module alerts when it downloads an SVG or a PDF", async ({
     page,
 }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
@@ -2018,7 +1999,7 @@ test("show_graph in a page which loaded the bundle as a module alerts when it do
     expect(await drawn_size(page)).toEqual([640, 480]);
 });
 
-test("show_graph closes the download menu by Escape, by a press outside it, and by its button", async ({ page }) => {
+test("show closes the download menu by Escape, by a press outside it, and by its button", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await click_download_button(page);
     await page.keyboard.press("Escape");
@@ -2032,7 +2013,7 @@ test("show_graph closes the download menu by Escape, by a press outside it, and 
     expect(await download_menu_labels(page)).toEqual([]);
 });
 
-test("show_graph shows a download which fails in an alert, and keeps the graph", async ({ page }) => {
+test("show shows a download which fails in an alert, and keeps the graph", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await page.evaluate(() => {
         Object.assign((window as unknown as TestWindow).test_state.plotly, {
@@ -2048,9 +2029,7 @@ test("show_graph shows a download which fails in an alert, and keeps the graph",
     expect(await drawn_size(page)).toEqual([640, 480]);
 });
 
-test("show_graph in a page which loaded the bundle as a module shows an alert when it downloads a page", async ({
-    page,
-}) => {
+test("show in a page which loaded the bundle as a module shows an alert when it downloads a page", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     const alerts = recorded_alerts(page);
     for (const label of ["HTML", "Standalone HTML"]) {
@@ -2068,7 +2047,7 @@ test("show_graph in a page which loaded the bundle as a module shows an alert wh
     expect(await drawn_size(page)).toEqual([640, 480]);
 });
 
-test("show_graph downloads a PNG of an SVG which holds the graph's bundled font", async ({ page }) => {
+test("show downloads a PNG of an SVG which holds the graph's bundled font", async ({ page }) => {
     const lato_bytes = readFileSync(LATO_WOFF2_PATHS.regular);
     await page.route(LATO_FONTS.regular.url, (route) =>
         route.fulfill({ body: lato_bytes, headers: { "Access-Control-Allow-Origin": "*" } }),

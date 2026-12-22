@@ -610,7 +610,8 @@ test.describe("the export page", () => {
             );
             succeeded(rendered);
             succeeded(compiled);
-            // `show_graph` draws, then Plotly draws again to export, and then the compiled figure is drawn to export.
+            // The graph's `show` draws. Then Plotly draws again to export, and then the compiled figure is drawn to
+            // export.
             const draws = beats.map((text) => JSON.parse(text) as { kind: string; n_entries: number });
             expect(draws.map((draw) => draw.kind)).toEqual(["draw", "draw", "draw"]);
             const n_entries = draws[0]?.n_entries ?? 0;

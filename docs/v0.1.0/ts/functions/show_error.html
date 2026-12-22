@@ -15,19 +15,19 @@
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="show_error"><span class="tsd-kind-call-signature">show_error</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">element</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">HTMLElement</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">error</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">unknown</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#show_error" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Show why a graph can't be drawn, in a box in an element. <a href="show_graph.html" class="tsd-kind-function">show_graph</a> shows its own errors this way. A host may
+<div class="tsd-comment tsd-typography"><p>Show why a graph can't be drawn, in a box in an element. A graph's <code>show</code> shows its own errors this way. A host may
 show its own errors (e.g. of a data source) in the same box.</p>
 <p>The box has the title &quot;This graph can't be drawn&quot;, then the kind of the error, then its message. The kind is an
 invalid graph (an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class">InvalidGraphError</a>, whose box also shows its <code>path</code>), a font which can't be loaded (a
 <a href="../classes/FontLoadError.html" class="tsd-kind-class">FontLoadError</a>), or an internal error (any other error). The message is in a monospace block, which keeps its
 line breaks, scrolls, and can be selected and copied. The box is plain DOM with inline styles. It needs neither
 Plotly nor the page's styles. Its colors are the system colors of the user's color scheme (light or dark).</p>
-<p>If the element shows a graph (see <a href="show_graph.html" class="tsd-kind-function">show_graph</a>), the graph stays, dimmed, under a layer which holds the box.
+<p>If the element shows a graph (by a graph's <code>show</code>), the graph stays, dimmed, under a layer which holds the box.
 The layer covers only the element. While the layer is shown, the element is positioned (<code>position: relative</code>, unless
 it is positioned already) and isolated (<code>isolation: isolate</code>). Otherwise, the box replaces whatever the element
 holds. Either way, the box is at most the element's size, and scrolls inside it. A box which the element shows
-already is replaced. The next <a href="show_graph.html" class="tsd-kind-function">show_graph</a> in the element which succeeds removes the box, as does closing the
-graph under it. This includes a <a href="show_graph.html" class="tsd-kind-function">show_graph</a> which started before this, and finishes after it: its graph
+already is replaced. The next <code>show</code> in the element which succeeds removes the box, as does closing the graph under
+it. This includes a <code>show</code> which started before this, and finishes after it: its graph
 replaces the box, or its own error box does.</p>
 </div>
 <div class="tsd-parameters">

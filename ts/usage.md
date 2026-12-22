@@ -46,9 +46,10 @@ which it computes once for the array's life, so it would miss a change in place.
 given, so copy an array out of WebAssembly memory or scratch memory before setting it. To change some values, set a
 new array.
 
-{@link show_graph} and {@link place_heatmap} render from a snapshot of the graph: a {@link clone_sharing_data} of it,
+A graph's `show` and {@link place_heatmap} render from a snapshot of the graph: a {@link clone_sharing_data} of it,
 taken before anything else. It has new structs, and shares the graph's arrays. So you may set any field of the graph
-right after the call, and the render doesn't see it.
+right after the call, also while the fonts load or the heatmap is placed, and the render doesn't see it. The snapshot
+of `show` also has a copy of the placement and of the `buttons` it is given.
 
 ## Flipping the axes
 
@@ -83,7 +84,7 @@ in. A figure whose configuration leaves its size free is laid out at Plotly's de
 `size` of {@link CompileOptions} gives a width and a height for the free dimensions, each optional. A length left out
 is Plotly's default. A given length for a dimension which the configuration fixes, by its `size` or its `data_size`,
 is an {@link InvalidGraphError}. The figure grows if the graph needs more. A {@link PixelSize} holds whole pixels, so
-building one of a fractional size fails. {@link show_graph} gives the sizes of the figure it drew, as the shown graph's
+building one of a fractional size fails. A graph's `show` gives the sizes of the figure it drew, as the shown graph's
 `sizes`, and to its `on_sizes` option when they change.
 
 The figure, its sizes and the graph's kind (e.g. `"HeatmapGraph"`) are the fields of a {@link GraphFigure}. Its
@@ -105,21 +106,6 @@ path is the graph kind's (e.g. `heatmap`). A base path which ends with the suffi
 file of the same name twice in a page is an error too. Pass another base path to save another file. The default format
 is a PNG, and {@link set_figure_defaults} sets another.
 
-{@link show_graph} gives each selection which the user makes in a points graph to its `on_selection` option. A
-selection is a box (Plotly's box select) or a polygon (its lasso select). It is a {@link SelectionData} in the units of
-the graph's `x` and `y` data, so it can be the graph's own `selection`. It holds no pixels and no points: the host finds
-the points inside it from its own data. A clear of the selection (e.g. by a double click) gives null.
-
-A host adds its own buttons to the mode bar of {@link show_graph} by its `buttons` option (e.g. an "Edit" button). Each
-is a {@link ShownGraphButton}: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and
-an `on_click`, which gets no arguments. They follow the download button, in their order. Their names are unique, and
-none is `download`.
-
-A host which shows a static image of a graph gives it the same buttons with {@link show_mode_bar}. It puts a row which
-looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
-host's `buttons`. Choosing a format in the menu calls the `on_download` option with it (a {@link DrawingFormat}), and
-the host writes the file.
-
 The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 `font_family` of the figure's configuration (see {@link FigureConfiguration}). Each text also has its own font: its
 size, and whether it is bold and whether it is italic (see {@link FontConfiguration}). In a browser, a canvas measures
@@ -129,6 +115,266 @@ Without a browser (e.g. in Node), give a measurer first with {@link set_text_mea
 browser would.
 
 {@includeCode test/consumer/consumer.ts#figure}
+
+### The figure
+
+The sizes are those which the figure is laid out for. A dimension which the layout doesn't state (it is `null`) is laid
+out at Plotly's default size, grown if the graph needs more. Plotly draws such a dimension at its own size, but the
+sizes hold the one it is laid out for. With the same scale, the `used_data` is the part of the data area which the plot
+is laid out in (see below). Plotly may shrink it again after a zoom.
+
+In all the graphs, a `Log10Base` axis is a Plotly log axis. Vertical, horizontal and diagonal bands are lines across
+the plot, and the fills between them, which are shapes of the layout. The legends and color bars are placed in the side
+panel, right of the plot.
+
+The traces have no hovers: Plotly draws no hover label for them (the `hoverinfo` of every trace is `none`), and the
+figure holds no hover texts for them. A graph's `show` shows the hover of the hovered point, bar or cell, as described
+below. The labels of the points of a points graph are the one exception (see below).
+
+Each trace has a `uid`: the hex of a key of what it draws (its role, its item and its part). The layout's `uirevision`
+is the hex of a key of the graph's kind, the scale configuration of each of its axes, the orientation of its values (if
+it has one), its whole data, and the `range` and the `autorange` of each axis of the layout. So editing the figure's
+title, or a title which the data gives, changes the `uirevision`. So does an edit of any field of the scale of an axis
+(e.g. its `percent` or its `minimum`), and any other configuration edit which moves the ranges of the axes (e.g. an
+axis at its `ZeroPosition`). Any other configuration edit (e.g. an axis' title, or a palette) doesn't. The ranges of a
+heatmap with gaps depend on the figure's size, and so does its `uirevision`. When a figure of the same `uirevision`
+replaces the shown one, Plotly keeps the user's zoom, and keeps each trace which the user hid hidden, by its `uid` (see
+"The user's view" below).
+
+The layout's `datarevision` is the hex of a key of the contents of every array of scalars and every typed array in the
+figure's traces and layout, each with its path. An array which holds objects or arrays (e.g. the annotations of the
+layout) is walked into, rather than hashed whole. So 2 figures of the same data and the same configuration have the
+same `datarevision`, as do 2 figures whose labels of points are placed differently. Any change to the contents of an
+array of data changes it (e.g. new colors after an edit of a palette). When a figure of the same `datarevision`
+replaces the shown one, Plotly doesn't compute its data again, and ignores which of its arrays are new objects. No
+trace attribute is a typed array, which Plotly would compare by identity whatever the `datarevision`. The hash of each
+array is computed once for its life, so an array is never changed in place once it is in a graph, or in a figure.
+
+In the scatter graphs (points, line and lines), with the same scale, Plotly keeps one unit the same length on both
+axes. When both axes have explicit ranges and the figure's size is known (configured in both dimensions, or given by
+the options), the plot area is laid out in the size Plotly would shrink it to, at its left and top.
+
+In a points graph, each shown point is a marker. A point outside the explicit range of an axis is clamped to the plot's
+border, as an arrow pointing toward its real place. The hover of a point shows its name and its hover lines. The
+`customdata` of each marker is the (1-based) index of its point, so a selection can be mapped back to the points.
+
+A border is a larger marker under its point, so it sticks out around it by its own size. An edge is a line between 2
+points, drawn under the points or over them. Sizes data scales the sizes of the points, borders or edges. If all the
+borders (or all the edges) are hidden, they aren't drawn at all: no traces, no legend and no color bar.
+
+Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color axis,
+which a color bar may show. Sizes data may be shown in a legend of sizes.
+
+A selection is a Plotly selection, which outlines it and highlights the points inside it.
+
+A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels
+are placed so they hide each other and the markers as little as possible. A label hovers as its point does. Its
+annotation holds its point's hover text, which Plotly shows on the point's color when the label is hovered.
+
+In a line graph, the line goes through the shown points, in the order of the data. A hidden point is left out, so the
+line goes straight between the shown points around it. The points may be shown as markers. The hover of a point shows
+its name and its hover lines. A filled line is filled down to the bottom of the plot. On a `Log2Base` Y axis, it is
+filled down to a hidden line far below the plot. A line without a style isn't drawn, but its points and its fill are.
+
+A lines graph draws each shown line as in a line graph, in the order of the data's `order` (if any), so later lines are
+drawn over earlier ones. The hover of a point is the line's hover followed by the point's. The names of the lines may
+be shown in a legend. Stacked lines are drawn on top of each other, in the order. Each line is given a point at every X
+of every line: interpolated between its own points, or 0 before its first point and after its last one, where it steps
+between 0 and its value at the same X. The Xs of a stacked line can't decrease. A stacked line which repeats an X steps
+there, and so do the lines above it. Stacking fractions shows each line's part of the total (or its percent, on a
+percent Y axis), so the Y axis spans 0 to 1 (or 100). A filled stacked line is filled down to the line under it.
+
+A bars graph draws a bar per shown bar, in the order of the bars' `order` (if any), along the axis of the names of the
+bars. The values may be vertical or horizontal. By default, a bar grows from 0, which the value axis then shows; on a
+`Log2Base` axis, from the bottom of the plot. The hover of a bar shows its name and its hover lines. The colors of the
+bars are as for the points of a points graph, except that a bars graph has no categorical legend. The value bands are
+lines across the plot, and the fills between them. Each annotation shows a color per bar, along the bars, at the start
+of the value axis, with its title. A categorical annotation may have a legend of its own, and a numeric one a color
+bar.
+
+A series bars graph draws each shown series as a bars graph draws its bars, in the order of the data's `order` (if
+any). The bars of a series are in its color. A bar which the shared mask or its series' mask hides is left out. The
+hover of a bar is the series' hover, then the shared hover of the bar, then the series' hover of the bar. By default,
+the series are groups of bars side by side. The names of the series may be shown in a legend; only the named series
+are in it. Stacked series are drawn on top of each other, in the order. Stacking fractions shows each bar's part of the
+total of its position (or its percent, on a percent value axis), so the value axis spans 0 to 1 (or 100). Separate
+sub-graphs draw each series on a value axis of its own, titled by its name. Mirrored series are pairs, whose 1st series
+grows away from the 2nd one, on two value axes of the same range. A pair with a hidden side still draws its other side.
+When all the pairs share the same two value axes, the annotations are between them.
+
+A distribution graph draws the values of its distribution which its mask shows, along the value axis, in its style.
+Plotly computes the density of a curve or a violin, the quartiles and outliers of a box, and the bins of a histogram. A
+cumulative curve is a line through the values in ascending order. Each point is at the count of the values up to it
+(or down to it, if descending), maybe as a fraction or a percent. A run of equal values is drawn by its two ends. A
+filled cumulative curve is filled down to the value axis. An unfilled curve, violin or box has a fill of no color. The
+hovers are shown only on the values drawn as points: along a cumulative curve, and on the outliers of a box. So a box
+without outliers or a histogram can't have hovers. The density axis shows the counts of a histogram or of a cumulative
+curve, and has no ticks otherwise. Plotly picks whatever end of the density range of a histogram isn't given. On a
+`Log10Base` value axis, Plotly is given the log values, on a hidden linear axis, so it computes the distribution of the
+logs. A twin Plotly log axis over it shows the ticks of the real values. The cumulative bands are lines across the plot
+at fractions of the counts, and the fills between them.
+
+A distributions graph draws each shown distribution as a distribution graph draws its distribution, in the order of the
+data's `order` (if any), on a shared value axis. The densities of all the distributions have the same scale. By
+default, each distribution is a separate sub-graph along the density axis, with a density axis of its own. The value
+bands are drawn in each sub-graph. The name of each distribution is shown beside its sub-graph. The series axis may
+have a title, past the names. Overlaid distributions share one density axis, and are drawn over each other, in the
+order. Overlaid histograms are half-transparent. The names of overlaid distributions may be shown in a legend; only the
+named distributions are in it. The box styles can't be overlaid.
+
+A heatmap graph draws a rectangle of color per cell of its matrix. Its rows are along the vertical axis, and its
+columns along the horizontal one. Each side shows its shown entries in the order of the placement. The `origin` says at
+which end of each axis the first entry is. The names of the entries (if any) label them. Alternating names put every
+other label on the far side of the plot, and each label has its tick mark on its own side. Each annotation of a side
+shows a color per entry, beside the heatmap, at the near side of the plot. A side which shows a dendrogram draws the
+placement's tree of its shown entries at the far side of the plot, in the order the entries are shown. A dendrogram's
+line without a style isn't drawn. A gap between the groups (or the subgroups) of a side is blank, across the heatmap
+and the side's annotations. The colors are Float32 values on a color axis, which caps them at its range, and which a
+color bar may show. The `z` of the heatmap trace is an array of its rows, each a `Float32Array` of the colors of its
+cells, with `NaN` in the gaps. So the figure isn't plain JSON. The hover of a cell shows its hover lines, then the
+hovers of its row and of its column. The hover of an entry's color in an annotation shows the entry's hover.
+
+## Showing a graph
+
+A graph's `show(element, options)` draws the graph in an element of a page, with Plotly. It returns a
+{@link ShownGraph}, to close when the graph is no longer shown. Its options are a {@link ShowOptions}. First, the graph
+is validated, and the fonts which its figure bundles (see `FigureConfiguration.fonts`) and its texts use (see
+`BundledFont`) are loaded into the page: from their bytes if the options give them. Otherwise, they are fetched from
+their URLs. Either way, their bytes are checked against their integrity. A heatmap graph without a placement in the
+options is placed by {@link place_heatmap}. Then the graph is drawn, measuring its texts in these fonts.
+
+Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of the
+element's client size (inside its borders), but never less than the graph needs. A dimension which the configuration
+gives keeps its size. The element may hold nothing else. The graph is laid out at each size of its element, as an HTML
+page is at each size it is shown at. So the `size` option may give no length: a given length is an
+{@link InvalidGraphError}. The figure is drawn again whenever the element's client size changes, at most once per
+animation frame.
+
+The shown graph's `sizes` are those of the latest figure which Plotly drew (as `compile` gives them). The `on_sizes`
+option (if any) is called with them once the figure is first drawn, before `show` returns. It is called again each
+time a resize draws a figure with other sizes. A zoom, a pan, or placing the labels of the points again keeps the
+sizes, so it doesn't call it. It isn't called once the graph is closed or replaced.
+
+### The user's view
+
+The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
+legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
+again, and when a graph shown next in the element has the same data, the same scale configuration of each axis, and
+the same ranges of its axes. So a configuration edit which keeps the scales and the ranges (e.g. an axis' title, or a
+configured palette) keeps the view. A data edit resets it. So does an edit of any field of the scale of an axis (e.g.
+its percent, its minimum or its log base), a configuration edit which moves the ranges (e.g. an axis at its
+`ZeroPosition`), another kind of graph, or another orientation of the values (see the figure's `uirevision`). The
+figure's title is data, and so are the titles which the data gives, so editing one resets the view. A host which wants
+a fresh view closes the shown graph before it shows the next one. A trace which is new to a hidden group of the legend
+(e.g. the clamped points of a hidden category) is shown until it is clicked, as Plotly does.
+
+A double click on the plot resets the axes to the ranges of the figure which Plotly drew first in the element. A graph
+shown next which resets the view is drawn fresh (see below), so a double click returns to its ranges. A resize keeps the
+view. Each axis which the user zoomed or panned keeps its range, and every other axis shows the range for the new size.
+After a resize, a double click returns to the ranges of the size the graph was shown at. The ranges differ by the size
+only for a heatmap with gaps.
+
+The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a label
+doesn't move the other labels.
+
+A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the points
+move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a figure drawn
+again. The labels are placed again only when the size of the data area or the ranges differ from those of their last
+placement. An axis which the user reverses (by typing an end into its range box) gets the labels placed for its
+reversed range. While an axis shows an empty range (whose ends are equal), the labels stay as they are.
+
+The line of an axis which is drawn across the plot (at a `MinimumPosition`, a `ZeroPosition` or a `ValuePosition`)
+stays at its value of the other axis through a zoom or a pan. While that value is out of view, the line is at the
+nearest edge of the plot. The lines move in the same draw as the labels of the points.
+
+### Drags, selections and hovers
+
+A drag which starts inside the plot area zooms, pans or selects there. This holds also over the line of an axis inside
+the plot area (e.g. at the other axis' zero), where Plotly's drag box of that axis would take the drag. So such an axis
+can't be dragged by its middle or its ends.
+
+No drag box of the axes of a subplot (the middle or an end of an axis, or a corner) lies over a drag box of another
+subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked subplots of
+series bars) can't be dragged by its corners. Its axes can still be dragged by their middles and their ends.
+
+The log axis of a distribution is a twin axis. It is drawn over a hidden linear axis of the logs of the values, and
+always shows its range. A drag of the middle or an end of the axis drags the linear axis, and a zoom or a pan moves
+both. The log axis follows the linear axis in the same draw as the labels of the points and the lines of the axes.
+
+Inside a drawn selection (one the graph gives, see {@link SelectionData}, or one the user draws), Plotly takes the
+mouse for the selection, in every drag mode. There, a drag, the wheel or a double click changes no axis, and the points
+show no hover. A click on the selection makes it the active one. So does a drag which starts and ends inside it. A drag
+inside the active selection moves it, also in the zoom or the pan mode. A selection the user just drew is the active
+one.
+
+`show` gives each selection which the user makes in a points graph to its `on_selection` option. A selection is a box
+(Plotly's box select) or a polygon (its lasso select). It is a {@link SelectionData} in the units of the graph's `x`
+and `y` data, so it can be the graph's own `selection`. It holds no pixels and no points: the host finds the points
+inside it from its own data. A clear of the selection (e.g. by a double click) gives null.
+
+The traces of the figure have no hovers. Instead, the hover of the point, bar or cell closest to the mouse is built when
+it is hovered, and shown in a label which Plotly draws itself, as it would draw it for the point. The label is filled
+with the color the point is drawn in, as Plotly's own label is. A point without a hover shows no label. The labels of
+the points (their names in boxes) are the one exception: the figure holds the hover text of each, and Plotly shows it
+when the label is hovered. Placing the labels again keeps their hover texts.
+
+### The mode bar
+
+A host adds its own buttons to the mode bar by the `buttons` option (e.g. an "Edit" button). Each is a
+{@link ShownGraphButton}: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and an
+`on_click`, which gets no arguments. They follow the download button, in their order. Clicking one calls its
+`on_click`. Their names are unique, and none is `download`. A name of a button which isn't unique, or which is
+`download`, fails the call.
+
+The mode bar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's own,
+whose icon is a camera. It shows a menu of the formats: "PNG", "PDF", "SVG", "HTML" and "Standalone HTML". The file's
+name is the last part of the `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g. `.standalone.html`).
+A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They are the files which a
+graph's `render` and `save` make: their texts are in the fonts which the figure bundles, which Plotly's own PNG lacks.
+An SVG and a PDF hold the subsets of these fonts, so they need the subsetter code, and a PDF also the PDF code, which
+the page loads unless it has them.
+
+"HTML" and "Standalone HTML" write the graph as a small page or a standalone page (as an HTML `render` does), with its
+placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which loads
+the classic-script bundle `somegraphs.iife.js` by a script element can write them: by its `src` with its `integrity`,
+or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the page's own
+Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and the shown graph
+stays as it is.
+
+A host which shows a static image of a graph gives it the same buttons with {@link show_mode_bar}. It puts a row which
+looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
+host's `buttons`. Choosing a format in the menu calls the `on_download` option with it (a {@link DrawingFormat}), and
+the host writes the file.
+
+### Showing the next graph
+
+The element may show a graph already, from an earlier `show`. The new graph replaces it only once its figure is built:
+then the earlier graph is closed, and the new one is drawn. If the same plotly.js drew the earlier graph, and the new
+figure keeps the user's view (it has the same `uirevision`), the new figure is drawn over it (by Plotly's `react`).
+Otherwise the earlier figure is removed first (by Plotly's `purge`), and the new one is drawn fresh. Removing a figure
+also removes the handlers of Plotly's events which a host attached (by Plotly's `on`). The handlers of the element's DOM
+events stay. So a host attaches its handlers of Plotly's events again after each `show`. If Plotly fails to draw, the
+new graph is closed. A failure before that keeps the earlier graph (see "Errors" below).
+
+Plotly draws in an element one call at a time, since a call while another is pending may show the ranges of an earlier
+figure. A draw which is needed while Plotly draws (e.g. to place the labels again after a zoom, after a resize, or of a
+graph shown next) waits until Plotly is done. The draws which wait are done as one, of what is shown then.
+
+With the same scale, Plotly lengthens the ranges of a points graph, which may move its labels and the lines of its axes
+which are drawn across the plot. So a graph with the same scale and such labels or lines, when it is drawn fresh, may
+be drawn again at once. The element is hidden (its inline `visibility` is `hidden`) until then, so the user sees only
+the final figure. Then the element's own inline `visibility` is restored, also if Plotly fails to draw, and `show`
+returns. Once a graph is drawn, the page starts loading the code which only the downloads need (the PDF code and the
+subsetter code), unless it has that code.
+
+The figure's `datarevision` tells Plotly whether its data changed. So drawing it again after a resize which keeps its
+arrays, after a configuration edit which keeps them (e.g. the background color), or to place the labels of its points
+again doesn't compute its data again.
+
+Only the latest `show` on an element changes it. A call is stale if a later call on the same element started before
+this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
+replaced already, so closing it throws. If it fails, it still throws its error. A call which drew its figure before a
+later call started keeps the figure: the later call replaces it, or shows its error box over it.
 
 ## Pages
 
@@ -152,7 +398,7 @@ small:
 A figure may bundle fonts: the `fonts` of its configuration (see {@link BundledFont}). Each is one face of a family
 (bold or not, and italic or not), the URL of its file, and the file's subresource integrity. A family with several faces
 has a font per face. The URL is `http:` or `https:`. A page served over `https:` (e.g. a notebook's) can't fetch an
-`http:` font, so its fonts must be `https:`. Before {@link show_graph} draws a graph, it loads the fonts which
+`http:` font, so its fonts must be `https:`. Before a graph's `show` draws the graph, it loads the fonts which
 the figure's texts use into the page. So the texts are drawn and measured in them. The texts use the regular face (the
 hover labels are in it), and the face of each font of the configuration (see {@link FontConfiguration}), whether its
 part is shown or not. A text in a face which the figure doesn't bundle is drawn in a face which the browser synthesizes
@@ -165,7 +411,7 @@ A standalone page holds the bytes of each font which its figure uses, so it load
 them against their integrity as it loads them. A small page holds none, so it loads them from their URLs. Without
 bundled fonts, the browser draws the texts with the machine's fonts, and the layout measures them in the same fonts.
 
-The download button of {@link show_graph} also writes the shown graph as a small page or a standalone page. The bundle
+The download button of a shown graph also writes the graph as a small page or a standalone page. The bundle
 holds both templates for this. It takes its own integrity from the script element which loaded it: the `integrity` of
 a script loaded by its `src`, or the `data-integrity` which the build writes in the standalone template. So a page
 which loads `somegraphs.iife.js` by its `src` gives it its `integrity`. A page which loads this package as a module
@@ -176,24 +422,26 @@ and the subsetter code. The bundle takes their texts from the shown page, or els
 Only the downloads need the PDF code and the subsetter code. The button's SVG needs the subsetter code, and its PDF
 needs the PDF code. Its PNG needs neither. A page which loads this package as a module can't load them, so there the
 download of an SVG or a PDF shows an alert. A page which loads `somegraphs.iife.js` by its `src` loads both from beside
-it once {@link show_graph} drew a graph, so after the graph's fonts. The two load in parallel.
+it once a graph's `show` drew the graph, so after the graph's fonts. The two load in parallel.
 The subsetter code's fetch has a high priority, for browsers which honor one. A download waits for the code it needs.
 A page which holds the code (a standalone page) loads nothing.
 
 ### Errors
 
-{@link show_graph} shows any failure in its element, in an error box, then throws it. The box has the title "This graph
+A graph's `show` shows any failure (validating the graph or the options, loading a font, placing a heatmap, or
+drawing) in its element, in an error box (by {@link show_error}), then throws it. The box has the title "This graph
 can't be drawn". Then it says the kind of the error: an invalid graph ({@link InvalidGraphError}), a font which can't
 be loaded ({@link FontLoadError}), or an internal error. The box of an invalid graph also shows the field's path. Last
 is the message, in a monospace block which keeps its line breaks and can be copied. The box is plain DOM with inline
 styles, readable in light and dark color schemes.
 
-If the element shows a graph already, a failed {@link show_graph} keeps that graph, dimmed under the box. The graph
-still follows the element's size. The next {@link show_graph} on the element which succeeds removes the box, and
-replaces the graph. A host shows its own errors (e.g. of a data source) in the same box with {@link show_error}.
+If the element shows a graph already, a failed `show` keeps that graph, dimmed under the box. The graph still follows
+the element's size, and closing it removes the box too. The next `show` on the element which succeeds removes the box,
+and replaces the graph. It also removes the box of an element which shows no graph. A host shows its own errors (e.g.
+of a data source) in the same box with {@link show_error}.
 
-Only the latest {@link show_graph} on an element changes it. An earlier call which finishes later draws nothing and
-shows no box. It still throws its own error, if it has one.
+Only the latest `show` on an element changes it. An earlier call which finishes later draws nothing and shows no box.
+It still throws its own error, if it has one.
 
 ### The page templates
 

@@ -24,7 +24,7 @@ import {
     show_error,
     show_graph,
     show_graph_placing_labels,
-    type ShowGraphOptions,
+    type ShowOptions,
 } from "../src/render/show_graph.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import { InvalidGraphError } from "../src/render/validations.ts";
@@ -33,6 +33,7 @@ import {
     FontConfiguration,
     type GraphSizes,
     HeatmapGraph,
+    MaybePixelSize,
     NamedPalette,
     PixelSize,
     PointsGraph,
@@ -880,11 +881,7 @@ describe("show_graph", () => {
         }
 
         // The error which showing a graph in an element throws.
-        async function thrown_error(
-            element: StubElement,
-            graph: DrawnGraph,
-            options: ShowGraphOptions,
-        ): Promise<unknown> {
+        async function thrown_error(element: StubElement, graph: DrawnGraph, options: ShowOptions): Promise<unknown> {
             try {
                 await show_graph(element.element, graph, options);
             } catch (error) {
@@ -934,6 +931,29 @@ describe("show_graph", () => {
             assert.deepEqual(element.children, []);
             assert.deepEqual(calls, [["newPlot", element_figure(graph, { width: 640, height: 480 })]]);
             shown.close();
+        });
+
+        it("refuses a given length of the size, shows the error in the element, and throws it", async () => {
+            const cases = [
+                [{ width: 300 }, "width", 300],
+                [new MaybePixelSize({ height: 200 }), "height", 200],
+            ] as const;
+            for (const [size, dimension, length] of cases) {
+                const calls: PlotlyCall[] = [];
+                const element = new StubElement(640, 480);
+                const error = await thrown_error(element, fixture_graph("points"), {
+                    plotly: stub_plotly(calls),
+                    size,
+                });
+                assert.ok(error instanceof InvalidGraphError);
+                assert.equal(
+                    error.message,
+                    `can't specify the ${dimension} of the size of a shown graph: ${String(length)}\n` +
+                        "(it is laid out at each size of its element)",
+                );
+                assert.equal(element.children.length, 1);
+                assert.deepEqual(calls, []);
+            }
         });
 
         it("keeps the shown graph, dimmed under the error box, until a graph shown next replaces it", async () => {

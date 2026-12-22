@@ -1,4 +1,4 @@
-// The interactions which Plotly offers on the figures which `show_graph` draws, done by the real mouse and keyboard:
+// The interactions which Plotly offers on the figures a graph's `show` draws, done by the real mouse and keyboard:
 // the mode bar's buttons, drags in the plot and on the axes, double clicks, the mouse wheel, the axes' range boxes,
 // clicks on the legends, hovers and selections. Each test also checks that the page logs no errors, and that the figure
 // settles after each interaction. The tests whose titles have `@gate` are the gate's tier: a few tests, which do
@@ -537,7 +537,7 @@ async function expect_ranges_of(page: Page, ranges: Record<string, readonly [num
 }
 
 // Expect the labels of the points of a case (if any) to be placed for the ranges which the axes show. The labels of a
-// graph with the same scale are placed for the ranges which Plotly lengthens, which the tests of `show_graph` check.
+// graph with the same scale are placed for the ranges which Plotly lengthens, which the tests of `show` check.
 async function expect_labels_follow(page: Page, graph_case: GraphCase): Promise<void> {
     if (graph_case.labels !== "placed") {
         return;
@@ -856,7 +856,7 @@ async function expect_selection(
 }
 
 // Deselect by a double click, and expect the hover to show. While a selection is shown, Plotly emits no hover over the
-// bars of a bars graph (also without `show_graph`), so the hover is checked after the deselection.
+// bars of a bars graph (also without `show`), so the hover is checked after the deselection.
 async function expect_hover_after_deselecting(page: Page, graph_case: GraphCase): Promise<void> {
     const n_deselections = (await plotly_events(page)).n_deselections;
     await double_click_plot(page);
@@ -897,7 +897,7 @@ async function reset_view(
 // with, in the zoom mode, and ends so, unless it says otherwise.
 
 // Expect the mode bar to have Plotly's buttons of a cartesian figure, with those of the selections if Plotly can select
-// the graph's points. The download button of `show_graph` replaces Plotly's own, after Plotly's other buttons.
+// the graph's points. The download button of `show` replaces Plotly's own, after Plotly's other buttons.
 async function expect_modebar_buttons(page: Page, graph_case: GraphCase): Promise<void> {
     const select_buttons = graph_case.is_selectable ? [BUTTONS.box_select, BUTTONS.lasso_select] : [];
     expect(await modebar_titles(page)).toEqual([
@@ -1435,7 +1435,7 @@ for (const graph_case of GRAPH_CASES) {
     }
 }
 
-// The gate's tier of the tests: each does several steps in one page, on the graphs where the additions of `show_graph`
+// The gate's tier of the tests: each does several steps in one page, on the graphs where the additions of `show`
 // differ most. These are a points graph with labels placed for the ranges of its axes, a points graph with labels
 // placed for the lengthened ranges of the same scale, and a heatmap with gaps, whose ranges depend on the plot's size.
 const GATE_CASES = GRAPH_CASES.filter((graph_case) =>
@@ -1818,12 +1818,12 @@ test("a box selection replaces the selection which a points graph gives, also wh
     expect(await shown_selections(page)).toEqual(selected);
 });
 
-// Plotly deselects by a double click only a selection which the user made (also without `show_graph`).
+// Plotly deselects by a double click only a selection which the user made (also without `show`).
 test("a double click deselects the user's selection, not the one a points graph gives, also when drawn again", async ({
     page,
 }) => {
     // A `react` with the figure which gives the selection, after the user deselected, leaves a selection without
-    // coordinates in Plotly's layout. Plotly does so also without `show_graph`, but `show_graph` reacts on each resize.
+    // coordinates in Plotly's layout. Plotly does so also without `show`, but `show` reacts on each resize.
     test.fail(true, "a resize after deselecting a given selection leaves a selection without coordinates");
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
@@ -1844,9 +1844,9 @@ test("a double click deselects the user's selection, not the one a points graph 
     expect((await shown_selections(page)).selections).toEqual([]);
 });
 
-// The tests of the gestures inside a drawn selection pin Plotly's behavior there, as `show_graph` documents it. Plotly
-// gives the selection the mouse in every drag mode (https://github.com/plotly/plotly.js/issues/8242). The expectations
-// of these tests change when that issue is fixed.
+// The tests of the gestures inside a drawn selection pin Plotly's behavior there, as the usage page documents it.
+// Plotly gives the selection the mouse in every drag mode (https://github.com/plotly/plotly.js/issues/8242). The
+// expectations of these tests change when that issue is fixed.
 
 // A point inside the first selection which the figure draws, at fractions of the width and the height of its box, as
 // fractions of the width and the height of the plot area.
@@ -1964,11 +1964,9 @@ async function figure_ranges(
     page: Page,
     size: { width: number; height: number },
 ): Promise<Record<string, readonly [number, number] | undefined>> {
-    return page.evaluate((free_size) => {
-        const { somegraphs, test_state } = window as unknown as TestWindow;
-        const options = test_state.placement === undefined ? {} : { placement: test_state.placement };
-        const pixel_size = new somegraphs.PixelSize(free_size);
-        const layout = somegraphs.graph_to_figure(test_state.graph, { ...options, size: pixel_size }).figure.layout;
+    return page.evaluate(async (free_size) => {
+        const { shown_figure, test_state } = window as unknown as TestWindow;
+        const layout = (await shown_figure(test_state.graph, free_size)).layout;
         return Object.fromEntries(
             ["xaxis", "yaxis"].map((axis) => [axis, (layout[axis] as { range?: [number, number] }).range]),
         );
@@ -2027,7 +2025,7 @@ test("@gate a heatmap with gaps keeps a panned axis on a resize, and resizes the
     expect([resized["xaxis"], resized["yaxis"]]).toEqual([panned["xaxis"], new_ranges["yaxis"]]);
 });
 
-// A double click returns to the ranges of the size the graph was shown at (see `show_graph`).
+// A double click returns to the ranges of the size the graph was shown at (see "Showing a graph" in the usage page).
 test("@gate a double click on a heatmap with gaps after a resize returns to the ranges it was shown with", async ({
     page,
 }) => {
@@ -2546,7 +2544,7 @@ async function n_reported_selections(page: Page): Promise<number> {
 async function reported_and_shown_selections(
     page: Page,
 ): Promise<{ reported: number[] | null; shown: number[] | null }> {
-    return page.evaluate(() => {
+    return page.evaluate(async () => {
         interface PlotlySelection {
             readonly type: string;
             readonly x0?: number;
@@ -2555,7 +2553,7 @@ async function reported_and_shown_selections(
             readonly y1?: number;
             readonly path?: string;
         }
-        const { somegraphs, test_state } = window as unknown as TestWindow;
+        const { shown_figure, test_state } = window as unknown as TestWindow;
         const numbers = (selection: PlotlySelection | undefined): number[] | null => {
             if (selection === undefined) {
                 return null;
@@ -2576,13 +2574,13 @@ async function reported_and_shown_selections(
         }
         const graph = test_state.graph as somegraphs_module.PointsGraph;
         graph.data.selection = selection;
-        const layout = somegraphs.graph_to_figure(graph).figure.layout as { readonly selections?: PlotlySelection[] };
+        const layout = (await shown_figure(graph)).layout as { readonly selections?: PlotlySelection[] };
         return { reported: numbers(layout.selections?.[0]), shown };
     });
 }
 
 for (const fixture of ["points.labels.categorical", "points.diagonal.percent", "points.log10", "points.log2"]) {
-    test(`show_graph gives the on_selection of ${fixture} each selection in its data's units, and a clear`, async ({
+    test(`show gives the on_selection of ${fixture} each selection in its data's units, and a clear`, async ({
         page,
     }) => {
         await show_fixture(page, fixture, ELEMENT_SIZE, { is_recording_selections: true });
@@ -2609,7 +2607,7 @@ for (const fixture of ["points.labels.categorical", "points.diagonal.percent", "
     });
 }
 
-test("show_graph gives the on_selection the selections after a resize draws the figure again", async ({ page }) => {
+test("show gives the on_selection the selections after a resize draws the figure again", async ({ page }) => {
     await show_fixture(page, "points.log10", ELEMENT_SIZE, { is_recording_selections: true });
     await resize_element(page, { width: 500, height: 400 });
     await page.waitForTimeout(SETTLE_WAIT);
@@ -2619,7 +2617,7 @@ test("show_graph gives the on_selection the selections after a resize draws the 
     expect((await reported_and_shown_selections(page)).reported).not.toBeNull();
 });
 
-test("show_graph gives the on_selection of a graph which isn't a points graph no selection", async ({ page }) => {
+test("show gives the on_selection of a graph which isn't a points graph no selection", async ({ page }) => {
     await show_fixture(page, "bars.vertical.hovers", ELEMENT_SIZE, { is_recording_selections: true });
     await listen_to_plotly(page);
     await click_modebar(page, BUTTONS.box_select);

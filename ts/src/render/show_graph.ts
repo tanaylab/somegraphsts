@@ -17,6 +17,8 @@ import {
     type GraphSizes,
     HeatmapGraph,
     type HeatmapGraphPlacement,
+    type MaybePixelSize,
+    type MaybePixelSizeOptions,
     PixelSize,
     Point,
     PointsGraph,
@@ -44,6 +46,7 @@ import {
     graph_to_labeled_figure,
     type GraphToFigureOptions,
     point_labels_annotations,
+    refuse_any_size,
     validate_graph,
 } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
@@ -62,7 +65,7 @@ import { axis_data_value } from "./utilities.ts";
 import { InvalidGraphError } from "./validations.ts";
 
 /**
- * The parts of plotly.js which {@link show_graph} uses. A page gets them from a plotly.js bundle (e.g.
+ * The parts of plotly.js which a graph's `show` uses. A page gets them from a plotly.js bundle (e.g.
  * `plotly.js-dist-min`), which defines the global `Plotly`.
  */
 export interface PlotlyLibrary {
@@ -127,11 +130,17 @@ export interface PlotlyLibrary {
     };
 }
 
-/** The options of {@link show_graph}. */
-export interface ShowGraphOptions {
+/** The options of a graph's `show`. */
+export interface ShowOptions {
     /**
-     * The placement of the rows and the columns of a heatmap graph (see {@link GraphToFigureOptions}). Without it, a
-     * heatmap graph is placed by {@link place_heatmap}.
+     * The size of the figure. The shown graph is laid out at each size of its element, as an HTML page is at each size
+     * it is shown at. So a given length is an error. Leaving it out keeps one call shape for `show`, `render` and
+     * `save`.
+     */
+    size?: MaybePixelSize | MaybePixelSizeOptions;
+    /**
+     * The placement of the rows and the columns of a heatmap graph. Without it, a heatmap graph is placed by
+     * {@link place_heatmap}.
      */
     placement?: HeatmapGraphPlacement;
     /** The plotly.js which draws the figure. By default, the global `Plotly`. */
@@ -142,8 +151,8 @@ export interface ShowGraphOptions {
      */
     fonts?: ReadonlyMap<string, Uint8Array<ArrayBuffer>>;
     /**
-     * Called with the sizes of the drawn figure (see {@link graph_to_figure}): once it is first drawn, and again each
-     * time a resize draws it with other sizes.
+     * Called with the sizes of the drawn figure (as a graph's `compile` gives them): once it is first drawn, and again
+     * each time a resize draws it with other sizes.
      */
     on_sizes?: (sizes: GraphSizes) => void;
     /**
@@ -162,20 +171,20 @@ export interface ShowGraphOptions {
     buttons?: readonly ShownGraphButton[];
 }
 
-/** A graph which {@link show_graph} shows in an element. */
+/** A graph which a graph's `show` shows in an element. */
 export interface ShownGraph {
     /**
-     * The sizes of the latest figure of the graph which Plotly drew (see {@link graph_to_figure}). A resize changes
-     * them once its figure is drawn.
+     * The sizes of the latest figure of the graph which Plotly drew (as a graph's `compile` gives them). A resize
+     * changes them once its figure is drawn.
      *
-     * @throws {Error} If the graph is closed, or another {@link show_graph} in its element replaced it.
+     * @throws {Error} If the graph is closed, or another `show` in its element replaced it.
      */
     readonly sizes: GraphSizes;
     /**
      * Stop showing the graph: stop watching the element's size and the hovers, and remove the figure, with the error
      * box over it (if any).
      *
-     * @throws {Error} If the graph is closed already, or another {@link show_graph} in its element replaced it.
+     * @throws {Error} If the graph is closed already, or another `show` in its element replaced it.
      */
     close(): void;
 }
@@ -449,164 +458,34 @@ interface ShownError {
 const shown_errors = new WeakMap<HTMLElement, ShownError>();
 
 /**
- * Show a graph in an element of a page, with Plotly. First, the graph is validated, and the fonts which its figure
- * bundles (see `FigureConfiguration.fonts`) and its texts use (see `BundledFont`) are loaded into the page: from their
- * bytes if the options give them. Otherwise, they are fetched from their URLs. Either way, their bytes are checked
- * against their integrity. A heatmap graph without a placement in the options is placed by {@link place_heatmap}.
- * Then the graph is drawn, measuring its texts in these fonts.
- *
- * Each dimension which the graph's configuration leaves free (it gives neither its `size` nor its `data_size`) is of
- * the element's client size (inside its borders), but never less than the graph needs (see the `size` of
- * {@link GraphToFigureOptions}). A dimension which the configuration gives keeps its size. The element may hold
- * nothing else.
- *
- * The figure is drawn again whenever the element's client size changes, at most once per animation frame.
- *
- * The shown graph's `sizes` are those of the latest figure which Plotly drew (see {@link graph_to_figure}). The
- * `on_sizes` option (if any) is called with them once the figure is first drawn, before the call returns. It is called
- * again each time a resize draws a figure with other sizes. A zoom, a pan, or placing the labels of the points again
- * keeps the sizes, so it doesn't call it. It isn't called once the graph is closed or replaced.
- *
- * The user's view is the ranges which a zoom, a pan or a reset of the axes shows, and the traces which a click on the
- * legend hid. Plotly keeps it when the figure is drawn again: after a resize, when the labels of the points are placed
- * again, and when a graph shown next in the element has the same data, the same scale configuration of each axis, and
- * the same ranges of its axes. So a configuration edit which keeps the scales and the ranges (e.g. an axis' title, or a
- * configured palette) keeps the view. A data edit resets it. So does an edit of any field of the scale of an axis (e.g.
- * its percent, its minimum or its log base), a configuration edit which moves the ranges (e.g. an axis at its
- * `ZeroPosition`), another kind of graph, or another orientation of the values (see the `uirevision` of
- * `graph_to_figure`). The figure's title is data, and so are the titles which the data gives,
- * so editing one resets the view. A host which wants a fresh view closes the shown graph before it shows the next one.
- * A trace which is new to a hidden group of the legend (e.g. the clamped points of a hidden category) is shown until it
- * is clicked, as Plotly does.
- *
- * A double click on the plot resets the axes to the ranges of the figure which Plotly drew first in the element. A
- * graph shown next which resets the view is drawn fresh (see below), so a double click returns to its ranges. A resize
- * keeps the view. Each axis which the user zoomed or panned keeps its range, and every other axis shows the range for
- * the new size. After a resize, a double click returns to the ranges of the size the graph was shown at. The ranges
- * differ by the size only for a heatmap with gaps.
- *
- * The label of a point of a points graph is shown only while the trace of its point is shown. Hiding or showing a
- * label doesn't move the other labels.
- *
- * A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the
- * points move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a
- * figure drawn again. The labels are placed again only when the size of the data area or the ranges differ from those
- * of their last placement. An axis which the user reverses (by typing an end into its range box) gets the labels placed
- * for its reversed range. While an axis shows an empty range (whose ends are equal), the labels stay as they are.
- *
- * The line of an axis which is drawn across the plot (at a `MinimumPosition`, a `ZeroPosition` or a `ValuePosition`)
- * stays at its value of the other axis through a zoom or a pan. While that value is out of view, the line is at the
- * nearest edge of the plot. The lines move in the same draw as the labels of the points.
- *
- * A drag which starts inside the plot area zooms, pans or selects there. This holds also over the line of an axis
- * inside the plot area (e.g. at the other axis' zero), where Plotly's drag box of that axis would take the drag.
- * So such an axis can't be dragged by its middle or its ends.
- *
- * No drag box of the axes of a subplot (the middle or an end of an axis, or a corner) lies over a drag box of another
- * subplot. So a subplot which shares an axis with another (e.g. a dendrogram and its heatmap, or the stacked
- * subplots of series bars) can't be dragged by its corners. Its axes can still be dragged by their middles and their
- * ends.
- *
- * The log axis of a distribution (a twin axis, see `set_layout_twin_log_axis`) is drawn over a hidden linear axis of
- * the logs of the values, and always shows its range. A drag of the middle or an end of the axis drags the linear
- * axis, and a zoom or a pan moves both. The log axis follows the linear axis in the same draw as the labels of the
- * points and the lines of the axes.
- *
- * Inside a drawn selection (one the graph gives, see `SelectionData`, or one the user draws), Plotly takes the mouse
- * for the selection, in every drag mode. There, a drag, the wheel or a double click changes no axis, and the points
- * show no hover. A click on the selection makes it the active one. So does a drag which starts and ends inside it. A
- * drag inside the active selection moves it, also in the zoom or the pan mode. A selection the user just drew is the
- * active one.
- *
- * The traces of the figure have no hovers (see `graph_to_figure`). Instead, the hover of the point, bar or cell
- * closest to the mouse is built when it is hovered, and shown in a label which Plotly draws itself, as it would draw it
- * for the point. The label is filled with the color the point is drawn in, as Plotly's own label is. A point without a
- * hover shows no label. The labels of the points (their names in boxes) are the one exception: the figure holds the
- * hover text of each, and Plotly shows it when the label is hovered. Placing the labels again keeps their hover texts.
- *
- * The host's own buttons (the `buttons` option) follow the download button in the mode bar, in their order. Clicking
- * one calls its `on_click`. A name of a button which isn't unique, or which is `download`, fails the call.
- *
- * The mode bar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's own,
- * whose icon is a camera. It shows a menu of the formats: "PNG", "PDF", "SVG", "HTML" and "Standalone HTML". The
- * file's name is the last part of the `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g.
- * `.standalone.html`). A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They
- * are the files which a graph's `render` and `save` make (see `drawing_content`): their texts are in the fonts which
- * the figure bundles, which Plotly's own PNG lacks. An SVG and a PDF hold the subsets of these fonts, so they need the
- * subsetter code, and a PDF also the PDF code, which the page loads unless it has them.
- *
- * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (as an HTML `render` does), with
- * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which
- * loads the classic-script bundle `somegraphs.iife.js` by a script element can write them: by its `src` with its
- * `integrity`, or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the
- * page's own Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and
- * the shown graph stays as it is.
- *
- * Any failure (validating the graph, loading a font, placing a heatmap, or drawing) is shown in the element by
- * {@link show_error}, then thrown.
- *
- * The element may show a graph already, from an earlier call. The new graph replaces it only once its figure is built:
- * then the earlier graph is closed (see {@link ShownGraph}), and the new one is drawn. If the same plotly.js drew the
- * earlier graph, and the new figure keeps the user's view (it has the same `uirevision`), the new figure is drawn over
- * it (by Plotly's `react`). Otherwise the earlier figure is removed first (by Plotly's `purge`), and the new one is
- * drawn fresh. Removing a figure also removes the handlers of Plotly's events which a host attached (by Plotly's `on`).
- * The handlers of the element's DOM events stay. So a host attaches its handlers of Plotly's events again after each
- * {@link show_graph}. If Plotly fails to draw, the new graph is closed. If the new graph fails before that, the earlier
- * one stays, dimmed under the error box. It still follows the element's size, and closing it removes the box too. The
- * next call which succeeds removes the box and replaces the graph. The error box of an element which shows no graph is
- * also removed by the next call which succeeds.
- *
- * Plotly draws in an element one call at a time, since a call while another is pending may show the ranges of an
- * earlier figure. A draw which is needed while Plotly draws (e.g. to place the labels again after a zoom, after a
- * resize, or of a graph shown next) waits until Plotly is done. The draws which wait are done as one, of what is shown
- * then.
- *
- * With the same scale, Plotly lengthens the ranges of a points graph, which may move its labels and the lines of its
- * axes which are drawn across the plot. So a graph with the same scale and such labels or lines, when it is drawn
- * fresh, may be drawn again at once. The element is hidden (its inline `visibility` is `hidden`) until then, so the
- * user sees only the final figure. Then the element's own inline `visibility` is restored, also if Plotly fails to
- * draw, and the call returns. Once a graph is drawn, the page starts loading the code which only the downloads need
- * (the PDF code and the subsetter code), unless it has that code.
- *
- * The graph is rendered from a snapshot: a {@link clone_sharing_data} of it (and of the placement in the options),
- * taken before anything else. So the caller may set any field of the graph's structs right after the call, also while
- * the fonts load or the heatmap is placed, and this render doesn't see it. The snapshot has a copy of the `buttons`
- * array and of each button, too. The snapshot shares the graph's arrays. An
- * array is never changed in place once it is in a graph, since an array is known by the hash of its contents, which is
- * computed once for the array's life. A typed array given to a setter is kept, not copied, so a caller copies an array
- * out of WebAssembly memory or scratch memory before setting it.
- *
- * The figure's `datarevision` (see {@link graph_to_figure}) tells Plotly whether its data changed. So drawing it again
- * after a resize which keeps its arrays, after a configuration edit which keeps them (e.g. the background color), or
- * to place the labels of its points again doesn't compute its data again.
- *
- * Only the latest call on an element changes it. A call is stale if a later call on the same element started before
- * this one drew. A stale call draws nothing, and shows no error box. If it succeeds, it gives a shown graph which is
- * replaced already, so closing it throws. If it fails, it still throws its error. A call which drew its figure before a
- * later call started keeps the figure: the later call replaces it, or shows its error box over it.
+ * Show a graph in an element of a page, with Plotly, as a graph's `show` does. "Showing a graph" in the usage page
+ * says how the shown graph behaves: its size, the user's view, the drags, selections and hovers, the mode bar, and
+ * showing the next graph. The figure's `uirevision` and `datarevision` are those of `graph_to_figure`.
  *
  * @param element The element.
  * @param graph The graph.
- * @param options The options: the placement of a heatmap graph, the plotly.js to draw with, the bytes of fonts, the
- * functions which get the sizes of the drawn figure and the selections, the base path of the downloaded files, and the
- * host's buttons.
+ * @param options The options: the size (which may give no length), the placement of a heatmap graph, the plotly.js to
+ * draw with, the bytes of fonts, the functions which get the sizes of the drawn figure and the selections, the base
+ * path of the downloaded files, and the host's buttons.
  * @returns The shown graph, to close when it is no longer shown.
- * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}).
+ * @throws {InvalidGraphError} If the graph can't be drawn (or placed, see {@link place_heatmap}), or the size gives a
+ * length.
  * @throws {FontLoadError} If a font can't be fetched or loaded (e.g. offline, or its bytes aren't of its integrity).
  * @throws {Error} If the memory of WebAssembly can't grow to place a heatmap graph, or Plotly fails to draw.
  */
 export async function show_graph(
     element: HTMLElement,
     graph: DrawnGraph,
-    options: ShowGraphOptions = {},
+    options: ShowOptions = {},
 ): Promise<ShownGraph> {
     const call = (latest_calls.get(element) ?? 0) + 1;
     latest_calls.set(element, call);
     // Whether a later call on the element started since this one did.
     const is_stale = (): boolean => latest_calls.get(element) !== call;
     try {
+        refuse_any_size(options.size ?? {}, "a shown graph", "it is laid out at each size of its element");
         const snapshot = clone_sharing_data(graph);
-        const snapshot_options: ShowGraphOptions = { ...options };
+        const snapshot_options: ShowOptions = { ...options };
         if (options.placement !== undefined) {
             snapshot_options.placement = clone_sharing_data(options.placement);
         }
@@ -653,7 +532,7 @@ export async function show_graph(
 export async function show_graph_placing_labels(
     element: HTMLElement,
     graph: DrawnGraph,
-    options: ShowGraphOptions,
+    options: ShowOptions,
     place: PointLabelsPlacer,
 ): Promise<ShownGraph> {
     const plotly = options.plotly ?? global_plotly();
@@ -1033,7 +912,7 @@ export async function show_graph_placing_labels(
 }
 
 /**
- * Show why a graph can't be drawn, in a box in an element. {@link show_graph} shows its own errors this way. A host may
+ * Show why a graph can't be drawn, in a box in an element. A graph's `show` shows its own errors this way. A host may
  * show its own errors (e.g. of a data source) in the same box.
  *
  * The box has the title "This graph can't be drawn", then the kind of the error, then its message. The kind is an
@@ -1042,12 +921,12 @@ export async function show_graph_placing_labels(
  * line breaks, scrolls, and can be selected and copied. The box is plain DOM with inline styles. It needs neither
  * Plotly nor the page's styles. Its colors are the system colors of the user's color scheme (light or dark).
  *
- * If the element shows a graph (see {@link show_graph}), the graph stays, dimmed, under a layer which holds the box.
+ * If the element shows a graph (by a graph's `show`), the graph stays, dimmed, under a layer which holds the box.
  * The layer covers only the element. While the layer is shown, the element is positioned (`position: relative`, unless
  * it is positioned already) and isolated (`isolation: isolate`). Otherwise, the box replaces whatever the element
  * holds. Either way, the box is at most the element's size, and scrolls inside it. A box which the element shows
- * already is replaced. The next {@link show_graph} in the element which succeeds removes the box, as does closing the
- * graph under it. This includes a {@link show_graph} which started before this, and finishes after it: its graph
+ * already is replaced. The next `show` in the element which succeeds removes the box, as does closing the graph under
+ * it. This includes a `show` which started before this, and finishes after it: its graph
  * replaces the box, or its own error box does.
  *
  * @param element The element.

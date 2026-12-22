@@ -23,7 +23,7 @@ import { base64_bytes, type PageAssets, PDF_ELEMENT_ID, PLOTLY_ELEMENT_ID, SUBSE
  * the browser serves it from its cache when it can.
  *
  * @param is_standalone Whether the page is standalone.
- * @param fonts The bytes of fonts of the shown graph (see `ShowGraphOptions.fonts`). A standalone page fetches the
+ * @param fonts The bytes of fonts of the shown graph (see `ShowOptions.fonts`). A standalone page fetches the
  * others.
  * @returns The assets.
  * @throws {Error} If the bundle wasn't run by a classic script element, or the element has no integrity, or a fetch

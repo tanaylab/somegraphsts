@@ -15,7 +15,7 @@ import {
     PLACEMENT_MESSAGE_ID,
     plain_text,
 } from "./pages.ts";
-import { show_error, show_graph, type ShowGraphOptions, type ShownGraph } from "./show_graph.ts";
+import { show_error, type ShownGraph, type ShowOptions } from "./show_graph.ts";
 
 // The title of a page whose writer gave none, and whose graph has no figure title.
 const DEFAULT_TITLE = "SomeGraphs graph";
@@ -24,14 +24,14 @@ const DEFAULT_TITLE = "SomeGraphs graph";
 // its downloads.
 interface PageGraph {
     readonly graph: DrawnGraph;
-    readonly options: ShowGraphOptions;
+    readonly options: ShowOptions;
 }
 
 /**
  * Show the graph of a page which an HTML `render` wrote, in the element which fills the window. The page calls
  * this when it loads. It reads the graph, its placement and the base path of its downloads from the page, then shows
- * the graph through {@link show_graph}. A standalone page holds the bytes of each bundled font which the figure uses,
- * so these fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.
+ * the graph by its `show`. A standalone page holds the bytes of each bundled font which the figure uses, so these
+ * fonts are loaded from these bytes. A small page holds none, so they are loaded from their URLs.
  *
  * A page whose writer gave it no title (see `GraphToHtmlOptions.title`) is titled by its figure's title as plain text
  * (see `plain_text`). Its title is "SomeGraphs graph" if the figure has none, or if its graph can't be read.
@@ -39,10 +39,10 @@ interface PageGraph {
  * The page's `<body>` holds where the graph's data is drawn (the `used_data` of its sizes, see {@link GraphSizes}) as
  * the attributes `data-left`, `data-top`, `data-width` and `data-height`, in whole pixels from the figure's top-left
  * corner. They are set once the figure is first drawn, and again whenever a resize changes them (see the `on_sizes`
- * of {@link show_graph}).
+ * of {@link ShowOptions}).
  *
  * Any error is shown in the element by {@link show_error}, and thrown. This includes the errors of reading the page,
- * and those of {@link show_graph} (e.g. an {@link InvalidGraphError}, or a {@link FontLoadError}).
+ * and those of the graph's `show` (e.g. an {@link InvalidGraphError}, or a {@link FontLoadError}).
  *
  * @returns The shown graph.
  * @throws {Error} If the page can't show its graph.
@@ -58,7 +58,7 @@ export async function show_page(): Promise<ShownGraph> {
         throw error;
     }
     set_default_title(page_graph.graph);
-    return show_graph(element, page_graph.graph, { ...page_graph.options, on_sizes: set_body_data_area });
+    return page_graph.graph.show(element, { ...page_graph.options, on_sizes: set_body_data_area });
 }
 
 // Title the page, unless its writer did. The title is the plain text of the graph's figure title (see `plain_text`).
@@ -89,7 +89,7 @@ function read_page_graph(): PageGraph {
     }
     const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, { name: "graph" });
     const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
-    const options: ShowGraphOptions = {};
+    const options: ShowOptions = {};
     if (placement_wire !== null) {
         options.placement = from_wire("HeatmapGraphPlacement", placement_wire.json, placement_wire.buffers, {
             name: "placement",

@@ -8,6 +8,8 @@ import {
     renderer,
     type RenderOptions,
     type SaveOptions,
+    type ShownGraph,
+    type ShowOptions,
 } from "../renderer.ts";
 import {
     check_array,
@@ -5345,6 +5347,26 @@ export class PointsGraph {
     }
 
     /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
+    }
+
+    /**
      * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
      * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
      * base path is the graph kind's (e.g. `heatmap`).
@@ -5948,6 +5970,26 @@ export class LineGraph {
      */
     render(options: RenderOptions): Promise<Drawing> {
         return renderer().render(this, options);
+    }
+
+    /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
     }
 
     /**
@@ -6786,6 +6828,26 @@ export class LinesGraph {
     }
 
     /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
+    }
+
+    /**
      * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
      * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
      * base path is the graph kind's (e.g. `heatmap`).
@@ -7454,6 +7516,26 @@ export class BarsGraph {
      */
     render(options: RenderOptions): Promise<Drawing> {
         return renderer().render(this, options);
+    }
+
+    /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
     }
 
     /**
@@ -8215,6 +8297,26 @@ export class SeriesBarsGraph {
      */
     render(options: RenderOptions): Promise<Drawing> {
         return renderer().render(this, options);
+    }
+
+    /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
     }
 
     /**
@@ -9307,6 +9409,26 @@ export class DistributionGraph {
     }
 
     /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
+    }
+
+    /**
      * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
      * drawing's `save`). By default, the format is the one `set_figure_defaults` sets, which is first a PNG, and the
      * base path is the graph kind's (e.g. `heatmap`).
@@ -9507,6 +9629,26 @@ export class DistributionsGraph {
      */
     render(options: RenderOptions): Promise<Drawing> {
         return renderer().render(this, options);
+    }
+
+    /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
     }
 
     /**
@@ -10927,6 +11069,26 @@ export class HeatmapGraph {
      */
     render(options: RenderOptions): Promise<Drawing> {
         return renderer().render(this, options);
+    }
+
+    /**
+     * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
+     * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+     * the usage page says how the shown graph behaves.
+     *
+     * @param element The element. It may hold nothing else.
+     *
+     * @param options The options: the base path of the downloads, and what a host gives (e.g. its own buttons). The
+     * size may give no length.
+     *
+     * @returns The shown graph, to close when it is no longer shown.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.
+     *
+     * @throws {FontLoadError} If a font can't be fetched or loaded.
+     */
+    show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
+        return renderer().show(this, element, options);
     }
 
     /**

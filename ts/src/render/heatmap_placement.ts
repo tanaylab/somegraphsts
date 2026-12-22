@@ -93,7 +93,7 @@ const LINKAGE_NAMES: Readonly<Record<HeatmapLinkage, string>> = {
  * may change the graph's structs right after the call, and the placement doesn't see the change.
  *
  * @param graph The graph.
- * @returns The placement of the rows and the columns, for {@link graph_to_figure}.
+ * @returns The placement of the rows and the columns, for the `placement` of a graph's `show`.
  * @throws {InvalidGraphError} If the graph can't be drawn, or a side to cluster has too many entries for the memory of
  *     WebAssembly (4 GiB). The message suggests a slanted or given order, or fewer entries.
  * @throws {Error} If the memory of WebAssembly can't grow to what the placement needs.

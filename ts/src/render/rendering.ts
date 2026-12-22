@@ -1,19 +1,19 @@
 // Rendering a graph or a figure as a drawing. A graph renders as a page shows it: it is drawn in a hidden element, and
 // Plotly exports the drawn figure. A figure renders as Plotly exports it. A graph also renders as an HTML page. And
-// saving a graph's drawing.
+// saving a graph's drawing, and showing a graph in an element.
 
 import { announce_draw } from "../heartbeats.ts";
 import type { FigureRenderOptions, RenderOptions, SaveOptions } from "../renderer.ts";
-import { type DrawingFormat, MaybePixelSize, type MaybePixelSizeOptions, PixelSize } from "../schema/types.ts";
+import { type DrawingFormat, type MaybePixelSize, type MaybePixelSizeOptions, PixelSize } from "../schema/types.ts";
 import { figure_fonts, load_fonts, used_fonts } from "./bundled_fonts.ts";
 import { PLOTLY_DEFAULT_HEIGHT, PLOTLY_DEFAULT_WIDTH, type PlotlyFigure } from "./common.ts";
 import { downloaded_page_assets } from "./downloaded_pages.ts";
 import { drawing_content } from "./drawings.ts";
-import { compile_free_size, type DrawnGraph } from "./graphs.ts";
+import { compile_free_size, type DrawnGraph, refuse_any_size } from "./graphs.ts";
 import { graph_to_html } from "./pages.ts";
 import { Drawing, type GraphFigure } from "./results.ts";
 import { picked_format, save_drawing, saved_file_name } from "./saves.ts";
-import { show_graph } from "./show_graph.ts";
+import { show_graph, type ShownGraph, type ShowOptions } from "./show_graph.ts";
 import { InvalidGraphError } from "./validations.ts";
 
 // The formats of an HTML page.
@@ -87,6 +87,26 @@ export async function render_graph(graph: { readonly kind: string }, options: Re
 }
 
 /**
+ * Show a graph in an element of a page, as a graph's `show` does (see `show_graph`). The generated graph classes call
+ * it. A graph is known by its `kind`.
+ *
+ * @param graph The graph.
+ * @param element The element.
+ * @param options The options (see {@link ShowOptions}).
+ * @returns The shown graph, to close when it is no longer shown.
+ * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives any length.
+ * @throws {FontLoadError} If a font can't be fetched or loaded.
+ * @throws {Error} If the memory of WebAssembly can't grow to place a heatmap graph, or Plotly fails to draw.
+ */
+export function show_graph_object(
+    graph: { readonly kind: string },
+    element: HTMLElement,
+    options: ShowOptions,
+): Promise<ShownGraph> {
+    return show_graph(element, graph as unknown as DrawnGraph, options);
+}
+
+/**
  * Render a graph as a drawing, then save the drawing, as a graph's `save` does: the browser downloads its file (see
  * `save_drawing`). The format is the given one, or else the default which `set_figure_defaults` sets. The file's name
  * is checked before the graph is rendered. The generated graph classes call it. A graph is known by its `kind`.
@@ -146,17 +166,7 @@ export function is_html_format(format: DrawingFormat): format is HtmlFormat {
  * @throws {InvalidGraphError} If the size gives a width or a height.
  */
 export function refuse_html_size(size: MaybePixelSize | MaybePixelSizeOptions): void {
-    const given = size instanceof MaybePixelSize ? size : new MaybePixelSize(size);
-    for (const dimension of ["width", "height"] as const) {
-        const length = given[dimension];
-        if (length !== null) {
-            throw new InvalidGraphError(
-                [],
-                `can't specify the ${dimension} of the size of an HTML render: ${String(length)}\n` +
-                    "(the page lays out the graph at each size it is shown at)",
-            );
-        }
-    }
+    refuse_any_size(size, "an HTML render", "the page lays out the graph at each size it is shown at");
 }
 
 // The text of the SVG which Plotly exports, of a drawn element or of a figure, at a size.

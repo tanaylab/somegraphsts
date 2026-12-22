@@ -4,7 +4,6 @@
 // #region import
 import {
     from_wire,
-    graph_to_figure,
     InvalidGraphError,
     NamedPalette,
     PointsGraph,
@@ -81,12 +80,12 @@ expect(dtype_of(json, "y") === "int32", "y written as int32");
 set_text_measurer((text, font) => (text.length * font.size) / 2);
 // The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames. It comes with
 // its sizes in whole pixels, e.g. where its data area is.
-const { figure, sizes } = graph_to_figure(graph);
+const { figure, sizes } = await graph.compile();
 // An invalid graph throws an InvalidGraphError, whose path names the problem.
 graph.data.y.vector = [4, 5];
 let path = "";
 try {
-    graph_to_figure(graph);
+    await graph.compile();
 } catch (error) {
     if (!(error instanceof InvalidGraphError)) {
         throw error;
