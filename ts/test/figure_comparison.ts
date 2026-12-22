@@ -150,11 +150,6 @@ const FAR_NAMES_DOMAINS_REASON =
     "The far-side names of the rows count in the right margin, so the plot is narrower. The domains of the " +
     "horizontal axes are fractions of the plot's width, so they move with it.";
 
-// Why the hovers of integer values have decimals.
-const INTEGER_HOVERS_REASON =
-    "SomeGraphs.jl's hover values are integers, which it shows in full. The fixture holds them as Float64 values, " +
-    "which ours show with 3 significant digits, as SomeGraphs.jl shows Float64 values.";
-
 // Why the sizes of a figure whose texts have other widths differ.
 const TEXT_WIDTHS_REASON =
     "The tests measure texts by HarfBuzz in Lato 2.015 (a page measures them in the browser), while SomeGraphs.jl " +
@@ -288,12 +283,6 @@ export const DELIBERATE_DIFFERENCES: readonly DeliberateDifference[] = [
         path: "layout.xaxis3.ticks",
         value: "outside",
         reason: ALTERNATE_TICKS_REASON,
-    },
-    {
-        fixture: "heatmap.reorder.order_by.groups",
-        path: "data[1].customdata",
-        value: ["1.00", "3.00", "2.00", "4.00"],
-        reason: INTEGER_HOVERS_REASON,
     },
     ...(
         [

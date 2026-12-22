@@ -28,7 +28,7 @@
 +# `graph_to_figure`), before the exception is rethrown. The parity capture of somegraphsts sets it.
 +const INVALID_GRAPH_HOOK = Ref{Function}((_graph, _exception, _thrower) -> nothing)
 +
- function Validations.validate(context::ValidationContext, graph::Graph)::Nothing
+ function Validations.validate(context::ValidationContext, graph::Graph)::Nothing  # NOFLOSS
 -    validate_field(context, "data", graph.data)
 -    validate_field(context, "configuration", graph.configuration)
 -    validate_graph(graph)

@@ -5,9 +5,9 @@ include(joinpath(@__DIR__, "parity_capture.jl"))
 
 SomeGraphs.Common.INVALID_GRAPH_HOOK[] = ParityCapture.capture_invalid_graph
 
-# Write the parity fixtures of the graph beside its page, then save and check the page as the tests do.
-function test_html(graph::Graph, path::AbstractString; expected::AbstractString = path)::Nothing
+# Write the parity fixtures of the graph beside its page, then check the graph and save its page as the tests do.
+function test_html(graph::Graph, path::AbstractString)::Nothing
     ParityCapture.capture_graph(graph, "actual/" * path)
-    original_test_html(graph, path; expected)
+    original_test_html(graph, path)
     return nothing
 end

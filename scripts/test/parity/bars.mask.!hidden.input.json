@@ -138,10 +138,10 @@
         }
     },
     "buffers": [
-        { "dtype": "float64", "values": [-1.0, 0.0, 1.0, 2.0] },
+        { "dtype": "int32", "values": [-1, 0, 1, 2] },
         { "dtype": "string", "values": ["Foo", "Bar", "Baz", "Vaz"] },
         { "dtype": "bool", "values": [true, true, false, false] },
-        { "dtype": "float64", "values": [0.0, 1.0, 2.0, 3.0] },
+        { "dtype": "int32", "values": [0, 1, 2, 3] },
         { "dtype": "float64", "values": [1.0, 0.5, 0.0, 1.0] }
     ]
 }

@@ -83017,6 +83017,7 @@ var PLOTLY_CONFIG = {
   editable: false,
   responsive: true,
   scrollZoom: true,
+  showAxisRangeEntryBoxes: false,
   showLink: false,
   showSendToCloud: false,
   staticPlot: false

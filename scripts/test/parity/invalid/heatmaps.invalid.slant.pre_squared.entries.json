@@ -116,15 +116,7 @@
             "origin": "HeatmapBottomLeft"
         }
     },
-    "buffers": [
-        {
-            "dtype": "float64",
-            "rows": 2,
-            "columns": 3,
-            "layout": "column_major",
-            "values": [0.0, 7.0, 1.0, -6.0, 2.0, 5.0]
-        }
-    ],
+    "buffers": [{ "dtype": "int32", "rows": 2, "columns": 3, "layout": "column_major", "values": [0, 7, 1, -6, 2, 5] }],
     "test": "heatmaps/invalid/slant/pre_squared/entries",
     "thrown_by": "validate",
     "message": "ArgumentError: too low graph.data.entries.matrix[2, 2]: -6\nis not at least: 0\nwhen using graph.configuration.rows.order_source: SlantedPreSquaredOrder"

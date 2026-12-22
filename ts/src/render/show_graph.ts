@@ -1199,9 +1199,8 @@ function layout_axis_range(layout: PlotlyObject, axis: string): readonly [number
 }
 
 // The (scaled) range which an axis of a points graph shows in Plotly's `layout`, to place the labels of the points for,
-// from the left (or the bottom) of the plot area to its right (or its top). The user may reverse an axis (by typing an
-// end into its range box), so its `minimum` is above its `maximum` (see `PointLabels`). An empty range (whose ends are
-// equal) is `null`.
+// from the left (or the bottom) of the plot area to its right (or its top). The `minimum` of a reversed axis is above
+// its `maximum` (see `PointLabels`). An empty range (whose ends are equal) is `null`.
 function labels_range(layout: PlotlyObject, axis: string): Range | null {
     const [minimum, maximum] = layout_axis_range(layout, axis);
     return minimum === maximum ? null : { minimum, maximum };

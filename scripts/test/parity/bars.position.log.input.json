@@ -109,5 +109,5 @@
             }
         }
     },
-    "buffers": [{ "dtype": "float64", "values": [1.0, 10.0, 100.0, 1000.0] }]
+    "buffers": [{ "dtype": "int32", "values": [1, 10, 100, 1000] }]
 }

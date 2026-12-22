@@ -109,7 +109,7 @@
             }
         }
     },
-    "buffers": [{ "dtype": "float64", "values": [-1.0, 0.0, 1.0, 2.0] }],
+    "buffers": [{ "dtype": "int32", "values": [-1, 0, 1, 2] }],
     "test": "bars/invalid/~value_axis_position",
     "thrown_by": "validate",
     "message": "ArgumentError: no effect for specified graph.configuration.value_axis.position\nfor an axis which isn't positioned"

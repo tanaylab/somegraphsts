@@ -1,6 +1,6 @@
 // The interactions which Plotly offers on the figures a graph's `show` draws, done by the real mouse and keyboard:
-// the mode bar's buttons, drags in the plot and on the axes, double clicks, the mouse wheel, the axes' range boxes,
-// clicks on the legends, hovers and selections. Each test also checks that the page logs no errors, and that the figure
+// the mode bar's buttons, drags in the plot and on the axes, double clicks, the mouse wheel, clicks on the legends,
+// hovers and selections. Each test also checks that the page logs no errors, and that the figure
 // settles after each interaction. The tests whose titles have `@gate` are the gate's tier: a few tests, which do
 // several interactions each, in one page. The other tests are the full matrix of the interactions and the graphs.
 import "../test/plotly_globals.ts";
@@ -733,20 +733,6 @@ async function wheel_plot(page: Page): Promise<void> {
     await wheel_at(page, { x: box.x + box.width / 2, y: box.y + box.height / 2 }, 3);
 }
 
-// Type an end of the range of the x axis into the box which a click on the end of the axis opens, as the user does.
-// The waits keep Plotly from counting the click as part of a double click.
-async function type_x_range_end(page: Page, value: number): Promise<void> {
-    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
-    const box = await drag_box_bounds(page, "edrag");
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    const editable = page.locator(".plugin-editable");
-    await editable.waitFor();
-    await page.keyboard.press("ControlOrMeta+A");
-    await page.keyboard.type(String(value));
-    await page.keyboard.press("Enter");
-    await editable.waitFor({ state: "detached" });
-}
-
 // A box of the page, in pixels: its left, top, right and bottom.
 type PixelBox = readonly [number, number, number, number];
 
@@ -1093,71 +1079,6 @@ async function drag_axes_ends(page: Page, graph_case: GraphCase): Promise<void> 
     await reset_view(page, graph_case, initial);
 }
 
-// Type an end of the x axis into its range box, then reset the view.
-async function type_range_end(page: Page, graph_case: GraphCase): Promise<void> {
-    const initial = await shown_ranges(page);
-    const [low, high] = await axis_range(page, "xaxis");
-    const middle = Number(((low + high) / 2).toPrecision(4));
-    const before = await draw_counts(page);
-    await type_x_range_end(page, middle);
-    if (graph_case.labels === "same_scale") {
-        // Plotly moves the range to keep the same scale, so the typed end moves only part of the way. Plotly moves
-        // it after the labels are placed for the typed end, so they are placed again for the moved range (see
-        // `draw_again` in show_graph.ts).
-        await expect.poll(async () => (await axis_range(page, "xaxis"))[1]).toBeLessThan(high);
-        await expect_settled(page, before, 2);
-    } else {
-        await expect.poll(async () => (await axis_range(page, "xaxis"))[1]).toBe(middle);
-        await expect_settled(page, before, most_calls(graph_case));
-        expect((await axis_range(page, "xaxis"))[0]).toBe(low);
-    }
-    await expect_labels_follow(page, graph_case);
-    await reset_view(page, graph_case, initial);
-}
-
-// Type an end of the x axis into its range box past its other end, which reverses the axis, then reset the view by a
-// double click. This ends with the x axis reversed if it was autoranged.
-async function type_reversed_range_end(page: Page, graph_case: GraphCase): Promise<void> {
-    const [low, high] = await axis_range(page, "xaxis");
-    const below = Number((low - (high - low) / 2).toPrecision(4));
-    const before = await draw_counts(page);
-    await type_x_range_end(page, below);
-    if (graph_case.labels === "same_scale") {
-        // Plotly moves the reversed range to keep the same scale, and the labels are placed again for it, as for a
-        // typed end (see `type_range_end`).
-        await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeLessThan(0);
-        await expect_settled(page, before, 2);
-    } else {
-        await expect.poll(async () => (await axis_range(page, "xaxis"))[1]).toBe(below);
-        await expect_settled(page, before, most_calls(graph_case));
-        expect((await axis_range(page, "xaxis"))[0]).toBe(low);
-    }
-    await expect_labels_follow(page, graph_case);
-    // A double click returns to the initial range, or autoranges an axis which had none. Plotly keeps an
-    // autoranged axis reversed.
-    await double_click_plot(page);
-    await expect
-        .poll(async () => [...(await axis_range(page, "xaxis"))].sort((left, right) => left - right))
-        .toEqual([low, high]);
-    await expect_hover(page, graph_case);
-}
-
-// Type an end of the x axis into its range box equal to its other end, which empties its range, then reset the view by
-// a double click. Plotly shows the empty range, and the labels of the points (if any) stay as they are.
-async function type_empty_range_end(page: Page, graph_case: GraphCase): Promise<void> {
-    const initial = await shown_ranges(page);
-    const [low] = await axis_range(page, "xaxis");
-    const annotations = graph_case.labels === "none" ? null : (await shown_labels(page)).annotations;
-    const before = await draw_counts(page);
-    await type_x_range_end(page, low);
-    await expect.poll(async () => axis_range(page, "xaxis")).toEqual([low, low]);
-    await expect_settled(page, before, 0);
-    if (annotations !== null) {
-        expect((await shown_labels(page)).annotations).toEqual(annotations);
-    }
-    await reset_view(page, graph_case, initial);
-}
-
 // Download the figure as a PNG by the mode bar's download menu. The file is named by the graph kind's default base
 // path.
 async function download_png(page: Page, graph_case: GraphCase): Promise<void> {
@@ -1358,21 +1279,6 @@ const INTERACTIONS: readonly Interaction[] = [
         is_selection: false,
     },
     {
-        title: (description) => `typing an end of the x axis of ${description} into its range box shows it`,
-        step: type_range_end,
-        is_selection: false,
-    },
-    {
-        title: (description) => `typing an end of the x axis of ${description} past its other end reverses it`,
-        step: type_reversed_range_end,
-        is_selection: false,
-    },
-    {
-        title: (description) => `typing an end of the x axis of ${description} equal to its other end keeps it`,
-        step: type_empty_range_end,
-        is_selection: false,
-    },
-    {
         title: (description) => `the mode bar downloads ${description} as a PNG`,
         step: download_png,
         is_selection: false,
@@ -1472,11 +1378,9 @@ for (const graph_case of GATE_CASES) {
         ]);
     });
 
-    test(`@gate ${description} follows the drags of the axes, their range boxes, and a resize of the window`, async ({
-        page,
-    }) => {
+    test(`@gate ${description} follows the drags of the axes and a resize of the window`, async ({ page }) => {
         test.setTimeout(GATE_TIMEOUT);
-        await do_steps(page, graph_case, [drag_axes_middles, drag_axes_ends, type_range_end, resize_window]);
+        await do_steps(page, graph_case, [drag_axes_middles, drag_axes_ends, resize_window]);
     });
 
     test(`@gate ${description} keeps its view and its hover when shown again and resized`, async ({ page }) => {
@@ -2522,38 +2426,19 @@ test("a box selection inside a same_scale graph widened below its data selects i
     await expect_selection(page, false, [0.2, 0.2], [0.9, 0.9]);
 });
 
-// With the same scale and explicit ranges on both axes, Plotly keeps the scale of an axis with a tiny range by
-// shrinking the plot area along it. A typed end may give such a range, e.g. `0.001` on a log axis from -3 gives the
-// range [-3, -2.9999999999999996]. The plot area then has no width to double-click, and the mode bar resets the axes.
-test("a same_scale graph with explicit ranges collapses its plot area for a tiny x range, until a reset", async ({
-    page,
-}) => {
-    await show_fixture(page, "points.same_scale", ELEMENT_SIZE, { edit_input: edit_explicit_ranges });
-    await listen_to_plotly(page);
-    const initial = await shown_ranges(page);
-    const [low] = await axis_range(page, "xaxis");
-    await type_x_range_end(page, low + 1e-15);
-    await expect.poll(async () => axis_range(page, "xaxis")).toEqual([low, low + 1e-15]);
-    expect(await axis_range(page, "yaxis")).toEqual(initial["yaxis"]);
-    expect((await drag_box_bounds(page, "nsewdrag")).width).toBeLessThan(1);
-    await click_modebar(page, BUTTONS.reset);
-    await expect.poll(async () => shown_ranges(page)).toEqual(initial);
-    expect((await drag_box_bounds(page, "nsewdrag")).width).toBeGreaterThan(100);
-});
-
-// Give both axes of a points graph the explicit range [0, 99].
-function edit_explicit_ranges(input: ReturnType<typeof read_graph_input>): void {
-    const value = input.value as {
-        readonly configuration: Record<
-            "x_axis" | "y_axis",
-            { readonly scale: { minimum: number | null; maximum: number | null } }
-        >;
-    };
-    for (const axis of [value.configuration.x_axis, value.configuration.y_axis]) {
-        axis.scale.minimum = 0;
-        axis.scale.maximum = 99;
+// By default, a click on an end of an axis opens a box to type the end in. Every graph turns these boxes off. The
+// graph's configuration sets an axis' range. In a notebook, the box's Enter also moves the focus into the cell's code.
+// The waits keep Plotly from counting the clicks as double clicks.
+test("a click on an end of an axis opens no box to type the end in", async ({ page }) => {
+    await show_fixture(page, "points.same_scale", ELEMENT_SIZE);
+    for (const end of ["wdrag", "edrag", "sdrag", "ndrag"]) {
+        await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+        const box = await drag_box_bounds(page, end);
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+        await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+        await expect(page.locator(".plugin-editable")).toHaveCount(0);
     }
-}
+});
 
 // Without tick labels, the margin below the plot is too small for the drag box of the x axis. Most of the drag box is
 // outside the figure, where Plotly gets no events of the mouse.

@@ -127,7 +127,7 @@
                 2.04, 4.08, 1.05, 2.1, 2.05, 4.1
             ]
         },
-        { "dtype": "float64", "values": [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0] }
+        { "dtype": "int32", "values": [2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1] }
     ],
     "test": "heatmaps/subgroups/invalid/gap",
     "thrown_by": "validate",

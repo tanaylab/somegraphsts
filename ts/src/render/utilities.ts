@@ -2834,12 +2834,14 @@ function too_small_error(
 
 // Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it, without the button of the mode bar
 // which uploads the figure to Plotly Cloud. A double click resets the axes, as the mode bar's button does, rather than
-// alternate with fitting them to the data.
+// alternate with fitting them to the data. A click on an end of an axis opens no box to type the end in. The graph's
+// configuration sets an axis' range. In a notebook, the box's Enter also moves the focus into the cell's code.
 const PLOTLY_CONFIG = {
     doubleClick: "reset",
     editable: false,
     responsive: true,
     scrollZoom: true,
+    showAxisRangeEntryBoxes: false,
     showLink: false,
     showSendToCloud: false,
     staticPlot: false,
@@ -2853,10 +2855,10 @@ const PLOTLY_TEMPLATE = { data: {}, layout: {} };
  * The Plotly figure of `traces` and a `layout`. The `null` values (and the empty ones) are purged from them. The figure
  * shares their arrays, and their typed arrays, except for an array which holds an object or a missing value (see
  * {@link MISSING_VALUE}), whose copy is purged too. The figure has the configuration PlotlyBase gives it (without the
- * button which uploads the figure to Plotly Cloud, and with a double click which resets the axes), no frames, and an
- * empty template, since the graph is styled by the layout itself. Every figure has the same template object. The
- * entries of a legend split into columns (by {@link place_side_panel}) are moved to the Plotly legends of their
- * columns.
+ * button which uploads the figure to Plotly Cloud, with a double click which resets the axes, and without the boxes
+ * which type the ends of an axis), no frames, and an empty template, since the graph is styled by the layout itself.
+ * Every figure has the same template object. The entries of a legend split into columns (by {@link place_side_panel})
+ * are moved to the Plotly legends of their columns.
  *
  * @param traces The traces.
  * @param layout The layout.

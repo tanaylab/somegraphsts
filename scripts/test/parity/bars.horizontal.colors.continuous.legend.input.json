@@ -110,7 +110,7 @@
         }
     },
     "buffers": [
-        { "dtype": "float64", "values": [-1.0, 0.0, 1.0, 2.0] },
-        { "dtype": "float64", "values": [0.0, 1.0, 2.0, 3.0] }
+        { "dtype": "int32", "values": [-1, 0, 1, 2] },
+        { "dtype": "int32", "values": [0, 1, 2, 3] }
     ]
 }

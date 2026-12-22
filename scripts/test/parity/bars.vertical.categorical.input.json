@@ -142,7 +142,7 @@
         }
     },
     "buffers": [
-        { "dtype": "float64", "values": [-1.0, 0.0, 1.0, 2.0] },
+        { "dtype": "int32", "values": [-1, 0, 1, 2] },
         { "dtype": "string", "values": ["yes", "maybe", "no", "yes"] },
         { "dtype": "string", "values": ["yes", "maybe", "no"] },
         { "dtype": "string", "values": ["black", "darkgray", "lightgray"] }

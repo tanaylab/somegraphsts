@@ -286,8 +286,8 @@ doesn't move the other labels.
 A zoom, a pan or a reset of the axes keeps the margins and everything else, as in Plotly. Only the labels of the points
 move: they are placed again for the ranges which the axes show, also when Plotly keeps the user's zoom in a figure drawn
 again. The labels are placed again only when the size of the data area or the ranges differ from those of their last
-placement. An axis which the user reverses (by typing an end into its range box) gets the labels placed for its
-reversed range. While an axis shows an empty range (whose ends are equal), the labels stay as they are.
+placement. A click on an end of an axis opens no box to type the end in, since the graph's configuration sets an axis'
+range.
 
 The line of an axis which is drawn across the plot (at a `MinimumPosition`, a `ZeroPosition` or a `ValuePosition`)
 stays at its value of the other axis through a zoom or a pan. While that value is out of view, the line is at the
