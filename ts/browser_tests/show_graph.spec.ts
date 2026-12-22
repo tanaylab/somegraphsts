@@ -1863,7 +1863,14 @@ test("show_graph stops when closed", async ({ page }) => {
 const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 // The labels of the entries of the download menu.
-const DOWNLOAD_MENU_LABELS = ["PNG", "Print / PDF...", "SVG", "HTML", "Standalone HTML"];
+const DOWNLOAD_MENU_LABELS = ["PNG", "PDF", "SVG", "HTML", "Standalone HTML"];
+
+// Load the code which the downloads of an SVG and a PDF need into the page, which loaded the bundle as a module, so it
+// can't load that code itself: the subsetter code and the PDF code.
+async function add_download_code(page: Page): Promise<void> {
+    await page.addScriptTag({ url: "/dist/js/somegraphs.subset.js" });
+    await page.addScriptTag({ url: "/dist/js/somegraphs.pdf.js" });
+}
 
 // Click a button of the mode bar of the shown graph, by its title. The mode bar shows while the mouse is over the
 // figure.
@@ -1963,71 +1970,52 @@ test("show_graph fails if a name of a host's button isn't unique", async ({ page
     }
 });
 
-test("show_graph downloads the figure as a PNG and as an SVG named by the graph kind", async ({ page }) => {
+test("show_graph downloads the figure as a PNG, an SVG and a PDF, as render makes them", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
+    await add_download_code(page);
     const png = await downloaded_file(page, "PNG");
     expect(png.name).toBe("points.png");
     expect([...png.bytes.subarray(0, PNG_SIGNATURE.length)]).toEqual(PNG_SIGNATURE);
     // The width and the height of the image, in the PNG's header.
     expect([png.bytes.readUInt32BE(16), png.bytes.readUInt32BE(20)]).toEqual([640, 480]);
+    // Where the data is drawn, in a text chunk right after the header.
+    expect(png.bytes.subarray(37, 54).toString("latin1")).toBe("tEXtsg:data-left\0");
     const svg = await downloaded_file(page, "SVG");
     expect(svg.name).toBe("points.svg");
     const svg_text = svg.bytes.toString("utf8");
-    expect(svg_text).toMatch(/^<svg [^>]*width="640" height="480"/);
+    expect(svg_text).toMatch(/^<svg xmlns:sg="[^"]*" sg:data-left="\d+" [^>]*width="640" height="480"/);
+    const pdf = await downloaded_file(page, "PDF");
+    expect(pdf.name).toBe("points.pdf");
+    expect(pdf.bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
     expect(await download_menu_labels(page)).toEqual([]);
 });
 
 test("show_graph names a download by the last part of its base path", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 }, { base_path: "figures/the_points" });
+    await add_download_code(page);
     expect((await downloaded_file(page, "SVG")).name).toBe("the_points.svg");
+    expect((await downloaded_file(page, "PDF")).name).toBe("the_points.pdf");
 });
 
-// A print of a frame of the page: the page's title during the print, the `@page` rule of the frame's style (if any),
-// and the width, the height and whether the image of the frame is drawn.
-interface FramePrint {
-    readonly title: string;
-    readonly page_rule: string | null;
-    readonly image: readonly [number, number, boolean] | null;
-}
-
-// A test window which records the prints of its frames.
-interface PrintsWindow {
-    frame_prints: FramePrint[];
-}
-
-test("show_graph prints the figure alone, on a page of its size, titled by its base path during the print", async ({
+test("show_graph in a page which loaded the bundle as a module alerts when it downloads an SVG or a PDF", async ({
     page,
 }) => {
-    // Headless Chromium shows no print dialog. Its print fires `beforeprint` and `afterprint` at once.
-    await page.addInitScript(() => {
-        if (window.parent === window) {
-            (window as unknown as PrintsWindow).frame_prints = [];
-        } else {
-            window.addEventListener("beforeprint", () => {
-                const image = document.querySelector("img");
-                (window.parent as unknown as PrintsWindow).frame_prints.push({
-                    title: window.parent.document.title,
-                    page_rule: /@page \{[^}]*\}/.exec(document.querySelector("style")?.textContent ?? "")?.[0] ?? null,
-                    image: image === null ? null : [image.width, image.height, image.naturalWidth > 0],
-                });
-            });
-        }
-    });
-    await show_fixture(page, "points", { width: 640, height: 480 }, { base_path: "figures/the_points" });
-    const page_title = await page.title();
-    await click_download_button(page);
-    await page.getByRole("menuitem", { name: "Print / PDF..." }).click();
+    await show_fixture(page, "points", { width: 640, height: 480 });
+    const alerts = recorded_alerts(page);
+    for (const label of ["SVG", "PDF"]) {
+        await click_download_button(page);
+        await page.getByRole("menuitem", { name: label, exact: true }).click();
+    }
+    const message = (code: string): string =>
+        "The graph can't be downloaded: SomeGraphs wasn't loaded by the src of a classic script element, so it can't " +
+        `load its ${code}`;
     await expect
-        .poll(() => page.evaluate(() => (window as unknown as PrintsWindow).frame_prints))
+        .poll(() => alerts)
         .toEqual([
-            {
-                title: "the_points",
-                page_rule: "@page { size: 640px 480px; margin: 0; }",
-                image: [640, 480, true],
-            },
+            ["alert", message("subsetter code")],
+            ["alert", message("PDF code")],
         ]);
-    expect(await page.title()).toBe(page_title);
-    expect(await page.locator("iframe").count()).toBe(0);
+    expect(await drawn_size(page)).toEqual([640, 480]);
 });
 
 test("show_graph closes the download menu by Escape, by a press outside it, and by its button", async ({ page }) => {

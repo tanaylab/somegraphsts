@@ -79,15 +79,12 @@ hover text of each, and Plotly shows it when the label is hovered. Placing the l
 <p>The host's own buttons (the <code>buttons</code> option) follow the download button in the mode bar, in their order. Clicking
 one calls its <code>on_click</code>. A name of a button which isn't unique, or which is <code>download</code>, fails the call.</p>
 <p>The mode bar's download button (an arrow down into a tray, with the tooltip &quot;Download plot&quot;) replaces Plotly's own,
-whose icon is a camera. It shows a menu of the formats: &quot;PNG&quot;, &quot;Print / PDF...&quot;, &quot;SVG&quot;, &quot;HTML&quot; and
-&quot;Standalone HTML&quot;. The file's name is the last part of the <code>base_path</code> option, plus the format's suffix in
-<code>FILE_SUFFIXES</code> (e.g. <code>.standalone.html</code>). A PNG, an SVG and a PDF
-hold the figure as it is shown, with the user's view, at its size. The texts of a PNG are drawn in the fonts which
-the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them. &quot;Print / PDF...&quot;
-opens the browser's print dialog, where &quot;Save as PDF&quot; saves a PDF of the figure alone, on a page of its size, with
-the bundled fonts. The dialog names the PDF by the page's title, so the page's title is the file's name until the
-dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
-names the PDF by the host's page instead.</p>
+whose icon is a camera. It shows a menu of the formats: &quot;PNG&quot;, &quot;PDF&quot;, &quot;SVG&quot;, &quot;HTML&quot; and &quot;Standalone HTML&quot;. The
+file's name is the last part of the <code>base_path</code> option, plus the format's suffix in <code>FILE_SUFFIXES</code> (e.g.
+<code>.standalone.html</code>). A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They
+are the files which a graph's <code>render</code> and <code>save</code> make (see <code>drawing_content</code>): their texts are in the fonts which
+the figure bundles, which Plotly's own PNG lacks. An SVG and a PDF hold the subsets of these fonts, so they need the
+subsetter code, and a PDF also the PDF code, which the page loads unless it has them.</p>
 <p>&quot;HTML&quot; and &quot;Standalone HTML&quot; write the graph as a small page or a standalone page (as an HTML <code>render</code> does), with
 its placement and the <code>base_path</code> option. The page shows the graph afresh, without the user's view. Only a page which
 loads the classic-script bundle <code>somegraphs.iife.js</code> by a script element can write them: by its <code>src</code> with its

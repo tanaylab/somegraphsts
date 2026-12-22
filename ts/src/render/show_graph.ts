@@ -36,7 +36,7 @@ import type {
 } from "./common.ts";
 import { toggle_download_menu } from "./download_menu.ts";
 import { downloaded_page_assets } from "./downloaded_pages.ts";
-import { print_svg, svg_to_png, svg_with_fonts } from "./drawings.ts";
+import { drawing_content } from "./drawings.ts";
 import { error_box } from "./error_box.ts";
 import {
     type DrawnGraph,
@@ -55,8 +55,8 @@ import {
     type ShownGraphButton,
     validate_buttons,
 } from "./mode_bar.ts";
-import { base64_bytes, graph_to_html } from "./pages.ts";
-import { download_file, DOWNLOAD_TYPES } from "./saves.ts";
+import { graph_to_html } from "./pages.ts";
+import { download_file, drawing_blob } from "./saves.ts";
 import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 import { axis_data_value } from "./utilities.ts";
 import { InvalidGraphError } from "./validations.ts";
@@ -528,15 +528,12 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
  * one calls its `on_click`. A name of a button which isn't unique, or which is `download`, fails the call.
  *
  * The mode bar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's own,
- * whose icon is a camera. It shows a menu of the formats: "PNG", "Print / PDF...", "SVG", "HTML" and
- * "Standalone HTML". The file's name is the last part of the `base_path` option, plus the format's suffix in
- * `FILE_SUFFIXES` (e.g. `.standalone.html`). A PNG, an SVG and a PDF
- * hold the figure as it is shown, with the user's view, at its size. The texts of a PNG are drawn in the fonts which
- * the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..."
- * opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure alone, on a page of its size, with
- * the bundled fonts. The dialog names the PDF by the page's title, so the page's title is the file's name until the
- * dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
- * names the PDF by the host's page instead.
+ * whose icon is a camera. It shows a menu of the formats: "PNG", "PDF", "SVG", "HTML" and "Standalone HTML". The
+ * file's name is the last part of the `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g.
+ * `.standalone.html`). A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They
+ * are the files which a graph's `render` and `save` make (see `drawing_content`): their texts are in the fonts which
+ * the figure bundles, which Plotly's own PNG lacks. An SVG and a PDF hold the subsets of these fonts, so they need the
+ * subsetter code, and a PDF also the PDF code, which the page loads unless it has them.
  *
  * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (as an HTML `render` does), with
  * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which
@@ -942,28 +939,20 @@ export async function show_graph_placing_labels(
             });
         }
     };
-    // Download the figure as it is shown, at its size, as a file of a format, or print it to a PDF through the
-    // browser's print dialog. Or download the graph as a page, which shows it afresh. A failure is shown in an alert.
+    // Download the figure as it is shown, at its size, as a file of a static format, as a graph's render makes it. Or
+    // download the graph as a page, which shows it afresh. A failure is shown in an alert.
     const download = async (format: DrawingFormat): Promise<void> => {
         try {
-            const size = (drawn_sizes ?? shown_sizes).figure;
-            const figure_svg = async (): Promise<string> => exported_svg(plotly, plotly_element, size);
             const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
-            const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
+            const name = `${base_path.split(/[/\\]/).at(-1) ?? base_path}${FILE_SUFFIXES[format]}`;
             switch (format) {
                 case "SvgFormat":
-                    download_file(
-                        `${name}${FILE_SUFFIXES.SvgFormat}`,
-                        new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.SvgFormat }),
-                    );
-                    break;
-                case "PngFormat": {
-                    const svg = await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts);
-                    const png = await svg_to_png(svg, size);
-                    download_file(
-                        `${name}${FILE_SUFFIXES.PngFormat}`,
-                        new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.PngFormat }),
-                    );
+                case "PngFormat":
+                case "PdfFormat": {
+                    const sizes = drawn_sizes ?? shown_sizes;
+                    const svg = await exported_svg(plotly, plotly_element, sizes.figure);
+                    const content = await drawing_content(svg, format, sizes, used_fonts(graph), options.fonts);
+                    download_file(name, drawing_blob(format, content));
                     break;
                 }
                 case "HtmlFormat":
@@ -976,19 +965,9 @@ export async function show_graph_placing_labels(
                         assets,
                         placement === undefined ? page_options : { ...page_options, placement },
                     );
-                    download_file(
-                        `${name}${FILE_SUFFIXES[format]}`,
-                        new Blob([html], { type: DOWNLOAD_TYPES[format] }),
-                    );
+                    download_file(name, drawing_blob(format, html));
                     break;
                 }
-                case "PdfFormat":
-                    await print_svg(
-                        await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts),
-                        size,
-                        name,
-                    );
-                    break;
             }
         } catch (error) {
             alert(`The graph can't be downloaded: ${error instanceof Error ? error.message : String(error)}`);

@@ -6,7 +6,7 @@ import type { DrawingFormat } from "../schema/types.ts";
 // The entries of the menu, in their order: the label of each, and its format.
 const DOWNLOAD_MENU_ENTRIES: readonly (readonly [string, DrawingFormat])[] = [
     ["PNG", "PngFormat"],
-    ["Print / PDF...", "PdfFormat"],
+    ["PDF", "PdfFormat"],
     ["SVG", "SvgFormat"],
     ["HTML", "HtmlFormat"],
     ["Standalone HTML", "StandaloneHtmlFormat"],
@@ -17,7 +17,7 @@ let shown_menu: { readonly button: Element; readonly close: () => void } | null 
 
 /**
  * Show the menu of a download button, under the button, aligned to its right edge. Showing it while it is shown
- * closes it instead. The menu lists the formats "PNG", "Print / PDF...", "SVG", "HTML" and "Standalone HTML". Choosing
+ * closes it instead. The menu lists the formats "PNG", "PDF", "SVG", "HTML" and "Standalone HTML". Choosing
  * one closes the menu, then calls the `download` with its format. A press of the mouse outside the menu, or the Escape
  * key, closes the menu without choosing. The menu is in the page's body, above everything else, and its colors are the
  * system colors of the user's color scheme (light or dark).

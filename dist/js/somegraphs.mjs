@@ -87319,8 +87319,12 @@ function claim_file_name(name) {
 function save_drawing(drawing, options) {
   const name = saved_file_name(drawing.graph_kind, drawing.format, options);
   claim_file_name(name);
-  const content = typeof drawing.content === "string" ? drawing.content : new Uint8Array(drawing.content);
-  download_file(name, new Blob([content], { type: DOWNLOAD_TYPES[drawing.format] }));
+  download_file(name, drawing_blob(drawing.format, drawing.content));
+}
+function drawing_blob(format, content) {
+  return new Blob([typeof content === "string" ? content : new Uint8Array(content)], {
+    type: DOWNLOAD_TYPES[format]
+  });
 }
 function download_file(name, content) {
   const url = URL.createObjectURL(content);
@@ -90169,52 +90173,6 @@ async function pdf_bytes(svg, size, fonts, given_bytes) {
   ]);
   return pdf_code.pdf_of_svg(root, size.width, size.height, pdf_fonts, subset_code.decoded_font);
 }
-async function print_svg(svg, size, title) {
-  const url = svg_data_url(svg);
-  const image = new Image(size.width, size.height);
-  image.src = url;
-  await image.decode();
-  const frame = document.createElement("iframe");
-  frame.style.position = "fixed";
-  frame.style.width = "0";
-  frame.style.height = "0";
-  frame.style.border = "0";
-  frame.style.visibility = "hidden";
-  const loaded = new Promise((resolve) => {
-    frame.addEventListener("load", () => {
-      resolve();
-    });
-  });
-  frame.srcdoc = printed_document(url, size);
-  document.body.append(frame);
-  await loaded;
-  const frame_window = frame.contentWindow;
-  if (frame_window === null) {
-    throw new Error("the frame of the print has no window");
-  }
-  const page_title = document.title;
-  frame_window.addEventListener("afterprint", () => {
-    document.title = page_title;
-    frame.remove();
-  });
-  document.title = title;
-  frame_window.focus();
-  frame_window.print();
-}
-function printed_document(url, size) {
-  const width = String(size.width);
-  const height = String(size.height);
-  return [
-    "<!doctype html>",
-    "<html>",
-    "<head>",
-    '<meta charset="utf-8" />',
-    `<style>@page { size: ${width}px ${height}px; margin: 0; } html, body { margin: 0; padding: 0; } img { display: block; }</style>`,
-    "</head>",
-    `<body><img width="${width}" height="${height}" src="${url}" /></body>`,
-    "</html>"
-  ].join("\n");
-}
 function parsed_svg(svg) {
   const root = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
   if (!(root instanceof SVGSVGElement)) {
@@ -90308,7 +90266,7 @@ function png_crc32(bytes) {
 // src/render/download_menu.ts
 var DOWNLOAD_MENU_ENTRIES = [
   ["PNG", "PngFormat"],
-  ["Print / PDF...", "PdfFormat"],
+  ["PDF", "PdfFormat"],
   ["SVG", "SvgFormat"],
   ["HTML", "HtmlFormat"],
   ["Standalone HTML", "StandaloneHtmlFormat"]
@@ -90904,24 +90862,16 @@ async function show_graph_placing_labels(element, graph, options, place) {
   };
   const download = async (format) => {
     try {
-      const size = (drawn_sizes ?? shown_sizes).figure;
-      const figure_svg = async () => exported_svg(plotly, plotly_element, size);
       const base_path = options.base_path ?? DEFAULT_BASE_PATHS[graph.kind];
-      const name = base_path.split(/[/\\]/).at(-1) ?? base_path;
+      const name = `${base_path.split(/[/\\]/).at(-1) ?? base_path}${FILE_SUFFIXES[format]}`;
       switch (format) {
         case "SvgFormat":
-          download_file(
-            `${name}${FILE_SUFFIXES.SvgFormat}`,
-            new Blob([await figure_svg()], { type: DOWNLOAD_TYPES.SvgFormat })
-          );
-          break;
-        case "PngFormat": {
-          const svg = await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts);
-          const png = await svg_to_png(svg, size);
-          download_file(
-            `${name}${FILE_SUFFIXES.PngFormat}`,
-            new Blob([base64_bytes(png)], { type: DOWNLOAD_TYPES.PngFormat })
-          );
+        case "PngFormat":
+        case "PdfFormat": {
+          const sizes = drawn_sizes ?? shown_sizes;
+          const svg = await exported_svg(plotly, plotly_element, sizes.figure);
+          const content = await drawing_content(svg, format, sizes, used_fonts(graph), options.fonts);
+          download_file(name, drawing_blob(format, content));
           break;
         }
         case "HtmlFormat":
@@ -90934,19 +90884,9 @@ async function show_graph_placing_labels(element, graph, options, place) {
             assets,
             placement === void 0 ? page_options : { ...page_options, placement }
           );
-          download_file(
-            `${name}${FILE_SUFFIXES[format]}`,
-            new Blob([html], { type: DOWNLOAD_TYPES[format] })
-          );
+          download_file(name, drawing_blob(format, html));
           break;
         }
-        case "PdfFormat":
-          await print_svg(
-            await svg_with_fonts(await figure_svg(), used_fonts(graph), options.fonts),
-            size,
-            name
-          );
-          break;
       }
     } catch (error) {
       alert(`The graph can't be downloaded: ${error instanceof Error ? error.message : String(error)}`);

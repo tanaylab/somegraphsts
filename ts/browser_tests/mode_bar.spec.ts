@@ -110,7 +110,7 @@ test("show_mode_bar gives the format which the download menu chose, and calls th
     await click_row_button(page, "Download plot");
     expect(await page.getByRole("menuitem").allTextContents()).toEqual([
         "PNG",
-        "Print / PDF...",
+        "PDF",
         "SVG",
         "HTML",
         "Standalone HTML",

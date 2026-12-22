@@ -7561,15 +7561,12 @@ export interface ShownGraph {
  * one calls its `on_click`. A name of a button which isn't unique, or which is `download`, fails the call.
  *
  * The mode bar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's own,
- * whose icon is a camera. It shows a menu of the formats: "PNG", "Print / PDF...", "SVG", "HTML" and
- * "Standalone HTML". The file's name is the last part of the `base_path` option, plus the format's suffix in
- * `FILE_SUFFIXES` (e.g. `.standalone.html`). A PNG, an SVG and a PDF
- * hold the figure as it is shown, with the user's view, at its size. The texts of a PNG are drawn in the fonts which
- * the figure bundles, which Plotly's own PNG lacks. An SVG names these fonts, but doesn't hold them. "Print / PDF..."
- * opens the browser's print dialog, where "Save as PDF" saves a PDF of the figure alone, on a page of its size, with
- * the bundled fonts. The dialog names the PDF by the page's title, so the page's title is the file's name until the
- * dialog closes. Where the graph is shown in a frame of its own (e.g. in VS Code's and Colab's notebooks), the dialog
- * names the PDF by the host's page instead.
+ * whose icon is a camera. It shows a menu of the formats: "PNG", "PDF", "SVG", "HTML" and "Standalone HTML". The
+ * file's name is the last part of the `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g.
+ * `.standalone.html`). A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They
+ * are the files which a graph's `render` and `save` make (see `drawing_content`): their texts are in the fonts which
+ * the figure bundles, which Plotly's own PNG lacks. An SVG and a PDF hold the subsets of these fonts, so they need the
+ * subsetter code, and a PDF also the PDF code, which the page loads unless it has them.
  *
  * "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (as an HTML `render` does), with
  * its placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which

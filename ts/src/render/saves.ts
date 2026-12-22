@@ -121,8 +121,20 @@ export function forget_saved_file_names(): void {
 export function save_drawing(drawing: Drawing, options: DrawingSaveOptions): void {
     const name = saved_file_name(drawing.graph_kind, drawing.format, options);
     claim_file_name(name);
-    const content = typeof drawing.content === "string" ? drawing.content : new Uint8Array(drawing.content);
-    download_file(name, new Blob([content], { type: DOWNLOAD_TYPES[drawing.format] }));
+    download_file(name, drawing_blob(drawing.format, drawing.content));
+}
+
+/**
+ * The content of a file of a drawing, with the MIME type of its format.
+ *
+ * @param format The format of the drawing.
+ * @param content What the file holds: bytes for a PNG or a PDF, and text for the other formats.
+ * @returns The content of the file.
+ */
+export function drawing_blob(format: DrawingFormat, content: Uint8Array | string): Blob {
+    return new Blob([typeof content === "string" ? content : new Uint8Array(content)], {
+        type: DOWNLOAD_TYPES[format],
+    });
 }
 
 /**

@@ -214,6 +214,16 @@ async function bundle_error_box_nodes(page: Page): Promise<ErrorBox["nodes"]> {
     return box.nodes;
 }
 
+// An SVG which Plotly exports, with the random id of its figure (in the ids of its `defs` and its clip paths) replaced,
+// so 2 exports of one figure compare equal.
+function without_figure_id(svg: string): string {
+    const figure_id = /<defs id="defs-([0-9a-f]+)"/.exec(svg)?.[1];
+    if (figure_id === undefined) {
+        throw new Error(`an SVG without the id of its figure: ${svg.slice(0, 200)}`);
+    }
+    return svg.replaceAll(figure_id, "FIGURE_ID");
+}
+
 // Expect the loaded page to show the offline message in an error box, which looks as the box of the bundle's
 // `show_error`, and to draw nothing.
 async function expect_offline(page: Page, opened: OpenedPage, logged: string): Promise<void> {
@@ -520,6 +530,33 @@ test("a drawing's save in a small page downloads its content, and a save refuses
             "(the browser saves into its own download folder)",
         "the file was already saved by another call: umap.svg\n(pass another base_path to save another file)",
     ]);
+    expect(opened.errors).toEqual([]);
+    expect(opened.logged_errors).toEqual([]);
+});
+
+test("a small page's download button gives the SVG which the graph's render gives at the shown size", async ({
+    page,
+}) => {
+    const graph = fixture_graph("points");
+    const url = await write_page("download_svg", graph);
+    const opened = await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const [width, height] = await window_size(page);
+    const downloaded = await downloaded_text(page, "SVG");
+    const rendered = await page.evaluate(
+        async ([message, size]) => {
+            // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+            const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+            const wire = bundle.page_message_wire(JSON.parse(message), { name: "graph" });
+            const rendered_graph = bundle.from_wire("Graph", wire.json, wire.buffers, { name: "graph" });
+            return (await rendered_graph.render({ format: "SvgFormat", size })).content as string;
+        },
+        [page_message(graph.to_wire()), { width, height }] as const,
+    );
+    expect({ ...downloaded, text: without_figure_id(downloaded.text) }).toEqual({
+        name: "points.svg",
+        text: without_figure_id(rendered),
+    });
     expect(opened.errors).toEqual([]);
     expect(opened.logged_errors).toEqual([]);
 });
