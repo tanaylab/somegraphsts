@@ -2038,7 +2038,7 @@ class Graph(SchemaStruct):
         which has no axes to flip. The package of the language does it, by the code it sets with
         :py:obj:`set_graph_operations`.
         """
-        return cast(Self, _call_graph_operation("flip_axes", self, {}))
+        return cast("Self", _call_graph_operation("flip_axes", self, {}))
 
     def flip_axes_in_place(self) -> Self:
         """
@@ -2046,7 +2046,7 @@ class Graph(SchemaStruct):
         ``ValueError`` if the graph is of a kind which has no axes to flip. The package of the language does it, by the
         code it sets with :py:obj:`set_graph_operations`.
         """
-        return cast(Self, _call_graph_operation("flip_axes_in_place", self, {}))
+        return cast("Self", _call_graph_operation("flip_axes_in_place", self, {}))
 
     def clone_sharing_data(self) -> Self:
         """
@@ -2054,7 +2054,7 @@ class Graph(SchemaStruct):
         the clone, or of a struct it holds, leaves this graph as it is. The package of the language does it, by the code
         it sets with :py:obj:`set_graph_operations`.
         """
-        return cast(Self, _call_graph_operation("clone_sharing_data", self, {}))
+        return cast("Self", _call_graph_operation("clone_sharing_data", self, {}))
 
 
 class Outcome(SchemaStruct):

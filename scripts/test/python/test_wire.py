@@ -11,8 +11,10 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 from types import ModuleType
+from typing import TYPE_CHECKING
 from typing import Any
 from typing import Literal
+from typing import assert_type
 from typing import cast
 
 import fixture_somegraphs_schema as schema
@@ -23,6 +25,10 @@ import somegraphs_schema
 from scipy.cluster import hierarchy  # type: ignore[import-untyped]
 
 from .utilities import round_trip
+
+if TYPE_CHECKING:
+    from somegraphspy import Drawing
+    from somegraphspy import GraphFigure
 
 # The canonical wire cases of every language.
 _ROUND_TRIP = Path(__file__).parents[1] / "round_trip"
@@ -346,6 +352,36 @@ def test_graph_operations() -> None:
     ]
     with pytest.raises(RuntimeError, match=r"^no code is set to do the graph operation add_hovers"):
         entities.add_hovers(["a"])
+
+
+# The drawing methods of a graph go through the code which `set_graph_operations` sets, with every keyword, given or
+# left out (`...`). Their results have the types which somegraphspy writes, and mypy checks them by its stub.
+def test_drawing_operations() -> None:
+    graph = somegraphs_schema.PointsGraph()
+    calls: list[tuple[str, Any, dict[str, Any]]] = []
+
+    def operations(operation_name: str, value: Any, arguments: dict[str, Any]) -> Any:
+        calls.append((operation_name, value, arguments))
+        return operation_name
+
+    png = somegraphs_schema.DrawingFormat.PngFormat
+    somegraphs_schema.set_graph_operations(operations)
+    try:
+        figure = assert_type(graph.compile(), "GraphFigure")
+        drawing = assert_type(graph.render(format=png, size=(800, None)), "Drawing")
+        assert cast(object, figure) == "compile"
+        assert cast(object, drawing) == "render"
+        graph.show()
+        graph.save(format=png, directory=None, base_path="points")
+    finally:
+        somegraphs_schema.set_graph_operations(None)
+    assert calls == [
+        ("compile", graph, {"size": ...}),
+        ("render", graph, {"format": png, "size": (800, None)}),
+        ("show", graph, {"format": ..., "directory": ..., "base_path": ..., "size": ...}),
+        ("save", graph, {"format": png, "directory": None, "base_path": "points", "size": ...}),
+    ]
+    assert not hasattr(schema.PointsGraph(), "compile")
 
 
 # The descriptions and the bytes of the buffers of a canonical case. Each buffer is its values of a dtype (in its own

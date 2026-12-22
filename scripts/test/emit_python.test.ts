@@ -300,6 +300,16 @@ describe("python_module rejects", () => {
             },
             message: /the documentation has a table row whose cells don't match its header: c/,
         },
+        {
+            name: "graphs with the size of a drawing but not its format",
+            definitions: {
+                MaybePixelSize: struct({ width: field(NUMBER, 0) }),
+                ...graph_kind("Points"),
+                Data: union("PointsGraphData"),
+                Configuration: union("PointsGraphConfiguration"),
+            },
+            message: /the schema has only one of DrawingFormat and MaybePixelSize/,
+        },
     ];
     for (const { name, definitions, message } of cases) {
         it(name, () => {

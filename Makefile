@@ -106,11 +106,13 @@ JULIA_FORMAT_ENV = build/.did.julia-format-env
 R_TESTS = scripts/test/r
 R_GOLDEN = scripts/test/golden/r
 # The Python tests import the golden module of the fixture schema and the module of the real schema, each by its own
-# name. No Python tool writes caches into the sources.
+# name. No Python tool writes caches into the sources. The module of the real schema imports the types of the results
+# of drawing a graph from somegraphspy, only for type checking. So mypy reads a stub of them.
 PYTHON_TESTS = scripts/test/python
 PYTHON_GOLDEN = scripts/test/golden/python
+PYTHON_STUBS = scripts/test/python_stubs
 PYTHON_PATH = $(PYTHON_GOLDEN):$(dir $(PYTHON_SCHEMA))
-PYTHON_ENV = PYTHONPATH=$(PYTHON_PATH) MYPYPATH=$(PYTHON_PATH) PYTHONDONTWRITEBYTECODE=1
+PYTHON_ENV = PYTHONPATH=$(PYTHON_PATH) MYPYPATH=$(PYTHON_PATH):$(PYTHON_STUBS) PYTHONDONTWRITEBYTECODE=1
 # The generated modules are compared with snapshots of the types of the reference packages (see `make reference`).
 # Each snapshot is read from the sources of a sibling repository, which the gate never reads.
 SOMEGRAPHS_JL = ../SomeGraphs.jl

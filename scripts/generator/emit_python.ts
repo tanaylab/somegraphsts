@@ -15,8 +15,9 @@
 //
 // The calls of the SomeGraphs page go through one driver, which the package of the language sets with `set_driver`.
 // The package also writes some graph operations by hand: the flips of a graph's axes, its clone which shares its data,
-// and `add_hovers` of the data of entities. Each is a method which calls the code the package sets with
-// `set_graph_operations`.
+// its compile, render, show and save, and `add_hovers` of the data of entities. Each is a method which calls the code
+// the package sets with `set_graph_operations`. The package also writes the types of the results of compile and render,
+// which the module imports only for type checking.
 //
 // Each graph class has a method per view of its graph kind (see python_views.py), which builds the view from the
 // graph's own objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a
@@ -62,6 +63,12 @@ export const PYTHON_MODULE = "somegraphs_schema";
 const GRAPH = "Graph";
 // The structs of the data of entities, which have an `add_hovers` method.
 const HOVERED_ENTITIES: ReadonlySet<string> = new Set(["VectorEntitiesData", "MatrixEntitiesData"]);
+// The types which the drawing methods of a graph take: its format, and the size of its figure.
+const DRAWING_FORMAT = "DrawingFormat";
+const MAYBE_PIXEL_SIZE = "MaybePixelSize";
+// The package which writes the types of the results of the drawing methods by hand, and their names.
+const RESULTS_PACKAGE = "somegraphspy";
+const RESULT_TYPES = ["Drawing", "GraphFigure"];
 // The module of a schema is as long as the schema makes it, and so is each struct, whose properties are attributes. A
 // field may have the name of a builtin (such as `format`), which its `__init__` parameter redefines. A union whose base
 // class has abstract properties is abstract to mypy, which rejects it where the helpers take a `type[Struct]`.
@@ -257,10 +264,11 @@ export function python_module(model: Model): string {
     );
     const has_abstract_fields =
         graph_fields.length > 0 || [...base_fields.values()].some((fields) => fields.length > 0);
+    const is_drawn = model.graphs.length > 0 && has_drawing_types(model);
     const blocks: string[] = [
         HEADER,
         '"""\nThe types of the graphs and of the results of drawing them, generated from the SomeGraphs schema.\n"""',
-        imports(structs, has_abstract_fields, model.views.size > 0),
+        imports(structs, has_abstract_fields, model.views.size > 0, is_drawn),
         `__all__ = [\n${exported_names(model)
             .map((name) => `${INDENT}"${name}",`)
             .join("\n")}\n]`,
@@ -308,12 +316,12 @@ export function python_module(model: Model): string {
                 "",
                 `${INDENT}__slots__ = ()`,
                 ...graph_fields.flatMap((field) => abstract_property(field, true, model)),
-                ...graph_methods(),
+                ...graph_methods(is_drawn),
             ].join("\n"),
         );
     }
     for (const union of unions) {
-        blocks.push(union_class(union, base_fields.get(union.name) ?? [], model));
+        blocks.push(union_class(union, base_fields.get(union.name) ?? [], model, is_drawn));
     }
     const view_blocks: string[] = [];
     for (const definition of structs) {
@@ -335,12 +343,21 @@ function union_members(union: UnionDefinition, model: Model): string {
     return `_UNION_MEMBERS[${union.name}] = {${items.join(", ")}}`;
 }
 
-// The imports of the module. `EllipsisType` is only needed for the defaults of property fields, `abstractmethod` only
-// for the fields of the base classes of unions, and `Generic` and `Mapping` only for the views.
-function imports(structs: readonly StructDefinition[], has_abstract_fields: boolean, has_views: boolean): string {
-    const uses_ellipsis = structs.some((definition) =>
-        definition.fields.some((field) => "default" in field && needs_ellipsis_default(field)),
-    );
+// The imports of the module. `EllipsisType` is only needed for the defaults of property fields and of the drawing
+// methods, `abstractmethod` only for the fields of the base classes of unions, `Generic` and `Mapping` only for the
+// views, and `PathLike` and the result types only for the drawing methods. The result types are only for type checking,
+// since the package which writes them imports this module.
+function imports(
+    structs: readonly StructDefinition[],
+    has_abstract_fields: boolean,
+    has_views: boolean,
+    is_drawn: boolean,
+): string {
+    const uses_ellipsis =
+        is_drawn ||
+        structs.some((definition) =>
+            definition.fields.some((field) => "default" in field && needs_ellipsis_default(field)),
+        );
     return [
         "from __future__ import annotations",
         "",
@@ -355,7 +372,9 @@ function imports(structs: readonly StructDefinition[], has_abstract_fields: bool
         "from enum import Enum",
         "from json import dumps",
         "from json import loads",
+        ...(is_drawn ? ["from os import PathLike"] : []),
         ...(uses_ellipsis ? ["from types import EllipsisType"] : []),
+        ...(is_drawn ? ["from typing import TYPE_CHECKING"] : []),
         "from typing import Any",
         "from typing import ClassVar",
         ...(has_views ? ["from typing import Generic"] : []),
@@ -367,6 +386,13 @@ function imports(structs: readonly StructDefinition[], has_abstract_fields: bool
         "",
         "import numpy as np",
         "import numpy.typing as npt",
+        ...(is_drawn
+            ? [
+                  "",
+                  "if TYPE_CHECKING:",
+                  ...RESULT_TYPES.map((name) => `${INDENT}from ${RESULTS_PACKAGE} import ${name}`),
+              ]
+            : []),
     ].join("\n");
 }
 
@@ -627,21 +653,31 @@ function enum_class(definition: EnumDefinition): string {
 }
 
 // The abstract base class of a union, with the abstract properties of its fields. Those of `Graph` are read-only, and
-// `Graph` also has the graph methods.
-function union_class(union: UnionDefinition, fields: readonly Field[], model: Model): string {
+// `Graph` also has the graph methods, with the drawing methods if the graphs `is_drawn`.
+function union_class(union: UnionDefinition, fields: readonly Field[], model: Model, is_drawn: boolean): string {
     return [
         `class ${union.name}(${union.parent ?? "SchemaStruct"}):`,
         docstring([python_doc_text(union.doc)], INDENT),
         "",
         `${INDENT}__slots__ = ()`,
         ...fields.flatMap((field) => abstract_property(field, union.name === GRAPH, model)),
-        ...(union.name === GRAPH ? graph_methods() : []),
+        ...(union.name === GRAPH ? graph_methods(is_drawn) : []),
     ].join("\n");
 }
 
-// The methods of every graph: the flips of its axes and its clone which shares its data. The package of the language
-// writes them by hand, and registers them with `set_graph_operations`.
-function graph_methods(): string[] {
+// Whether the model has the types which the drawing methods of the graphs take. Fail if it has only one of them.
+function has_drawing_types(model: Model): boolean {
+    const has_format = model.definitions.has(DRAWING_FORMAT);
+    if (has_format !== model.definitions.has(MAYBE_PIXEL_SIZE)) {
+        throw new Error(`cannot generate Python: the schema has only one of ${DRAWING_FORMAT} and ${MAYBE_PIXEL_SIZE}`);
+    }
+    return has_format;
+}
+
+// The methods of every graph: the flips of its axes, its clone which shares its data, and if the graphs `is_drawn`, its
+// compile, render, show and save. The package of the language writes them by hand, and registers them with
+// `set_graph_operations`.
+function graph_methods(is_drawn: boolean): string[] {
     const refusal = "Raises a ``ValueError`` if the graph is of a kind which has no axes to flip.";
     return [
         ...operation_method("flip_axes", [], "Self", [
@@ -656,6 +692,47 @@ function graph_methods(): string[] {
         ...operation_method("clone_sharing_data", [], "Self", [
             "A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a " +
                 "field of the clone, or of a struct it holds, leaves this graph as it is.",
+        ]),
+        ...(is_drawn ? drawing_methods() : []),
+    ];
+}
+
+// The compile, render, show and save of a graph. Each takes the size of the figure. Show and save also take where to
+// save the drawing, and each of these keywords is left out by `...`, as is the format of show and save.
+function drawing_methods(): string[] {
+    const size = `size: ${MAYBE_PIXEL_SIZE} | tuple[Any, ...] | EllipsisType = ...`;
+    const placing = [
+        `format: ${DRAWING_FORMAT} | EllipsisType = ...`,
+        "directory: str | PathLike[str] | None | EllipsisType = ...",
+        "base_path: str | PathLike[str] | EllipsisType = ...",
+        size,
+    ];
+    const defaults =
+        "The default ``format`` and ``directory`` are those which the package of the language sets as the figure " +
+        "defaults. The default ``base_path`` is the graph kind's (see ``DEFAULT_BASE_PATHS``).";
+    return [
+        ...operation_method("compile", ["*", size], "GraphFigure", [
+            "The figure of this graph, with its sizes.",
+            "The ``size`` gives the length in whole pixels of each dimension which the graph's configuration leaves " +
+                "free (it gives neither its ``size`` nor its ``data_size``). A length left out is Plotly's default: " +
+                "700 for the width, and 450 for the height. The figure grows if needed to fit the graph.",
+            "Raises a ``ValueError`` for a given length of a dimension which the configuration fixes.",
+        ]),
+        ...operation_method("render", ["*", `format: ${DRAWING_FORMAT}`, size], "Drawing", [
+            "A drawing of this graph in the ``format``, at the ``size`` which :py:meth:`compile` takes.",
+            "Raises a ``ValueError`` for any given length of an HTML page, since the page lays out the graph at each " +
+                "size it is shown at.",
+        ]),
+        ...operation_method("show", ["*", ...placing], "None", [
+            "Render this graph (see :py:meth:`render`), then show the drawing where there is a display (a notebook), " +
+                "and save it in the ``directory`` if it isn't ``None``. The file is the ``base_path`` with the " +
+                "suffix of the format (see ``FILE_SUFFIXES``), and a relative ``base_path`` is in the ``directory``.",
+            defaults,
+        ]),
+        ...operation_method("save", ["*", ...placing], "None", [
+            "Render this graph (see :py:meth:`render`), then save the drawing in a file, as :py:meth:`show` does, " +
+                "and show nothing.",
+            defaults,
         ]),
     ];
 }
@@ -672,7 +749,8 @@ function add_hovers_method(): string[] {
 }
 
 // A method which calls a graph operation of the package of the language, with its keyword arguments (see
-// `set_graph_operations`), preceded by an empty line.
+// `set_graph_operations`), preceded by an empty line. The type of the result is quoted in its cast, since the result
+// types of the drawing methods are imported only for type checking.
 function operation_method(
     name: string,
     parameters: readonly string[],
@@ -695,7 +773,7 @@ function operation_method(
         "",
         `${INDENT}def ${name}(${["self", ...parameters].join(", ")}) -> ${result}:`,
         docstring([text], `${INDENT}${INDENT}`),
-        `${INDENT}${INDENT}${result === "None" ? call : `return cast(${result}, ${call})`}`,
+        `${INDENT}${INDENT}${result === "None" ? call : `return cast("${result}", ${call})`}`,
     ];
 }
 
