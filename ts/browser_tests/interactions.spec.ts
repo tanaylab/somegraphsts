@@ -2522,6 +2522,39 @@ test("a box selection inside a same_scale graph widened below its data selects i
     await expect_selection(page, false, [0.2, 0.2], [0.9, 0.9]);
 });
 
+// With the same scale and explicit ranges on both axes, Plotly keeps the scale of an axis with a tiny range by
+// shrinking the plot area along it. A typed end may give such a range, e.g. `0.001` on a log axis from -3 gives the
+// range [-3, -2.9999999999999996]. The plot area then has no width to double-click, and the mode bar resets the axes.
+test("a same_scale graph with explicit ranges collapses its plot area for a tiny x range, until a reset", async ({
+    page,
+}) => {
+    await show_fixture(page, "points.same_scale", ELEMENT_SIZE, { edit_input: edit_explicit_ranges });
+    await listen_to_plotly(page);
+    const initial = await shown_ranges(page);
+    const [low] = await axis_range(page, "xaxis");
+    await type_x_range_end(page, low + 1e-15);
+    await expect.poll(async () => axis_range(page, "xaxis")).toEqual([low, low + 1e-15]);
+    expect(await axis_range(page, "yaxis")).toEqual(initial["yaxis"]);
+    expect((await drag_box_bounds(page, "nsewdrag")).width).toBeLessThan(1);
+    await click_modebar(page, BUTTONS.reset);
+    await expect.poll(async () => shown_ranges(page)).toEqual(initial);
+    expect((await drag_box_bounds(page, "nsewdrag")).width).toBeGreaterThan(100);
+});
+
+// Give both axes of a points graph the explicit range [0, 99].
+function edit_explicit_ranges(input: ReturnType<typeof read_graph_input>): void {
+    const value = input.value as {
+        readonly configuration: Record<
+            "x_axis" | "y_axis",
+            { readonly scale: { minimum: number | null; maximum: number | null } }
+        >;
+    };
+    for (const axis of [value.configuration.x_axis, value.configuration.y_axis]) {
+        axis.scale.minimum = 0;
+        axis.scale.maximum = 99;
+    }
+}
+
 // Without tick labels, the margin below the plot is too small for the drag box of the x axis. Most of the drag box is
 // outside the figure, where Plotly gets no events of the mouse.
 test("a drag of the middle of the x axis of a graph without tick labels pans it", async ({ page }) => {
