@@ -3,7 +3,7 @@
 import { SOMEGRAPHS_WASM_BASE64 } from "./generated/somegraphs_wasm.ts";
 import { beat, count_work } from "./heartbeats.ts";
 import type { HeatmapLinkage, HeatmapMetric, OrderSource, TreeSource } from "./schema/types.ts";
-import type { Matrix, NumberArray, TreeArrays } from "./schema_support.ts";
+import { InvalidGraphError, type Matrix, type NumberArray, type TreeArrays } from "./schema_support.ts";
 
 const PAGE_SIZE = 65536;
 
@@ -560,7 +560,8 @@ export async function slant(
     if (negative_index >= 0) {
         const row = Math.floor(negative_index / n_columns);
         const column = negative_index % n_columns;
-        throw new Error(
+        throw new InvalidGraphError(
+            null,
             `can't slant the pre-squared values: the value at row ${String(row)}, column ${String(column)} is negative`,
         );
     }
@@ -1571,7 +1572,8 @@ function write_side_placement(module: SomeGraphsModule, placement: SidePlacement
 // The error of a failure of the placement of a heatmap (or of one of its sides) in the C API, of a side, at an index.
 function placement_failure_error(failure: number, side: HeatmapSide, index: number): Error {
     if (failure === NEGATIVE_WEIGHT_FAILURE) {
-        return new Error(
+        return new InvalidGraphError(
+            null,
             `can't slant the pre-squared values of the heatmap ${side}: ` +
                 `the value at index ${String(index)} is negative`,
         );

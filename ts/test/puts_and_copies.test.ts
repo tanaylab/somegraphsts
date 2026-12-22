@@ -27,7 +27,7 @@ import {
     visit_data_sinks,
     visit_graph_parts,
 } from "../src/sources.ts";
-import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture } from "./fixture_files.ts";
+import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture, refusal_kind } from "./fixture_files.ts";
 import {
     puts_and_copies_cases,
     puts_and_copies_file,
@@ -59,7 +59,10 @@ describe("the puts' and copies' fixture", () => {
             if ("expected" in file) {
                 assert.deepEqual(puts_and_copies_result(file.inputs), file.expected);
             } else {
-                assert.throws(() => puts_and_copies_result(file.inputs));
+                assert.throws(
+                    () => puts_and_copies_result(file.inputs),
+                    (error) => refusal_kind(error) === file.error,
+                );
             }
         });
     }
@@ -141,10 +144,10 @@ describe("the puts", () => {
     it("refuse what isn't a sink", () => {
         assert.throws(() => {
             put_vector_data({} as unknown as Sink, [1]);
-        }, /^TypeError: not a sink: an object with no fields$/);
+        }, /^InvalidGraphError: not a sink: an object with no fields$/);
         assert.throws(() => {
             put_vector_data(new PointsGraph() as unknown as Sink, [1]);
-        }, /^TypeError: not a sink: PointsGraph$/);
+        }, /^InvalidGraphError: not a sink: PointsGraph$/);
     });
 });
 
@@ -224,6 +227,6 @@ describe("visit_graph_parts", () => {
     it("refuses a target which is neither a graph nor sinks", () => {
         assert.throws(() => {
             visit_graph_parts(() => undefined, { name: "x" } as unknown as Sink);
-        }, /^TypeError: not a sink: an object with name$/);
+        }, /^InvalidGraphError: not a sink: an object with name$/);
     });
 });

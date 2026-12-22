@@ -317,7 +317,7 @@ function write_failed_key(value: Failed, builder: KeyBuilder): void {
  *
  * @param builder The builder of the key.
  *
- * @throws {TypeError} If the value isn't of a struct of the schema.
+ * @throws {InvalidGraphError} If the value isn't of a struct of the schema.
  */
 export function write_key(value: SchemaTypes[keyof SchemaTypes], builder: KeyBuilder): void {
     if (value instanceof Circle) {

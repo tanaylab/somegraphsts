@@ -1209,11 +1209,11 @@ function view_functions(graph_name: string, view: View, model: Model): string[] 
                     "ColorsVectorFields",
                     [
                         ...view.doc,
-                        "\n\nThe view of the colors of the annotation at the (1-based) `index`. Fails with a " +
-                            "`BoundsError` if there is no annotation at the index.",
+                        "\n\nThe view of the colors of the annotation at the (1-based) `index`. Fails with an " +
+                            "`ArgumentError` if there is no annotation at the index.",
                     ],
                     [
-                        `${INDENT}${view.part}::${element} = ${at(view.array)}[index]`,
+                        `${INDENT}${view.part}::${element} = ${part_at_call(graph_name, view.array)}`,
                         julia_call(INDENT, "return VectorFields", false, items, ""),
                     ],
                     [graph],
@@ -1236,11 +1236,11 @@ function view_functions(graph_name: string, view: View, model: Model): string[] 
                     fields_type,
                     [
                         ...view.doc,
-                        "\n\nThe view of the part at the (1-based) `index` (see [`PartFields`](@ref)). Fails with a " +
-                            "`BoundsError` if there is no part at the index.",
+                        "\n\nThe view of the part at the (1-based) `index` (see [`PartFields`](@ref)). Fails with an " +
+                            "`ArgumentError` if there is no part at the index.",
                     ],
                     [
-                        `${INDENT}${view.part}::${element} = ${at(view.array)}[index]`,
+                        `${INDENT}${view.part}::${element} = ${part_at_call(graph_name, view.array)}`,
                         `${INDENT}return PartFields(graph, Int(index), ${view.part})`,
                     ],
                     [graph],
@@ -1368,6 +1368,12 @@ function path_type(graph_name: string, path: ViewPath, model: Model): string {
 // The expression of a path, from a variable (by default, `graph`).
 function at(path: ViewPath, start = "graph"): string {
     return [start, ...path].join(".");
+}
+
+// The expression of the part at the `index` of a list of parts (or of annotations) of a graph, which fails with an
+// `ArgumentError` naming the list if there is no part at the index.
+function part_at_call(graph_name: string, array: ViewPath): string {
+    return `part_at(${at(array)}, index, "${graph_name}.${array.join(".")}")`;
 }
 
 // A documentation as Julia markdown, with references as Documenter links. The `Index` and the `Tree` have no Julia

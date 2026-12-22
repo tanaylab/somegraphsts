@@ -13,7 +13,7 @@ import type {
     SchemaTypes,
     SelectionData,
 } from "./schema/types.ts";
-import { Matrix, type MatrixValues } from "./schema_support.ts";
+import { InvalidGraphError, Matrix, type MatrixValues } from "./schema_support.ts";
 
 // Each label direction mirrored across the rising diagonal, which is what swapping X and Y does to it. The directions
 // which aren't listed stay as they are.
@@ -36,7 +36,7 @@ const FLIPPED_LABEL_DIRECTIONS: ReadonlyMap<LabelDirection, LabelDirection> = ne
  *
  * @param graph The graph.
  * @returns The same graph.
- * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+ * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
  */
 export function flip_graph_axes_in_place<Graph extends { readonly kind: string }>(graph: Graph): Graph {
     const flipped = graph as unknown as SchemaTypes["Graph"];
@@ -54,7 +54,7 @@ export function flip_graph_axes_in_place<Graph extends { readonly kind: string }
             flip_heatmap_graph(flipped);
             break;
         default:
-            throw new TypeError(`can't flip the axes of a ${flipped.kind}, which has no axes to flip`);
+            throw new InvalidGraphError(null, `can't flip the axes of a ${flipped.kind}, which has no axes to flip`);
     }
     return graph;
 }

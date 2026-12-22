@@ -6,6 +6,8 @@ import {
     check_index,
     check_integer,
     check_tree,
+    InvalidGraphError,
+    location,
     Matrix,
     matrix_entry,
     type MatrixOptions,
@@ -21,6 +23,7 @@ import {
     type UnionShape,
     walk_instance,
     walk_member,
+    type Where,
 } from "../src/schema_support.ts";
 
 // A class which checks itself by failing, or not.
@@ -33,7 +36,7 @@ class Probe {
 
     check(path: string): void {
         if (this.is_failing) {
-            throw new TypeError(`${path}: failed`);
+            throw new InvalidGraphError(null, `${path}: failed`);
         }
     }
 }
@@ -62,6 +65,33 @@ function tree_arrays(lefts: number[], rights: number[], sizes: number[], order: 
     };
 }
 
+describe("InvalidGraphError", () => {
+    it("has the path and the message", () => {
+        const where: Where = ["data", "lines", 1, "x"];
+        const error = new InvalidGraphError(where, "wrong");
+        assert.ok(error instanceof Error);
+        assert.equal(error.name, "InvalidGraphError");
+        assert.equal(error.path, "graph.data.lines[1].x");
+        assert.equal(error.message, "wrong");
+    });
+
+    it("has no path for a problem which isn't at a place in a graph", () => {
+        const error = new InvalidGraphError(null, "wrong");
+        assert.equal(error.path, null);
+        assert.equal(String(error), "InvalidGraphError: wrong");
+    });
+});
+
+describe("location", () => {
+    it("is the root of no fields", () => {
+        assert.equal(location([]), "graph");
+    });
+
+    it("writes consecutive indices together", () => {
+        assert.equal(location(["data", "entries", "matrix", 0, 2]), "graph.data.entries.matrix[0, 2]");
+    });
+});
+
 describe("the support of the classes", () => {
     it("describes the given value in errors", () => {
         assert.equal(
@@ -82,15 +112,23 @@ describe("the support of the classes", () => {
             range_error("x", "a few", [1, 2, 3, 4, 5, 6, 7, 8, 9]).message,
             "x: expected a few, got Array: [1, 2, 3, 4, 5, 6, 7, 8, ...]",
         );
-        assert.ok(range_error("x", "a few", 1) instanceof RangeError);
+        const error = range_error("x", "a few", 1);
+        assert.ok(error instanceof InvalidGraphError);
+        assert.equal(error.path, null);
     });
 
     it("checks scalars", () => {
         assert.equal(check_boolean(true, "x"), true);
-        assert.throws(() => check_boolean(1, "x"), /^TypeError: x: expected a boolean, got number: 1$/);
-        assert.throws(() => check_integer("1", "x"), /^TypeError: x: expected an integer, got string: "1"$/);
-        assert.throws(() => check_index(2 ** 31 - 1, "x"), /^RangeError: x: expected an index which fits in an int32/);
-        assert.throws(() => check_index(0.5, "x"), /^RangeError: x: expected a \(0-based\) index, got number: 0.5$/);
+        assert.throws(() => check_boolean(1, "x"), /^InvalidGraphError: x: expected a boolean, got number: 1$/);
+        assert.throws(() => check_integer("1", "x"), /^InvalidGraphError: x: expected an integer, got string: "1"$/);
+        assert.throws(
+            () => check_index(2 ** 31 - 1, "x"),
+            /^InvalidGraphError: x: expected an index which fits in an int32/,
+        );
+        assert.throws(
+            () => check_index(0.5, "x"),
+            /^InvalidGraphError: x: expected a \(0-based\) index, got number: 0.5$/,
+        );
     });
 
     it("reads an entry of a matrix by its row and column, whatever its layout", () => {
@@ -116,47 +154,62 @@ describe("the support of the classes", () => {
             Matrix.from_columns([[true], [false]]),
             new Matrix({ values: [true, false], rows: 1, columns: 2, layout: "column_major" }),
         );
-        assert.throws(() => Matrix.from_rows([]), /^RangeError: Matrix.from_rows: expected a non-empty array of rows/);
-        assert.throws(() => Matrix.from_columns([[]]), /^RangeError: Matrix.from_columns\[0\]: expected a non-empty/);
+        assert.throws(
+            () => Matrix.from_rows([]),
+            /^InvalidGraphError: Matrix.from_rows: expected a non-empty array of rows/,
+        );
+        assert.throws(
+            () => Matrix.from_columns([[]]),
+            /^InvalidGraphError: Matrix.from_columns\[0\]: expected a non-empty/,
+        );
         assert.throws(
             () => Matrix.from_rows([3] as unknown as number[][]),
-            /^TypeError: Matrix.from_rows\[0\]: expected an array, got number: 3$/,
+            /^InvalidGraphError: Matrix.from_rows\[0\]: expected an array, got number: 3$/,
         );
         assert.throws(
             () => Matrix.from_rows([[null]] as unknown as number[][]),
-            /^TypeError: Matrix.from_rows\[0, 0\]: expected a number, a string or a boolean, got null: null$/,
+            /^InvalidGraphError: Matrix.from_rows\[0, 0\]: expected a number, a string or a boolean, got null: null$/,
         );
         assert.throws(
             () => Matrix.from_rows([[1, "a"]] as unknown as number[][]),
-            /^TypeError: Matrix.from_rows\[0, 1\]: expected a number, got string: "a"$/,
+            /^InvalidGraphError: Matrix.from_rows\[0, 1\]: expected a number, got string: "a"$/,
         );
         assert.throws(
             () => Matrix.from_rows([["a", 1]] as unknown as string[][]),
-            /^TypeError: Matrix.from_rows\[0, 1\]: expected a string, got number: 1$/,
+            /^InvalidGraphError: Matrix.from_rows\[0, 1\]: expected a string, got number: 1$/,
         );
     });
 
     it("checks the fields of a matrix", () => {
         const matrix = (options: object) => () => new Matrix(options as MatrixOptions<MatrixValues>);
-        assert.throws(matrix({ values: 3, rows: 1, columns: 1 }), /^TypeError: Matrix.values: expected a typed array/);
+        assert.throws(
+            matrix({ values: 3, rows: 1, columns: 1 }),
+            /^InvalidGraphError: Matrix.values: expected a typed array/,
+        );
         assert.throws(matrix({ values: new BigInt64Array(1), rows: 1, columns: 1 }), /Matrix.values: expected a typed/);
         assert.throws(
             matrix({ values: [1], rows: "1", columns: 1 }),
-            /^TypeError: Matrix.rows: expected a non-negative/,
+            /^InvalidGraphError: Matrix.rows: expected a non-negative/,
         );
-        assert.throws(matrix({ values: [1], rows: 1, columns: -1 }), /^RangeError: Matrix.columns: expected a non-neg/);
-        assert.throws(matrix({ values: [1], rows: 1, columns: 1, layout: 1 }), /^TypeError: Matrix.layout: expected a/);
+        assert.throws(
+            matrix({ values: [1], rows: 1, columns: -1 }),
+            /^InvalidGraphError: Matrix.columns: expected a non-neg/,
+        );
+        assert.throws(
+            matrix({ values: [1], rows: 1, columns: 1, layout: 1 }),
+            /^InvalidGraphError: Matrix.layout: expected a/,
+        );
         assert.throws(
             matrix({ values: [1], rows: 1, columns: 1, layout: "diagonal" }),
-            /^RangeError: Matrix.layout: expected "row_major" or "column_major", got string: "diagonal"$/,
+            /^InvalidGraphError: Matrix.layout: expected "row_major" or "column_major", got string: "diagonal"$/,
         );
         assert.throws(
             matrix({ values: [1, 2], rows: 1, columns: 1 }),
-            /^RangeError: Matrix.values: expected 1 values \(1 x 1\), got Array: \[1, 2\]$/,
+            /^InvalidGraphError: Matrix.values: expected 1 values \(1 x 1\), got Array: \[1, 2\]$/,
         );
         assert.throws(
             matrix({ values: [1], rows: 1, columns: 1, size: 1 }),
-            /^TypeError: Matrix: unknown field: size$/,
+            /^InvalidGraphError: Matrix: unknown field: size$/,
         );
     });
 
@@ -166,10 +219,13 @@ describe("the support of the classes", () => {
         assert.notEqual(integers, floats);
         assert.deepEqual(integers, new Matrix({ values: new Int32Array([1, 2]), rows: 1, columns: 2 }));
         assert.deepEqual(to_boolean_matrix([[true]], "x").values, [true]);
-        assert.throws(() => to_boolean_matrix([[1]], "x"), /^TypeError: x\[0, 0\]: expected a boolean, got number: 1$/);
+        assert.throws(
+            () => to_boolean_matrix([[1]], "x"),
+            /^InvalidGraphError: x\[0, 0\]: expected a boolean, got number: 1$/,
+        );
         assert.throws(
             () => to_string_matrix(floats, "x"),
-            /^TypeError: x.values: expected an array of strings, got Float32Array: \[1, 2\]$/,
+            /^InvalidGraphError: x.values: expected an array of strings, got Float32Array: \[1, 2\]$/,
         );
     });
 
@@ -177,7 +233,10 @@ describe("the support of the classes", () => {
         assert.equal(to_union(true, "x", PROBES).is_failing, true);
         assert.equal(to_union(3, "x", PROBES).is_failing, false);
         assert.equal(to_union([null], "x", PROBES).is_failing, false);
-        assert.throws(() => to_union([], "x", PROBES), /^TypeError: x: expected a Probes \(or one of its shorthands\)/);
+        assert.throws(
+            () => to_union([], "x", PROBES),
+            /^InvalidGraphError: x: expected a Probes \(or one of its shorthands\)/,
+        );
         assert.throws(() => to_union([[null]], "x", PROBES), /expected a Probes \(or one of its shorthands\)/);
         assert.throws(() => to_union(Object.create(null), "x", PROBES), /expected a Probes/);
     });
@@ -201,8 +260,8 @@ describe("the support of the classes", () => {
     });
 
     it("walks values of classes and of unions", () => {
-        assert.throws(() => walk_instance(new Probe(true), "x", Probe, "Probe"), /^TypeError: x: failed$/);
-        assert.throws(() => walk_member(3, "x", PROBES), /^TypeError: x: expected a Probes, got number: 3$/);
+        assert.throws(() => walk_instance(new Probe(true), "x", Probe, "Probe"), /^InvalidGraphError: x: failed$/);
+        assert.throws(() => walk_member(3, "x", PROBES), /^InvalidGraphError: x: expected a Probes, got number: 3$/);
         assert.equal(walk_member(new Probe(false), "x", PROBES).is_failing, false);
     });
 
@@ -220,16 +279,16 @@ describe("the support of the classes", () => {
         check_tree(tree_arrays([], [], [], [0]), "tree");
         assert.throws(() => {
             check_tree(tree_arrays([0], [], [2], [0, 1]), "tree");
-        }, /^RangeError: tree: expected as many lefts, rights, heights and sizes$/);
+        }, /^InvalidGraphError: tree: expected as many lefts, rights, heights and sizes$/);
         assert.throws(() => {
             check_tree(tree_arrays([], [], [], [0, 1]), "tree");
-        }, /^RangeError: tree: expected one more leaf in the order than merges$/);
+        }, /^InvalidGraphError: tree: expected one more leaf in the order than merges$/);
         assert.throws(() => {
             check_tree(tree_arrays([0], [1], [2], [0, 0]), "tree");
-        }, /^RangeError: tree.order: expected a permutation of the leaves$/);
+        }, /^InvalidGraphError: tree.order: expected a permutation of the leaves$/);
         assert.throws(() => {
             check_tree(tree_arrays([0], [2], [2], [0, 1]), "tree");
-        }, /^RangeError: tree: expected merge 0 to join two earlier nodes which no other merge joins$/);
+        }, /^InvalidGraphError: tree: expected merge 0 to join two earlier nodes which no other merge joins$/);
     });
 
     it("checks the order of a tree is the left-first order of its merges", () => {
@@ -239,12 +298,12 @@ describe("the support of the classes", () => {
         check_tree(tree_arrays(lefts, rights, sizes, [0, 3, 1, 2]), "tree");
         assert.throws(() => {
             check_tree(tree_arrays(lefts, rights, sizes, [0, 1, 2, 3]), "tree");
-        }, /^RangeError: tree.order: expected the left-first order of the merges, with leaf 1 at position 2$/);
+        }, /^InvalidGraphError: tree.order: expected the left-first order of the merges, with leaf 1 at position 2$/);
         assert.throws(() => {
             check_tree(tree_arrays(lefts, rights, sizes, [3, 0, 1, 2]), "tree");
-        }, /^RangeError: tree.order: expected the left-first order of the merges, with leaf 0 at position 0$/);
+        }, /^InvalidGraphError: tree.order: expected the left-first order of the merges, with leaf 0 at position 0$/);
         assert.throws(() => {
             check_tree(tree_arrays([0], [1], [2], [1, 0]), "tree");
-        }, /^RangeError: tree.order: expected the left-first order of the merges, with leaf 0 at position 0$/);
+        }, /^InvalidGraphError: tree.order: expected the left-first order of the merges, with leaf 0 at position 0$/);
     });
 });

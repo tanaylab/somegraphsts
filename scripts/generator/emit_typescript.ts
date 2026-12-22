@@ -575,7 +575,7 @@ const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
 // wire message, and its compile, its render, its show and its save (by the renderer).
 function graph_methods(context: Context): string[] {
     const flip = use_flip(context, "flip_graph_axes_in_place", false);
-    const refusal = "@throws {TypeError} If the graph is of a kind which has no axes to flip.";
+    const refusal = "@throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.";
     return [
         method_text(
             "flip_axes",
@@ -618,8 +618,8 @@ function graph_methods(context: Context): string[] {
                 "The wire message of this graph, as {@link to_wire} writes it, with `graph` as its name in " +
                     "error paths.",
                 "@returns The text of the message, and its binary buffers.",
-                "@throws {TypeError} If a value (at the path in the message) is of the wrong kind.",
-                "@throws {RangeError} If a value (at the path in the message) is out of its range.",
+                "@throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out " +
+                    "of its range.",
             ],
             use_wire(context, "Wire", true),
             ['return to_wire(this, { name: "graph" });'],
@@ -1821,8 +1821,8 @@ function to_wire_text(context: Context): string {
             "@param value The value.",
             "@param options The name of the value in error paths.",
             "@returns The text of the message, and its binary buffers.",
-            "@throws {TypeError} If a value (at the path in the message) is of the wrong kind.",
-            "@throws {RangeError} If a value (at the path in the message) is out of its range.",
+            "@throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of " +
+                "its range.",
         ],
         "",
     );
@@ -1856,8 +1856,7 @@ function from_wire_text(context: Context): string {
             "@param buffers The binary buffers the message refers to. There are none if they aren't given.",
             "@param options The name of the value in error paths.",
             "@returns The value.",
-            "@throws {Error} If the message doesn't fit the type, naming the path of the problem. A `TypeError` or a " +
-                "`RangeError` names the path of a value of the wrong kind or out of its range.",
+            "@throws {InvalidGraphError} If the message doesn't fit the type, naming the path of the problem.",
         ],
         "",
     );
@@ -2021,7 +2020,7 @@ function clone_sharing_data_text(): string {
                 "change while the render waits.",
             "@param value The value.",
             "@returns The clone.",
-            "@throws {TypeError} If the value isn't of a struct of the schema.",
+            "@throws {InvalidGraphError} If the value isn't of a struct of the schema.",
         ],
         "",
     );
@@ -2179,7 +2178,7 @@ function write_key_text(structs: readonly StructDefinition[]): string {
                 "array writes its length, then each of its elements.",
             "@param value The value.",
             "@param builder The builder of the key.",
-            "@throws {TypeError} If the value isn't of a struct of the schema.",
+            "@throws {InvalidGraphError} If the value isn't of a struct of the schema.",
         ],
         "",
     );

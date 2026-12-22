@@ -81,9 +81,9 @@ set_text_measurer((text, font) => (text.length * font.size) / 2);
 // The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames. It comes with
 // its sizes in whole pixels, e.g. where its data area is.
 const { figure, sizes } = await graph.compile();
-// An invalid graph throws an InvalidGraphError, whose path names the problem.
+// An invalid graph throws an InvalidGraphError, whose path names the problem (if it is at a place in the graph).
 graph.data.y.vector = [4, 5];
-let path = "";
+let path: string | null = null;
 try {
     await graph.compile();
 } catch (error) {

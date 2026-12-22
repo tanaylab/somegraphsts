@@ -5,6 +5,7 @@
 import { beat } from "../heartbeats.ts";
 import { sha2_digest } from "../numerics.ts";
 import { BundledFont, type BundledFontOptions, FontConfiguration } from "../schema/types.ts";
+import { InvalidGraphError } from "../schema_support.ts";
 import { face_name, type PlotlyFigure } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { forget_text_widths } from "./text_widths.ts";
@@ -67,7 +68,7 @@ export function figure_with_fonts(figure: PlotlyFigure, fonts: readonly BundledF
  *
  * @param layout The figure's layout.
  * @returns The fonts, or none if the layout holds none.
- * @throws {Error} If the layout's fonts aren't an array.
+ * @throws {InvalidGraphError} If the layout's fonts aren't an array.
  */
 export function figure_fonts(layout: unknown): BundledFont[] {
     const meta = (layout as { readonly meta?: Record<string, unknown> } | null)?.meta;
@@ -76,7 +77,7 @@ export function figure_fonts(layout: unknown): BundledFont[] {
         return [];
     }
     if (!Array.isArray(fonts)) {
-        throw new Error(`the figure's layout.meta.${FONTS_META_KEY} isn't an array`);
+        throw new InvalidGraphError(null, `the figure's layout.meta.${FONTS_META_KEY} isn't an array`);
     }
     return fonts.map((font) => new BundledFont(font as BundledFontOptions));
 }

@@ -4,6 +4,7 @@
 import { count_work } from "../heartbeats.ts";
 import { type DrawingSaveOptions, type FigureRenderOptions, renderer } from "../renderer.ts";
 import { DEFAULT_BASE_PATHS, type DrawingFormat, type GraphSizes } from "../schema/types.ts";
+import { InvalidGraphError } from "../schema_support.ts";
 import type { PlotlyFigure } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { base64 } from "./pages.ts";
@@ -36,13 +37,16 @@ export function figure_with_kind(figure: PlotlyFigure, graph_kind: GraphKind): P
  *
  * @param layout The figure's layout.
  * @returns The kind of the compiled graph.
- * @throws {Error} If the layout holds no kind of a graph.
+ * @throws {InvalidGraphError} If the layout holds no kind of a graph.
  */
 export function figure_graph_kind(layout: unknown): GraphKind {
     const meta = (layout as { readonly meta?: Record<string, unknown> } | null)?.meta;
     const kind = meta?.[KIND_META_KEY];
     if (typeof kind !== "string" || !Object.hasOwn(DEFAULT_BASE_PATHS, kind)) {
-        throw new Error(`the figure's layout.meta.${KIND_META_KEY} isn't the kind of a graph: ${String(kind)}`);
+        throw new InvalidGraphError(
+            null,
+            `the figure's layout.meta.${KIND_META_KEY} isn't the kind of a graph: ${String(kind)}`,
+        );
     }
     return kind as GraphKind;
 }
@@ -145,17 +149,23 @@ export class Drawing {
      * Construct a {@link Drawing} from its fields.
      *
      * @param options The fields.
-     * @throws {Error} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the sizes are
-     * given for an HTML page, or missing for another format.
+     * @throws {InvalidGraphError} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the
+     * sizes are given for an HTML page, or missing for another format.
      */
     constructor(options: DrawingOptions) {
         const is_html = options.format === "HtmlFormat" || options.format === "StandaloneHtmlFormat";
         const is_bytes = options.format === "PngFormat" || options.format === "PdfFormat";
         if (is_bytes !== options.content instanceof Uint8Array) {
-            throw new Error(`the content of a drawing of ${options.format} must be ${is_bytes ? "bytes" : "text"}`);
+            throw new InvalidGraphError(
+                null,
+                `the content of a drawing of ${options.format} must be ${is_bytes ? "bytes" : "text"}`,
+            );
         }
         if (is_html !== (options.sizes === null)) {
-            throw new Error(`a drawing of ${options.format} must ${is_html ? "have no" : "have"} sizes`);
+            throw new InvalidGraphError(
+                null,
+                `a drawing of ${options.format} must ${is_html ? "have no" : "have"} sizes`,
+            );
         }
         this.format = options.format;
         this.content = options.content;

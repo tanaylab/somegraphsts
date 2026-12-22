@@ -5,6 +5,7 @@
 import { announce_draw } from "../heartbeats.ts";
 import type { FigureRenderOptions, RenderOptions, SaveOptions } from "../renderer.ts";
 import { type DrawingFormat, type MaybePixelSize, type MaybePixelSizeOptions, PixelSize } from "../schema/types.ts";
+import { InvalidGraphError } from "../schema_support.ts";
 import { figure_fonts, load_fonts, used_fonts } from "./bundled_fonts.ts";
 import { PLOTLY_DEFAULT_HEIGHT, PLOTLY_DEFAULT_WIDTH, type PlotlyFigure } from "./common.ts";
 import { downloaded_page_assets } from "./downloaded_pages.ts";
@@ -14,7 +15,6 @@ import { graph_to_html } from "./pages.ts";
 import { Drawing, type GraphFigure } from "./results.ts";
 import { picked_format, save_drawing, saved_file_name } from "./saves.ts";
 import { show_graph, type ShownGraph, type ShowOptions } from "./show_graph.ts";
-import { InvalidGraphError } from "./validations.ts";
 
 // The formats of an HTML page.
 type HtmlFormat = Extract<DrawingFormat, "HtmlFormat" | "StandaloneHtmlFormat">;

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 
 import { FontLoadError } from "../src/render/bundled_fonts.ts";
 import { show_error } from "../src/render/show_graph.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 import { create_stub_element, StubNode } from "./dom_stubs.ts";
 
 // The globals of a page which `show_error` uses.
@@ -56,6 +56,14 @@ describe("show_error", () => {
         assert.match(style_of(box), /^box-sizing: border-box; max-width: 100%; max-height: 100%; overflow: auto; /);
         assert.match(style_of(box), / color-scheme: light dark; background-color: Canvas; color: CanvasText; /);
         assert.match(style_of(box), / user-select: text;$/);
+    });
+
+    it("shows an invalid graph's error which isn't at a place in the graph, without a path", () => {
+        assert.deepEqual(box_lines(shown_box(new InvalidGraphError(null, "not a sink: PointsGraph"))), [
+            ["div", "This graph can't be drawn"],
+            ["div", "The graph is invalid."],
+            ["pre", "not a sink: PointsGraph"],
+        ]);
     });
 
     it("shows a font's error, without a path", () => {

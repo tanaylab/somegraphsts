@@ -16,6 +16,7 @@ import type {
     VectorEntitiesData,
     VectorValuesData,
 } from "./schema/types.ts";
+import { InvalidGraphError } from "./schema_support.ts";
 
 /**
  * The data half of a view (see {@link VectorFields}): the values of one role of a graph (the X coordinates of its
@@ -194,7 +195,7 @@ export class PartFields<Graph, Part> {
     #role(role: PartRole): AxisVectorFields {
         const fields = this.#shape.roles[role];
         if (fields === undefined) {
-            throw new Error(`no ${role} role for ${this.#shape.name}`);
+            throw new InvalidGraphError(null, `no ${role} role for ${this.#shape.name}`);
         }
         return fields(this.graph, this.data);
     }
@@ -339,12 +340,12 @@ export function matrix_fields(
  * @param index The (0-based) index of the part.
  * @param path The path of the parts, for errors.
  * @returns The part.
- * @throws {RangeError} If there is no part at the index.
+ * @throws {InvalidGraphError} If there is no part at the index.
  */
 export function part_at<Part>(parts: readonly Part[], index: number, path: string): Part {
     const part = Number.isInteger(index) ? parts[index] : undefined;
     if (part === undefined) {
-        throw new RangeError(`no ${path}[${String(index)}] (there are ${String(parts.length)})`);
+        throw new InvalidGraphError(null, `no ${path}[${String(index)}] (there are ${String(parts.length)})`);
     }
     return part;
 }

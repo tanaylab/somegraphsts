@@ -26,7 +26,7 @@ import {
     type ScattersConfiguration,
     type SelectionData,
 } from "../schema/types.ts";
-import type { IntegerArray, NumberArray } from "../schema_support.ts";
+import { type IntegerArray, InvalidGraphError, location, type NumberArray, type Where } from "../schema_support.ts";
 import {
     atand,
     type AxisFacts,
@@ -127,9 +127,7 @@ import {
     zero_forced_range,
 } from "./utilities.ts";
 import {
-    InvalidGraphError,
     is_string_vector,
-    location,
     number_text,
     validate_has_log,
     validate_is_above,
@@ -144,7 +142,6 @@ import {
     validate_vector_is_not_empty,
     validate_vector_length,
     vector_number_type,
-    type Where,
 } from "./validations.ts";
 
 /** A scatter graph: a points graph, a line graph or a lines graph. */

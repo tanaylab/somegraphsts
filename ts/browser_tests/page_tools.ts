@@ -14,8 +14,8 @@ import type * as somegraphs_module from "../src/index.ts";
 import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
 import { type DrawnGraph, point_labels_annotations, validate_graph } from "../src/render/graphs.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import { BundledFont, type FontConfiguration, PixelSize, type PointsGraph } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 import {
     read_graph_input,
     read_invalid_fixture,
@@ -360,8 +360,8 @@ export function invalid_graph(): DrawnGraph {
 }
 
 /**
- * The lines of the error box which shows the error of a graph which can't be drawn: the title, the kind, the path and
- * the message.
+ * The lines of the error box which shows the error of a graph which can't be drawn: the title, the kind, the path (if
+ * any) and the message.
  *
  * @param graph The graph.
  * @returns The lines.
@@ -371,7 +371,8 @@ export function invalid_graph_lines(graph: DrawnGraph): string[] {
         validate_graph(graph);
     } catch (error) {
         if (error instanceof InvalidGraphError) {
-            return ["This graph can't be drawn", "The graph is invalid.", `Field: ${error.path}`, error.message];
+            const path_lines = error.path === null ? [] : [`Field: ${error.path}`];
+            return ["This graph can't be drawn", "The graph is invalid.", ...path_lines, error.message];
         }
         throw error;
     }

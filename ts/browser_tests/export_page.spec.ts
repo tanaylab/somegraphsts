@@ -726,7 +726,7 @@ test.describe("the export page", () => {
         expect(error.message).toContain("not a format of a static drawing: jpeg");
     });
 
-    test("renders a figure which lists no fonts, and replies an internal error for a bad format or fonts", async ({
+    test("renders a figure which lists no fonts, and replies an error for a bad format or bad fonts", async ({
         page,
     }) => {
         const message = graph_message(fixture_graph("points"));
@@ -755,7 +755,7 @@ test.describe("the export page", () => {
         expect(jpeg_error.kind).toBe("internal");
         expect(jpeg_error.message).toContain("not a format of a static drawing: jpeg");
         const fonts_error = failed(bad_fonts_render);
-        expect(fonts_error.kind).toBe("internal");
+        expect(fonts_error.kind).toBe("invalid_graph");
         expect(fonts_error.message).toContain("the figure's layout.meta.some_graphs_fonts isn't an array");
     });
 });

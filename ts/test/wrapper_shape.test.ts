@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 
 import { picked_format, saved_file_name, set_figure_defaults } from "../src/render/saves.ts";
 import { type DrawingFormat, PointsGraph } from "../src/schema/types.ts";
-import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture } from "./fixture_files.ts";
+import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture, refusal_kind } from "./fixture_files.ts";
 import { read_puts_graph } from "./puts_and_copies_cases.ts";
 import {
     wrapper_shape_cases,
@@ -50,7 +50,7 @@ describe("the wrapper shape's fixture", () => {
             if ("expected" in file) {
                 assert.deepEqual(await wrapper_shape_result(file.inputs), file.expected);
             } else {
-                await assert.rejects(wrapper_shape_result(file.inputs));
+                await assert.rejects(wrapper_shape_result(file.inputs), (error) => refusal_kind(error) === file.error);
             }
         });
     }

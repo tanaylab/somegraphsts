@@ -25,6 +25,7 @@ import {
     VectorValuesData,
 } from "./schema/types.ts";
 import {
+    InvalidGraphError,
     Matrix,
     type NumberArray,
     type NumbersInput,
@@ -172,7 +173,7 @@ export interface CopySideOptions {
  *
  * @param visitor The function to call on each leaf.
  * @param sinks The sinks.
- * @throws {TypeError} If a sink isn't a {@link Sink}.
+ * @throws {InvalidGraphError} If a sink isn't a {@link Sink}.
  */
 export function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void {
     for (const leaf of sinks_leaves(sinks)) {
@@ -187,7 +188,7 @@ export function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks
  *
  * @param visitor The function to call on each leaf.
  * @param sinks The sinks.
- * @throws {TypeError} If a sink isn't a {@link Sink}.
+ * @throws {InvalidGraphError} If a sink isn't a {@link Sink}.
  */
 export function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void {
     for (const leaf of sinks_leaves(sinks)) {
@@ -216,7 +217,7 @@ export function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => 
  *
  * @param visitor The function to call on each struct.
  * @param target A graph, or some sinks.
- * @throws {TypeError} If the target isn't a graph or {@link Sinks}.
+ * @throws {InvalidGraphError} If the target isn't a graph or {@link Sinks}.
  */
 export function visit_graph_parts(visitor: (part: object) => void, target: Sinks | Graph): void {
     const visited = new Set<object>();
@@ -233,8 +234,8 @@ export function visit_graph_parts(visitor: (part: object) => void, target: Sinks
  * @param sinks The sinks.
  * @param value_per_entry The value of each entry: numbers or strings.
  * @param options The title, the hover title, the hover format, and whether the values are hovered.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
- * @throws {RangeError} If the entities already have hover lines of another size.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If the entities already have hover lines of another size.
  */
 export function put_vector_data(
     sinks: Sinks,
@@ -267,8 +268,8 @@ export function put_vector_data(
  *
  * @param sinks The sinks.
  * @param name_per_entry The name of each entity.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
- * @throws {Error} If some entities already have other names.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity, or if some entities
+ * already have other names.
  */
 export function put_vector_names_data(sinks: Sinks, name_per_entry: readonly string[]): void {
     visit_data_sinks((leaf) => {
@@ -287,7 +288,7 @@ export function put_vector_names_data(sinks: Sinks, name_per_entry: readonly str
  *
  * @param sinks The sinks.
  * @returns The name of each entity, or `null` if none of the entities have names.
- * @throws {Error} If the sinks reach entities with different names.
+ * @throws {InvalidGraphError} If the sinks reach entities with different names.
  */
 export function get_vector_names_data(sinks: Sinks): string[] | null {
     let names: string[] | null = null;
@@ -305,7 +306,7 @@ export function get_vector_names_data(sinks: Sinks): string[] | null {
  *
  * @param sinks The sinks.
  * @param is_shown_per_entry Whether each entity is shown.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: readonly boolean[]): void {
     const mask = [...is_shown_per_entry];
@@ -324,7 +325,7 @@ export function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: readonly 
  *
  * @param sinks The sinks.
  * @param order The order.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export function put_vector_order_data(sinks: Sinks, order: NumbersInput): void {
     const indices = to_indices(order, "put_vector_order_data.order");
@@ -342,7 +343,7 @@ export function put_vector_order_data(sinks: Sinks, order: NumbersInput): void {
  *
  * @param sinks The sinks.
  * @param hclust The tree, with (0-based) indices, or `null` for none.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export function put_vector_tree_data(sinks: Sinks, hclust: Tree | null): void {
     visit_data_sinks((leaf) => {
@@ -362,8 +363,8 @@ export function put_vector_tree_data(sinks: Sinks, hclust: Tree | null): void {
  * @param sinks The sinks.
  * @param value_per_row_per_column The value of each entry: a {@link Matrix}, or an array of rows.
  * @param options The title, the hover title and the hover format.
- * @throws {TypeError} If a sink is of a vector, which has no place for a value per entry of a matrix.
- * @throws {RangeError} If the cells already have hover lines of another size.
+ * @throws {InvalidGraphError} If a sink is of a vector, which has no place for a value per entry of a matrix.
+ * @throws {InvalidGraphError} If the cells already have hover lines of another size.
  */
 export function put_matrix_data(
     sinks: Sinks,
@@ -394,8 +395,8 @@ export function put_matrix_data(
  *
  * @param sinks The sinks.
  * @param options The name of each row and the name of each column.
- * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
- * @throws {Error} If some rows or columns already have other names.
+ * @throws {InvalidGraphError} If a sink is of a vector, which has no rows or columns, or if some rows or columns
+ * already have other names.
  */
 export function put_matrix_names_data(sinks: Sinks, options: PutMatrixNamesDataOptions): void {
     const { name_per_row, name_per_column } = options;
@@ -411,8 +412,8 @@ export function put_matrix_names_data(sinks: Sinks, options: PutMatrixNamesDataO
  *
  * @param sinks The sinks.
  * @returns The names of the rows and of the columns. Each is `null` if they have none.
- * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
- * @throws {Error} If the sinks reach rows, or columns, with different names.
+ * @throws {InvalidGraphError} If a sink is of a vector, which has no rows or columns, or if the sinks reach rows, or
+ * columns, with different names.
  */
 export function get_matrix_names_data(sinks: Sinks): MatrixNames {
     let name_per_row: string[] | null = null;
@@ -432,8 +433,8 @@ export function get_matrix_names_data(sinks: Sinks): MatrixNames {
  * @param hovers The text of each entity: an array for the entities of a vector, and a {@link Matrix} or an array of
  *     rows for the cells of a matrix.
  * @param options The title of the line.
- * @throws {TypeError} If the texts don't fit the entities.
- * @throws {RangeError} If the entities already have hover lines of another size.
+ * @throws {InvalidGraphError} If the texts don't fit the entities.
+ * @throws {InvalidGraphError} If the entities already have hover lines of another size.
  */
 export function add_hovers(
     entities: VectorEntitiesData | MatrixEntitiesData,
@@ -443,7 +444,7 @@ export function add_hovers(
     const title = options.title ?? null;
     if (entities instanceof VectorEntitiesData) {
         if (hovers instanceof Matrix || hovers.some((hover) => typeof hover !== "string")) {
-            throw new TypeError("the hovers of vector entities must be an array of strings");
+            throw new InvalidGraphError(null, "the hovers of vector entities must be an array of strings");
         }
         const texts = (hovers as readonly string[]).map((text) => titled_hover(text, title));
         add_vector_hover_line(entities, new VectorHoverTexts({ texts }));
@@ -465,7 +466,7 @@ export function add_hovers(
  *
  * @param sinks The sinks.
  * @param source The entities to put.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export function put_entities_data(sinks: Sinks, source: VectorEntitiesData): void {
     visit_data_sinks((leaf) => {
@@ -487,7 +488,7 @@ export function put_entities_data(sinks: Sinks, source: VectorEntitiesData): voi
  *
  * @param sinks The sinks.
  * @param source The arrangement to put.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export function put_arrangement_data(sinks: Sinks, source: ArrangementData): void {
     visit_data_sinks((leaf) => {
@@ -522,7 +523,7 @@ export function put_arrangement_data(sinks: Sinks, source: ArrangementData): voi
  *
  * @param target The side of a heatmap.
  * @param placement The placement, with (0-based) indices.
- * @throws {TypeError} If the `target` isn't a {@link HeatmapSide}.
+ * @throws {InvalidGraphError} If the `target` isn't a {@link HeatmapSide}.
  */
 export function put_placement(target: HeatmapSide, placement: SidePlacement): void {
     check_heatmap_side(target, "can't put a placement into anything but a heatmap side");
@@ -553,8 +554,8 @@ export function put_placement(target: HeatmapSide, placement: SidePlacement): vo
  * is {@link put_entities_data} of the entities of the `source`.
  *
  * @param options The sinks to copy into, and the side to copy from.
- * @throws {TypeError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place for a
- * value per entity.
+ * @throws {InvalidGraphError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place
+ * for a value per entity.
  */
 export function copy_entities({ destination, source }: CopyEntitiesOptions): void {
     check_heatmap_side(source, "can't copy entities from anything but a heatmap side");
@@ -567,8 +568,8 @@ export function copy_entities({ destination, source }: CopyEntitiesOptions): voi
  * arrangement of the `source`.
  *
  * @param options The sinks to copy into, and the side to copy from.
- * @throws {TypeError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place for a
- * value per entity.
+ * @throws {InvalidGraphError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place
+ * for a value per entity.
  */
 export function copy_arrangement({ destination, source }: CopyArrangementOptions): void {
     check_heatmap_side(source, "can't copy an arrangement from anything but a heatmap side");
@@ -580,7 +581,7 @@ export function copy_arrangement({ destination, source }: CopyArrangementOptions
  * new struct, which shares the arrays of the source's.
  *
  * @param options The side to copy into, and the side to copy from.
- * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
  */
 export function copy_annotations({ destination, source }: CopyAnnotationsOptions): void {
     check_heatmap_side(destination, "can't copy annotations into anything but a heatmap side");
@@ -596,7 +597,7 @@ export function copy_annotations({ destination, source }: CopyAnnotationsOptions
  * which is a clone of the source's.
  *
  * @param options The side to copy into, and the side to copy from.
- * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
  */
 export function copy_configuration({ destination, source }: CopyConfigurationOptions): void {
     check_heatmap_side(destination, "can't copy a configuration into anything but a heatmap side");
@@ -618,7 +619,7 @@ export function copy_configuration({ destination, source }: CopyConfigurationOpt
  * source's graph too, so take its placement first.
  *
  * @param options The side to copy into, the side to copy from, and the placement of the side to copy from.
- * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
  */
 export function copy_side({ destination, source, placement }: CopySideOptions): void {
     check_heatmap_side(destination, "can't copy a side into anything but a heatmap side");
@@ -630,10 +631,11 @@ export function copy_side({ destination, source, placement }: CopySideOptions): 
     put_placement(destination, placement);
 }
 
-// Throw a `TypeError` with a message, followed by the kind of the value, unless the value is a side of a heatmap.
+// Throw an `InvalidGraphError` with a message, followed by the kind of the value, unless the value is a side of a
+// heatmap.
 function check_heatmap_side(value: unknown, message: string): asserts value is HeatmapSide {
     if (!(value instanceof HeatmapSide)) {
-        throw new TypeError(`${message}: ${sink_name(value)}`);
+        throw new InvalidGraphError(null, `${message}: ${sink_name(value)}`);
     }
 }
 
@@ -709,7 +711,10 @@ function matrix_data_fields(sinks: Sinks, what: string): MatrixDataFields[] {
     const data_fields: MatrixDataFields[] = [];
     for (const sink of sinks_collection(sinks)) {
         if (sink instanceof HeatmapSide || (is_data_leaf(sink) && !is_matrix_data_leaf(sink))) {
-            throw new TypeError(`can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`);
+            throw new InvalidGraphError(
+                null,
+                `can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`,
+            );
         }
         if (!is_matrix_data_leaf(sink) && !is_configuration_leaf(sink)) {
             check_sink(sink);
@@ -717,7 +722,10 @@ function matrix_data_fields(sinks: Sinks, what: string): MatrixDataFields[] {
             if ("rows_entities" in data) {
                 data_fields.push(data);
             } else if ("values" in data) {
-                throw new TypeError(`can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`);
+                throw new InvalidGraphError(
+                    null,
+                    `can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`,
+                );
             }
         }
     }
@@ -748,7 +756,10 @@ function check_sink(
     | SizesConfigurationFields
     | MatrixConfigurationFields {
     if (sink instanceof PartFields) {
-        throw new TypeError(`a part isn't a sink, so give one of its roles or its entities: ${sink_name(sink)}`);
+        throw new InvalidGraphError(
+            null,
+            `a part isn't a sink, so give one of its roles or its entities: ${sink_name(sink)}`,
+        );
     }
     const value: unknown = sink;
     if (
@@ -757,7 +768,7 @@ function check_sink(
         Object.getPrototypeOf(value) !== Object.prototype ||
         !["configuration", "values", "axis", "colors", "sizes"].some((field) => field in value)
     ) {
-        throw new TypeError(`not a sink: ${sink_name(value)}`);
+        throw new InvalidGraphError(null, `not a sink: ${sink_name(value)}`);
     }
 }
 
@@ -797,19 +808,20 @@ function is_configuration_leaf(value: unknown): value is ConfigurationLeaf {
 }
 
 // The error of a matrix `leaf` given to a put of a value per entity.
-function matrix_sink_error(leaf: DataLeaf): TypeError {
-    return new TypeError(`can't put a value per entity into a matrix sink: ${sink_name(leaf)}`);
+function matrix_sink_error(leaf: DataLeaf): InvalidGraphError {
+    return new InvalidGraphError(null, `can't put a value per entity into a matrix sink: ${sink_name(leaf)}`);
 }
 
 // The error of a vector `leaf` given to a put of a value per entry of a matrix.
-function vector_sink_error(leaf: DataLeaf): TypeError {
-    return new TypeError(`can't put a value per matrix entry into a vector sink: ${sink_name(leaf)}`);
+function vector_sink_error(leaf: DataLeaf): InvalidGraphError {
+    return new InvalidGraphError(null, `can't put a value per matrix entry into a vector sink: ${sink_name(leaf)}`);
 }
 
 // Name the `entities`, unless they already have other names.
 function put_entities_names(entities: VectorEntitiesData, name_per_entry: readonly string[]): void {
     if (entities.names !== null && !is_same_names(entities.names, name_per_entry)) {
-        throw new Error(
+        throw new InvalidGraphError(
+            null,
             `the names: ${JSON.stringify(name_per_entry)}\n` +
                 `differ from the names the entities already have: ${JSON.stringify(entities.names)}`,
         );
@@ -823,7 +835,7 @@ function merged_names(names: string[] | null, other_names: string[] | null): str
         return other_names;
     }
     if (other_names !== null && !is_same_names(names, other_names)) {
-        throw new Error("the sinks have entities with different names");
+        throw new InvalidGraphError(null, "the sinks have entities with different names");
     }
     return names;
 }
@@ -843,7 +855,8 @@ function titled_hover(hover: string, title: string | null): string {
 function add_vector_hover_line(entities: VectorEntitiesData, line: VectorHoverLine): void {
     const first = entities.hover_lines[0];
     if (first !== undefined && vector_hover_line_size(first) !== vector_hover_line_size(line)) {
-        throw new RangeError(
+        throw new InvalidGraphError(
+            null,
             `invalid size of added hovers: ${String(vector_hover_line_size(line))}\n` +
                 `is different from size of existing hovers: ${String(vector_hover_line_size(first))}`,
         );
@@ -857,7 +870,8 @@ function add_matrix_hover_line(entities: MatrixEntitiesData, line: MatrixHoverLi
     if (first !== undefined) {
         const [existing, added] = [matrix_hover_line_size(first), matrix_hover_line_size(line)];
         if (existing !== added) {
-            throw new RangeError(
+            throw new InvalidGraphError(
+                null,
                 `invalid size of added hovers: ${added}\nis different from size of existing hovers: ${existing}`,
             );
         }

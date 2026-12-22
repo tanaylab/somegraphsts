@@ -351,6 +351,7 @@ describe("slant", () => {
         assert.deepEqual((await slant(values, 2, 2, "rows", false)).rows, new Uint32Array([1, 0]));
         assert.deepEqual((await slant(values.map(Math.abs), 2, 2, "rows", true)).rows, new Uint32Array([1, 0]));
         await assert.rejects(slant(values, 2, 2, "rows", true), {
+            name: "InvalidGraphError",
             message: "can't slant the pre-squared values: the value at row 0, column 1 is negative",
         });
     });
@@ -786,6 +787,7 @@ describe("place_heatmap_arrays", () => {
                 columns: heatmap_side(null, "SlantedPreSquaredOrder"),
             }),
             {
+                name: "InvalidGraphError",
                 message: "can't slant the pre-squared values of the heatmap columns: the value at index 10 is negative",
             },
         );
@@ -939,6 +941,7 @@ describe("place_heatmap_dependent_side_arrays", () => {
         await assert.rejects(
             place_heatmap_dependent_side_arrays(inputs, "columns", await place_heatmap_side_arrays(inputs, "rows")),
             {
+                name: "InvalidGraphError",
                 message: "can't slant the pre-squared values of the heatmap columns: the value at index 10 is negative",
             },
         );

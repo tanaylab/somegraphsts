@@ -51,7 +51,6 @@ export { type PlotlyLibrary, show_error, type ShownGraph, type ShowOptions } fro
 export { show_page } from "./render/show_page.ts";
 export { type ShownDrawing } from "./render/shown_drawings.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
-export { InvalidGraphError, type Where } from "./render/validations.ts";
 export {
     type CompileOptions,
     type DrawingSaveOptions,
@@ -62,12 +61,14 @@ export {
 export * from "./schema/types.ts";
 export {
     type IntegerArray,
+    InvalidGraphError,
     Matrix,
     type MatrixLayout,
     type MatrixOptions,
     type MatrixValues,
     type NumberArray,
     type NumbersInput,
+    type Where,
 } from "./schema_support.ts";
 export {
     add_hovers,

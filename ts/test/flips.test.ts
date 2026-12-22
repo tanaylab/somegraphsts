@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture } from "./fixture_files.ts";
+import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture, refusal_kind } from "./fixture_files.ts";
 import {
     flips_cases,
     flips_file,
@@ -34,7 +34,10 @@ describe("the flips' fixture", () => {
             if ("expected" in file) {
                 assert.deepEqual(flips_result(file.inputs), file.expected);
             } else {
-                assert.throws(() => flips_result(file.inputs));
+                assert.throws(
+                    () => flips_result(file.inputs),
+                    (error) => refusal_kind(error) === file.error,
+                );
             }
         });
     }

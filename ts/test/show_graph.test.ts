@@ -27,7 +27,6 @@ import {
     type ShowOptions,
 } from "../src/render/show_graph.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     BundledFont,
     FontConfiguration,
@@ -38,6 +37,7 @@ import {
     PixelSize,
     PointsGraph,
 } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 import { create_stub_element, stub_computed_style, StubNode } from "./dom_stubs.ts";
 import { json_sizes } from "./figure_comparison.ts";
 import {
@@ -60,7 +60,10 @@ type PlotlyCall = readonly [string, ...unknown[]];
 type ReactFigure = Parameters<PlotlyLibrary["react"]>[1];
 
 // The error of getting the sizes of a shown graph which a later call replaced.
-const REPLACED_SIZES_ERROR = new Error("can't get the sizes of a shown graph which another show replaced");
+const REPLACED_SIZES_ERROR = new InvalidGraphError(
+    null,
+    "can't get the sizes of a shown graph which another show replaced",
+);
 
 // The figure of a graph at the client size of its element, with the other options of `graph_to_figure`.
 function element_figure(graph: DrawnGraph, size: Size, options: GraphToFigureOptions = {}): PlotlyFigure {
@@ -636,9 +639,12 @@ describe("show_graph", () => {
             calls.map(([name]) => name),
             ["newPlot", "purge"],
         );
-        assert.throws(() => {
-            shown.close();
-        }, new Error("can't close a shown graph twice"));
+        assert.throws(
+            () => {
+                shown.close();
+            },
+            new InvalidGraphError(null, "can't close a shown graph twice"),
+        );
     });
 
     it("draws a graph shown next by the same plotly.js over the shown one, if it keeps the user's view", async () => {
@@ -657,9 +663,12 @@ describe("show_graph", () => {
         ]);
         assert.equal(observer?.observed, null);
         assert.equal(observers[1]?.observed, element);
-        assert.throws(() => {
-            shown.close();
-        }, new Error("can't close a shown graph which another show replaced"));
+        assert.throws(
+            () => {
+                shown.close();
+            },
+            new InvalidGraphError(null, "can't close a shown graph which another show replaced"),
+        );
         assert.throws(() => shown.sizes, REPLACED_SIZES_ERROR);
         next_shown.close();
         assert.deepEqual(calls.slice(2), [["purge"]]);
@@ -724,9 +733,12 @@ describe("show_graph", () => {
                 calls.slice(1),
                 is_view_kept ? [["react", next_figure]] : [["purge"], ["newPlot", next_figure]],
             );
-            assert.throws(() => {
-                shown.close();
-            }, new Error("can't close a shown graph which another show replaced"));
+            assert.throws(
+                () => {
+                    shown.close();
+                },
+                new InvalidGraphError(null, "can't close a shown graph which another show replaced"),
+            );
         }
     });
 
@@ -917,7 +929,7 @@ describe("show_graph", () => {
             const element = new StubElement(640, 480);
             element.textContent = "the element's text";
             const error = await thrown_error(element, invalid_graph(), { plotly: stub_plotly(calls) });
-            assert.ok(error instanceof InvalidGraphError);
+            assert.ok(error instanceof InvalidGraphError && error.path !== null);
             assert.equal(element.children.length, 1);
             assert.deepEqual(box_lines(element.children[0]), [
                 "This graph can't be drawn",
@@ -962,7 +974,7 @@ describe("show_graph", () => {
             const graph = fixture_graph("points");
             const shown = await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
             const error = await thrown_error(element, invalid_graph(), { plotly: stub_plotly(calls) });
-            assert.ok(error instanceof InvalidGraphError);
+            assert.ok(error instanceof InvalidGraphError && error.path !== null);
             assert.equal(element.children.length, 1);
             const layer = element.children[0];
             assert.match(style_of(layer), /^position: absolute; inset: 0; z-index: 2147483647; /);
@@ -993,9 +1005,12 @@ describe("show_graph", () => {
             assert.deepEqual(element.style, { position: "", isolation: "", visibility: "" });
             assert.equal(observer?.observed, null);
             assert.equal(observers[1]?.observed, element);
-            assert.throws(() => {
-                shown.close();
-            }, new Error("can't close a shown graph which another show replaced"));
+            assert.throws(
+                () => {
+                    shown.close();
+                },
+                new InvalidGraphError(null, "can't close a shown graph which another show replaced"),
+            );
             next_shown.close();
             assert.deepEqual(calls.slice(4), [["purge"]]);
         });
@@ -1042,9 +1057,12 @@ describe("show_graph", () => {
                 observers.map((observer) => observer.observed),
                 [null, null],
             );
-            assert.throws(() => {
-                shown.close();
-            }, new Error("can't close a shown graph which another show replaced"));
+            assert.throws(
+                () => {
+                    shown.close();
+                },
+                new InvalidGraphError(null, "can't close a shown graph which another show replaced"),
+            );
         });
 
         it("closes a graph which Plotly fails to draw over the shown one, and shows the error alone", async () => {
@@ -1073,9 +1091,12 @@ describe("show_graph", () => {
                 observers.map((observer) => observer.observed),
                 [null, null],
             );
-            assert.throws(() => {
-                shown.close();
-            }, new Error("can't close a shown graph which another show replaced"));
+            assert.throws(
+                () => {
+                    shown.close();
+                },
+                new InvalidGraphError(null, "can't close a shown graph which another show replaced"),
+            );
             await show_graph(element.element, fixture_graph("points"), { plotly });
             assert.deepEqual(
                 calls.map(([name]) => name),
@@ -1092,7 +1113,7 @@ describe("show_graph", () => {
             });
 
             // The error of closing a shown graph which a later call replaced.
-            const REPLACED_ERROR = new Error("can't close a shown graph which another show replaced");
+            const REPLACED_ERROR = new InvalidGraphError(null, "can't close a shown graph which another show replaced");
 
             // A fetch which waits until the test settles it: with the font's bytes, or with a failure.
             interface HeldFetch {
@@ -2414,7 +2435,10 @@ describe("show_graph", () => {
             assert.deepEqual(json_sizes(shown.sizes), sizes_at(resized_size));
 
             shown.close();
-            assert.throws(() => shown.sizes, new Error("can't get the sizes of a closed shown graph"));
+            assert.throws(
+                () => shown.sizes,
+                new InvalidGraphError(null, "can't get the sizes of a closed shown graph"),
+            );
         });
 
         it("doesn't give the sizes again after a resize which keeps them", async () => {

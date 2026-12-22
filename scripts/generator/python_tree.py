@@ -24,7 +24,7 @@ class Tree:
         matrix = np.asarray(linkage_matrix, dtype=np.float64)
         leaves = _check_sequence(_check_index)(order, "Tree.order")
         if matrix.ndim != 2 or matrix.shape[1] != 4 or not _is_tree_size(matrix.shape[0], len(leaves)):
-            raise TypeError(
+            raise ValueError(
                 f"Tree: expected an (n - 1) x 4 linkage matrix and n leaves, got {matrix.shape} and {len(leaves)}"
             )
         self.linkage_matrix = matrix

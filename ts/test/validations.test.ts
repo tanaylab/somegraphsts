@@ -4,10 +4,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
-    InvalidGraphError,
     is_color,
     is_string_vector,
-    location,
     number_text,
     validate_is_above,
     validate_is_at_least,
@@ -28,9 +26,15 @@ import {
     validate_vector_is_not_empty,
     validate_vector_length,
     vector_number_type,
-    type Where,
 } from "../src/render/validations.ts";
-import { Matrix, type MatrixLayout, type TreeArrays } from "../src/schema_support.ts";
+import {
+    InvalidGraphError,
+    location,
+    Matrix,
+    type MatrixLayout,
+    type TreeArrays,
+    type Where,
+} from "../src/schema_support.ts";
 import { work_beats } from "./work_beats.ts";
 
 // Where the values of the tests are.
@@ -46,26 +50,6 @@ function assert_invalid(validation: () => void, path: string, message: string): 
         return true;
     });
 }
-
-describe("InvalidGraphError", () => {
-    it("has the path and the message", () => {
-        const error = new InvalidGraphError(WHERE, "wrong");
-        assert.ok(error instanceof Error);
-        assert.equal(error.name, "InvalidGraphError");
-        assert.equal(error.path, "graph.data.lines[1].x");
-        assert.equal(error.message, "wrong");
-    });
-});
-
-describe("location", () => {
-    it("is the root of no fields", () => {
-        assert.equal(location([]), "graph");
-    });
-
-    it("writes consecutive indices together", () => {
-        assert.equal(location(["data", "entries", "matrix", 0, 2]), "graph.data.entries.matrix[0, 2]");
-    });
-});
 
 describe("number_text", () => {
     it("writes an integer as is", () => {

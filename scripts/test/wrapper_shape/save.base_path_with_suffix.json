@@ -485,5 +485,5 @@
         },
         "base_path": "points.png"
     },
-    "error": true
+    "error": "invalid"
 }

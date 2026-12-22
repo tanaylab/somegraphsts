@@ -392,10 +392,10 @@ class HeatmapSide(_ReadOnly):
 
 
 # The part at a (0-based) ``index`` of the ``parts`` of a graph, whose ``path`` names them in the error. Raise an
-# ``IndexError`` if there is no part at the index.
+# ``ValueError`` if there is no part at the index.
 def _part_at(parts: Sequence[_Part], index: int, path: str) -> _Part:
     if not _is_int(index) or not 0 <= index < len(parts):
-        raise IndexError(f"no {path}[{index}] (there are {len(parts)})")
+        raise ValueError(f"no {path}[{index}] (there are {len(parts)})")
     return parts[index]
 
 

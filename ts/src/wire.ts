@@ -13,6 +13,7 @@ import {
     check_number,
     type ElementPath,
     type IntegerArray,
+    InvalidGraphError,
     Matrix,
     matrix_paths,
     type MatrixLayout,
@@ -464,6 +465,7 @@ function decoded(bytes: Uint8Array, dtype: string, n_values: number): MatrixValu
  * @param name The name of the value in error paths.
  * @param version The version of the schema, which the message must have.
  * @returns The value.
+ * @throws {InvalidGraphError} If the message doesn't fit the type.
  */
 export function value_from_wire<Value>(
     type: WireType<Value>,
@@ -475,7 +477,7 @@ export function value_from_wire<Value>(
     const message: unknown = JSON.parse(json);
     const [problem] = validate_message(type.check, version, message, buffers, name, 0);
     if (problem !== undefined) {
-        throw new Error(`${problem.path}: ${problem.message}`);
+        throw new InvalidGraphError(null, `${problem.path}: ${problem.message}`);
     }
     const { buffers: descriptions, value } = message as { buffers: unknown[]; value: unknown };
     return type.read(value, new WireReader(descriptions, buffers), name);

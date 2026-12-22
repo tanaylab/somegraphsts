@@ -91,7 +91,6 @@ import {
     validate_values,
     zero_forced_range,
 } from "../src/render/utilities.ts";
-import { InvalidGraphError, type Where } from "../src/render/validations.ts";
 import {
     AnnotationData,
     AnnotationSize,
@@ -115,7 +114,7 @@ import {
     VectorHoverTexts,
     VectorValuesData,
 } from "../src/schema/types.ts";
-import { Matrix } from "../src/schema_support.ts";
+import { InvalidGraphError, Matrix, type Where } from "../src/schema_support.ts";
 import { first_difference } from "./figure_comparison.ts";
 import { harfbuzz_text_width } from "./text_measurer.ts";
 import { work_beats } from "./work_beats.ts";

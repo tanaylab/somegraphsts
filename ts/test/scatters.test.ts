@@ -20,7 +20,6 @@ import {
 } from "../src/render/graphs.ts";
 import { type PointLabels, same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
 import { plotly_default_color } from "../src/render/utilities.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AutomaticColors,
     Box,
@@ -37,6 +36,7 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 import { first_difference, json_sizes, without_revisions } from "./figure_comparison.ts";
 import { read_graph_input, wire_case_value } from "./parity_fixtures.ts";
 import { work_beats } from "./work_beats.ts";

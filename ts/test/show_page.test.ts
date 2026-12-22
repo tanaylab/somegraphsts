@@ -20,8 +20,8 @@ import {
 import type { GraphFigure } from "../src/render/results.ts";
 import type { PlotlyLibrary } from "../src/render/show_graph.ts";
 import { show_page } from "../src/render/show_page.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import { PixelSize, to_wire } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 import { create_stub_element, StubNode } from "./dom_stubs.ts";
 import {
     fetch_event,

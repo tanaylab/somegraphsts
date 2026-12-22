@@ -7,7 +7,6 @@ import { describe, it } from "node:test";
 import type { PlotlyObject, PointHover, TraceHover } from "../src/render/common.ts";
 import { cumulative_curve } from "../src/render/distributions.ts";
 import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     type DistributionData,
     DistributionGraph,
@@ -17,6 +16,7 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 
 // A valid distribution graph of a style: 4 values, from 1 to 3.
 function distribution_graph(style: DistributionStyle = "CurveDistribution"): DistributionGraph {

@@ -25,6 +25,7 @@ import {
     SelectionData,
     to_wire,
 } from "../schema/types.ts";
+import { InvalidGraphError } from "../schema_support.ts";
 import { fetch_lazy_code } from "./bundle_script.ts";
 import { FontLoadError, load_fonts, used_fonts } from "./bundled_fonts.ts";
 import type {
@@ -62,7 +63,6 @@ import { graph_to_html } from "./pages.ts";
 import { download_file, drawing_blob } from "./saves.ts";
 import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 import { axis_data_value } from "./utilities.ts";
-import { InvalidGraphError } from "./validations.ts";
 
 /**
  * The parts of plotly.js which a graph's `show` uses. A page gets them from a plotly.js bundle (e.g.
@@ -177,14 +177,14 @@ export interface ShownGraph {
      * The sizes of the latest figure of the graph which Plotly drew (as a graph's `compile` gives them). A resize
      * changes them once its figure is drawn.
      *
-     * @throws {Error} If the graph is closed, or another `show` in its element replaced it.
+     * @throws {InvalidGraphError} If the graph is closed, or another `show` in its element replaced it.
      */
     readonly sizes: GraphSizes;
     /**
      * Stop showing the graph: stop watching the element's size and the hovers, and remove the figure, with the error
      * box over it (if any).
      *
-     * @throws {Error} If the graph is closed already, or another `show` in its element replaced it.
+     * @throws {InvalidGraphError} If the graph is closed already, or another `show` in its element replaced it.
      */
     close(): void;
 }
@@ -440,10 +440,10 @@ const REPLACED_SIZES_ERROR_MESSAGE = "can't get the sizes of a shown graph which
 // The shown graph of a call of `show_graph` which a later call on its element made stale before it drew anything.
 const STALE_GRAPH: ShownGraph = {
     get sizes(): GraphSizes {
-        throw new Error(REPLACED_SIZES_ERROR_MESSAGE);
+        throw new InvalidGraphError(null, REPLACED_SIZES_ERROR_MESSAGE);
     },
     close(): void {
-        throw new Error(REPLACED_ERROR_MESSAGE);
+        throw new InvalidGraphError(null, REPLACED_ERROR_MESSAGE);
     },
 };
 
@@ -868,20 +868,20 @@ export async function show_graph_placing_labels(
     const shown_graph: ShownGraph = {
         get sizes(): GraphSizes {
             if (is_replaced) {
-                throw new Error(REPLACED_SIZES_ERROR_MESSAGE);
+                throw new InvalidGraphError(null, REPLACED_SIZES_ERROR_MESSAGE);
             }
             if (is_closed) {
-                throw new Error("can't get the sizes of a closed shown graph");
+                throw new InvalidGraphError(null, "can't get the sizes of a closed shown graph");
             }
             // The shown graph is returned only once its figure is drawn.
             return drawn_sizes as GraphSizes;
         },
         close(): void {
             if (is_replaced) {
-                throw new Error(REPLACED_ERROR_MESSAGE);
+                throw new InvalidGraphError(null, REPLACED_ERROR_MESSAGE);
             }
             if (is_closed) {
-                throw new Error("can't close a shown graph twice");
+                throw new InvalidGraphError(null, "can't close a shown graph twice");
             }
             shown_graphs.delete(element);
             hide_error(element);

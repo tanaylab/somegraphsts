@@ -13,7 +13,6 @@ import {
     is_relevant_field,
     validate_graph,
 } from "../src/render/graphs.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     BarsGraph,
     BarsGraphConfiguration,
@@ -35,7 +34,7 @@ import {
     SeriesBarsGraphConfiguration,
     type ValuesOrientation,
 } from "../src/schema/types.ts";
-import type { NumberArray } from "../src/schema_support.ts";
+import { InvalidGraphError, type NumberArray } from "../src/schema_support.ts";
 import {
     COLOR_PATHS,
     DELIBERATE_DIFFERENCES,
@@ -536,7 +535,7 @@ describe("the size of the free dimensions of a figure", () => {
             [new PixelSize({ width: -1, height: 0 }), "invalid width of the size of a figure: -1"],
             [new PixelSize({ width: 0, height: -2 }), "invalid height of the size of a figure: -2"],
         ] as const) {
-            assert.throws(() => graph_to_figure(graph, { size }), new Error(message));
+            assert.throws(() => graph_to_figure(graph, { size }), new InvalidGraphError(null, message));
         }
         assert.throws(() => new PixelSize({ width: 600.5, height: 400 }), /PixelSize\.width/);
     });
@@ -1051,7 +1050,8 @@ describe("the datarevision of a figure", () => {
 describe("the graphs which aren't drawn", () => {
     it("are anything but a graph of a kind which is drawn", () => {
         const not_a_graph = {} as unknown as DrawnGraph;
-        const error = new Error(
+        const error = new InvalidGraphError(
+            null,
             "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, " +
                 "DistributionsGraph or HeatmapGraph",
         );
@@ -1090,6 +1090,7 @@ describe("the relevant fields of a configuration", () => {
 
     it("are checked only for the leaf fields of an axis", () => {
         assert.throws(() => is_relevant_field(new DistributionsGraphConfiguration(), "density_axis.ticks_font"), {
+            name: "InvalidGraphError",
             message: "not a leaf field of an axis: density_axis.ticks_font",
         });
     });

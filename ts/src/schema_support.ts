@@ -1,12 +1,14 @@
 // The hand-written part of the classes of the schema, which the generated module (`schema/types.ts`) imports: the
 // matrix type, the array types of the fields, and the checks and conversions which the constructors, the setters and
-// the `check` walks of the classes call.
+// the `check` walks of the classes call. It also holds the error of a caller's mistake, which every module throws.
 //
 // A check (`check_...`) fails unless a value already has a field's type, and returns it as is. A conversion (`to_...`)
 // also converts what a field accepts besides its type: a shorthand, or an array which isn't a typed array the field
-// holds. A walk (`walk_...`) checks a stored value again, and every value it holds, recursively. Each fails with a
-// `TypeError` for a value of the wrong kind, and with a `RangeError` for a value of the right kind out of its range.
-// The error names the path of the value: `Class.field` for a constructor or a setter, and `value.a.b` for a walk.
+// holds. A walk (`walk_...`) checks a stored value again, and every value it holds, recursively. Each fails with an
+// `InvalidGraphError`. Its message names the path of the value: `Class.field` for a constructor or a setter, and
+// `value.a.b` for a walk.
+
+import { dotted_path } from "./validation.ts";
 
 /** The typed arrays which a number field holds as they are, without a copy. */
 export type NumberArray =
@@ -267,16 +269,58 @@ function failure_text(path: string, expected: string, value: unknown): string {
     return `${path}: expected ${expected}, got ${type_name(value)}: ${value_text(value)}`;
 }
 
+/** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
+export type Where = readonly (string | number)[];
+
+/**
+ * The error of a caller's mistake: a graph which can't be drawn, or a wrong argument of a function. Its message says
+ * what is wrong. A problem at a place in a graph has a `path`, which names that place.
+ */
+export class InvalidGraphError extends Error {
+    /**
+     * Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). It is `null` for a
+     * problem which isn't at a place in a graph, such as a put into the wrong sink.
+     */
+    readonly path: string | null;
+
+    /**
+     * Construct the error of a problem.
+     *
+     * @param where Where the problem is in the graph, or `null` if it isn't at a place in a graph.
+     * @param message What is wrong.
+     */
+    constructor(where: Where | null, message: string) {
+        super(message);
+        this.name = "InvalidGraphError";
+        this.path = where === null ? null : location(where);
+    }
+}
+
+/**
+ * The path of a value in a graph, e.g. `graph.data.lines[1].points.mask` (with 0-based indices).
+ *
+ * @param where Where the value is.
+ * @returns The path.
+ */
+export function location(where: Where): string {
+    return dotted_path(
+        "graph",
+        "",
+        where.map((segment) => String(segment)),
+        0,
+    );
+}
+
 /**
  * The error of a value of the wrong kind.
  *
  * @param path The path of the value.
  * @param expected What was expected (e.g. `a number`).
  * @param value The value.
- * @returns The error.
+ * @returns The error, which isn't at a place in a graph.
  */
-export function type_error(path: string, expected: string, value: unknown): TypeError {
-    return new TypeError(failure_text(path, expected, value));
+export function type_error(path: string, expected: string, value: unknown): InvalidGraphError {
+    return new InvalidGraphError(null, failure_text(path, expected, value));
 }
 
 /**
@@ -285,10 +329,10 @@ export function type_error(path: string, expected: string, value: unknown): Type
  * @param path The path of the value.
  * @param expected What was expected (e.g. `a number which fits in a float32`).
  * @param value The value.
- * @returns The error.
+ * @returns The error, which isn't at a place in a graph.
  */
-export function range_error(path: string, expected: string, value: unknown): RangeError {
-    return new RangeError(failure_text(path, expected, value));
+export function range_error(path: string, expected: string, value: unknown): InvalidGraphError {
+    return new InvalidGraphError(null, failure_text(path, expected, value));
 }
 
 // A name with its indefinite article, e.g. `an Edge`.
@@ -309,7 +353,7 @@ export function check_options(options: unknown, name: string, fields: readonly s
     }
     for (const key of Object.keys(options)) {
         if (!fields.includes(key)) {
-            throw new TypeError(`${name}: unknown field: ${key}`);
+            throw new InvalidGraphError(null, `${name}: unknown field: ${key}`);
         }
     }
 }
@@ -1156,22 +1200,23 @@ export function check_tree(tree: TreeArrays, path: string): void {
     const { lefts, rights, heights, sizes, order } = tree;
     const n_merges = lefts.length;
     if (rights.length !== n_merges || heights.length !== n_merges || sizes.length !== n_merges) {
-        throw new RangeError(`${path}: expected as many lefts, rights, heights and sizes`);
+        throw new InvalidGraphError(null, `${path}: expected as many lefts, rights, heights and sizes`);
     }
     const n_leaves = order.length;
     if (n_merges === 0 ? n_leaves > 1 : n_leaves !== n_merges + 1) {
-        throw new RangeError(`${path}: expected one more leaf in the order than merges`);
+        throw new InvalidGraphError(null, `${path}: expected one more leaf in the order than merges`);
     }
     const sorted = Array.from(order).sort((left, right) => left - right);
     if (sorted.some((leaf, index) => leaf !== index)) {
-        throw new RangeError(`${path}.order: expected a permutation of the leaves`);
+        throw new InvalidGraphError(null, `${path}.order: expected a permutation of the leaves`);
     }
     const is_joined: boolean[] = new Array<boolean>(n_leaves + n_merges).fill(false);
     for (let merge = 0; merge < n_merges; merge += 1) {
         let n_merged_leaves = 0;
         for (const node of [lefts[merge] as number, rights[merge] as number]) {
             if (node >= n_leaves + merge || is_joined[node] === true) {
-                throw new RangeError(
+                throw new InvalidGraphError(
+                    null,
                     `${path}: expected merge ${String(merge)} to join two earlier nodes which no other merge joins`,
                 );
             }
@@ -1179,7 +1224,8 @@ export function check_tree(tree: TreeArrays, path: string): void {
             n_merged_leaves += node < n_leaves ? 1 : (sizes[node - n_leaves] as number);
         }
         if (sizes[merge] !== n_merged_leaves) {
-            throw new RangeError(
+            throw new InvalidGraphError(
+                null,
                 `${path}.sizes: expected the size of merge ${String(merge)} to be the number of leaves under it`,
             );
         }
@@ -1205,7 +1251,8 @@ function check_left_first_order(tree: TreeArrays, path: string): void {
             } else if (order[start] === node) {
                 start += 1;
             } else {
-                throw new RangeError(
+                throw new InvalidGraphError(
+                    null,
                     `${path}.order: expected the left-first order of the merges, with leaf ${String(node)} at ` +
                         `position ${String(start)}`,
                 );

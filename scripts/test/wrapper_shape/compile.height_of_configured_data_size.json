@@ -488,5 +488,5 @@
             "height": 500
         }
     },
-    "error": true
+    "error": "invalid"
 }

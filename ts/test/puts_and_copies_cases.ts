@@ -3,7 +3,8 @@
 // function, and its configuration if the case gives one, or what a get returns. A case of `clone_sharing_data` changes
 // the clone, and also expects the clone after its changes. A case of `visit_graph_parts` visits its sinks, or the whole
 // graph if it names none. It expects the kinds of the visited structs of the schema, sorted, one per struct. The views
-// differ between the languages, so they aren't listed. A case which must be refused has `"error": true` in its file.
+// differ between the languages, so they aren't listed. A case which must be refused has `"error": "invalid"` in its
+// file.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -960,14 +961,14 @@ export function read_puts_graph(puts_graph: PutsGraph): SchemaTypes["Graph"] {
 }
 
 /**
- * The content of the file of a case: its inputs, and what it expects, or `error: true`.
+ * The content of the file of a case: its inputs, and what it expects, or `error: "invalid"`.
  *
  * @param puts_case The case.
  * @returns The content of its file.
  */
 export function puts_and_copies_file(puts_case: PutsCase): FixtureFile<PutsInputs, PutsExpected> {
     if (puts_case.error !== undefined) {
-        return { inputs: puts_case.inputs, error: true };
+        return { inputs: puts_case.inputs, error: "invalid" };
     }
     return { inputs: puts_case.inputs, expected: puts_and_copies_result(puts_case.inputs) };
 }

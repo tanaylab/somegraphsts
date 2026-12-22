@@ -1,6 +1,6 @@
 // The cases of the flips' fixture, which every language's flips of the axes pass. Each case gives a graph, with its
 // configuration. It expects the graph with its axes flipped. A case of a graph which has no axes to flip has
-// `"error": true` in its file.
+// `"error": "invalid"` in its file.
 
 import {
     BarsGraph,
@@ -185,14 +185,14 @@ function flip_case(name: string, graph: SchemaTypes["Graph"]): FlipsCase {
 }
 
 /**
- * The content of the file of a case: its inputs, and what it expects, or `error: true`.
+ * The content of the file of a case: its inputs, and what it expects, or `error: "invalid"`.
  *
  * @param flips_case The case.
  * @returns The content of its file.
  */
 export function flips_file(flips_case: FlipsCase): FixtureFile<FlipsInputs, FlipsExpected> {
     if (flips_case.error !== undefined) {
-        return { inputs: flips_case.inputs, error: true };
+        return { inputs: flips_case.inputs, error: "invalid" };
     }
     return { inputs: flips_case.inputs, expected: flips_result(flips_case.inputs) };
 }

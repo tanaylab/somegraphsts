@@ -22,7 +22,15 @@ import {
     type ValuesOrientation,
     type VectorValuesData,
 } from "../schema/types.ts";
-import { Matrix, matrix_entry, type NumberArray, type TreeArrays } from "../schema_support.ts";
+import {
+    InvalidGraphError,
+    location,
+    Matrix,
+    matrix_entry,
+    type NumberArray,
+    type TreeArrays,
+    type Where,
+} from "../schema_support.ts";
 import {
     annotations_legends,
     push_annotation_traces,
@@ -83,9 +91,7 @@ import {
     validate_numeric_values,
 } from "./utilities.ts";
 import {
-    InvalidGraphError,
     is_string_vector,
-    location,
     number_text,
     validate_is_above,
     validate_is_at_least,
@@ -98,7 +104,6 @@ import {
     validate_vector_is_finite,
     validate_vector_length,
     vector_number_type,
-    type Where,
 } from "./validations.ts";
 
 /**

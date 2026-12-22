@@ -3,25 +3,33 @@
         "name": "an unknown kind of a union member",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "shape", "kind"], "to": "Hexagon" }],
-        "error": { "path": ["configuration", "shape", "kind"], "message": "is not a kind of Shape: \"Hexagon\"" }
+        "error": {
+            "kind": "invalid",
+            "path": ["configuration", "shape", "kind"],
+            "message": "is not a kind of Shape: \"Hexagon\""
+        }
     },
     {
         "name": "an unknown kind of a union with a map member",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "palette", "kind"], "to": "Mauve" }],
-        "error": { "path": ["configuration", "palette", "kind"], "message": "is not a kind of Palette: \"Mauve\"" }
+        "error": {
+            "kind": "invalid",
+            "path": ["configuration", "palette", "kind"],
+            "message": "is not a kind of Palette: \"Mauve\""
+        }
     },
     {
         "name": "a missing field",
         "base": "points_graph_defaults.json",
         "patches": [{ "remove": ["data", "names"] }],
-        "error": { "path": ["data", "names"], "message": "is missing" }
+        "error": { "kind": "invalid", "path": ["data", "names"], "message": "is missing" }
     },
     {
         "name": "a log format without its format",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "hover_format"], "to": { "kind": "LogFormat", "log_base": 10 } }],
-        "error": { "path": ["configuration", "hover_format", "format"], "message": "is missing" }
+        "error": { "kind": "invalid", "path": ["configuration", "hover_format", "format"], "message": "is missing" }
     },
     {
         "name": "a log format of a log format",
@@ -41,6 +49,7 @@
             }
         ],
         "error": {
+            "kind": "invalid",
             "path": ["configuration", "hover_format", "format", "kind"],
             "message": "is not a kind of BaseHoverFormat: \"LogFormat\""
         }
@@ -49,121 +58,129 @@
         "name": "a hover line without its texts",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "hover_lines"], "to": [{ "kind": "HoverTexts" }] }],
-        "error": { "path": ["data", "hover_lines", 0, "texts"], "message": "is missing" }
+        "error": { "kind": "invalid", "path": ["data", "hover_lines", 0, "texts"], "message": "is missing" }
     },
     {
         "name": "an unknown field",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "sise"], "to": 1 }],
-        "error": { "path": ["data", "sise"], "message": "is not a field" }
+        "error": { "kind": "invalid", "path": ["data", "sise"], "message": "is not a field" }
     },
     {
         "name": "a number for a string",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "title"], "to": 3 }],
-        "error": { "path": ["configuration", "title"], "message": "expected a string" }
+        "error": { "kind": "invalid", "path": ["configuration", "title"], "message": "expected a string" }
     },
     {
         "name": "a number for a boolean",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "is_shown"], "to": 1 }],
-        "error": { "path": ["configuration", "is_shown"], "message": "expected a boolean" }
+        "error": { "kind": "invalid", "path": ["configuration", "is_shown"], "message": "expected a boolean" }
     },
     {
         "name": "a fraction for an integer",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "width"], "to": 1.5 }],
-        "error": { "path": ["configuration", "width"], "message": "expected an integer" }
+        "error": { "kind": "invalid", "path": ["configuration", "width"], "message": "expected an integer" }
     },
     {
         "name": "an unknown enum value",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "mode"], "to": "medium" }],
-        "error": { "path": ["configuration", "mode"], "message": "is not a Mode: \"medium\"" }
+        "error": { "kind": "invalid", "path": ["configuration", "mode"], "message": "is not a Mode: \"medium\"" }
     },
     {
         "name": "the wrong kind of a struct",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["kind"], "to": "BarsGraph" }],
-        "error": { "path": ["kind"], "message": "expected \"PointsGraph\"" }
+        "error": { "kind": "invalid", "path": ["kind"], "message": "expected \"PointsGraph\"" }
     },
     {
         "name": "a negative index",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "order"], "to": [0, -1] }],
-        "error": { "path": ["data", "order", 1], "message": "expected a (0-based) index" }
+        "error": { "kind": "invalid", "path": ["data", "order", 1], "message": "expected a (0-based) index" }
     },
     {
         "name": "a boolean for an index",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "order"], "to": [true] }],
-        "error": { "path": ["data", "order", 0], "message": "expected an integer" }
+        "error": { "kind": "invalid", "path": ["data", "order", 0], "message": "expected an integer" }
     },
     {
         "name": "a string in an inline matrix of numbers",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": [[1, "x"]] }],
-        "error": { "path": ["data", "matrix", 0, 1], "message": "expected a number" }
+        "error": { "kind": "invalid", "path": ["data", "matrix", 0, 1], "message": "expected a number" }
     },
     {
         "name": "a number for an array",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "names"], "to": 5 }],
-        "error": { "path": ["data", "names"], "message": "expected an array" }
+        "error": { "kind": "invalid", "path": ["data", "names"], "message": "expected an array" }
     },
     {
         "name": "an empty inline vector",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "xs"], "to": [] }],
-        "error": { "path": ["data", "xs"], "message": "is empty" }
+        "error": { "kind": "invalid", "path": ["data", "xs"], "message": "is empty" }
     },
     {
         "name": "an empty inline matrix",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": [] }],
-        "error": { "path": ["data", "matrix"], "message": "is empty" }
+        "error": { "kind": "invalid", "path": ["data", "matrix"], "message": "is empty" }
     },
     {
         "name": "an empty row of an inline matrix",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": [[]] }],
-        "error": { "path": ["data", "matrix", 0], "message": "is empty" }
+        "error": { "kind": "invalid", "path": ["data", "matrix", 0], "message": "is empty" }
     },
     {
         "name": "rows of different lengths in an inline matrix",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": [[1, 2], [3]] }],
-        "error": { "path": ["data", "matrix", 1], "message": "has 1 elements, but the first row has 2" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "matrix", 1],
+            "message": "has 1 elements, but the first row has 2"
+        }
     },
     {
         "name": "a row of an inline matrix which isn't an array",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": [[1], 2] }],
-        "error": { "path": ["data", "matrix", 1], "message": "expected an array" }
+        "error": { "kind": "invalid", "path": ["data", "matrix", 1], "message": "expected an array" }
     },
     {
         "name": "a vector of numbers or strings which mixes them",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "hovers"], "to": [1, "a"] }],
-        "error": { "path": ["data", "hovers", 1], "message": "expected a number" }
+        "error": { "kind": "invalid", "path": ["data", "hovers", 1], "message": "expected a number" }
     },
     {
         "name": "a matrix of numbers or strings which mixes them across rows",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "cell_hovers"], "to": [["a"], [1]] }],
-        "error": { "path": ["data", "cell_hovers", 1, 0], "message": "expected a string" }
+        "error": { "kind": "invalid", "path": ["data", "cell_hovers", 1, 0], "message": "expected a string" }
     },
     {
         "name": "a boolean in a vector of numbers or strings",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "hovers"], "to": [true] }],
-        "error": { "path": ["data", "hovers", 0], "message": "expected a number or a string" }
+        "error": { "kind": "invalid", "path": ["data", "hovers", 0], "message": "expected a number or a string" }
     },
     {
         "name": "a null in a matrix of numbers or strings",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "cell_hovers"], "to": [[1, null]] }],
-        "error": { "path": ["data", "cell_hovers", 0, 1], "message": "expected a number or a string" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "cell_hovers", 0, 1],
+            "message": "expected a number or a string"
+        }
     },
     {
         "name": "a bool buffer of numbers or strings",
@@ -176,13 +193,17 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "bool", "values": [true, false] }
         ],
-        "error": { "path": ["data", "hovers"], "message": "is not a dtype of numbers or strings: \"bool\"" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "hovers"],
+            "message": "is not a dtype of numbers or strings: \"bool\""
+        }
     },
     {
         "name": "an inline matrix element which doesn't fit in a float32",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": [[1, 1e39]] }],
-        "error": { "path": ["data", "matrix", 0, 1], "message": "does not fit in a float32" }
+        "error": { "kind": "invalid", "path": ["data", "matrix", 0, 1], "message": "does not fit in a float32" }
     },
     {
         "name": "a buffer of strings for numbers",
@@ -193,7 +214,7 @@
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
-        "error": { "path": ["data", "xs"], "message": "is not a dtype of numbers: \"string\"" }
+        "error": { "kind": "invalid", "path": ["data", "xs"], "message": "is not a dtype of numbers: \"string\"" }
     },
     {
         "name": "a buffer of floats for indices",
@@ -204,7 +225,7 @@
             { "dtype": "float64", "values": [0, 1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
-        "error": { "path": ["data", "order"], "message": "is not a dtype of integers: \"float64\"" }
+        "error": { "kind": "invalid", "path": ["data", "order"], "message": "is not a dtype of integers: \"float64\"" }
     },
     {
         "name": "a matrix buffer of strings for numbers",
@@ -215,25 +236,25 @@
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "string", "rows": 1, "columns": 2, "layout": "row_major", "values": ["a", "b"] }
         ],
-        "error": { "path": ["data", "matrix"], "message": "is not a dtype of numbers: \"string\"" }
+        "error": { "kind": "invalid", "path": ["data", "matrix"], "message": "is not a dtype of numbers: \"string\"" }
     },
     {
         "name": "a buffer of an unknown dtype",
         "base": "points_graph_defaults.json",
         "buffers": [{ "dtype": "float16", "length": 2, "bytes": [0, 0, 0, 60] }],
-        "error": { "path": [], "message": "the buffer 0 has an unknown dtype: \"float16\"" }
+        "error": { "kind": "invalid", "path": [], "message": "the buffer 0 has an unknown dtype: \"float16\"" }
     },
     {
         "name": "a buffer of int64, which isn't a dtype",
         "base": "points_graph_defaults.json",
         "buffers": [{ "dtype": "int64", "length": 1, "bytes": [1, 0, 0, 0, 0, 0, 0, 0] }],
-        "error": { "path": [], "message": "the buffer 0 has an unknown dtype: \"int64\"" }
+        "error": { "kind": "invalid", "path": [], "message": "the buffer 0 has an unknown dtype: \"int64\"" }
     },
     {
         "name": "a buffer of uint64, which isn't a dtype",
         "base": "points_graph_defaults.json",
         "buffers": [{ "dtype": "uint64", "length": 1, "bytes": [1, 0, 0, 0, 0, 0, 0, 0] }],
-        "error": { "path": [], "message": "the buffer 0 has an unknown dtype: \"uint64\"" }
+        "error": { "kind": "invalid", "path": [], "message": "the buffer 0 has an unknown dtype: \"uint64\"" }
     },
     {
         "name": "a buffer which isn't described as a vector or a matrix",
@@ -241,6 +262,7 @@
         "buffers": [{ "dtype": "int32", "values": [0, 1] }],
         "descriptions": [{ "dtype": "int32" }],
         "error": {
+            "kind": "invalid",
             "path": [],
             "message": "the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
         }
@@ -255,6 +277,7 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
         "error": {
+            "kind": "invalid",
             "path": [],
             "message": "the buffer 0 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
         }
@@ -269,6 +292,7 @@
             { "dtype": "float32", "rows": 1, "columns": 0, "layout": "row_major", "values": [] }
         ],
         "error": {
+            "kind": "invalid",
             "path": [],
             "message": "the buffer 3 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
         }
@@ -283,6 +307,7 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "diagonal", "values": [1, 2.5] }
         ],
         "error": {
+            "kind": "invalid",
             "path": [],
             "message": "the buffer 3 isn't described as {dtype, length} or {dtype, rows, columns, layout}"
         }
@@ -291,19 +316,23 @@
         "name": "a vector field referring to a matrix buffer",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "xs"], "to": { "$buffer": 3 } }],
-        "error": { "path": ["data", "xs"], "message": "refers to the buffer 3, which is a matrix" }
+        "error": { "kind": "invalid", "path": ["data", "xs"], "message": "refers to the buffer 3, which is a matrix" }
     },
     {
         "name": "a matrix field referring to a vector buffer",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": { "$buffer": 0 } }],
-        "error": { "path": ["data", "matrix"], "message": "refers to the buffer 0, which is a vector" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "matrix"],
+            "message": "refers to the buffer 0, which is a vector"
+        }
     },
     {
         "name": "a base of a matrix buffer",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "matrix"], "to": { "$buffer": 3, "base": 1 } }],
-        "error": { "path": ["data", "matrix", "base"], "message": "is not a field" }
+        "error": { "kind": "invalid", "path": ["data", "matrix", "base"], "message": "is not a field" }
     },
     {
         "name": "a matrix buffer of the wrong size",
@@ -314,7 +343,11 @@
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "float32", "rows": 2, "columns": 2, "layout": "row_major", "bytes": [0, 0, 128, 63] }
         ],
-        "error": { "path": ["data", "matrix"], "message": "the buffer 3 has 4 bytes, but 4 float32 elements need 16" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "matrix"],
+            "message": "the buffer 3 has 4 bytes, but 4 float32 elements need 16"
+        }
     },
     {
         "name": "a string matrix buffer with fewer strings than its size",
@@ -327,7 +360,11 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "string", "rows": 1, "columns": 2, "layout": "row_major", "bytes": [97, 0] }
         ],
-        "error": { "path": ["data", "marks"], "message": "the buffer 4 has 1 strings, but the length is 2" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "marks"],
+            "message": "the buffer 4 has 1 strings, but the length is 2"
+        }
     },
     {
         "name": "a buffer of the wrong size for its dtype",
@@ -338,7 +375,11 @@
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
-        "error": { "path": ["data", "counts"], "message": "the buffer 1 has 2 bytes, but 1 uint32 elements need 4" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "counts"],
+            "message": "the buffer 1 has 2 bytes, but 1 uint32 elements need 4"
+        }
     },
     {
         "name": "a bool byte which isn't 0 or 1",
@@ -351,7 +392,7 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "bool", "length": 2, "bytes": [1, 2] }
         ],
-        "error": { "path": ["data", "mask", 1], "message": "expected a bool byte (0 or 1): 2" }
+        "error": { "kind": "invalid", "path": ["data", "mask", 1], "message": "expected a bool byte (0 or 1): 2" }
     },
     {
         "name": "a NaN in a float32 vector buffer",
@@ -362,7 +403,7 @@
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
-        "error": { "path": ["data", "xs", 1], "message": "is not finite: NaN" }
+        "error": { "kind": "invalid", "path": ["data", "xs", 1], "message": "is not finite: NaN" }
     },
     {
         "name": "a -Inf in a float64 vector buffer",
@@ -373,7 +414,7 @@
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
-        "error": { "path": ["data", "xs", 0], "message": "is not finite: -Inf" }
+        "error": { "kind": "invalid", "path": ["data", "xs", 0], "message": "is not finite: -Inf" }
     },
     {
         "name": "an Inf in a column_major matrix buffer",
@@ -390,7 +431,7 @@
                 "bytes": [0, 0, 128, 63, 0, 0, 128, 127, 0, 0, 128, 63, 0, 0, 128, 63]
             }
         ],
-        "error": { "path": ["data", "matrix", 1, 0], "message": "is not finite: Inf" }
+        "error": { "kind": "invalid", "path": ["data", "matrix", 1, 0], "message": "is not finite: Inf" }
     },
     {
         "name": "a NaN in a row_major matrix buffer",
@@ -407,7 +448,7 @@
                 "bytes": [0, 0, 128, 63, 0, 0, 192, 127, 0, 0, 128, 63, 0, 0, 128, 63]
             }
         ],
-        "error": { "path": ["data", "matrix", 0, 1], "message": "is not finite: NaN" }
+        "error": { "kind": "invalid", "path": ["data", "matrix", 0, 1], "message": "is not finite: NaN" }
     },
     {
         "name": "a string buffer without a final NUL",
@@ -420,7 +461,7 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "string", "length": 1, "bytes": [97] }
         ],
-        "error": { "path": ["data", "names"], "message": "the buffer 4 doesn't end with a NUL" }
+        "error": { "kind": "invalid", "path": ["data", "names"], "message": "the buffer 4 doesn't end with a NUL" }
     },
     {
         "name": "a string buffer with more strings than its length",
@@ -433,7 +474,11 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "string", "length": 1, "bytes": [97, 0, 98, 0] }
         ],
-        "error": { "path": ["data", "names"], "message": "the buffer 4 has 2 strings, but the length is 1" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "names"],
+            "message": "the buffer 4 has 2 strings, but the length is 1"
+        }
     },
     {
         "name": "a string buffer which isn't UTF-8",
@@ -446,7 +491,7 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "string", "length": 1, "bytes": [255, 0] }
         ],
-        "error": { "path": ["data", "names"], "message": "the buffer 4 isn't UTF-8" }
+        "error": { "kind": "invalid", "path": ["data", "names"], "message": "the buffer 4 isn't UTF-8" }
     },
     {
         "name": "a negative index in a buffer",
@@ -457,85 +502,85 @@
             { "dtype": "int8", "values": [0, -1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
-        "error": { "path": ["data", "order", 1], "message": "expected a (0-based) index" }
+        "error": { "kind": "invalid", "path": ["data", "order", 1], "message": "expected a (0-based) index" }
     },
     {
         "name": "an index below its base in a buffer",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "order"], "to": { "$buffer": 2, "base": 1 } }],
-        "error": { "path": ["data", "order", 0], "message": "expected a (1-based) index" }
+        "error": { "kind": "invalid", "path": ["data", "order", 0], "message": "expected a (1-based) index" }
     },
     {
         "name": "a base of a buffer of non-indices",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "counts"], "to": { "$buffer": 1, "base": 0 } }],
-        "error": { "path": ["data", "counts", "base"], "message": "is not a field" }
+        "error": { "kind": "invalid", "path": ["data", "counts", "base"], "message": "is not a field" }
     },
     {
         "name": "a base which isn't 0 or 1",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "order"], "to": { "$buffer": 2, "base": 2 } }],
-        "error": { "path": ["data", "order", "base"], "message": "is not a base (0 or 1): 2" }
+        "error": { "kind": "invalid", "path": ["data", "order", "base"], "message": "is not a base (0 or 1): 2" }
     },
     {
         "name": "an inline integer which doesn't fit in an int32",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "counts"], "to": [0, 2147483648] }],
-        "error": { "path": ["data", "counts", 1], "message": "does not fit in an int32" }
+        "error": { "kind": "invalid", "path": ["data", "counts", 1], "message": "does not fit in an int32" }
     },
     {
         "name": "an inline number which doesn't fit in a float32",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "xs"], "to": [-1e39] }],
-        "error": { "path": ["data", "xs", 0], "message": "does not fit in a float32" }
+        "error": { "kind": "invalid", "path": ["data", "xs", 0], "message": "does not fit in a float32" }
     },
     {
         "name": "a number which doesn't fit in a float32",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "box", "x1"], "to": 1e39 }],
-        "error": { "path": ["configuration", "box", "x1"], "message": "does not fit in a float32" }
+        "error": { "kind": "invalid", "path": ["configuration", "box", "x1"], "message": "does not fit in a float32" }
     },
     {
         "name": "an integer which doesn't fit in R's integers",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["configuration", "width"], "to": -2147483648 }],
-        "error": { "path": ["configuration", "width"], "message": "does not fit in an int32" }
+        "error": { "kind": "invalid", "path": ["configuration", "width"], "message": "does not fit in an int32" }
     },
     {
         "name": "an index which doesn't fit in R's integers",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "highlighted"], "to": 2147483647 }],
-        "error": { "path": ["data", "highlighted"], "message": "does not fit in an int32" }
+        "error": { "kind": "invalid", "path": ["data", "highlighted"], "message": "does not fit in an int32" }
     },
     {
         "name": "a negative index field",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "highlighted"], "to": -1 }],
-        "error": { "path": ["data", "highlighted"], "message": "expected a (0-based) index" }
+        "error": { "kind": "invalid", "path": ["data", "highlighted"], "message": "expected a (0-based) index" }
     },
     {
         "name": "another schema version",
         "base": "points_graph_defaults.json",
         "version": "0.9",
-        "error": { "path": [], "message": "has the schema version \"0.9\", not \"1.0\"" }
+        "error": { "kind": "invalid", "path": [], "message": "has the schema version \"0.9\", not \"1.0\"" }
     },
     {
         "name": "a message which isn't an envelope",
         "base": "points_graph_defaults.json",
         "message": { "version": "1.0", "value": {} },
-        "error": { "path": [], "message": "expected {version, buffers, value}" }
+        "error": { "kind": "invalid", "path": [], "message": "expected {version, buffers, value}" }
     },
     {
         "name": "buffer descriptions which aren't a list",
         "base": "points_graph_defaults.json",
         "message": { "version": "1.0", "buffers": {}, "value": {} },
-        "error": { "path": [], "message": "expected {version, buffers, value}" }
+        "error": { "kind": "invalid", "path": [], "message": "expected {version, buffers, value}" }
     },
     {
         "name": "a buffer reference without its buffer",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "order"], "to": { "base": 1 } }],
-        "error": { "path": ["data", "order", "$buffer"], "message": "is missing" }
+        "error": { "kind": "invalid", "path": ["data", "order", "$buffer"], "message": "is missing" }
     },
     {
         "name": "a missing buffer",
@@ -545,7 +590,11 @@
             { "dtype": "int32", "values": [1, 1] },
             { "dtype": "int32", "values": [0, 1] }
         ],
-        "error": { "path": ["data", "matrix"], "message": "refers to the buffer 3, but there are only 3" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "matrix"],
+            "message": "refers to the buffer 3, but there are only 3"
+        }
     },
     {
         "name": "a buffer of the wrong size",
@@ -556,7 +605,11 @@
             { "dtype": "int32", "values": [0, 1] },
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }
         ],
-        "error": { "path": ["data", "xs"], "message": "the buffer 0 has 2 bytes, but 2 float32 elements need 8" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "xs"],
+            "message": "the buffer 0 has 2 bytes, but 2 float32 elements need 8"
+        }
     },
     {
         "name": "a buffer which isn't referenced",
@@ -568,7 +621,7 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] },
             { "dtype": "int32", "values": [7] }
         ],
-        "error": { "path": [], "message": "the buffer 4 isn't referenced" }
+        "error": { "kind": "invalid", "path": [], "message": "the buffer 4 isn't referenced" }
     },
     {
         "name": "more buffer descriptions than buffers",
@@ -580,7 +633,7 @@
             { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major" },
             { "dtype": "int32", "length": 1 }
         ],
-        "error": { "path": [], "message": "there are 5 buffer descriptions, but 4 buffers" }
+        "error": { "kind": "invalid", "path": [], "message": "there are 5 buffer descriptions, but 4 buffers" }
     },
     {
         "name": "a tree whose order isn't a permutation",
@@ -598,7 +651,11 @@
                 }
             }
         ],
-        "error": { "path": ["data", "tree", "order"], "message": "expected a permutation of the leaves" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "tree", "order"],
+            "message": "expected a permutation of the leaves"
+        }
     },
     {
         "name": "a tree with fewer rights than lefts",
@@ -609,7 +666,11 @@
                 "to": { "lefts": [0], "rights": [], "heights": [1], "sizes": [2], "order": [0, 1], "linkage": "ward" }
             }
         ],
-        "error": { "path": ["data", "tree"], "message": "expected as many lefts, rights, heights and sizes" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "tree"],
+            "message": "expected as many lefts, rights, heights and sizes"
+        }
     },
     {
         "name": "a tree with too many leaves",
@@ -627,7 +688,11 @@
                 }
             }
         ],
-        "error": { "path": ["data", "tree"], "message": "expected one more leaf in the order than merges" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "tree"],
+            "message": "expected one more leaf in the order than merges"
+        }
     },
     {
         "name": "a tree which joins a node twice",
@@ -639,6 +704,7 @@
             }
         ],
         "error": {
+            "kind": "invalid",
             "path": ["data", "tree"],
             "message": "expected merge {0} to join two earlier nodes which no other merge joins"
         }
@@ -653,6 +719,7 @@
             }
         ],
         "error": {
+            "kind": "invalid",
             "path": ["data", "tree", "sizes"],
             "message": "expected the size of merge {0} to be the number of leaves under it"
         }
@@ -666,74 +733,78 @@
                 "to": { "lefts": 5, "rights": [1], "heights": [1], "sizes": [2], "order": [0, 1], "linkage": "ward" }
             }
         ],
-        "error": { "path": ["data", "tree", "lefts"], "message": "expected an array" }
+        "error": { "kind": "invalid", "path": ["data", "tree", "lefts"], "message": "expected an array" }
     },
     {
         "name": "a struct which isn't an object",
         "type": "Box",
         "value": 5,
         "buffers": [],
-        "error": { "path": [], "message": "expected an object" }
+        "error": { "kind": "invalid", "path": [], "message": "expected an object" }
     },
     {
         "name": "a union which isn't an object",
         "type": "Outcome",
         "value": 5,
         "buffers": [],
-        "error": { "path": [], "message": "expected an object" }
+        "error": { "kind": "invalid", "path": [], "message": "expected an object" }
     },
     {
         "name": "an unknown kind of a union",
         "type": "Outcome",
         "value": { "kind": "Lost" },
         "buffers": [],
-        "error": { "path": ["kind"], "message": "is not a kind of Outcome: \"Lost\"" }
+        "error": { "kind": "invalid", "path": ["kind"], "message": "is not a kind of Outcome: \"Lost\"" }
     },
     {
         "name": "an unknown kind of the graph union",
         "type": "Graph",
         "value": { "kind": "BarsGraph" },
         "buffers": [],
-        "error": { "path": ["kind"], "message": "is not a kind of Graph: \"BarsGraph\"" }
+        "error": { "kind": "invalid", "path": ["kind"], "message": "is not a kind of Graph: \"BarsGraph\"" }
     },
     {
         "name": "a kind of another union",
         "type": "Polygon",
         "value": { "kind": "Circle" },
         "buffers": [],
-        "error": { "path": ["kind"], "message": "is not a kind of Polygon: \"Circle\"" }
+        "error": { "kind": "invalid", "path": ["kind"], "message": "is not a kind of Polygon: \"Circle\"" }
     },
     {
         "name": "an unknown kind of the data union",
         "type": "AbstractGraphData",
         "value": { "kind": "Box" },
         "buffers": [],
-        "error": { "path": ["kind"], "message": "is not a kind of AbstractGraphData: \"Box\"" }
+        "error": { "kind": "invalid", "path": ["kind"], "message": "is not a kind of AbstractGraphData: \"Box\"" }
     },
     {
         "name": "an unknown kind of the configuration union",
         "type": "AbstractGraphConfiguration",
         "value": { "kind": "Box" },
         "buffers": [],
-        "error": { "path": ["kind"], "message": "is not a kind of AbstractGraphConfiguration: \"Box\"" }
+        "error": {
+            "kind": "invalid",
+            "path": ["kind"],
+            "message": "is not a kind of AbstractGraphConfiguration: \"Box\""
+        }
     },
     {
         "name": "an unknown enum value in a list of enums",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "styles"], "to": ["SolidLine", "Wavy"] }],
-        "error": { "path": ["data", "styles", 1], "message": "is not a LineStyle: \"Wavy\"" }
+        "error": { "kind": "invalid", "path": ["data", "styles", 1], "message": "is not a LineStyle: \"Wavy\"" }
     },
     {
         "name": "an unknown enum value in a nullable list of enums",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "edge_styles"], "to": ["Wavy"] }],
-        "error": { "path": ["data", "edge_styles", 0], "message": "is not a LineStyle: \"Wavy\"" }
+        "error": { "kind": "invalid", "path": ["data", "edge_styles", 0], "message": "is not a LineStyle: \"Wavy\"" }
     },
     {
         "name": "an unknown enum value in a list of nullable enums",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "outline_styles"], "to": [null, "Wavy"] }],
-        "error": { "path": ["data", "outline_styles", 1], "message": "is not a LineStyle: \"Wavy\"" }
+        "error": { "kind": "invalid", "path": ["data", "outline_styles", 1], "message": "is not a LineStyle: \"Wavy\"" }
     },
     {
         "name": "an unknown enum value in a nullable enum",
@@ -752,13 +823,13 @@
                 ]
             }
         ],
-        "error": { "path": ["data", "lines", 0, "style"], "message": "is not a LineStyle: \"Wavy\"" }
+        "error": { "kind": "invalid", "path": ["data", "lines", 0, "style"], "message": "is not a LineStyle: \"Wavy\"" }
     },
     {
         "name": "a list of structs which isn't an array",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "lines"], "to": { "ys": [1], "name": null } }],
-        "error": { "path": ["data", "lines"], "message": "expected an array" }
+        "error": { "kind": "invalid", "path": ["data", "lines"], "message": "expected an array" }
     },
     {
         "name": "a wrong field of a struct in a list",
@@ -771,25 +842,25 @@
                 ]
             }
         ],
-        "error": { "path": ["data", "lines", 0, "name"], "message": "expected a string" }
+        "error": { "kind": "invalid", "path": ["data", "lines", 0, "name"], "message": "expected a string" }
     },
     {
         "name": "a missing field of a struct in a nullable list",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "polygon"], "to": [{ "x": 1, "y": 2 }, { "x": 1 }] }],
-        "error": { "path": ["data", "polygon", 1, "y"], "message": "is missing" }
+        "error": { "kind": "invalid", "path": ["data", "polygon", 1, "y"], "message": "is missing" }
     },
     {
         "name": "an element of a list of structs which isn't an object",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "polygon"], "to": [1] }],
-        "error": { "path": ["data", "polygon", 0], "message": "expected an object" }
+        "error": { "kind": "invalid", "path": ["data", "polygon", 0], "message": "expected an object" }
     },
     {
         "name": "a negative index in a struct in a list",
         "base": "points_graph_defaults.json",
         "patches": [{ "set": ["data", "edges"], "to": [{ "source": -1, "target": 0 }] }],
-        "error": { "path": ["data", "edges", 0, "source"], "message": "expected a (0-based) index" }
+        "error": { "kind": "invalid", "path": ["data", "edges", 0, "source"], "message": "expected a (0-based) index" }
     },
     {
         "name": "a buffer of a struct in a list which isn't described",
@@ -808,12 +879,16 @@
                 ]
             }
         ],
-        "error": { "path": ["data", "lines", 0, "ys"], "message": "refers to the buffer 9, but there are only 4" }
+        "error": {
+            "kind": "invalid",
+            "path": ["data", "lines", 0, "ys"],
+            "message": "refers to the buffer 9, but there are only 4"
+        }
     },
     {
         "name": "a missing field of a nested partial default",
         "base": "points_graph_defaults.json",
         "patches": [{ "remove": ["configuration", "borders", "sizes", "span"] }],
-        "error": { "path": ["configuration", "borders", "sizes", "span"], "message": "is missing" }
+        "error": { "kind": "invalid", "path": ["configuration", "borders", "sizes", "span"], "message": "is missing" }
     }
 ]

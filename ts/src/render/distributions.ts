@@ -16,6 +16,7 @@ import {
     type MaybePixelSize,
     type PixelSize,
 } from "../schema/types.ts";
+import { InvalidGraphError, location, type Where } from "../schema_support.ts";
 import {
     type AxisFacts,
     hovered_point_index,
@@ -95,8 +96,6 @@ import {
     validate_values,
 } from "./utilities.ts";
 import {
-    InvalidGraphError,
-    location,
     number_text,
     validate_is_at_least,
     validate_is_at_most,
@@ -106,7 +105,6 @@ import {
     validate_vector_entries,
     validate_vector_is_not_empty,
     validate_vector_length,
-    type Where,
 } from "./validations.ts";
 
 /** A distribution graph: a distribution graph or a distributions graph. */

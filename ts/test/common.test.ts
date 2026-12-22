@@ -43,7 +43,7 @@ import {
     validate_sizes_configuration,
     validate_some_are_shown,
 } from "../src/render/common.ts";
-import { InvalidGraphError, is_color, type Where } from "../src/render/validations.ts";
+import { is_color } from "../src/render/validations.ts";
 import {
     AutomaticColors,
     AxisConfiguration,
@@ -73,6 +73,7 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
+import { InvalidGraphError, type Where } from "../src/schema_support.ts";
 
 // Where the configurations of the tests are, and its path.
 const WHERE: Where = ["configuration", "part"];
@@ -701,6 +702,7 @@ describe("is_specified_field", () => {
 
     it("rejects a path which isn't a field of the configuration", () => {
         assert.throws(() => is_specified_field(new PointsGraphConfiguration(), "x_axis.color"), {
+            name: "InvalidGraphError",
             message: "not a field of the configuration: x_axis.color",
         });
     });
@@ -753,6 +755,7 @@ describe("irrelevant_axis_field_reason", () => {
 
     it("rejects a path which isn't a leaf field of an axis", () => {
         assert.throws(() => irrelevant_axis_field_reason("x_axis", axis, "ticks_font", {}), {
+            name: "InvalidGraphError",
             message: "not a leaf field of an axis: x_axis.ticks_font",
         });
     });

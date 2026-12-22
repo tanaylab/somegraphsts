@@ -3,6 +3,7 @@
 // neither Plotly nor the page's styles.
 
 import type { DrawingFormat } from "../schema/types.ts";
+import { InvalidGraphError } from "../schema_support.ts";
 import { toggle_download_menu } from "./download_menu.ts";
 
 /**
@@ -43,7 +44,8 @@ export interface ShownModeBar {
     /**
      * Remove the row.
      *
-     * @throws {Error} If the row is removed already, or another {@link show_mode_bar} in its element replaced it.
+     * @throws {InvalidGraphError} If the row is removed already, or another {@link show_mode_bar} in its element
+     * replaced it.
      */
     close(): void;
 }
@@ -73,13 +75,13 @@ const shown_rows = new WeakMap<HTMLElement, () => void>();
  * Fail unless the names of the host's buttons are unique, and none is the download button's.
  *
  * @param buttons The host's buttons.
- * @throws {Error} If a name isn't unique.
+ * @throws {InvalidGraphError} If a name isn't unique.
  */
 export function validate_buttons(buttons: readonly ShownGraphButton[]): void {
     const names = new Set<string>([DOWNLOAD_BUTTON_NAME]);
     for (const { name } of buttons) {
         if (names.has(name)) {
-            throw new Error(`the name of a button of the mode bar isn't unique: ${name}`);
+            throw new InvalidGraphError(null, `the name of a button of the mode bar isn't unique: ${name}`);
         }
         names.add(name);
     }
@@ -103,7 +105,7 @@ export function validate_buttons(buttons: readonly ShownGraphButton[]): void {
  * @param element The element.
  * @param options The function which writes a file, and the host's buttons.
  * @returns The shown row, to close when it is no longer shown.
- * @throws {Error} If a name of a host's button isn't unique, or is `download`.
+ * @throws {InvalidGraphError} If a name of a host's button isn't unique, or is `download`.
  */
 export function show_mode_bar(element: HTMLElement, options: ModeBarOptions): ShownModeBar {
     const on_download = options.on_download;
@@ -157,10 +159,10 @@ export function show_mode_bar(element: HTMLElement, options: ModeBarOptions): Sh
     return {
         close(): void {
             if (state === "replaced") {
-                throw new Error("can't close a mode bar which another show_mode_bar replaced");
+                throw new InvalidGraphError(null, "can't close a mode bar which another show_mode_bar replaced");
             }
             if (state === "closed") {
-                throw new Error("can't close a mode bar twice");
+                throw new InvalidGraphError(null, "can't close a mode bar twice");
             }
             state = "closed";
             shown_rows.delete(element);

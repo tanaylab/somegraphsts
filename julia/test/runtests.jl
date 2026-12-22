@@ -62,7 +62,7 @@ function test_view(graph_name::AbstractString, name::AbstractString, view::Abstr
         @test fields.data.values === at_path(annotation, view["values"])
         @test fields.data.entities === at_path(graph, view["entities"])
         @test fields.configuration.colors === at_path(annotation, view["configuration"])
-        @test_throws BoundsError get_annotation(graph; index = 2)
+        @test_throws ArgumentError get_annotation(graph; index = 2)
     else
         @assert kind == "parts"
         get_part = exported_function("$(view["part"])_part_fields")
@@ -82,7 +82,7 @@ function test_view(graph_name::AbstractString, name::AbstractString, view::Abstr
                 @test_throws "no $(role) role for" getproperty(part, Symbol(role))
             end
         end
-        @test_throws BoundsError get_part(graph; index = 2)
+        @test_throws ArgumentError get_part(graph; index = 2)
     end
     return nothing
 end

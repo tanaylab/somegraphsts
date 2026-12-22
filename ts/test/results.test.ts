@@ -8,6 +8,7 @@ import { graph_to_figure } from "../src/render/graphs.ts";
 import { base64 } from "../src/render/pages.ts";
 import { Drawing, figure_graph_kind, figure_with_kind, GraphFigure } from "../src/render/results.ts";
 import { type DrawingFormat, type GraphSizes, PointsGraph } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 
 // The sizes of a small points graph's figure.
 function points_sizes(): GraphSizes {
@@ -51,7 +52,10 @@ describe("figure_graph_kind", () => {
         ] as const) {
             assert.throws(
                 () => figure_graph_kind(layout),
-                new Error(`the figure's layout.meta.some_graphs_kind isn't the kind of a graph: ${kind}`),
+                new InvalidGraphError(
+                    null,
+                    `the figure's layout.meta.some_graphs_kind isn't the kind of a graph: ${kind}`,
+                ),
             );
         }
     });
@@ -86,6 +90,7 @@ describe("Drawing", () => {
         ];
         for (const [format, content, drawing_sizes, message] of refusals) {
             assert.throws(() => new Drawing({ format, content, sizes: drawing_sizes, graph_kind: "BarsGraph" }), {
+                name: "InvalidGraphError",
                 message,
             });
         }

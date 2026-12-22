@@ -115,18 +115,22 @@ export declare class Matrix<Values extends MatrixValues = MatrixValues> {
 /** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
 export type Where = readonly (string | number)[];
 /**
- * The error of a graph which can't be drawn. Its message says what is wrong, naming the `path` of the problem.
+ * The error of a caller's mistake: a graph which can't be drawn, or a wrong argument of a function. Its message says
+ * what is wrong. A problem at a place in a graph has a `path`, which names that place.
  */
 export declare class InvalidGraphError extends Error {
-	/** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
-	readonly path: string;
+	/**
+	 * Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). It is `null` for a
+	 * problem which isn't at a place in a graph, such as a put into the wrong sink.
+	 */
+	readonly path: string | null;
 	/**
 	 * Construct the error of a problem.
 	 *
-	 * @param where Where the problem is.
+	 * @param where Where the problem is in the graph, or `null` if it isn't at a place in a graph.
 	 * @param message What is wrong.
 	 */
-	constructor(where: Where, message: string);
+	constructor(where: Where | null, message: string);
 }
 /**
  * Whether the field at the `path` (e.g., `"density_axis.ticks_font.size"`) of the configuration of a graph is
@@ -135,7 +139,7 @@ export declare class InvalidGraphError extends Error {
  * @param configuration The configuration.
  * @param path The names of the fields leading to the field, joined by dots.
  * @returns Whether it is specified.
- * @throws {Error} If the configuration has no field at the `path`.
+ * @throws {InvalidGraphError} If the configuration has no field at the `path`.
  */
 export declare function is_specified_field(configuration: AbstractGraphConfiguration, path: string): boolean;
 /** A Plotly object: a trace, the layout, or a part of them, as JSON. */
@@ -168,7 +172,7 @@ export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | Seri
  * @param configuration The configuration of the graph.
  * @param path The names of the fields leading to the field, joined by dots.
  * @returns Whether the graph draws the field.
- * @throws {Error} If the `path` is in an axis, but isn't a leaf field of the axis.
+ * @throws {InvalidGraphError} If the `path` is in an axis, but isn't a leaf field of the axis.
  */
 export declare function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean;
 /** A drawing which a drawing's `show` shows in an element. */
@@ -184,7 +188,7 @@ export type GraphKind = DrawnGraph["kind"];
  *
  * @param layout The figure's layout.
  * @returns The kind of the compiled graph.
- * @throws {Error} If the layout holds no kind of a graph.
+ * @throws {InvalidGraphError} If the layout holds no kind of a graph.
  */
 export declare function figure_graph_kind(layout: unknown): GraphKind;
 /** The fields of a new {@link GraphFigure}. */
@@ -261,8 +265,8 @@ export declare class Drawing {
 	 * Construct a {@link Drawing} from its fields.
 	 *
 	 * @param options The fields.
-	 * @throws {Error} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the sizes are
-	 * given for an HTML page, or missing for another format.
+	 * @throws {InvalidGraphError} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the
+	 * sizes are given for an HTML page, or missing for another format.
 	 */
 	constructor(options: DrawingOptions);
 	/**
@@ -322,7 +326,8 @@ export interface ShownModeBar {
 	/**
 	 * Remove the row.
 	 *
-	 * @throws {Error} If the row is removed already, or another {@link show_mode_bar} in its element replaced it.
+	 * @throws {InvalidGraphError} If the row is removed already, or another {@link show_mode_bar} in its element
+	 * replaced it.
 	 */
 	close(): void;
 }
@@ -344,7 +349,7 @@ export interface ShownModeBar {
  * @param element The element.
  * @param options The function which writes a file, and the host's buttons.
  * @returns The shown row, to close when it is no longer shown.
- * @throws {Error} If a name of a host's button isn't unique, or is `download`.
+ * @throws {InvalidGraphError} If a name of a host's button isn't unique, or is `download`.
  */
 export declare function show_mode_bar(element: HTMLElement, options: ModeBarOptions): ShownModeBar;
 /**
@@ -451,14 +456,14 @@ export interface ShownGraph {
 	 * The sizes of the latest figure of the graph which Plotly drew (as a graph's `compile` gives them). A resize
 	 * changes them once its figure is drawn.
 	 *
-	 * @throws {Error} If the graph is closed, or another `show` in its element replaced it.
+	 * @throws {InvalidGraphError} If the graph is closed, or another `show` in its element replaced it.
 	 */
 	readonly sizes: GraphSizes;
 	/**
 	 * Stop showing the graph: stop watching the element's size and the hovers, and remove the figure, with the error
 	 * box over it (if any).
 	 *
-	 * @throws {Error} If the graph is closed already, or another `show` in its element replaced it.
+	 * @throws {InvalidGraphError} If the graph is closed already, or another `show` in its element replaced it.
 	 */
 	close(): void;
 }
@@ -3326,7 +3331,7 @@ export declare class PointsGraph {
 	 *
 	 * @returns The new graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes(): this;
 	/**
@@ -3334,7 +3339,7 @@ export declare class PointsGraph {
 	 *
 	 * @returns This graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes_in_place(): this;
 	/**
@@ -3349,9 +3354,7 @@ export declare class PointsGraph {
 	 *
 	 * @returns The text of the message, and its binary buffers.
 	 *
-	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-	 *
-	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
 	/**
@@ -3617,7 +3620,7 @@ export declare class LineGraph {
 	 *
 	 * @returns The new graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes(): this;
 	/**
@@ -3625,7 +3628,7 @@ export declare class LineGraph {
 	 *
 	 * @returns This graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes_in_place(): this;
 	/**
@@ -3640,9 +3643,7 @@ export declare class LineGraph {
 	 *
 	 * @returns The text of the message, and its binary buffers.
 	 *
-	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-	 *
-	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
 	/**
@@ -3992,7 +3993,7 @@ export declare class LinesGraph {
 	 *
 	 * @returns The new graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes(): this;
 	/**
@@ -4000,7 +4001,7 @@ export declare class LinesGraph {
 	 *
 	 * @returns This graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes_in_place(): this;
 	/**
@@ -4015,9 +4016,7 @@ export declare class LinesGraph {
 	 *
 	 * @returns The text of the message, and its binary buffers.
 	 *
-	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-	 *
-	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
 	/**
@@ -4331,7 +4330,7 @@ export declare class BarsGraph {
 	 *
 	 * @returns The new graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes(): this;
 	/**
@@ -4339,7 +4338,7 @@ export declare class BarsGraph {
 	 *
 	 * @returns This graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes_in_place(): this;
 	/**
@@ -4354,9 +4353,7 @@ export declare class BarsGraph {
 	 *
 	 * @returns The text of the message, and its binary buffers.
 	 *
-	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-	 *
-	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
 	/**
@@ -4714,7 +4711,7 @@ export declare class SeriesBarsGraph {
 	 *
 	 * @returns The new graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes(): this;
 	/**
@@ -4722,7 +4719,7 @@ export declare class SeriesBarsGraph {
 	 *
 	 * @returns This graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes_in_place(): this;
 	/**
@@ -4737,9 +4734,7 @@ export declare class SeriesBarsGraph {
 	 *
 	 * @returns The text of the message, and its binary buffers.
 	 *
-	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-	 *
-	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
 	/**
@@ -5240,7 +5235,7 @@ export declare class DistributionGraph {
 	 *
 	 * @returns The new graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes(): this;
 	/**
@@ -5248,7 +5243,7 @@ export declare class DistributionGraph {
 	 *
 	 * @returns This graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes_in_place(): this;
 	/**
@@ -5263,9 +5258,7 @@ export declare class DistributionGraph {
 	 *
 	 * @returns The text of the message, and its binary buffers.
 	 *
-	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-	 *
-	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
 	/**
@@ -5383,7 +5376,7 @@ export declare class DistributionsGraph {
 	 *
 	 * @returns The new graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes(): this;
 	/**
@@ -5391,7 +5384,7 @@ export declare class DistributionsGraph {
 	 *
 	 * @returns This graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes_in_place(): this;
 	/**
@@ -5406,9 +5399,7 @@ export declare class DistributionsGraph {
 	 *
 	 * @returns The text of the message, and its binary buffers.
 	 *
-	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-	 *
-	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
 	/**
@@ -6195,7 +6186,7 @@ export declare class HeatmapGraph {
 	 *
 	 * @returns The new graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes(): this;
 	/**
@@ -6203,7 +6194,7 @@ export declare class HeatmapGraph {
 	 *
 	 * @returns This graph.
 	 *
-	 * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+	 * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
 	 */
 	flip_axes_in_place(): this;
 	/**
@@ -6218,9 +6209,7 @@ export declare class HeatmapGraph {
 	 *
 	 * @returns The text of the message, and its binary buffers.
 	 *
-	 * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-	 *
-	 * @throws {RangeError} If a value (at the path in the message) is out of its range.
+	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
 	/**
@@ -7198,9 +7187,7 @@ export interface SchemaTypes {
  *
  * @returns The text of the message, and its binary buffers.
  *
- * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
- *
- * @throws {RangeError} If a value (at the path in the message) is out of its range.
+ * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
  */
 export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], options?: WireOptions): Wire;
 /**
@@ -7223,8 +7210,7 @@ export declare function to_wire(value: SchemaTypes[keyof SchemaTypes], options?:
  *
  * @returns The value.
  *
- * @throws {Error} If the message doesn't fit the type, naming the path of the problem. A `TypeError` or a `RangeError`
- * names the path of a value of the wrong kind or out of its range.
+ * @throws {InvalidGraphError} If the message doesn't fit the type, naming the path of the problem.
  */
 export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Name, json: string, buffers?: readonly ArrayBufferView[], options?: WireOptions): SchemaTypes[Name];
 /**
@@ -7240,7 +7226,7 @@ export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Nam
  *
  * @returns The clone.
  *
- * @throws {TypeError} If the value isn't of a struct of the schema.
+ * @throws {InvalidGraphError} If the value isn't of a struct of the schema.
  */
 export declare function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>(value: Value): Value;
 /**
@@ -7353,7 +7339,7 @@ export declare function used_fonts(graph: DrawnGraph): BundledFont[];
  *
  * @param layout The figure's layout.
  * @returns The fonts, or none if the layout holds none.
- * @throws {Error} If the layout's fonts aren't an array.
+ * @throws {InvalidGraphError} If the layout's fonts aren't an array.
  */
 export declare function figure_fonts(layout: unknown): BundledFont[];
 /**
@@ -7662,7 +7648,7 @@ export interface CopySideOptions {
  *
  * @param visitor The function to call on each leaf.
  * @param sinks The sinks.
- * @throws {TypeError} If a sink isn't a {@link Sink}.
+ * @throws {InvalidGraphError} If a sink isn't a {@link Sink}.
  */
 export declare function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void;
 /**
@@ -7670,7 +7656,7 @@ export declare function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sink
  *
  * @param visitor The function to call on each leaf.
  * @param sinks The sinks.
- * @throws {TypeError} If a sink isn't a {@link Sink}.
+ * @throws {InvalidGraphError} If a sink isn't a {@link Sink}.
  */
 export declare function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void;
 /**
@@ -7692,7 +7678,7 @@ export declare function visit_configuration_sinks(visitor: (leaf: ConfigurationL
  *
  * @param visitor The function to call on each struct.
  * @param target A graph, or some sinks.
- * @throws {TypeError} If the target isn't a graph or {@link Sinks}.
+ * @throws {InvalidGraphError} If the target isn't a graph or {@link Sinks}.
  */
 export declare function visit_graph_parts(visitor: (part: object) => void, target: Sinks | Graph): void;
 /**
@@ -7703,8 +7689,8 @@ export declare function visit_graph_parts(visitor: (part: object) => void, targe
  * @param sinks The sinks.
  * @param value_per_entry The value of each entry: numbers or strings.
  * @param options The title, the hover title, the hover format, and whether the values are hovered.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
- * @throws {RangeError} If the entities already have hover lines of another size.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If the entities already have hover lines of another size.
  */
 export declare function put_vector_data(sinks: Sinks, value_per_entry: NumbersInput | readonly string[], options?: VectorDataOptions): void;
 /**
@@ -7714,8 +7700,8 @@ export declare function put_vector_data(sinks: Sinks, value_per_entry: NumbersIn
  *
  * @param sinks The sinks.
  * @param name_per_entry The name of each entity.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
- * @throws {Error} If some entities already have other names.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity, or if some entities
+ * already have other names.
  */
 export declare function put_vector_names_data(sinks: Sinks, name_per_entry: readonly string[]): void;
 /**
@@ -7725,7 +7711,7 @@ export declare function put_vector_names_data(sinks: Sinks, name_per_entry: read
  *
  * @param sinks The sinks.
  * @returns The name of each entity, or `null` if none of the entities have names.
- * @throws {Error} If the sinks reach entities with different names.
+ * @throws {InvalidGraphError} If the sinks reach entities with different names.
  */
 export declare function get_vector_names_data(sinks: Sinks): string[] | null;
 /**
@@ -7734,7 +7720,7 @@ export declare function get_vector_names_data(sinks: Sinks): string[] | null;
  *
  * @param sinks The sinks.
  * @param is_shown_per_entry Whether each entity is shown.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export declare function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: readonly boolean[]): void;
 /**
@@ -7743,7 +7729,7 @@ export declare function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: r
  *
  * @param sinks The sinks.
  * @param order The order.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export declare function put_vector_order_data(sinks: Sinks, order: NumbersInput): void;
 /**
@@ -7751,7 +7737,7 @@ export declare function put_vector_order_data(sinks: Sinks, order: NumbersInput)
  *
  * @param sinks The sinks.
  * @param hclust The tree, with (0-based) indices, or `null` for none.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export declare function put_vector_tree_data(sinks: Sinks, hclust: Tree | null): void;
 /**
@@ -7762,8 +7748,8 @@ export declare function put_vector_tree_data(sinks: Sinks, hclust: Tree | null):
  * @param sinks The sinks.
  * @param value_per_row_per_column The value of each entry: a {@link Matrix}, or an array of rows.
  * @param options The title, the hover title and the hover format.
- * @throws {TypeError} If a sink is of a vector, which has no place for a value per entry of a matrix.
- * @throws {RangeError} If the cells already have hover lines of another size.
+ * @throws {InvalidGraphError} If a sink is of a vector, which has no place for a value per entry of a matrix.
+ * @throws {InvalidGraphError} If the cells already have hover lines of another size.
  */
 export declare function put_matrix_data(sinks: Sinks, value_per_row_per_column: Matrix<NumberArray> | readonly ArrayLike<number>[], options?: DataOptions): void;
 /**
@@ -7774,8 +7760,8 @@ export declare function put_matrix_data(sinks: Sinks, value_per_row_per_column: 
  *
  * @param sinks The sinks.
  * @param options The name of each row and the name of each column.
- * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
- * @throws {Error} If some rows or columns already have other names.
+ * @throws {InvalidGraphError} If a sink is of a vector, which has no rows or columns, or if some rows or columns
+ * already have other names.
  */
 export declare function put_matrix_names_data(sinks: Sinks, options: PutMatrixNamesDataOptions): void;
 /**
@@ -7784,8 +7770,8 @@ export declare function put_matrix_names_data(sinks: Sinks, options: PutMatrixNa
  *
  * @param sinks The sinks.
  * @returns The names of the rows and of the columns. Each is `null` if they have none.
- * @throws {TypeError} If a sink is of a vector, which has no rows or columns.
- * @throws {Error} If the sinks reach rows, or columns, with different names.
+ * @throws {InvalidGraphError} If a sink is of a vector, which has no rows or columns, or if the sinks reach rows, or
+ * columns, with different names.
  */
 export declare function get_matrix_names_data(sinks: Sinks): MatrixNames;
 /**
@@ -7796,8 +7782,8 @@ export declare function get_matrix_names_data(sinks: Sinks): MatrixNames;
  * @param hovers The text of each entity: an array for the entities of a vector, and a {@link Matrix} or an array of
  *     rows for the cells of a matrix.
  * @param options The title of the line.
- * @throws {TypeError} If the texts don't fit the entities.
- * @throws {RangeError} If the entities already have hover lines of another size.
+ * @throws {InvalidGraphError} If the texts don't fit the entities.
+ * @throws {InvalidGraphError} If the entities already have hover lines of another size.
  */
 export declare function add_hovers(entities: VectorEntitiesData | MatrixEntitiesData, hovers: readonly string[] | Matrix<string[]> | readonly (readonly string[])[], options?: {
 	readonly title?: string | null;
@@ -7808,7 +7794,7 @@ export declare function add_hovers(entities: VectorEntitiesData | MatrixEntities
  *
  * @param sinks The sinks.
  * @param source The entities to put.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export declare function put_entities_data(sinks: Sinks, source: VectorEntitiesData): void;
 /**
@@ -7818,7 +7804,7 @@ export declare function put_entities_data(sinks: Sinks, source: VectorEntitiesDa
  *
  * @param sinks The sinks.
  * @param source The arrangement to put.
- * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
+ * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export declare function put_arrangement_data(sinks: Sinks, source: ArrangementData): void;
 /**
@@ -7840,7 +7826,7 @@ export declare function put_arrangement_data(sinks: Sinks, source: ArrangementDa
  *
  * @param target The side of a heatmap.
  * @param placement The placement, with (0-based) indices.
- * @throws {TypeError} If the `target` isn't a {@link HeatmapSide}.
+ * @throws {InvalidGraphError} If the `target` isn't a {@link HeatmapSide}.
  */
 export declare function put_placement(target: HeatmapSide, placement: SidePlacement): void;
 /**
@@ -7848,8 +7834,8 @@ export declare function put_placement(target: HeatmapSide, placement: SidePlacem
  * is {@link put_entities_data} of the entities of the `source`.
  *
  * @param options The sinks to copy into, and the side to copy from.
- * @throws {TypeError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place for a
- * value per entity.
+ * @throws {InvalidGraphError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place
+ * for a value per entity.
  */
 export declare function copy_entities({ destination, source }: CopyEntitiesOptions): void;
 /**
@@ -7858,8 +7844,8 @@ export declare function copy_entities({ destination, source }: CopyEntitiesOptio
  * arrangement of the `source`.
  *
  * @param options The sinks to copy into, and the side to copy from.
- * @throws {TypeError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place for a
- * value per entity.
+ * @throws {InvalidGraphError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place
+ * for a value per entity.
  */
 export declare function copy_arrangement({ destination, source }: CopyArrangementOptions): void;
 /**
@@ -7867,7 +7853,7 @@ export declare function copy_arrangement({ destination, source }: CopyArrangemen
  * new struct, which shares the arrays of the source's.
  *
  * @param options The side to copy into, and the side to copy from.
- * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
  */
 export declare function copy_annotations({ destination, source }: CopyAnnotationsOptions): void;
 /**
@@ -7875,7 +7861,7 @@ export declare function copy_annotations({ destination, source }: CopyAnnotation
  * which is a clone of the source's.
  *
  * @param options The side to copy into, and the side to copy from.
- * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
  */
 export declare function copy_configuration({ destination, source }: CopyConfigurationOptions): void;
 /**
@@ -7887,7 +7873,7 @@ export declare function copy_configuration({ destination, source }: CopyConfigur
  * source's graph too, so take its placement first.
  *
  * @param options The side to copy into, the side to copy from, and the placement of the side to copy from.
- * @throws {TypeError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
+ * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
  */
 export declare function copy_side({ destination, source, placement }: CopySideOptions): void;
 /**

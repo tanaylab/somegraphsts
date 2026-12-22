@@ -10,7 +10,7 @@ import { hash_bytes, hash_strings } from "../src/numerics.ts";
 import { array_hash, KeyBuilder, type KeyScalar } from "../src/render/keys.ts";
 import { write_key } from "../src/schema/keys.ts";
 import * as schema from "../src/schema/types.ts";
-import { Matrix, type TreeArrays } from "../src/schema_support.ts";
+import { InvalidGraphError, Matrix, type TreeArrays } from "../src/schema_support.ts";
 
 // What a test writes into a builder.
 type Write = (builder: KeyBuilder) => void;
@@ -548,7 +548,7 @@ describe("write_key", () => {
         const builder = new KeyBuilder();
         assert.throws(() => {
             write_key({} as unknown as schema.PointsGraphData, builder);
-        }, TypeError);
+        }, InvalidGraphError);
     });
 });
 
@@ -657,6 +657,6 @@ describe("clone_sharing_data", () => {
     it("rejects a value which isn't of a struct of the schema", () => {
         assert.throws(() => {
             schema.clone_sharing_data({} as unknown as schema.PointsGraph);
-        }, /^TypeError: clone_sharing_data: /);
+        }, /^InvalidGraphError: clone_sharing_data: /);
     });
 });

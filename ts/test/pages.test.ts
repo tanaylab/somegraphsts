@@ -29,8 +29,8 @@ import {
     PLOTLY_ELEMENT_ID,
     SUBSET_ELEMENT_ID,
 } from "../src/render/pages.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import { BundledFont, from_wire, HeatmapGraph, PointsGraph, to_wire } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 import type { Wire } from "../src/wire.ts";
 import {
     fetch_event,

@@ -30,13 +30,11 @@ import {
     type VectorEntitiesData,
     type VectorHoverLine,
 } from "../schema/types.ts";
-import type { NumberArray } from "../schema_support.ts";
+import { InvalidGraphError, location, type NumberArray, type Where } from "../schema_support.ts";
 import * as number_texts from "./number_texts.ts";
 import {
-    InvalidGraphError,
     is_color,
     is_string_vector,
-    location,
     type MatrixSize,
     number_text,
     validate_has_log,
@@ -53,7 +51,6 @@ import {
     validate_vector_is_finite,
     validate_vector_is_not_empty,
     validate_vector_length,
-    type Where,
 } from "./validations.ts";
 
 /** A continuous color scale: the value of each of its colors, in non-decreasing order, from 0 to 1. */
@@ -1036,7 +1033,7 @@ function field_value(value: object, path: string): unknown {
     let field_value: unknown = value;
     for (const field of path.split(".")) {
         if (typeof field_value !== "object" || field_value === null || !(field in field_value)) {
-            throw new Error(`not a field of the configuration: ${path}`);
+            throw new InvalidGraphError(null, `not a field of the configuration: ${path}`);
         }
         field_value = (field_value as Record<string, unknown>)[field];
     }
@@ -1056,7 +1053,7 @@ function default_configuration(configuration: AbstractGraphConfiguration): Abstr
  * @param configuration The configuration.
  * @param path The names of the fields leading to the field, joined by dots.
  * @returns Whether it is specified.
- * @throws {Error} If the configuration has no field at the `path`.
+ * @throws {InvalidGraphError} If the configuration has no field at the `path`.
  */
 export function is_specified_field(configuration: AbstractGraphConfiguration, path: string): boolean {
     return !Object.is(field_value(configuration, path), field_value(default_configuration(configuration), path));
@@ -1070,7 +1067,7 @@ export function is_specified_field(configuration: AbstractGraphConfiguration, pa
  * @param axis_path The names of the fields leading to the field in the axis, joined by dots.
  * @param facts What the graph draws of the axis.
  * @returns Why the graph doesn't draw the field, or `null` if it does.
- * @throws {Error} If the `axis_path` isn't a leaf field of an axis.
+ * @throws {InvalidGraphError} If the `axis_path` isn't a leaf field of an axis.
  */
 export function irrelevant_axis_field_reason(
     axis_field: string,
@@ -1098,7 +1095,7 @@ export function irrelevant_axis_field_reason(
     } else if (axis_path === "title" || axis_path.startsWith("title_font.")) {
         return facts.no_title_reason ?? null;
     } else {
-        throw new Error(`not a leaf field of an axis: ${axis_field}.${axis_path}`);
+        throw new InvalidGraphError(null, `not a leaf field of an axis: ${axis_field}.${axis_path}`);
     }
 }
 

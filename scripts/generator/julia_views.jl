@@ -239,6 +239,15 @@ function Base.propertynames(part::PartFields, private::Bool = false)::Tuple
     return (:graph, :data, :index, names...)
 end
 
+# The part at a (1-based) `index` of the `parts` of a graph, whose `path` names them in the error. Fail with an
+# `ArgumentError` if there is no part at the index.
+function part_at(parts::AbstractVector{PartType}, index::Integer, path::AbstractString)::PartType where {PartType}
+    if !(1 <= index <= length(parts))
+        throw(ArgumentError("no $(path)[$(index)] (there are $(length(parts)))"))
+    end
+    return parts[index]
+end
+
 """
     struct HeatmapSide
         graph::HeatmapGraph

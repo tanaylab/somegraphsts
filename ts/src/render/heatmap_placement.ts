@@ -22,7 +22,7 @@ import {
     SidePlacement,
     Tree,
 } from "../schema/types.ts";
-import type { IntegerArray, NumberArray } from "../schema_support.ts";
+import { type IntegerArray, InvalidGraphError, location, type NumberArray } from "../schema_support.ts";
 import {
     arranging_matrix,
     type DependentSides,
@@ -37,7 +37,7 @@ import {
     validate_heatmap_graph,
 } from "./heatmaps.ts";
 import { KeyBuilder } from "./keys.ts";
-import { InvalidGraphError, is_string_vector, location } from "./validations.ts";
+import { is_string_vector } from "./validations.ts";
 
 // The sides of a heatmap, in the order of the numbers of their placed entries.
 const HEATMAP_SIDES: readonly HeatmapSide[] = ["rows", "columns"];

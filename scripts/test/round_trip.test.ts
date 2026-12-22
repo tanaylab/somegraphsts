@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 
 import * as real_schema from "../../ts/src/schema/types.ts";
+import { refusal_kind, type RefusalKind } from "../../ts/test/fixture_files.ts";
 import * as schema from "./golden/typescript/types.ts";
 
 const ROUND_TRIP = join(import.meta.dirname, "round_trip");
@@ -56,9 +57,10 @@ type CasePath = readonly (string | number)[];
 // A patch of an invalid case: setting the value at a path, or removing it.
 type Patch = { readonly set: CasePath; readonly to: unknown } | { readonly remove: CasePath };
 
-// An invalid canonical case: a valid case with patches, or a value of a type, and the error of reading it. Its
-// `buffers` replace those of the valid case. Its message has the `version` (by default, the schema's), and the
-// `descriptions` of the buffers (by default, those of its buffers), unless the whole `message` is given.
+// An invalid canonical case: a valid case with patches, or a value of a type, and the error of reading it: its kind,
+// path and message. Its `buffers` replace those of the valid case. Its message has the `version` (by default, the
+// schema's), and the `descriptions` of the buffers (by default, those of its buffers), unless the whole `message` is
+// given.
 interface InvalidCase {
     readonly name: string;
     readonly base?: string;
@@ -69,7 +71,7 @@ interface InvalidCase {
     readonly message?: unknown;
     readonly buffers?: readonly CaseBuffer[];
     readonly descriptions?: unknown;
-    readonly error: { readonly path: CasePath; readonly message: string };
+    readonly error: { readonly kind: RefusalKind; readonly path: CasePath; readonly message: string };
 }
 
 // A description of a buffer in a message.
@@ -321,7 +323,10 @@ describe("the canonical wire cases", () => {
             const path = js_path(invalid_case.error.path);
             assert.throws(
                 () => module.from_wire(type_name, JSON.stringify(message), case_buffers.map(encoded_buffer)),
-                (error: unknown) => error instanceof Error && error.message.startsWith(`${path}: `),
+                (error: unknown) =>
+                    refusal_kind(error) === invalid_case.error.kind &&
+                    error instanceof Error &&
+                    error.message.startsWith(`${path}: `),
                 `expected an error at ${path}`,
             );
         });

@@ -449,7 +449,8 @@ describe("julia_module of views", () => {
         const get = "rows_annotations_colors_vector_fields(graph::HeatmapGraph; index::Integer)::ColorsVectorFields";
         assert.ok(
             julia.includes(
-                `\nfunction ${get}\n    rows_annotation::AnnotationData = graph.data.rows.annotations[index]\n`,
+                `\nfunction ${get}\n    rows_annotation::AnnotationData = ` +
+                    `part_at(graph.data.rows.annotations, index, "HeatmapGraph.data.rows.annotations")\n`,
             ),
         );
         const add =

@@ -124,10 +124,10 @@ _Reader: TypeAlias = Callable[[Any, "_WireReader", str], Any]
 
 class SchemaStruct:
     """
-    The base class of every struct of the schema. Setting a plain field checks its value, and raises a ``TypeError``
+    The base class of every struct of the schema. Setting a plain field checks its value, and raises a ``ValueError``
     naming the field if the value has the wrong type. A field which also accepts a shorthand is a property, whose setter
-    converts the shorthand (or raises the ``TypeError``). A union is abstract, so constructing it raises a
-    ``TypeError``. The ``__match_args__`` of a struct are the names of its fields, in schema order, as in a dataclass.
+    converts the shorthand (or raises the ``ValueError``). A union is abstract, so constructing it raises a
+    ``ValueError``. The ``__match_args__`` of a struct are the names of its fields, in schema order, as in a dataclass.
     """
 
     __slots__: tuple[str, ...] = ()
@@ -148,7 +148,7 @@ class SchemaStruct:
 
     def __new__(cls, *_arguments: Any, **_keyword_arguments: Any) -> Self:
         if cls._IS_ABSTRACT:
-            raise TypeError(f"{cls.__name__} is abstract: construct one of its members")
+            raise ValueError(f"{cls.__name__} is abstract: construct one of its members")
         return super().__new__(cls)
 
     def __setattr__(self, name: str, value: Any) -> None:
@@ -185,8 +185,8 @@ def _is_equal(left: Any, right: Any) -> bool:
     return bool(left == right)
 
 
-def _type_error(path: str, expected: str, value: Any) -> TypeError:
-    return TypeError(f"{path}: expected {expected}, got {type(value).__name__}: {value!r}")
+def _type_error(path: str, expected: str, value: Any) -> ValueError:
+    return ValueError(f"{path}: expected {expected}, got {type(value).__name__}: {value!r}")
 
 
 def _is_bool(value: Any) -> bool:
@@ -644,8 +644,8 @@ def to_wire(value: SchemaStruct, *, name: str = "value") -> tuple[str, list[memo
     ``row_major``, and a Fortran-ordered one is ``column_major``. Indices are written 0-based. A contiguous
     little-endian array isn't copied: its buffer is a view of its memory. The same array in several fields is written
     once, and its references share the buffer. Raises a ``ValueError`` naming the path (starting with the ``name``) of a
-    value which can't be on the wire, such as an empty array of scalars, a non-finite number, a string holding a NUL, or
-    an invalid tree, and a ``TypeError`` for a value of the wrong type.
+    value which can't be on the wire, such as a value of the wrong type, an empty array of scalars, a non-finite number,
+    a string holding a NUL, or an invalid tree.
     """
     message, buffers = _wire_message(value, name)
     return dumps(message, separators=(",", ":")), buffers
@@ -680,7 +680,7 @@ def from_wire(
     any of its members.
     """
     if not isinstance(json, str):
-        raise TypeError(f"from_wire: expected the JSON text of a message, got {type(json).__name__}")
+        raise ValueError(f"from_wire: expected the JSON text of a message, got {type(json).__name__}")
     return _wire_value(struct_type, loads(json), buffers, name)
 
 
@@ -692,7 +692,7 @@ def _wire_value(
     name: str,
 ) -> Struct:
     if not (isinstance(struct_type, type) and issubclass(struct_type, SchemaStruct)):
-        raise TypeError(f"from_wire: expected a type of the schema, got {struct_type!r}")
+        raise ValueError(f"from_wire: expected a type of the schema, got {struct_type!r}")
     # The parameter's type takes an abstract union (which ``type[Struct]`` refuses), but it is a struct type.
     struct_class = cast(type[Struct], struct_type)
     if (
@@ -1286,7 +1286,7 @@ class Tree:
         matrix = np.asarray(linkage_matrix, dtype=np.float64)
         leaves = _check_sequence(_check_index)(order, "Tree.order")
         if matrix.ndim != 2 or matrix.shape[1] != 4 or not _is_tree_size(matrix.shape[0], len(leaves)):
-            raise TypeError(
+            raise ValueError(
                 f"Tree: expected an (n - 1) x 4 linkage matrix and n leaves, got {matrix.shape} and {len(leaves)}"
             )
         self.linkage_matrix = matrix

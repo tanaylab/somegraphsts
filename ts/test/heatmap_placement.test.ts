@@ -10,7 +10,6 @@ import {
     type SidePlacementArrays,
 } from "../src/numerics.ts";
 import { type HeatmapPlacers, place_heatmap, place_heatmap_using } from "../src/render/heatmap_placement.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     HeatmapGraph,
     type HeatmapGraphPlacement,
@@ -19,7 +18,7 @@ import {
     type SidePlacement,
     Tree,
 } from "../src/schema/types.ts";
-import { Matrix } from "../src/schema_support.ts";
+import { InvalidGraphError, Matrix } from "../src/schema_support.ts";
 import {
     graph_fixture_names,
     PLACEMENT_FIXTURES,

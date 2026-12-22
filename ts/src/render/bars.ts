@@ -19,7 +19,7 @@ import {
     type SeriesData,
     type ValuesOrientation,
 } from "../schema/types.ts";
-import type { NumberArray } from "../schema_support.ts";
+import { InvalidGraphError, location, type NumberArray, type Where } from "../schema_support.ts";
 import {
     type AxisFacts,
     cosd,
@@ -118,8 +118,6 @@ import {
     validate_values,
 } from "./utilities.ts";
 import {
-    InvalidGraphError,
-    location,
     number_text,
     validate_is_at_least,
     validate_is_color,
@@ -130,7 +128,6 @@ import {
     validate_vector_is_not_empty,
     validate_vector_length,
     vector_number_type,
-    type Where,
 } from "./validations.ts";
 
 /** A bar graph: a bars graph or a series bars graph. */

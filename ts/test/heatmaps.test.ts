@@ -9,7 +9,6 @@ import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src
 import { affine_values_at, heatmap_cell_hover, padded_cells, side_places } from "../src/render/heatmaps.ts";
 import { text_width } from "../src/render/text_widths.ts";
 import { trace_uid } from "../src/render/utilities.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AnnotationData,
     AutomaticColors,
@@ -21,7 +20,7 @@ import {
     Tree,
     VectorHoverValues,
 } from "../src/schema/types.ts";
-import { Matrix } from "../src/schema_support.ts";
+import { InvalidGraphError, Matrix } from "../src/schema_support.ts";
 import { json_figure } from "./figure_comparison.ts";
 import { entries_order_placement } from "./parity_fixtures.ts";
 

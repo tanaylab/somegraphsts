@@ -26,7 +26,7 @@ import {
     type VectorEntitiesData,
     type VectorValuesData,
 } from "../schema/types.ts";
-import { Matrix, matrix_entry, type NumberArray } from "../schema_support.ts";
+import { InvalidGraphError, location, Matrix, matrix_entry, type NumberArray, type Where } from "../schema_support.ts";
 import {
     categorical_colors_dict,
     categorical_palette,
@@ -52,9 +52,7 @@ import { KeyBuilder } from "./keys.ts";
 import { text_width } from "./text_widths.ts";
 import {
     has_no_log,
-    InvalidGraphError,
     is_string_vector,
-    location,
     number_text,
     validate_has_log,
     validate_is_above,
@@ -64,7 +62,6 @@ import {
     validate_vector_entries,
     validate_vector_is_finite,
     vector_number_type,
-    type Where,
 } from "./validations.ts";
 
 /**

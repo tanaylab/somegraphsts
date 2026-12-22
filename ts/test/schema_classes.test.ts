@@ -90,17 +90,23 @@ describe("the generated classes", () => {
 
     it("fail on a missing required field", () => {
         assert.throws(() => new Size({ width: 1 } as SizeOptions), {
-            name: "TypeError",
+            name: "InvalidGraphError",
             message: "Size.height: expected an integer, got undefined: undefined",
         });
         assert.equal(new Size({ width: 1, height: 2 }).height, 2);
     });
 
     it("fail on an unknown field, or on options which aren't an object", () => {
-        assert.throws(() => new Box({ x2: 1 } as BoxOptions), { name: "TypeError", message: "Box: unknown field: x2" });
-        assert.throws(() => new Circle({ kind: "Circle" } as object), /^TypeError: Circle: unknown field: kind$/);
+        assert.throws(() => new Box({ x2: 1 } as BoxOptions), {
+            name: "InvalidGraphError",
+            message: "Box: unknown field: x2",
+        });
+        assert.throws(
+            () => new Circle({ kind: "Circle" } as object),
+            /^InvalidGraphError: Circle: unknown field: kind$/,
+        );
         assert.throws(() => new Box(3 as unknown as BoxOptions), {
-            name: "TypeError",
+            name: "InvalidGraphError",
             message: "Box: expected an object of fields, got number: 3",
         });
         assert.throws(
@@ -115,7 +121,7 @@ describe("the generated classes", () => {
         box.x0 = Infinity;
         assert.equal(box.x0, Infinity);
         assert.throws(() => (box.x0 = 1e40), {
-            name: "RangeError",
+            name: "InvalidGraphError",
             message: "Box.x0: expected a number which fits in a float32, got number: 1e+40",
         });
         assert.throws(
@@ -123,15 +129,18 @@ describe("the generated classes", () => {
                 set_around(box, "x0", "1");
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message: 'Box.x0: expected a number, got string: "1"',
             },
         );
         const size = new Size({ width: 1, height: 2 });
-        assert.throws(() => (size.width = 2.5), { name: "RangeError", message: /Size.width: expected an integer,/ });
+        assert.throws(() => (size.width = 2.5), {
+            name: "InvalidGraphError",
+            message: /Size.width: expected an integer,/,
+        });
         assert.throws(() => (size.width = 2 ** 31), /Size.width: expected an integer which fits in an int32/);
         assert.throws(() => new Edge({ source: -1, target: 0 }), {
-            name: "RangeError",
+            name: "InvalidGraphError",
             message: "Edge.source: expected a (0-based) index, got number: -1",
         });
         const data = new PointsGraphData({ highlighted: 1 });
@@ -155,7 +164,7 @@ describe("the generated classes", () => {
                 set_around(configuration, "box", [1]);
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message:
                     "PointsGraphConfiguration.box: expected a Box (or an array of its 2 fields, or an object of " +
                     "them), got Array: [1]",
@@ -187,13 +196,13 @@ describe("the generated classes", () => {
             () => {
                 configuration.box = { x2: 1 } as BoxOptions;
             },
-            { name: "TypeError", message: "Box: unknown field: x2" },
+            { name: "InvalidGraphError", message: "Box: unknown field: x2" },
         );
         assert.throws(
             () => {
                 data.polygon = [{ x: 1, y: 2 }, { x: "a" } as unknown as Point];
             },
-            { name: "TypeError", message: 'Point.x: expected a number, got string: "a"' },
+            { name: "InvalidGraphError", message: 'Point.x: expected a number, got string: "a"' },
         );
         configuration.palette = { a: "red" };
         assert.ok(configuration.palette instanceof CategoricalPalette);
@@ -228,7 +237,7 @@ describe("the generated classes", () => {
                 set_around(configuration, "palette", 3);
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message:
                     "PointsGraphConfiguration.palette: expected a Palette (or one of its shorthands), got number: 3",
             },
@@ -241,7 +250,7 @@ describe("the generated classes", () => {
                 set_around(configuration, "palette", new Map([[1, "red"]]));
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message: "CategoricalPalette.keys[0]: expected a string, got number: 1",
             },
         );
@@ -269,7 +278,7 @@ describe("the generated classes", () => {
                 set_around(data, "hover_lines", [3]);
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message:
                     "PointsGraphData.hover_lines[0]: expected a HoverLine (or one of its shorthands), got number: 3",
             },
@@ -292,7 +301,7 @@ describe("the generated classes", () => {
         data.xs = new BigInt64Array([1n, 2n ** 31n]);
         assert.deepEqual(data.xs, new Float64Array([1, 2 ** 31]));
         assert.throws(() => (data.xs = new BigInt64Array([2n ** 60n])), {
-            name: "RangeError",
+            name: "InvalidGraphError",
             message:
                 "PointsGraphData.xs[0]: expected an integer which fits exactly in a float64, got bigint: " +
                 "1152921504606846976n",
@@ -311,7 +320,7 @@ describe("the generated classes", () => {
         data.counts = integers;
         assert.equal(data.counts, integers);
         assert.throws(() => (data.counts = new Float64Array([1.5])), {
-            name: "RangeError",
+            name: "InvalidGraphError",
             message: "PointsGraphData.counts[0]: expected an integer, got number: 1.5",
         });
         data.counts = new BigUint64Array([3n]);
@@ -326,7 +335,7 @@ describe("the generated classes", () => {
             /counts\[0\]: expected an integer, got string/,
         );
         assert.throws(() => (data.order = new Int32Array([0, -1])), {
-            name: "RangeError",
+            name: "InvalidGraphError",
             message: "PointsGraphData.order[1]: expected a (0-based) index, got number: -1",
         });
         assert.throws(() => (data.order = new BigInt64Array([-1n])), /order\[0\]: expected a \(0-based\) index/);
@@ -348,7 +357,7 @@ describe("the generated classes", () => {
         data.hovers = [1, 2];
         assert.deepEqual(data.hovers, new Int32Array([1, 2]));
         assert.throws(() => (data.hovers = ["a", 1] as string[]), {
-            name: "TypeError",
+            name: "InvalidGraphError",
             message: "PointsGraphData.hovers[1]: expected a string, got number: 1",
         });
     });
@@ -368,11 +377,11 @@ describe("the generated classes", () => {
         assert.equal(data.matrix, columns);
         const values = [1, 1e40, 3, 4] as unknown as Float32Array;
         assert.throws(() => (data.matrix = new Matrix({ values, rows: 2, columns: 2, layout: "column_major" })), {
-            name: "RangeError",
+            name: "InvalidGraphError",
             message: "PointsGraphData.matrix[1, 0]: expected a number which fits in a float32, got number: 1e+40",
         });
         assert.throws(() => (data.matrix = [[1, 2], [3]]), {
-            name: "RangeError",
+            name: "InvalidGraphError",
             message: "PointsGraphData.matrix[1]: expected an array of 2 elements, got Array: [3]",
         });
         assert.throws(() => {
@@ -395,7 +404,7 @@ describe("the generated classes", () => {
                 graph.check("graph");
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message: "graph.data.names[0]: expected a string, got number: 1",
             },
         );
@@ -406,7 +415,7 @@ describe("the generated classes", () => {
                 data.check();
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message: 'value.hover_lines[0]: expected a HoverLine, got Array: ["a"]',
             },
         );
@@ -423,7 +432,7 @@ describe("the generated classes", () => {
                 matrix.check();
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message: "value.matrix: expected a Matrix whose values the field holds, got Matrix: 1 x 2",
             },
         );
@@ -435,14 +444,14 @@ describe("the generated classes", () => {
         }, /value.polygon\[1\]: expected a Point, got Object: \{...\}/);
         assert.throws(
             () => new PointsGraphData({ edges: [NOT_A_STRUCT] as Edge[] }),
-            /^TypeError: Edge.source: expected a \(0-based\) index, got undefined: undefined$/,
+            /^InvalidGraphError: Edge.source: expected a \(0-based\) index, got undefined: undefined$/,
         );
         assert.throws(
             () => new PointsGraphData({ edges: [3] as unknown as Edge[] }),
             /PointsGraphData.edges\[0\]: expected an Edge \(or an array of its 2 fields, or an object of them\)/,
         );
         assert.throws(() => new PointsGraphData({ styles: "SolidLine" } as object), {
-            name: "TypeError",
+            name: "InvalidGraphError",
             message: 'PointsGraphData.styles: expected an array, got string: "SolidLine"',
         });
         const configuration = new PointsGraphConfiguration();
@@ -452,7 +461,7 @@ describe("the generated classes", () => {
                 configuration.check();
             },
             {
-                name: "RangeError",
+                name: "InvalidGraphError",
                 message: 'value.mode: expected a Mode, got string: "medium"',
             },
         );
@@ -472,13 +481,13 @@ describe("the generated classes", () => {
                 data.check();
             },
             {
-                name: "RangeError",
+                name: "InvalidGraphError",
                 message: "value.tree.sizes: expected the size of merge 0 to be the number of leaves under it",
             },
         );
         assert.throws(
             () => new Tree({ lefts: [0], rights: [0], heights: [1], sizes: [2], order: [0, 1], linkage: "ward" }),
-            /^RangeError: Tree: expected merge 0 to join two earlier nodes which no other merge joins$/,
+            /^InvalidGraphError: Tree: expected merge 0 to join two earlier nodes which no other merge joins$/,
         );
         assert.throws(
             () => new PointsGraphData({ tree: NOT_A_STRUCT as Tree }),
@@ -515,7 +524,7 @@ describe("the generated classes", () => {
                 configuration.check();
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message: "value.borders.sizes.title: expected a string, got number: 3",
             },
         );
@@ -524,7 +533,7 @@ describe("the generated classes", () => {
                 set_around(configuration.borders, "sizes", 3);
             },
             {
-                name: "TypeError",
+                name: "InvalidGraphError",
                 message:
                     "ScattersConfiguration.sizes: expected a SizesConfiguration (or an array of its 3 fields, or an " +
                     "object of them), got number: 3",

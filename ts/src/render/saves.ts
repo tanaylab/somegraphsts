@@ -3,8 +3,8 @@
 
 import type { DrawingSaveOptions } from "../renderer.ts";
 import { DEFAULT_BASE_PATHS, type DrawingFormat, FILE_SUFFIXES } from "../schema/types.ts";
+import { InvalidGraphError } from "../schema_support.ts";
 import type { Drawing, GraphKind } from "./results.ts";
-import { InvalidGraphError } from "./validations.ts";
 
 /** The options of {@link set_figure_defaults}. */
 export interface FigureDefaultsOptions {

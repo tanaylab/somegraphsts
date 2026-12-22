@@ -1,6 +1,6 @@
 // The cases of the wrapper shape's fixture, which every language's graph objects pass. Each case gives a graph, with
 // its configuration, the function to call, and its arguments. It expects the fields of the result, or the name of the
-// saved file. A case which must be refused has `"error": true` in its file.
+// saved file. A case which must be refused has `"error": "invalid"` in its file.
 
 import "./plotly_globals.ts";
 import "./text_measurer.ts";
@@ -198,7 +198,7 @@ function save_case(
 }
 
 /**
- * The content of the file of a case: its inputs, and what it expects, or `error: true`.
+ * The content of the file of a case: its inputs, and what it expects, or `error: "invalid"`.
  *
  * @param wrapper_shape_case The case.
  * @returns The content of its file.
@@ -207,7 +207,7 @@ export async function wrapper_shape_file(
     wrapper_shape_case: WrapperShapeCase,
 ): Promise<FixtureFile<WrapperShapeInputs, WrapperShapeExpected>> {
     if (wrapper_shape_case.error !== undefined) {
-        return { inputs: wrapper_shape_case.inputs, error: true };
+        return { inputs: wrapper_shape_case.inputs, error: "invalid" };
     }
     return { inputs: wrapper_shape_case.inputs, expected: await wrapper_shape_result(wrapper_shape_case.inputs) };
 }

@@ -19,7 +19,7 @@ import {
     SeriesBarsGraph,
     type ValuesOrientation,
 } from "../schema/types.ts";
-import type { NumberArray } from "../schema_support.ts";
+import { InvalidGraphError, location, type NumberArray } from "../schema_support.ts";
 import { any_bars_graph_to_figure, bars_axis_facts, validate_any_bars_graph } from "./bars.ts";
 import { figure_with_fonts, used_fonts } from "./bundled_fonts.ts";
 import {
@@ -48,7 +48,6 @@ import {
     scatters_graph_to_figure,
     validate_scatters_graph,
 } from "./scatters.ts";
-import { InvalidGraphError, location } from "./validations.ts";
 
 /** A graph of a kind which is drawn. */
 export type DrawnGraph =
@@ -98,8 +97,9 @@ export function validate_graph(graph: DrawnGraph): void {
 }
 
 // The error for a value which isn't a graph of a kind which is drawn.
-function not_drawn_graph_error(): Error {
-    return new Error(
+function not_drawn_graph_error(): InvalidGraphError {
+    return new InvalidGraphError(
+        null,
         "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, DistributionsGraph " +
             "or HeatmapGraph",
     );
@@ -120,7 +120,7 @@ function not_drawn_graph_error(): Error {
  * @param configuration The configuration of the graph.
  * @param path The names of the fields leading to the field, joined by dots.
  * @returns Whether the graph draws the field.
- * @throws {Error} If the `path` is in an axis, but isn't a leaf field of the axis.
+ * @throws {InvalidGraphError} If the `path` is in an axis, but isn't a leaf field of the axis.
  */
 export function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean {
     const [axis_field = "", ...axis_path_fields] = path.split(".");
@@ -455,7 +455,7 @@ function validate_free_size(free_size: PixelSize): void {
     for (const field of ["width", "height"] as const) {
         const length = free_size[field];
         if (length < 0) {
-            throw new Error(`invalid ${field} of the size of a figure: ${String(length)}`);
+            throw new InvalidGraphError(null, `invalid ${field} of the size of a figure: ${String(length)}`);
         }
     }
 }

@@ -1011,8 +1011,8 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
                     [
                         doc,
                         "",
-                        "Returns the view of the colors of the annotation at the (0-based) ``index``. Raises an " +
-                            "``IndexError`` if there is no annotation at the index.",
+                        "Returns the view of the colors of the annotation at the (0-based) ``index``. Raises a " +
+                            "``ValueError`` if there is no annotation at the index.",
                     ],
                     "ColorsVectorFields",
                     [
@@ -1039,7 +1039,7 @@ function view_methods(graph_name: string, view: View, model: Model, view_blocks:
                     [
                         doc,
                         "",
-                        "Returns the view of the part at the (0-based) ``index``. Raises an ``IndexError`` if there " +
+                        "Returns the view of the part at the (0-based) ``index``. Raises a ``ValueError`` if there " +
                             "is no part at the index.",
                     ],
                     fields_type,

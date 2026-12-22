@@ -14,6 +14,7 @@ import {
     PointsGraph,
     SeriesBarsGraph,
 } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 import { HeatmapSide, PartFields } from "../src/views.ts";
 
 describe("views", () => {
@@ -65,7 +66,7 @@ describe("views", () => {
         assert.equal(line.x.data.values, line.data.x);
         assert.equal(line.x.data.entities, line.data.points);
         assert.equal(line.y.configuration.axis, graph.configuration.y_axis);
-        assert.throws(() => line.values, /^Error: no values role for LineData$/);
+        assert.throws(() => line.values, /^InvalidGraphError: no values role for LineData$/);
         assert.ok(line instanceof LinePartFields);
         assert.equal(line.name, "first");
         line.name = "renamed";
@@ -80,9 +81,9 @@ describe("views", () => {
         assert.equal(graph.add_line(new LineData()).index, 1);
         assert.throws(
             () => graph.line_part_fields({ index: 2 }),
-            /^RangeError: no LinesGraph\.data\.lines\[2\] \(there are 2\)$/,
+            /^InvalidGraphError: no LinesGraph\.data\.lines\[2\] \(there are 2\)$/,
         );
-        assert.throws(() => graph.line_part_fields({ index: 0.5 }), RangeError);
+        assert.throws(() => graph.line_part_fields({ index: 0.5 }), InvalidGraphError);
     });
 
     it("a series view has a values role", () => {
@@ -90,7 +91,7 @@ describe("views", () => {
         const series = graph.add_series();
         assert.equal(series.entities, series.data.bars);
         assert.equal(series.values.data.values, series.data.values);
-        assert.throws(() => series.x, /^Error: no x role for SeriesData$/);
+        assert.throws(() => series.x, /^InvalidGraphError: no x role for SeriesData$/);
     });
 
     it("the annotations of bars", () => {
@@ -103,7 +104,7 @@ describe("views", () => {
         assert.equal(colors.data.values, annotation.values);
         assert.equal(colors.data.entities, graph.data.bars);
         assert.equal(colors.configuration.colors, annotation.colors);
-        assert.throws(() => graph.annotations_colors_vector_fields({ index: 2 }), RangeError);
+        assert.throws(() => graph.annotations_colors_vector_fields({ index: 2 }), InvalidGraphError);
     });
 
     it("the views of a heatmap", async () => {

@@ -150,7 +150,7 @@ def _check_vector_fields(fields: Any, kind: str, values: Any, entities: Any, con
 # Check that asking the view of a list for an index past its end fails, naming the list.
 def _check_bad_index(graph: Any, get: Callable[..., Any], array_path: str, size: int) -> None:
     path = re.escape(f"{type(graph).__name__}.{array_path}")
-    with pytest.raises(IndexError, match=rf"^no {path}\[{size}\] \(there are {size}\)$"):
+    with pytest.raises(ValueError, match=rf"^no {path}\[{size}\] \(there are {size}\)$"):
         get(index=size)
 
 
@@ -242,7 +242,7 @@ def test_annotations_views() -> None:
     assert colors.data.values is annotation.values
     assert colors.data.entities is graph.data.rows.entities
     assert colors.configuration.colors is annotation.colors
-    with pytest.raises(IndexError, match=r"^no HeatmapGraph\.data\.rows\.annotations\[2\] \(there are 2\)$"):
+    with pytest.raises(ValueError, match=r"^no HeatmapGraph\.data\.rows\.annotations\[2\] \(there are 2\)$"):
         graph.rows_annotations_colors_vector_fields(index=2)
 
 
@@ -266,9 +266,9 @@ def test_parts_views() -> None:
     assert line.name == "second"
     line.name = "renamed"
     assert graph.data.lines[1].name == "renamed"
-    with pytest.raises(IndexError, match=r"^no LinesGraph\.data\.lines\[2\] \(there are 2\)$"):
+    with pytest.raises(ValueError, match=r"^no LinesGraph\.data\.lines\[2\] \(there are 2\)$"):
         graph.line_part_fields(index=2)
-    with pytest.raises(TypeError, match=r"LinesGraph\.data\.lines\[2\]"):
+    with pytest.raises(ValueError, match=r"LinesGraph\.data\.lines\[2\]"):
         graph.add_line(1)  # type: ignore[arg-type]
     assert len(graph.data.lines) == 2
 
@@ -334,5 +334,5 @@ def test_part_at() -> None:
     parts = ["first", "second"]
     assert schema._part_at(parts, 1, "parts") == "second"
     for index in (2, -1, 0.5, True):
-        with pytest.raises(IndexError, match=rf"^no parts\[{index}\] \(there are 2\)$"):
+        with pytest.raises(ValueError, match=rf"^no parts\[{index}\] \(there are 2\)$"):
             schema._part_at(parts, index, "parts")  # type: ignore[arg-type]

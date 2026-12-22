@@ -22,7 +22,7 @@ export interface TemplateFillerInputs {
 
 /**
  * A case of the template filler: its name, its inputs, and the text it fills or the message of the TS error which
- * refuses it. The fixture holds a refusal as `"error": true`, since the message is each language's own.
+ * refuses it. The fixture holds a refusal as `"error": "invalid"`, since the message is each language's own.
  */
 export type TemplateFillerCase = {
     /** The name of the case, which is the name of its file. */
@@ -293,13 +293,13 @@ export function template_filler_cases(): TemplateFillerCase[] {
  * The content of the file of a case.
  *
  * @param filler_case The case.
- * @returns Its inputs, and its expected text or `error: true`.
+ * @returns Its inputs, and its expected text or `error: "invalid"`.
  */
 export function template_filler_file(filler_case: TemplateFillerCase): FixtureFile<TemplateFillerInputs, string> {
     if ("expected" in filler_case) {
         return { inputs: filler_case.inputs, expected: filler_case.expected };
     }
-    return { inputs: filler_case.inputs, error: true };
+    return { inputs: filler_case.inputs, error: "invalid" };
 }
 
 // The parameters of the refused cases.

@@ -239,7 +239,7 @@ def test_wire_write_failures() -> None:
         schema.to_wire(data)
     data = schema.PointsGraphData(labels=["a"])
     cast(list[Any], data.labels)[0] = 3
-    with pytest.raises(TypeError, match=r"^value\.labels\[0\]: expected a str, got int"):
+    with pytest.raises(ValueError, match=r"^value\.labels\[0\]: expected a str, got int"):
         schema.to_wire(data)
     empties: list[tuple[schema.SchemaStruct, str]] = [
         (schema.PointsGraphData(xs=[]), "value.xs: is empty"),
@@ -251,20 +251,20 @@ def test_wire_write_failures() -> None:
             schema.to_wire(value)
     with pytest.raises(ValueError, match=r"^value\.marks\[1, 0\]: contains a NUL$"):
         schema.to_wire(schema.PointsGraphData(marks=[["a"], ["b\0"]]))
-    with pytest.raises(TypeError, match=r"^value: expected a SchemaStruct, got int"):
+    with pytest.raises(ValueError, match=r"^value: expected a SchemaStruct, got int"):
         schema.to_wire(5)  # type: ignore[arg-type]
     # Values which only get into a struct around its checks, which `to_wire` still catches.
     data = schema.PointsGraphData()
     object.__setattr__(data, "_labels", 5)
-    with pytest.raises(TypeError, match=r"^value\.labels: expected a sequence, got int"):
+    with pytest.raises(ValueError, match=r"^value\.labels: expected a sequence, got int"):
         schema.to_wire(data)
     data = schema.PointsGraphData()
     object.__setattr__(data, "tree", 5)
-    with pytest.raises(TypeError, match=r"^value\.tree: expected a Tree, got int"):
+    with pytest.raises(ValueError, match=r"^value\.tree: expected a Tree, got int"):
         schema.to_wire(data)
     data = schema.PointsGraphData()
     object.__setattr__(data, "_xs", 5)
-    with pytest.raises(TypeError, match=r"^value\.xs: expected a sequence of numbers, got int"):
+    with pytest.raises(ValueError, match=r"^value\.xs: expected a sequence of numbers, got int"):
         schema.to_wire(data)
     with pytest.raises(ValueError, match=r"^value\.names\[1\]: contains a NUL$"):
         schema.to_wire(schema.PointsGraphData(names=["a", "b\0"]))
@@ -276,9 +276,9 @@ def test_wire_read_failures() -> None:
     wire["value"]["matrix"] = [[float("inf")]]
     with pytest.raises(ValueError, match=r"^value\.matrix\[0, 0\]: is not finite: Inf$"):
         schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
-    with pytest.raises(TypeError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
+    with pytest.raises(ValueError, match="^from_wire: expected a type of the schema, got <class 'int'>$"):
         schema.from_wire(int, "{}")  # type: ignore[type-var]
-    with pytest.raises(TypeError, match="^from_wire: expected the JSON text of a message, got dict$"):
+    with pytest.raises(ValueError, match="^from_wire: expected the JSON text of a message, got dict$"):
         schema.from_wire(schema.PointsGraphData, {})  # type: ignore[arg-type]
     message = {"version": schema.SCHEMA_VERSION, "buffers": [5], "value": {}}
     with pytest.raises(ValueError, match=r"^value: the buffer 0 isn't described as \{dtype, length\} or \{dtype, rows"):

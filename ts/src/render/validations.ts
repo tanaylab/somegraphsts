@@ -1,59 +1,22 @@
-// The validation of a graph before it is drawn: where a value is in the graph, the error of an invalid graph, and the
-// checks which the validations of the parts of the graphs share. The types and the fields of a graph are the schema's
-// concern, so these only check what the schema can't express: ranges, lengths, colors, and the relations between
-// fields. The messages are those of SomeGraphs.jl, with our paths.
+// The validation of a graph before it is drawn: the checks which the validations of the parts of the graphs share. The
+// types and the fields of a graph are the schema's concern, so these only check what the schema can't express: ranges,
+// lengths, colors, and the relations between fields. The messages are those of SomeGraphs.jl, with our paths.
 
 import plotly_color from "plotly.js/src/components/color/index.js";
 
 import { count_work } from "../heartbeats.ts";
 import {
     check_tree,
+    InvalidGraphError,
+    location,
     type Matrix,
     matrix_entry,
     type MatrixValues,
     type NumberArray,
     type TreeArrays,
+    type Where,
 } from "../schema_support.ts";
-import { dotted_path } from "../validation.ts";
 import { font_family_names } from "./text_widths.ts";
-
-/** Where a value is in a graph: the field names and 0-based indices which lead to it from the graph. */
-export type Where = readonly (string | number)[];
-
-/**
- * The error of a graph which can't be drawn. Its message says what is wrong, naming the `path` of the problem.
- */
-export class InvalidGraphError extends Error {
-    /** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
-    readonly path: string;
-
-    /**
-     * Construct the error of a problem.
-     *
-     * @param where Where the problem is.
-     * @param message What is wrong.
-     */
-    constructor(where: Where, message: string) {
-        super(message);
-        this.name = "InvalidGraphError";
-        this.path = location(where);
-    }
-}
-
-/**
- * The path of a value in a graph, e.g. `graph.data.lines[1].points.mask` (with 0-based indices).
- *
- * @param where Where the value is.
- * @returns The path.
- */
-export function location(where: Where): string {
-    return dotted_path(
-        "graph",
-        "",
-        where.map((segment) => String(segment)),
-        0,
-    );
-}
 
 /** The type of a number in the messages, as SomeGraphs.jl holds it: an integer, or a float of 32 or 64 bits. */
 export type NumberType = "integer" | "float32" | "float64";
@@ -449,7 +412,7 @@ export function validate_tree(where: Where, tree: TreeArrays | null): void {
     try {
         check_tree(tree, location(where));
     } catch (error) {
-        if (error instanceof RangeError) {
+        if (error instanceof InvalidGraphError && error.path === null) {
             throw new InvalidGraphError(where, `invalid ${error.message}`);
         }
         throw error; // UNTESTED

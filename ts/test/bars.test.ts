@@ -6,7 +6,6 @@ import { describe, it } from "node:test";
 
 import { EMPTY_CATEGORY_COLOR, type PlotlyFigure, type PointHover, type TraceHover } from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
-import { InvalidGraphError } from "../src/render/validations.ts";
 import {
     AnnotationData,
     AutomaticColors,
@@ -18,6 +17,7 @@ import {
     VectorHoverTexts,
     VectorHoverValues,
 } from "../src/schema/types.ts";
+import { InvalidGraphError } from "../src/schema_support.ts";
 import { without_revisions } from "./figure_comparison.ts";
 
 // A valid bars graph: 4 bars, from -1 to 2.

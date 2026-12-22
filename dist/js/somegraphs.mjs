@@ -6047,885 +6047,6 @@ var require_color = __commonJS({
   }
 });
 
-// src/schema_support.ts
-var Matrix = class {
-  /** The values, in the order of the layout. */
-  values;
-  /** The number of rows. */
-  rows;
-  /** The number of columns. */
-  columns;
-  /** The order of the values. */
-  layout;
-  /**
-   * Construct a matrix from its values, its numbers of rows and columns, and its layout.
-   *
-   * @param options The fields of the matrix.
-   */
-  constructor(options) {
-    check_options(options, "Matrix", MATRIX_FIELDS);
-    const layout = options.layout ?? "row_major";
-    check_matrix_fields(options.values, options.rows, options.columns, layout, "Matrix");
-    this.values = options.values;
-    this.rows = options.rows;
-    this.columns = options.columns;
-    this.layout = layout;
-  }
-  static from_rows(rows) {
-    return nested_matrix(rows, "Matrix.from_rows", null, "row_major");
-  }
-  static from_columns(columns) {
-    return nested_matrix(columns, "Matrix.from_columns", null, "column_major");
-  }
-};
-var MATRIX_FIELDS = ["values", "rows", "columns", "layout"];
-var KIND_NAMES = {
-  numbers: "numbers",
-  integers: "integers",
-  indices: "(0-based) indices",
-  strings: "strings",
-  booleans: "booleans",
-  numbers_or_strings: "numbers or strings"
-};
-var FLOAT32_LIMIT = 2 ** 128 - 2 ** 103;
-var INT32_MINIMUM = -(2 ** 31);
-var INT32_MAXIMUM = 2 ** 31 - 1;
-var R_INTEGER_LIMIT = 2 ** 31 - 1;
-var FLOAT64_EXACT_LIMIT = 2n ** 53n;
-var N_SHOWN_ELEMENTS = 8;
-function type_name(value) {
-  if (value === null) {
-    return "null";
-  }
-  if (typeof value !== "object") {
-    return typeof value;
-  }
-  const prototype = Object.getPrototypeOf(value);
-  const constructor = prototype === null ? void 0 : prototype.constructor;
-  return typeof constructor === "function" && constructor.name !== "" ? constructor.name : "Object";
-}
-function value_text(value) {
-  switch (typeof value) {
-    case "string":
-      return JSON.stringify(value);
-    case "bigint":
-      return `${value.toString()}n`;
-    case "number":
-    case "boolean":
-    case "undefined":
-      return String(value);
-    case "object":
-      return object_text(value);
-    default:
-      return typeof value;
-  }
-}
-function object_text(value) {
-  if (value === null) {
-    return "null";
-  }
-  if (is_array_like(value)) {
-    const shown = Array.from(value).slice(0, N_SHOWN_ELEMENTS).map(value_text);
-    return `[${shown.join(", ")}${value.length > N_SHOWN_ELEMENTS ? ", ..." : ""}]`;
-  }
-  if (value instanceof Matrix) {
-    return `${String(value.rows)} x ${String(value.columns)}`;
-  }
-  if (value instanceof Map) {
-    return `${String(value.size)} entries`;
-  }
-  return "{...}";
-}
-function failure_text(path, expected, value) {
-  return `${path}: expected ${expected}, got ${type_name(value)}: ${value_text(value)}`;
-}
-function type_error(path, expected, value) {
-  return new TypeError(failure_text(path, expected, value));
-}
-function range_error(path, expected, value) {
-  return new RangeError(failure_text(path, expected, value));
-}
-function with_article(name) {
-  return /^[AEIOU]/.test(name) ? `an ${name}` : `a ${name}`;
-}
-function check_options(options, name, fields) {
-  if (typeof options !== "object" || options === null || Array.isArray(options)) {
-    throw type_error(name, "an object of fields", options);
-  }
-  for (const key of Object.keys(options)) {
-    if (!fields.includes(key)) {
-      throw new TypeError(`${name}: unknown field: ${key}`);
-    }
-  }
-}
-function options_of(fields) {
-  return fields;
-}
-function check_boolean(value, path) {
-  if (typeof value !== "boolean") {
-    throw type_error(path, "a boolean", value);
-  }
-  return value;
-}
-function check_string(value, path) {
-  if (typeof value !== "string") {
-    throw type_error(path, "a string", value);
-  }
-  return value;
-}
-function check_number(value, path) {
-  if (typeof value !== "number") {
-    throw type_error(path, "a number", value);
-  }
-  if (Number.isFinite(value) && Math.abs(value) >= FLOAT32_LIMIT) {
-    throw range_error(path, "a number which fits in a float32", value);
-  }
-  return value;
-}
-function check_integer(value, path) {
-  if (typeof value !== "number") {
-    throw type_error(path, "an integer", value);
-  }
-  if (!Number.isInteger(value)) {
-    throw range_error(path, "an integer", value);
-  }
-  if (Math.abs(value) > R_INTEGER_LIMIT) {
-    throw range_error(path, "an integer which fits in an int32", value);
-  }
-  return value;
-}
-function check_index(value, path) {
-  if (typeof value !== "number") {
-    throw type_error(path, "a (0-based) index", value);
-  }
-  if (!Number.isInteger(value) || value < 0) {
-    throw range_error(path, "a (0-based) index", value);
-  }
-  if (value >= R_INTEGER_LIMIT) {
-    throw range_error(path, "an index which fits in an int32", value);
-  }
-  return value;
-}
-function check_enum(value, path, values, name) {
-  if (typeof value !== "string") {
-    throw type_error(path, with_article(name), value);
-  }
-  if (!values.some((candidate) => candidate === value)) {
-    throw range_error(path, with_article(name), value);
-  }
-  return value;
-}
-function check_instance(value, path, type, name) {
-  if (!(value instanceof type)) {
-    throw type_error(path, with_article(name), value);
-  }
-  return value;
-}
-function check_maybe(value, path, check) {
-  return value === null ? null : check(value, path);
-}
-function check_array(value, path, check_element) {
-  const array = checked_array(value, path);
-  array.forEach((element, index) => check_element(element, element_path(path, index)));
-  return array;
-}
-function to_array(value, path, convert_element) {
-  return checked_array(value, path).map((element, index) => convert_element(element, element_path(path, index)));
-}
-function checked_array(value, path) {
-  if (!Array.isArray(value)) {
-    throw type_error(path, "an array", value);
-  }
-  return value;
-}
-function element_path(path, index) {
-  return `${path}[${String(index)}]`;
-}
-function vector_paths(path) {
-  return (index) => element_path(path, index);
-}
-function to_numbers(value, path) {
-  return numbers_of(value, path, vector_paths(path));
-}
-function to_integers(value, path) {
-  return integers_of(value, path, vector_paths(path), false);
-}
-function to_indices(value, path) {
-  return integers_of(value, path, vector_paths(path), true);
-}
-function to_numbers_or_strings(value, path) {
-  return numbers_or_strings_of(value, path, vector_paths(path));
-}
-function is_array_like(value) {
-  return Array.isArray(value) || ArrayBuffer.isView(value) && !(value instanceof DataView);
-}
-function is_number_array(value) {
-  return value instanceof Float32Array || value instanceof Float64Array || is_integer_typed_array(value);
-}
-function is_integer_typed_array(value) {
-  return value instanceof Int8Array || value instanceof Int16Array || value instanceof Int32Array || value instanceof Uint8Array || value instanceof Uint16Array || value instanceof Uint32Array;
-}
-function is_bigint_array(value) {
-  return value instanceof BigInt64Array || value instanceof BigUint64Array;
-}
-function is_int32_bigints(values) {
-  for (const element of values) {
-    if (element < BigInt(INT32_MINIMUM) || element > BigInt(INT32_MAXIMUM)) {
-      return false;
-    }
-  }
-  return true;
-}
-function numbers_of(value, path, paths) {
-  if (is_number_array(value)) {
-    return value;
-  }
-  if (is_bigint_array(value)) {
-    if (is_int32_bigints(value)) {
-      return Int32Array.from(value, Number);
-    }
-    const numbers2 = new Float64Array(value.length);
-    for (let index = 0; index < value.length; index += 1) {
-      const element = value[index];
-      if (element > FLOAT64_EXACT_LIMIT || element < -FLOAT64_EXACT_LIMIT) {
-        throw range_error(paths(index), "an integer which fits exactly in a float64", element);
-      }
-      numbers2[index] = Number(element);
-    }
-    return numbers2;
-  }
-  if (!is_array_like(value)) {
-    throw type_error(path, "an array of numbers", value);
-  }
-  const numbers = Array.from({ length: value.length }, (_, index) => check_number(value[index], paths(index)));
-  if (numbers.every((number) => Number.isInteger(number) && number >= INT32_MINIMUM && number <= INT32_MAXIMUM)) {
-    return Int32Array.from(numbers);
-  }
-  return Float32Array.from(numbers);
-}
-function integers_of(value, path, paths, is_index) {
-  if (is_integer_typed_array(value)) {
-    if (is_index) {
-      const negative = value.findIndex((element) => element < 0);
-      if (negative >= 0) {
-        throw range_error(paths(negative), "a (0-based) index", value[negative]);
-      }
-    }
-    return value;
-  }
-  if (value instanceof Float64Array) {
-    for (let index = 0; index < value.length; index += 1) {
-      integer_element(value[index], paths(index), is_index);
-    }
-    return value;
-  }
-  if (is_bigint_array(value)) {
-    const integers2 = new Int32Array(value.length);
-    for (let index = 0; index < value.length; index += 1) {
-      const element = value[index];
-      if (is_index && element < 0n) {
-        throw range_error(paths(index), "a (0-based) index", element);
-      }
-      if (element < BigInt(INT32_MINIMUM) || element > BigInt(INT32_MAXIMUM)) {
-        throw range_error(
-          paths(index),
-          `${is_index ? "an index" : "an integer"} which fits in an int32`,
-          element
-        );
-      }
-      integers2[index] = Number(element);
-    }
-    return integers2;
-  }
-  if (!is_array_like(value)) {
-    throw type_error(path, `an array of ${KIND_NAMES[is_index ? "indices" : "integers"]}`, value);
-  }
-  const integers = new Int32Array(value.length);
-  for (let index = 0; index < value.length; index += 1) {
-    integers[index] = integer_element(value[index], paths(index), is_index);
-  }
-  return integers;
-}
-function integer_element(value, path, is_index) {
-  const expected = is_index ? "a (0-based) index" : "an integer";
-  if (typeof value !== "number") {
-    throw type_error(path, expected, value);
-  }
-  if (!Number.isInteger(value) || is_index && value < 0) {
-    throw range_error(path, expected, value);
-  }
-  if (value < INT32_MINIMUM || value > INT32_MAXIMUM) {
-    throw range_error(path, `${is_index ? "an index" : "an integer"} which fits in an int32`, value);
-  }
-  return value;
-}
-function scalars_of(value, path, paths, check_element, name) {
-  if (!Array.isArray(value)) {
-    throw type_error(path, `an array of ${name}`, value);
-  }
-  const array = value;
-  array.forEach((element, index) => check_element(element, paths(index)));
-  return array;
-}
-function numbers_or_strings_of(value, path, paths) {
-  if (Array.isArray(value) && typeof value[0] === "string") {
-    return scalars_of(value, path, paths, check_string, KIND_NAMES.strings);
-  }
-  return numbers_of(value, path, paths);
-}
-function values_of(value, path, kind, paths) {
-  switch (kind) {
-    case "numbers":
-      return numbers_of(value, path, paths);
-    case "integers":
-      return integers_of(value, path, paths, false);
-    case "strings":
-      return scalars_of(value, path, paths, check_string, KIND_NAMES.strings);
-    case "booleans":
-      return scalars_of(value, path, paths, check_boolean, KIND_NAMES.booleans);
-    case "numbers_or_strings":
-      return numbers_or_strings_of(value, path, paths);
-    default:
-      throw new Error(`internal error: unknown elements: ${String(kind)}`);
-  }
-}
-function check_matrix_fields(values, rows, columns, layout, prefix) {
-  if (!is_array_like(values) || is_bigint_array(values)) {
-    throw type_error(`${prefix}.values`, "a typed array, a string[] or a boolean[]", values);
-  }
-  const n_rows = check_count(rows, `${prefix}.rows`);
-  const n_columns = check_count(columns, `${prefix}.columns`);
-  if (typeof layout !== "string") {
-    throw type_error(`${prefix}.layout`, "a MatrixLayout", layout);
-  }
-  if (layout !== "row_major" && layout !== "column_major") {
-    throw range_error(`${prefix}.layout`, '"row_major" or "column_major"', layout);
-  }
-  if (values.length !== n_rows * n_columns) {
-    const expected = `${String(n_rows * n_columns)} values (${String(n_rows)} x ${String(n_columns)})`;
-    throw range_error(`${prefix}.values`, expected, values);
-  }
-}
-function check_count(value, path) {
-  if (typeof value !== "number") {
-    throw type_error(path, "a non-negative integer", value);
-  }
-  if (!Number.isInteger(value) || value < 0) {
-    throw range_error(path, "a non-negative integer", value);
-  }
-  return value;
-}
-function matrix_paths(path, rows, columns, layout) {
-  return (index) => {
-    const [row, column] = layout === "row_major" ? [Math.floor(index / columns), index % columns] : [index % rows, Math.floor(index / rows)];
-    return `${path}[${String(row)}, ${String(column)}]`;
-  };
-}
-function matrix_entry(matrix, row, column) {
-  const index = matrix.layout === "row_major" ? row * matrix.columns + column : column * matrix.rows + row;
-  return matrix.values[index];
-}
-function matrix_of(value, path, kind) {
-  if (value instanceof Matrix) {
-    const matrix = value;
-    check_matrix_fields(matrix.values, matrix.rows, matrix.columns, matrix.layout, path);
-    const paths = matrix_paths(path, matrix.rows, matrix.columns, matrix.layout);
-    const values = values_of(matrix.values, `${path}.values`, kind, paths);
-    if (values === matrix.values) {
-      return matrix;
-    }
-    return new Matrix({ values, rows: matrix.rows, columns: matrix.columns, layout: matrix.layout });
-  }
-  if (Array.isArray(value)) {
-    return nested_matrix(value, path, kind, "row_major");
-  }
-  throw type_error(path, `a Matrix of ${KIND_NAMES[kind]} (or an array of rows)`, value);
-}
-function nested_matrix(nested, path, kind, layout) {
-  const outer_name = layout === "row_major" ? "rows" : "columns";
-  if (nested.length === 0) {
-    throw range_error(path, `a non-empty array of ${outer_name}`, nested);
-  }
-  const flat = [];
-  let n_inner = 0;
-  nested.forEach((inner, outer_index) => {
-    const inner_path = element_path(path, outer_index);
-    if (!is_array_like(inner) || is_bigint_array(inner)) {
-      throw type_error(inner_path, "an array", inner);
-    }
-    if (outer_index === 0) {
-      n_inner = inner.length;
-      if (n_inner === 0) {
-        throw range_error(inner_path, "a non-empty array", inner);
-      }
-    } else if (inner.length !== n_inner) {
-      throw range_error(inner_path, `an array of ${String(n_inner)} elements`, inner);
-    }
-    flat.push(...Array.from(inner));
-  });
-  const paths = (index) => `${path}[${String(Math.floor(index / n_inner))}, ${String(index % n_inner)}]`;
-  const values = values_of(flat, path, kind ?? element_kind(flat[0], paths(0)), paths);
-  const [rows, columns] = layout === "row_major" ? [nested.length, n_inner] : [n_inner, nested.length];
-  return new Matrix({ values, rows, columns, layout });
-}
-function element_kind(value, path) {
-  switch (typeof value) {
-    case "number":
-      return "numbers";
-    case "string":
-      return "strings";
-    case "boolean":
-      return "booleans";
-    default:
-      throw type_error(path, "a number, a string or a boolean", value);
-  }
-}
-function to_number_matrix(value, path) {
-  return matrix_of(value, path, "numbers");
-}
-function to_string_matrix(value, path) {
-  return matrix_of(value, path, "strings");
-}
-function to_number_or_string_matrix(value, path) {
-  return matrix_of(value, path, "numbers_or_strings");
-}
-function walk_matrix(value, path, convert) {
-  const converted = convert(value, path);
-  if (converted !== value) {
-    throw type_error(path, "a Matrix whose values the field holds", value);
-  }
-  return converted;
-}
-function to_struct(value, path, shape) {
-  if (value instanceof shape.type) {
-    return value;
-  }
-  if (Array.isArray(value) && value.length === shape.fields.length) {
-    const items = value;
-    return shape.build(Object.fromEntries(shape.fields.map((name, index) => [name, items[index]])));
-  }
-  if (is_plain_object(value)) {
-    return shape.build(value);
-  }
-  const n_fields = String(shape.fields.length);
-  const expected = `${with_article(shape.name)} (or an array of its ${n_fields} fields, or an object of them)`;
-  throw type_error(path, expected, value);
-}
-function walk_struct(value, path, shape) {
-  return walk_instance(value, path, shape.type, shape.name);
-}
-function walk_instance(value, path, type, name) {
-  const instance = check_instance(value, path, type, name);
-  instance.check(path);
-  return instance;
-}
-function to_union(value, path, shape) {
-  const member = shape.members.find((type) => value instanceof type);
-  if (member !== void 0) {
-    return value;
-  }
-  for (const { scalar, build } of shape.scalars) {
-    if (is_element(value, scalar)) {
-      return build(value);
-    }
-  }
-  if (shape.map !== null) {
-    if (value instanceof Map) {
-      const map = value;
-      return shape.map([...map.keys()], [...map.values()]);
-    }
-    if (is_plain_object(value)) {
-      return shape.map(Object.keys(value), Object.values(value));
-    }
-  }
-  for (const { rank, elements, build } of shape.arrays) {
-    if (is_array_of(value, rank, elements)) {
-      return build(value);
-    }
-  }
-  if (shape.pairs !== null && Array.isArray(value)) {
-    const pairs = value;
-    if (pairs.every((pair) => Array.isArray(pair) && pair.length === 2)) {
-      const items = pairs;
-      return shape.pairs(
-        items.map(([first]) => first),
-        items.map(([, second]) => second)
-      );
-    }
-  }
-  throw type_error(path, `${with_article(shape.name)} (or one of its shorthands)`, value);
-}
-function walk_member(value, path, shape) {
-  const member = check_member(value, path, shape);
-  member.check(path);
-  return member;
-}
-function check_member(value, path, shape) {
-  if (!shape.members.some((type) => value instanceof type)) {
-    throw type_error(path, with_article(shape.name), value);
-  }
-  return value;
-}
-function is_plain_object(value) {
-  if (typeof value !== "object" || value === null) {
-    return false;
-  }
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-function is_element(value, kind) {
-  switch (kind) {
-    case "boolean":
-      return typeof value === "boolean";
-    case "integer":
-      return typeof value === "number" && Number.isInteger(value);
-    case "number":
-      return typeof value === "number";
-    case "string":
-      return typeof value === "string";
-    case "missing":
-      return value === null;
-    default:
-      throw new Error(`internal error: unknown element kind: ${String(kind)}`);
-  }
-}
-function is_array_of(value, rank, kinds) {
-  let first;
-  if (rank === 1) {
-    if (!is_array_like(value) || value.length === 0) {
-      return false;
-    }
-    first = value[0];
-  } else if (value instanceof Matrix) {
-    const { values } = value;
-    if (values.length === 0) {
-      return false;
-    }
-    first = values[0];
-  } else {
-    if (!Array.isArray(value) || value.length === 0) {
-      return false;
-    }
-    const row = value[0];
-    if (!is_array_like(row) || row.length === 0) {
-      return false;
-    }
-    first = row[0];
-  }
-  return !is_array_like(first) && kinds.some((kind) => is_element(first, kind));
-}
-function check_tree(tree, path) {
-  const { lefts, rights, heights, sizes, order } = tree;
-  const n_merges = lefts.length;
-  if (rights.length !== n_merges || heights.length !== n_merges || sizes.length !== n_merges) {
-    throw new RangeError(`${path}: expected as many lefts, rights, heights and sizes`);
-  }
-  const n_leaves = order.length;
-  if (n_merges === 0 ? n_leaves > 1 : n_leaves !== n_merges + 1) {
-    throw new RangeError(`${path}: expected one more leaf in the order than merges`);
-  }
-  const sorted = Array.from(order).sort((left, right) => left - right);
-  if (sorted.some((leaf, index) => leaf !== index)) {
-    throw new RangeError(`${path}.order: expected a permutation of the leaves`);
-  }
-  const is_joined = new Array(n_leaves + n_merges).fill(false);
-  for (let merge = 0; merge < n_merges; merge += 1) {
-    let n_merged_leaves = 0;
-    for (const node of [lefts[merge], rights[merge]]) {
-      if (node >= n_leaves + merge || is_joined[node] === true) {
-        throw new RangeError(
-          `${path}: expected merge ${String(merge)} to join two earlier nodes which no other merge joins`
-        );
-      }
-      is_joined[node] = true;
-      n_merged_leaves += node < n_leaves ? 1 : sizes[node - n_leaves];
-    }
-    if (sizes[merge] !== n_merged_leaves) {
-      throw new RangeError(
-        `${path}.sizes: expected the size of merge ${String(merge)} to be the number of leaves under it`
-      );
-    }
-  }
-  check_left_first_order(tree, path);
-}
-function check_left_first_order(tree, path) {
-  const { lefts, rights, sizes, order } = tree;
-  const n_merges = lefts.length;
-  const n_leaves = order.length;
-  const starts = new Array(n_merges).fill(0);
-  for (let merge = n_merges - 1; merge >= 0; merge -= 1) {
-    let start = starts[merge];
-    for (const node of [lefts[merge], rights[merge]]) {
-      if (node >= n_leaves) {
-        starts[node - n_leaves] = start;
-        start += sizes[node - n_leaves];
-      } else if (order[start] === node) {
-        start += 1;
-      } else {
-        throw new RangeError(
-          `${path}.order: expected the left-first order of the merges, with leaf ${String(node)} at position ${String(start)}`
-        );
-      }
-    }
-  }
-}
-
-// src/flip_axes.ts
-var FLIPPED_LABEL_DIRECTIONS = /* @__PURE__ */ new Map([
-  ["UpDirection", "RightDirection"],
-  ["RightDirection", "UpDirection"],
-  ["DownRightDirection", "UpLeftDirection"],
-  ["UpLeftDirection", "DownRightDirection"],
-  ["DownDirection", "LeftDirection"],
-  ["LeftDirection", "DownDirection"],
-  ["AwayFromTopLeftDirection", "AwayFromBottomRightDirection"],
-  ["AwayFromBottomRightDirection", "AwayFromTopLeftDirection"],
-  ["TowardsTopLeftDirection", "TowardsBottomRightDirection"],
-  ["TowardsBottomRightDirection", "TowardsTopLeftDirection"]
-]);
-function flip_graph_axes_in_place(graph) {
-  const flipped = graph;
-  switch (flipped.kind) {
-    case "PointsGraph":
-      flip_points_graph(flipped);
-      break;
-    case "LineGraph":
-      flip_line_graph(flipped);
-      break;
-    case "LinesGraph":
-      flip_lines_graph(flipped);
-      break;
-    case "HeatmapGraph":
-      flip_heatmap_graph(flipped);
-      break;
-    default:
-      throw new TypeError(`can't flip the axes of a ${flipped.kind}, which has no axes to flip`);
-  }
-  return graph;
-}
-function flip_points_graph(graph) {
-  const { data } = graph;
-  [data.x, data.y] = [data.y, data.x];
-  flip_selection(data.selection);
-  const directions = data.points.label_directions;
-  if (directions !== null) {
-    data.points.label_directions = directions.map(
-      (direction) => direction === null ? null : FLIPPED_LABEL_DIRECTIONS.get(direction) ?? direction
-    );
-  }
-  flip_axes_and_bands(graph);
-}
-function flip_line_graph(graph) {
-  const { data } = graph;
-  [data.x, data.y] = [data.y, data.x];
-  flip_axes_and_bands(graph);
-}
-function flip_lines_graph(graph) {
-  for (const line of graph.data.lines) {
-    [line.x, line.y] = [line.y, line.x];
-  }
-  flip_axes_and_bands(graph);
-}
-function flip_axes_and_bands(graph) {
-  const { data, configuration } = graph;
-  [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
-  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
-  [configuration.vertical_bands, configuration.horizontal_bands] = [
-    configuration.horizontal_bands,
-    configuration.vertical_bands
-  ];
-  flip_diagonal_bands(
-    data.diagonal_bands,
-    configuration.diagonal_bands,
-    configuration.x_axis.scale.log_base !== null
-  );
-}
-function flip_diagonal_bands(data, configuration, is_log) {
-  const flipped = (offset) => offset === null ? null : is_log ? 1 / offset : 0 - offset;
-  [data.low_offset, data.middle_offset, data.high_offset] = [
-    flipped(data.high_offset),
-    flipped(data.middle_offset),
-    flipped(data.low_offset)
-  ];
-  [configuration.low, configuration.high] = [configuration.high, configuration.low];
-  for (const band of [configuration.low, configuration.middle, configuration.high]) {
-    band.offset = flipped(band.offset);
-  }
-}
-function flip_heatmap_graph(graph) {
-  const { data, configuration } = graph;
-  const { entries, cells } = data;
-  if (entries.matrix !== null) {
-    entries.matrix = transposed(entries.matrix);
-  }
-  for (const line of cells.hover_lines) {
-    if (line.kind === "MatrixHoverTexts") {
-      line.texts = transposed(line.texts);
-    } else {
-      line.values = transposed(line.values);
-    }
-  }
-  [data.rows, data.columns] = [data.columns, data.rows];
-  for (const side of [data.rows, data.columns]) {
-    const { arrangement } = side;
-    if (arrangement.arrange_by !== null) {
-      arrangement.arrange_by = transposed(arrangement.arrange_by);
-    }
-  }
-  [configuration.rows, configuration.columns] = [configuration.columns, configuration.rows];
-}
-function flip_selection(selection) {
-  const { box, polygon } = selection;
-  if (box !== null) {
-    [box.x0, box.x1, box.y0, box.y1] = [box.y0, box.y1, box.x0, box.x1];
-  }
-  if (polygon !== null) {
-    for (const point of polygon) {
-      [point.x, point.y] = [point.y, point.x];
-    }
-  }
-}
-function transposed(matrix) {
-  return new Matrix({
-    values: matrix.values,
-    rows: matrix.columns,
-    columns: matrix.rows,
-    layout: matrix.layout === "row_major" ? "column_major" : "row_major"
-  });
-}
-
-// src/renderer.ts
-var the_renderer = null;
-function set_renderer(renderer2) {
-  the_renderer = renderer2;
-}
-function renderer() {
-  if (the_renderer === null) {
-    throw new Error("no renderer is set (the graph objects need the package, not only its schema module)");
-  }
-  return the_renderer;
-}
-
-// src/views.ts
-var PartFields = class {
-  /** The graph the part belongs to. */
-  graph;
-  /** The (0-based) index of the part in the graph. */
-  index;
-  /** The part itself (e.g. a `LineData`). */
-  data;
-  #shape;
-  /**
-   * Construct the view of a part of a graph.
-   *
-   * @param graph The graph the part belongs to.
-   * @param index The (0-based) index of the part in the graph.
-   * @param data The part itself.
-   * @param shape How to reach the entities and the roles of the part.
-   */
-  constructor(graph, index, data, shape) {
-    this.graph = graph;
-    this.index = index;
-    this.data = data;
-    this.#shape = shape;
-    Object.freeze(this);
-  }
-  /** The entities of the part, whatever the part calls them (the `bars` of a series, the `points` of a line). */
-  get entities() {
-    return this.#shape.entities(this.data);
-  }
-  /** The view of the X coordinates of the part (of a line). */
-  get x() {
-    return this.#role("x");
-  }
-  /** The view of the Y coordinates of the part (of a line). */
-  get y() {
-    return this.#role("y");
-  }
-  /** The view of the values of the part (of a series of bars or of a distribution). */
-  get values() {
-    return this.#role("values");
-  }
-  // The view of a role of the part. Fail if the part doesn't have it.
-  #role(role) {
-    const fields = this.#shape.roles[role];
-    if (fields === void 0) {
-      throw new Error(`no ${role} role for ${this.#shape.name}`);
-    }
-    return fields(this.graph, this.data);
-  }
-};
-var HeatmapSide = class {
-  /** The heatmap graph the side belongs to. */
-  graph;
-  /** Whether this is the rows side (rather than the columns side). */
-  is_rows;
-  /**
-   * Construct the view of a side of a heatmap graph.
-   *
-   * @param graph The heatmap graph.
-   * @param is_rows Whether this is the rows side (rather than the columns side).
-   */
-  constructor(graph, is_rows) {
-    this.graph = graph;
-    this.is_rows = is_rows;
-    Object.freeze(this);
-  }
-  /**
-   * The data of the side.
-   *
-   * @returns The entities, the arrangement and the annotations of its entries.
-   */
-  data() {
-    return this.is_rows ? this.graph.data.rows : this.graph.data.columns;
-  }
-  /**
-   * The configuration of the side.
-   *
-   * @returns The configuration.
-   */
-  configuration() {
-    return this.is_rows ? this.graph.configuration.rows : this.graph.configuration.columns;
-  }
-  /**
-   * The computed placement of the side, as `place_heatmap` computes it.
-   *
-   * @returns The final order of its entries, and the tree they were placed by, if one was needed.
-   */
-  async placement() {
-    const placement = await renderer().place_heatmap(this.graph);
-    return this.is_rows ? placement.rows : placement.columns;
-  }
-};
-function vector_fields(values, entities, configuration) {
-  return Object.freeze({ data: vector_data_fields(values, entities), configuration });
-}
-function vector_data_fields(values, entities) {
-  return Object.freeze({ values, entities });
-}
-function axis_configuration_fields(axis) {
-  return Object.freeze({ axis });
-}
-function colors_configuration_fields(colors) {
-  return Object.freeze({ scale: colors.scale, colors });
-}
-function sizes_configuration_fields(sizes) {
-  return Object.freeze({ scale: sizes.scale, sizes });
-}
-function matrix_fields(values, entities, rows_entities, columns_entities, colors) {
-  return Object.freeze({
-    data: Object.freeze({ values, entities, rows_entities, columns_entities }),
-    configuration: Object.freeze({ scale: colors.scale, colors })
-  });
-}
-function part_at(parts, index, path) {
-  const part = Number.isInteger(index) ? parts[index] : void 0;
-  if (part === void 0) {
-    throw new RangeError(`no ${path}[${String(index)}] (there are ${String(parts.length)})`);
-  }
-  return part;
-}
-
 // src/heartbeats.ts
 var BEAT_INTERVAL = 1e3;
 var last_beat_time = Number.NEGATIVE_INFINITY;
@@ -7447,6 +6568,914 @@ function check_string_bytes(bytes, length, problem) {
   count_work(bytes.length);
 }
 
+// src/schema_support.ts
+var Matrix = class {
+  /** The values, in the order of the layout. */
+  values;
+  /** The number of rows. */
+  rows;
+  /** The number of columns. */
+  columns;
+  /** The order of the values. */
+  layout;
+  /**
+   * Construct a matrix from its values, its numbers of rows and columns, and its layout.
+   *
+   * @param options The fields of the matrix.
+   */
+  constructor(options) {
+    check_options(options, "Matrix", MATRIX_FIELDS);
+    const layout = options.layout ?? "row_major";
+    check_matrix_fields(options.values, options.rows, options.columns, layout, "Matrix");
+    this.values = options.values;
+    this.rows = options.rows;
+    this.columns = options.columns;
+    this.layout = layout;
+  }
+  static from_rows(rows) {
+    return nested_matrix(rows, "Matrix.from_rows", null, "row_major");
+  }
+  static from_columns(columns) {
+    return nested_matrix(columns, "Matrix.from_columns", null, "column_major");
+  }
+};
+var MATRIX_FIELDS = ["values", "rows", "columns", "layout"];
+var KIND_NAMES = {
+  numbers: "numbers",
+  integers: "integers",
+  indices: "(0-based) indices",
+  strings: "strings",
+  booleans: "booleans",
+  numbers_or_strings: "numbers or strings"
+};
+var FLOAT32_LIMIT = 2 ** 128 - 2 ** 103;
+var INT32_MINIMUM = -(2 ** 31);
+var INT32_MAXIMUM = 2 ** 31 - 1;
+var R_INTEGER_LIMIT = 2 ** 31 - 1;
+var FLOAT64_EXACT_LIMIT = 2n ** 53n;
+var N_SHOWN_ELEMENTS = 8;
+function type_name(value) {
+  if (value === null) {
+    return "null";
+  }
+  if (typeof value !== "object") {
+    return typeof value;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  const constructor = prototype === null ? void 0 : prototype.constructor;
+  return typeof constructor === "function" && constructor.name !== "" ? constructor.name : "Object";
+}
+function value_text(value) {
+  switch (typeof value) {
+    case "string":
+      return JSON.stringify(value);
+    case "bigint":
+      return `${value.toString()}n`;
+    case "number":
+    case "boolean":
+    case "undefined":
+      return String(value);
+    case "object":
+      return object_text(value);
+    default:
+      return typeof value;
+  }
+}
+function object_text(value) {
+  if (value === null) {
+    return "null";
+  }
+  if (is_array_like(value)) {
+    const shown = Array.from(value).slice(0, N_SHOWN_ELEMENTS).map(value_text);
+    return `[${shown.join(", ")}${value.length > N_SHOWN_ELEMENTS ? ", ..." : ""}]`;
+  }
+  if (value instanceof Matrix) {
+    return `${String(value.rows)} x ${String(value.columns)}`;
+  }
+  if (value instanceof Map) {
+    return `${String(value.size)} entries`;
+  }
+  return "{...}";
+}
+function failure_text(path, expected, value) {
+  return `${path}: expected ${expected}, got ${type_name(value)}: ${value_text(value)}`;
+}
+var InvalidGraphError = class extends Error {
+  /**
+   * Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). It is `null` for a
+   * problem which isn't at a place in a graph, such as a put into the wrong sink.
+   */
+  path;
+  /**
+   * Construct the error of a problem.
+   *
+   * @param where Where the problem is in the graph, or `null` if it isn't at a place in a graph.
+   * @param message What is wrong.
+   */
+  constructor(where, message) {
+    super(message);
+    this.name = "InvalidGraphError";
+    this.path = where === null ? null : location(where);
+  }
+};
+function location(where) {
+  return dotted_path(
+    "graph",
+    "",
+    where.map((segment) => String(segment)),
+    0
+  );
+}
+function type_error(path, expected, value) {
+  return new InvalidGraphError(null, failure_text(path, expected, value));
+}
+function range_error(path, expected, value) {
+  return new InvalidGraphError(null, failure_text(path, expected, value));
+}
+function with_article(name) {
+  return /^[AEIOU]/.test(name) ? `an ${name}` : `a ${name}`;
+}
+function check_options(options, name, fields) {
+  if (typeof options !== "object" || options === null || Array.isArray(options)) {
+    throw type_error(name, "an object of fields", options);
+  }
+  for (const key of Object.keys(options)) {
+    if (!fields.includes(key)) {
+      throw new InvalidGraphError(null, `${name}: unknown field: ${key}`);
+    }
+  }
+}
+function options_of(fields) {
+  return fields;
+}
+function check_boolean(value, path) {
+  if (typeof value !== "boolean") {
+    throw type_error(path, "a boolean", value);
+  }
+  return value;
+}
+function check_string(value, path) {
+  if (typeof value !== "string") {
+    throw type_error(path, "a string", value);
+  }
+  return value;
+}
+function check_number(value, path) {
+  if (typeof value !== "number") {
+    throw type_error(path, "a number", value);
+  }
+  if (Number.isFinite(value) && Math.abs(value) >= FLOAT32_LIMIT) {
+    throw range_error(path, "a number which fits in a float32", value);
+  }
+  return value;
+}
+function check_integer(value, path) {
+  if (typeof value !== "number") {
+    throw type_error(path, "an integer", value);
+  }
+  if (!Number.isInteger(value)) {
+    throw range_error(path, "an integer", value);
+  }
+  if (Math.abs(value) > R_INTEGER_LIMIT) {
+    throw range_error(path, "an integer which fits in an int32", value);
+  }
+  return value;
+}
+function check_index(value, path) {
+  if (typeof value !== "number") {
+    throw type_error(path, "a (0-based) index", value);
+  }
+  if (!Number.isInteger(value) || value < 0) {
+    throw range_error(path, "a (0-based) index", value);
+  }
+  if (value >= R_INTEGER_LIMIT) {
+    throw range_error(path, "an index which fits in an int32", value);
+  }
+  return value;
+}
+function check_enum(value, path, values, name) {
+  if (typeof value !== "string") {
+    throw type_error(path, with_article(name), value);
+  }
+  if (!values.some((candidate) => candidate === value)) {
+    throw range_error(path, with_article(name), value);
+  }
+  return value;
+}
+function check_instance(value, path, type, name) {
+  if (!(value instanceof type)) {
+    throw type_error(path, with_article(name), value);
+  }
+  return value;
+}
+function check_maybe(value, path, check) {
+  return value === null ? null : check(value, path);
+}
+function check_array(value, path, check_element) {
+  const array = checked_array(value, path);
+  array.forEach((element, index) => check_element(element, element_path(path, index)));
+  return array;
+}
+function to_array(value, path, convert_element) {
+  return checked_array(value, path).map((element, index) => convert_element(element, element_path(path, index)));
+}
+function checked_array(value, path) {
+  if (!Array.isArray(value)) {
+    throw type_error(path, "an array", value);
+  }
+  return value;
+}
+function element_path(path, index) {
+  return `${path}[${String(index)}]`;
+}
+function vector_paths(path) {
+  return (index) => element_path(path, index);
+}
+function to_numbers(value, path) {
+  return numbers_of(value, path, vector_paths(path));
+}
+function to_integers(value, path) {
+  return integers_of(value, path, vector_paths(path), false);
+}
+function to_indices(value, path) {
+  return integers_of(value, path, vector_paths(path), true);
+}
+function to_numbers_or_strings(value, path) {
+  return numbers_or_strings_of(value, path, vector_paths(path));
+}
+function is_array_like(value) {
+  return Array.isArray(value) || ArrayBuffer.isView(value) && !(value instanceof DataView);
+}
+function is_number_array(value) {
+  return value instanceof Float32Array || value instanceof Float64Array || is_integer_typed_array(value);
+}
+function is_integer_typed_array(value) {
+  return value instanceof Int8Array || value instanceof Int16Array || value instanceof Int32Array || value instanceof Uint8Array || value instanceof Uint16Array || value instanceof Uint32Array;
+}
+function is_bigint_array(value) {
+  return value instanceof BigInt64Array || value instanceof BigUint64Array;
+}
+function is_int32_bigints(values) {
+  for (const element of values) {
+    if (element < BigInt(INT32_MINIMUM) || element > BigInt(INT32_MAXIMUM)) {
+      return false;
+    }
+  }
+  return true;
+}
+function numbers_of(value, path, paths) {
+  if (is_number_array(value)) {
+    return value;
+  }
+  if (is_bigint_array(value)) {
+    if (is_int32_bigints(value)) {
+      return Int32Array.from(value, Number);
+    }
+    const numbers2 = new Float64Array(value.length);
+    for (let index = 0; index < value.length; index += 1) {
+      const element = value[index];
+      if (element > FLOAT64_EXACT_LIMIT || element < -FLOAT64_EXACT_LIMIT) {
+        throw range_error(paths(index), "an integer which fits exactly in a float64", element);
+      }
+      numbers2[index] = Number(element);
+    }
+    return numbers2;
+  }
+  if (!is_array_like(value)) {
+    throw type_error(path, "an array of numbers", value);
+  }
+  const numbers = Array.from({ length: value.length }, (_, index) => check_number(value[index], paths(index)));
+  if (numbers.every((number) => Number.isInteger(number) && number >= INT32_MINIMUM && number <= INT32_MAXIMUM)) {
+    return Int32Array.from(numbers);
+  }
+  return Float32Array.from(numbers);
+}
+function integers_of(value, path, paths, is_index) {
+  if (is_integer_typed_array(value)) {
+    if (is_index) {
+      const negative = value.findIndex((element) => element < 0);
+      if (negative >= 0) {
+        throw range_error(paths(negative), "a (0-based) index", value[negative]);
+      }
+    }
+    return value;
+  }
+  if (value instanceof Float64Array) {
+    for (let index = 0; index < value.length; index += 1) {
+      integer_element(value[index], paths(index), is_index);
+    }
+    return value;
+  }
+  if (is_bigint_array(value)) {
+    const integers2 = new Int32Array(value.length);
+    for (let index = 0; index < value.length; index += 1) {
+      const element = value[index];
+      if (is_index && element < 0n) {
+        throw range_error(paths(index), "a (0-based) index", element);
+      }
+      if (element < BigInt(INT32_MINIMUM) || element > BigInt(INT32_MAXIMUM)) {
+        throw range_error(
+          paths(index),
+          `${is_index ? "an index" : "an integer"} which fits in an int32`,
+          element
+        );
+      }
+      integers2[index] = Number(element);
+    }
+    return integers2;
+  }
+  if (!is_array_like(value)) {
+    throw type_error(path, `an array of ${KIND_NAMES[is_index ? "indices" : "integers"]}`, value);
+  }
+  const integers = new Int32Array(value.length);
+  for (let index = 0; index < value.length; index += 1) {
+    integers[index] = integer_element(value[index], paths(index), is_index);
+  }
+  return integers;
+}
+function integer_element(value, path, is_index) {
+  const expected = is_index ? "a (0-based) index" : "an integer";
+  if (typeof value !== "number") {
+    throw type_error(path, expected, value);
+  }
+  if (!Number.isInteger(value) || is_index && value < 0) {
+    throw range_error(path, expected, value);
+  }
+  if (value < INT32_MINIMUM || value > INT32_MAXIMUM) {
+    throw range_error(path, `${is_index ? "an index" : "an integer"} which fits in an int32`, value);
+  }
+  return value;
+}
+function scalars_of(value, path, paths, check_element, name) {
+  if (!Array.isArray(value)) {
+    throw type_error(path, `an array of ${name}`, value);
+  }
+  const array = value;
+  array.forEach((element, index) => check_element(element, paths(index)));
+  return array;
+}
+function numbers_or_strings_of(value, path, paths) {
+  if (Array.isArray(value) && typeof value[0] === "string") {
+    return scalars_of(value, path, paths, check_string, KIND_NAMES.strings);
+  }
+  return numbers_of(value, path, paths);
+}
+function values_of(value, path, kind, paths) {
+  switch (kind) {
+    case "numbers":
+      return numbers_of(value, path, paths);
+    case "integers":
+      return integers_of(value, path, paths, false);
+    case "strings":
+      return scalars_of(value, path, paths, check_string, KIND_NAMES.strings);
+    case "booleans":
+      return scalars_of(value, path, paths, check_boolean, KIND_NAMES.booleans);
+    case "numbers_or_strings":
+      return numbers_or_strings_of(value, path, paths);
+    default:
+      throw new Error(`internal error: unknown elements: ${String(kind)}`);
+  }
+}
+function check_matrix_fields(values, rows, columns, layout, prefix) {
+  if (!is_array_like(values) || is_bigint_array(values)) {
+    throw type_error(`${prefix}.values`, "a typed array, a string[] or a boolean[]", values);
+  }
+  const n_rows = check_count(rows, `${prefix}.rows`);
+  const n_columns = check_count(columns, `${prefix}.columns`);
+  if (typeof layout !== "string") {
+    throw type_error(`${prefix}.layout`, "a MatrixLayout", layout);
+  }
+  if (layout !== "row_major" && layout !== "column_major") {
+    throw range_error(`${prefix}.layout`, '"row_major" or "column_major"', layout);
+  }
+  if (values.length !== n_rows * n_columns) {
+    const expected = `${String(n_rows * n_columns)} values (${String(n_rows)} x ${String(n_columns)})`;
+    throw range_error(`${prefix}.values`, expected, values);
+  }
+}
+function check_count(value, path) {
+  if (typeof value !== "number") {
+    throw type_error(path, "a non-negative integer", value);
+  }
+  if (!Number.isInteger(value) || value < 0) {
+    throw range_error(path, "a non-negative integer", value);
+  }
+  return value;
+}
+function matrix_paths(path, rows, columns, layout) {
+  return (index) => {
+    const [row, column] = layout === "row_major" ? [Math.floor(index / columns), index % columns] : [index % rows, Math.floor(index / rows)];
+    return `${path}[${String(row)}, ${String(column)}]`;
+  };
+}
+function matrix_entry(matrix, row, column) {
+  const index = matrix.layout === "row_major" ? row * matrix.columns + column : column * matrix.rows + row;
+  return matrix.values[index];
+}
+function matrix_of(value, path, kind) {
+  if (value instanceof Matrix) {
+    const matrix = value;
+    check_matrix_fields(matrix.values, matrix.rows, matrix.columns, matrix.layout, path);
+    const paths = matrix_paths(path, matrix.rows, matrix.columns, matrix.layout);
+    const values = values_of(matrix.values, `${path}.values`, kind, paths);
+    if (values === matrix.values) {
+      return matrix;
+    }
+    return new Matrix({ values, rows: matrix.rows, columns: matrix.columns, layout: matrix.layout });
+  }
+  if (Array.isArray(value)) {
+    return nested_matrix(value, path, kind, "row_major");
+  }
+  throw type_error(path, `a Matrix of ${KIND_NAMES[kind]} (or an array of rows)`, value);
+}
+function nested_matrix(nested, path, kind, layout) {
+  const outer_name = layout === "row_major" ? "rows" : "columns";
+  if (nested.length === 0) {
+    throw range_error(path, `a non-empty array of ${outer_name}`, nested);
+  }
+  const flat = [];
+  let n_inner = 0;
+  nested.forEach((inner, outer_index) => {
+    const inner_path = element_path(path, outer_index);
+    if (!is_array_like(inner) || is_bigint_array(inner)) {
+      throw type_error(inner_path, "an array", inner);
+    }
+    if (outer_index === 0) {
+      n_inner = inner.length;
+      if (n_inner === 0) {
+        throw range_error(inner_path, "a non-empty array", inner);
+      }
+    } else if (inner.length !== n_inner) {
+      throw range_error(inner_path, `an array of ${String(n_inner)} elements`, inner);
+    }
+    flat.push(...Array.from(inner));
+  });
+  const paths = (index) => `${path}[${String(Math.floor(index / n_inner))}, ${String(index % n_inner)}]`;
+  const values = values_of(flat, path, kind ?? element_kind(flat[0], paths(0)), paths);
+  const [rows, columns] = layout === "row_major" ? [nested.length, n_inner] : [n_inner, nested.length];
+  return new Matrix({ values, rows, columns, layout });
+}
+function element_kind(value, path) {
+  switch (typeof value) {
+    case "number":
+      return "numbers";
+    case "string":
+      return "strings";
+    case "boolean":
+      return "booleans";
+    default:
+      throw type_error(path, "a number, a string or a boolean", value);
+  }
+}
+function to_number_matrix(value, path) {
+  return matrix_of(value, path, "numbers");
+}
+function to_string_matrix(value, path) {
+  return matrix_of(value, path, "strings");
+}
+function to_number_or_string_matrix(value, path) {
+  return matrix_of(value, path, "numbers_or_strings");
+}
+function walk_matrix(value, path, convert) {
+  const converted = convert(value, path);
+  if (converted !== value) {
+    throw type_error(path, "a Matrix whose values the field holds", value);
+  }
+  return converted;
+}
+function to_struct(value, path, shape) {
+  if (value instanceof shape.type) {
+    return value;
+  }
+  if (Array.isArray(value) && value.length === shape.fields.length) {
+    const items = value;
+    return shape.build(Object.fromEntries(shape.fields.map((name, index) => [name, items[index]])));
+  }
+  if (is_plain_object(value)) {
+    return shape.build(value);
+  }
+  const n_fields = String(shape.fields.length);
+  const expected = `${with_article(shape.name)} (or an array of its ${n_fields} fields, or an object of them)`;
+  throw type_error(path, expected, value);
+}
+function walk_struct(value, path, shape) {
+  return walk_instance(value, path, shape.type, shape.name);
+}
+function walk_instance(value, path, type, name) {
+  const instance = check_instance(value, path, type, name);
+  instance.check(path);
+  return instance;
+}
+function to_union(value, path, shape) {
+  const member = shape.members.find((type) => value instanceof type);
+  if (member !== void 0) {
+    return value;
+  }
+  for (const { scalar, build } of shape.scalars) {
+    if (is_element(value, scalar)) {
+      return build(value);
+    }
+  }
+  if (shape.map !== null) {
+    if (value instanceof Map) {
+      const map = value;
+      return shape.map([...map.keys()], [...map.values()]);
+    }
+    if (is_plain_object(value)) {
+      return shape.map(Object.keys(value), Object.values(value));
+    }
+  }
+  for (const { rank, elements, build } of shape.arrays) {
+    if (is_array_of(value, rank, elements)) {
+      return build(value);
+    }
+  }
+  if (shape.pairs !== null && Array.isArray(value)) {
+    const pairs = value;
+    if (pairs.every((pair) => Array.isArray(pair) && pair.length === 2)) {
+      const items = pairs;
+      return shape.pairs(
+        items.map(([first]) => first),
+        items.map(([, second]) => second)
+      );
+    }
+  }
+  throw type_error(path, `${with_article(shape.name)} (or one of its shorthands)`, value);
+}
+function walk_member(value, path, shape) {
+  const member = check_member(value, path, shape);
+  member.check(path);
+  return member;
+}
+function check_member(value, path, shape) {
+  if (!shape.members.some((type) => value instanceof type)) {
+    throw type_error(path, with_article(shape.name), value);
+  }
+  return value;
+}
+function is_plain_object(value) {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+function is_element(value, kind) {
+  switch (kind) {
+    case "boolean":
+      return typeof value === "boolean";
+    case "integer":
+      return typeof value === "number" && Number.isInteger(value);
+    case "number":
+      return typeof value === "number";
+    case "string":
+      return typeof value === "string";
+    case "missing":
+      return value === null;
+    default:
+      throw new Error(`internal error: unknown element kind: ${String(kind)}`);
+  }
+}
+function is_array_of(value, rank, kinds) {
+  let first;
+  if (rank === 1) {
+    if (!is_array_like(value) || value.length === 0) {
+      return false;
+    }
+    first = value[0];
+  } else if (value instanceof Matrix) {
+    const { values } = value;
+    if (values.length === 0) {
+      return false;
+    }
+    first = values[0];
+  } else {
+    if (!Array.isArray(value) || value.length === 0) {
+      return false;
+    }
+    const row = value[0];
+    if (!is_array_like(row) || row.length === 0) {
+      return false;
+    }
+    first = row[0];
+  }
+  return !is_array_like(first) && kinds.some((kind) => is_element(first, kind));
+}
+function check_tree(tree, path) {
+  const { lefts, rights, heights, sizes, order } = tree;
+  const n_merges = lefts.length;
+  if (rights.length !== n_merges || heights.length !== n_merges || sizes.length !== n_merges) {
+    throw new InvalidGraphError(null, `${path}: expected as many lefts, rights, heights and sizes`);
+  }
+  const n_leaves = order.length;
+  if (n_merges === 0 ? n_leaves > 1 : n_leaves !== n_merges + 1) {
+    throw new InvalidGraphError(null, `${path}: expected one more leaf in the order than merges`);
+  }
+  const sorted = Array.from(order).sort((left, right) => left - right);
+  if (sorted.some((leaf, index) => leaf !== index)) {
+    throw new InvalidGraphError(null, `${path}.order: expected a permutation of the leaves`);
+  }
+  const is_joined = new Array(n_leaves + n_merges).fill(false);
+  for (let merge = 0; merge < n_merges; merge += 1) {
+    let n_merged_leaves = 0;
+    for (const node of [lefts[merge], rights[merge]]) {
+      if (node >= n_leaves + merge || is_joined[node] === true) {
+        throw new InvalidGraphError(
+          null,
+          `${path}: expected merge ${String(merge)} to join two earlier nodes which no other merge joins`
+        );
+      }
+      is_joined[node] = true;
+      n_merged_leaves += node < n_leaves ? 1 : sizes[node - n_leaves];
+    }
+    if (sizes[merge] !== n_merged_leaves) {
+      throw new InvalidGraphError(
+        null,
+        `${path}.sizes: expected the size of merge ${String(merge)} to be the number of leaves under it`
+      );
+    }
+  }
+  check_left_first_order(tree, path);
+}
+function check_left_first_order(tree, path) {
+  const { lefts, rights, sizes, order } = tree;
+  const n_merges = lefts.length;
+  const n_leaves = order.length;
+  const starts = new Array(n_merges).fill(0);
+  for (let merge = n_merges - 1; merge >= 0; merge -= 1) {
+    let start = starts[merge];
+    for (const node of [lefts[merge], rights[merge]]) {
+      if (node >= n_leaves) {
+        starts[node - n_leaves] = start;
+        start += sizes[node - n_leaves];
+      } else if (order[start] === node) {
+        start += 1;
+      } else {
+        throw new InvalidGraphError(
+          null,
+          `${path}.order: expected the left-first order of the merges, with leaf ${String(node)} at position ${String(start)}`
+        );
+      }
+    }
+  }
+}
+
+// src/flip_axes.ts
+var FLIPPED_LABEL_DIRECTIONS = /* @__PURE__ */ new Map([
+  ["UpDirection", "RightDirection"],
+  ["RightDirection", "UpDirection"],
+  ["DownRightDirection", "UpLeftDirection"],
+  ["UpLeftDirection", "DownRightDirection"],
+  ["DownDirection", "LeftDirection"],
+  ["LeftDirection", "DownDirection"],
+  ["AwayFromTopLeftDirection", "AwayFromBottomRightDirection"],
+  ["AwayFromBottomRightDirection", "AwayFromTopLeftDirection"],
+  ["TowardsTopLeftDirection", "TowardsBottomRightDirection"],
+  ["TowardsBottomRightDirection", "TowardsTopLeftDirection"]
+]);
+function flip_graph_axes_in_place(graph) {
+  const flipped = graph;
+  switch (flipped.kind) {
+    case "PointsGraph":
+      flip_points_graph(flipped);
+      break;
+    case "LineGraph":
+      flip_line_graph(flipped);
+      break;
+    case "LinesGraph":
+      flip_lines_graph(flipped);
+      break;
+    case "HeatmapGraph":
+      flip_heatmap_graph(flipped);
+      break;
+    default:
+      throw new InvalidGraphError(null, `can't flip the axes of a ${flipped.kind}, which has no axes to flip`);
+  }
+  return graph;
+}
+function flip_points_graph(graph) {
+  const { data } = graph;
+  [data.x, data.y] = [data.y, data.x];
+  flip_selection(data.selection);
+  const directions = data.points.label_directions;
+  if (directions !== null) {
+    data.points.label_directions = directions.map(
+      (direction) => direction === null ? null : FLIPPED_LABEL_DIRECTIONS.get(direction) ?? direction
+    );
+  }
+  flip_axes_and_bands(graph);
+}
+function flip_line_graph(graph) {
+  const { data } = graph;
+  [data.x, data.y] = [data.y, data.x];
+  flip_axes_and_bands(graph);
+}
+function flip_lines_graph(graph) {
+  for (const line of graph.data.lines) {
+    [line.x, line.y] = [line.y, line.x];
+  }
+  flip_axes_and_bands(graph);
+}
+function flip_axes_and_bands(graph) {
+  const { data, configuration } = graph;
+  [configuration.x_axis, configuration.y_axis] = [configuration.y_axis, configuration.x_axis];
+  [data.vertical_bands, data.horizontal_bands] = [data.horizontal_bands, data.vertical_bands];
+  [configuration.vertical_bands, configuration.horizontal_bands] = [
+    configuration.horizontal_bands,
+    configuration.vertical_bands
+  ];
+  flip_diagonal_bands(
+    data.diagonal_bands,
+    configuration.diagonal_bands,
+    configuration.x_axis.scale.log_base !== null
+  );
+}
+function flip_diagonal_bands(data, configuration, is_log) {
+  const flipped = (offset) => offset === null ? null : is_log ? 1 / offset : 0 - offset;
+  [data.low_offset, data.middle_offset, data.high_offset] = [
+    flipped(data.high_offset),
+    flipped(data.middle_offset),
+    flipped(data.low_offset)
+  ];
+  [configuration.low, configuration.high] = [configuration.high, configuration.low];
+  for (const band of [configuration.low, configuration.middle, configuration.high]) {
+    band.offset = flipped(band.offset);
+  }
+}
+function flip_heatmap_graph(graph) {
+  const { data, configuration } = graph;
+  const { entries, cells } = data;
+  if (entries.matrix !== null) {
+    entries.matrix = transposed(entries.matrix);
+  }
+  for (const line of cells.hover_lines) {
+    if (line.kind === "MatrixHoverTexts") {
+      line.texts = transposed(line.texts);
+    } else {
+      line.values = transposed(line.values);
+    }
+  }
+  [data.rows, data.columns] = [data.columns, data.rows];
+  for (const side of [data.rows, data.columns]) {
+    const { arrangement } = side;
+    if (arrangement.arrange_by !== null) {
+      arrangement.arrange_by = transposed(arrangement.arrange_by);
+    }
+  }
+  [configuration.rows, configuration.columns] = [configuration.columns, configuration.rows];
+}
+function flip_selection(selection) {
+  const { box, polygon } = selection;
+  if (box !== null) {
+    [box.x0, box.x1, box.y0, box.y1] = [box.y0, box.y1, box.x0, box.x1];
+  }
+  if (polygon !== null) {
+    for (const point of polygon) {
+      [point.x, point.y] = [point.y, point.x];
+    }
+  }
+}
+function transposed(matrix) {
+  return new Matrix({
+    values: matrix.values,
+    rows: matrix.columns,
+    columns: matrix.rows,
+    layout: matrix.layout === "row_major" ? "column_major" : "row_major"
+  });
+}
+
+// src/renderer.ts
+var the_renderer = null;
+function set_renderer(renderer2) {
+  the_renderer = renderer2;
+}
+function renderer() {
+  if (the_renderer === null) {
+    throw new Error("no renderer is set (the graph objects need the package, not only its schema module)");
+  }
+  return the_renderer;
+}
+
+// src/views.ts
+var PartFields = class {
+  /** The graph the part belongs to. */
+  graph;
+  /** The (0-based) index of the part in the graph. */
+  index;
+  /** The part itself (e.g. a `LineData`). */
+  data;
+  #shape;
+  /**
+   * Construct the view of a part of a graph.
+   *
+   * @param graph The graph the part belongs to.
+   * @param index The (0-based) index of the part in the graph.
+   * @param data The part itself.
+   * @param shape How to reach the entities and the roles of the part.
+   */
+  constructor(graph, index, data, shape) {
+    this.graph = graph;
+    this.index = index;
+    this.data = data;
+    this.#shape = shape;
+    Object.freeze(this);
+  }
+  /** The entities of the part, whatever the part calls them (the `bars` of a series, the `points` of a line). */
+  get entities() {
+    return this.#shape.entities(this.data);
+  }
+  /** The view of the X coordinates of the part (of a line). */
+  get x() {
+    return this.#role("x");
+  }
+  /** The view of the Y coordinates of the part (of a line). */
+  get y() {
+    return this.#role("y");
+  }
+  /** The view of the values of the part (of a series of bars or of a distribution). */
+  get values() {
+    return this.#role("values");
+  }
+  // The view of a role of the part. Fail if the part doesn't have it.
+  #role(role) {
+    const fields = this.#shape.roles[role];
+    if (fields === void 0) {
+      throw new InvalidGraphError(null, `no ${role} role for ${this.#shape.name}`);
+    }
+    return fields(this.graph, this.data);
+  }
+};
+var HeatmapSide = class {
+  /** The heatmap graph the side belongs to. */
+  graph;
+  /** Whether this is the rows side (rather than the columns side). */
+  is_rows;
+  /**
+   * Construct the view of a side of a heatmap graph.
+   *
+   * @param graph The heatmap graph.
+   * @param is_rows Whether this is the rows side (rather than the columns side).
+   */
+  constructor(graph, is_rows) {
+    this.graph = graph;
+    this.is_rows = is_rows;
+    Object.freeze(this);
+  }
+  /**
+   * The data of the side.
+   *
+   * @returns The entities, the arrangement and the annotations of its entries.
+   */
+  data() {
+    return this.is_rows ? this.graph.data.rows : this.graph.data.columns;
+  }
+  /**
+   * The configuration of the side.
+   *
+   * @returns The configuration.
+   */
+  configuration() {
+    return this.is_rows ? this.graph.configuration.rows : this.graph.configuration.columns;
+  }
+  /**
+   * The computed placement of the side, as `place_heatmap` computes it.
+   *
+   * @returns The final order of its entries, and the tree they were placed by, if one was needed.
+   */
+  async placement() {
+    const placement = await renderer().place_heatmap(this.graph);
+    return this.is_rows ? placement.rows : placement.columns;
+  }
+};
+function vector_fields(values, entities, configuration) {
+  return Object.freeze({ data: vector_data_fields(values, entities), configuration });
+}
+function vector_data_fields(values, entities) {
+  return Object.freeze({ values, entities });
+}
+function axis_configuration_fields(axis) {
+  return Object.freeze({ axis });
+}
+function colors_configuration_fields(colors) {
+  return Object.freeze({ scale: colors.scale, colors });
+}
+function sizes_configuration_fields(sizes) {
+  return Object.freeze({ scale: sizes.scale, sizes });
+}
+function matrix_fields(values, entities, rows_entities, columns_entities, colors) {
+  return Object.freeze({
+    data: Object.freeze({ values, entities, rows_entities, columns_entities }),
+    configuration: Object.freeze({ scale: colors.scale, colors })
+  });
+}
+function part_at(parts, index, path) {
+  const part = Number.isInteger(index) ? parts[index] : void 0;
+  if (part === void 0) {
+    throw new InvalidGraphError(null, `no ${path}[${String(index)}] (there are ${String(parts.length)})`);
+  }
+  return part;
+}
+
 // src/wire.ts
 var NUMBER_DTYPES = [
   ["float32", Float32Array],
@@ -7742,7 +7771,7 @@ function value_from_wire(type, json, buffers, name, version) {
   const message = JSON.parse(json);
   const [problem] = validate_message(type.check, version, message, buffers, name, 0);
   if (problem !== void 0) {
-    throw new Error(`${problem.path}: ${problem.message}`);
+    throw new InvalidGraphError(null, `${problem.path}: ${problem.message}`);
   }
   const { buffers: descriptions, value } = message;
   return type.read(value, new WireReader(descriptions, buffers), name);
@@ -67616,7 +67645,7 @@ var PointsGraph = class {
    *
    * @returns The new graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes() {
     return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -67626,7 +67655,7 @@ var PointsGraph = class {
    *
    * @returns This graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes_in_place() {
     return flip_graph_axes_in_place(this);
@@ -67645,9 +67674,7 @@ var PointsGraph = class {
    *
    * @returns The text of the message, and its binary buffers.
    *
-   * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-   *
-   * @throws {RangeError} If a value (at the path in the message) is out of its range.
+   * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
@@ -68100,7 +68127,7 @@ var LineGraph = class {
    *
    * @returns The new graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes() {
     return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -68110,7 +68137,7 @@ var LineGraph = class {
    *
    * @returns This graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes_in_place() {
     return flip_graph_axes_in_place(this);
@@ -68129,9 +68156,7 @@ var LineGraph = class {
    *
    * @returns The text of the message, and its binary buffers.
    *
-   * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-   *
-   * @throws {RangeError} If a value (at the path in the message) is out of its range.
+   * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
@@ -68759,7 +68784,7 @@ var LinesGraph = class {
    *
    * @returns The new graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes() {
     return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -68769,7 +68794,7 @@ var LinesGraph = class {
    *
    * @returns This graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes_in_place() {
     return flip_graph_axes_in_place(this);
@@ -68788,9 +68813,7 @@ var LinesGraph = class {
    *
    * @returns The text of the message, and its binary buffers.
    *
-   * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-   *
-   * @throws {RangeError} If a value (at the path in the message) is out of its range.
+   * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
@@ -69288,7 +69311,7 @@ var BarsGraph = class {
    *
    * @returns The new graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes() {
     return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -69298,7 +69321,7 @@ var BarsGraph = class {
    *
    * @returns This graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes_in_place() {
     return flip_graph_axes_in_place(this);
@@ -69317,9 +69340,7 @@ var BarsGraph = class {
    *
    * @returns The text of the message, and its binary buffers.
    *
-   * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-   *
-   * @throws {RangeError} If a value (at the path in the message) is out of its range.
+   * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
@@ -69884,7 +69905,7 @@ var SeriesBarsGraph = class {
    *
    * @returns The new graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes() {
     return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -69894,7 +69915,7 @@ var SeriesBarsGraph = class {
    *
    * @returns This graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes_in_place() {
     return flip_graph_axes_in_place(this);
@@ -69913,9 +69934,7 @@ var SeriesBarsGraph = class {
    *
    * @returns The text of the message, and its binary buffers.
    *
-   * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-   *
-   * @throws {RangeError} If a value (at the path in the message) is out of its range.
+   * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
@@ -70677,7 +70696,7 @@ var DistributionGraph = class {
    *
    * @returns The new graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes() {
     return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -70687,7 +70706,7 @@ var DistributionGraph = class {
    *
    * @returns This graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes_in_place() {
     return flip_graph_axes_in_place(this);
@@ -70706,9 +70725,7 @@ var DistributionGraph = class {
    *
    * @returns The text of the message, and its binary buffers.
    *
-   * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-   *
-   * @throws {RangeError} If a value (at the path in the message) is out of its range.
+   * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
@@ -70869,7 +70886,7 @@ var DistributionsGraph = class {
    *
    * @returns The new graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes() {
     return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -70879,7 +70896,7 @@ var DistributionsGraph = class {
    *
    * @returns This graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes_in_place() {
     return flip_graph_axes_in_place(this);
@@ -70898,9 +70915,7 @@ var DistributionsGraph = class {
    *
    * @returns The text of the message, and its binary buffers.
    *
-   * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-   *
-   * @throws {RangeError} If a value (at the path in the message) is out of its range.
+   * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
@@ -71777,7 +71792,7 @@ var HeatmapGraph = class {
    *
    * @returns The new graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes() {
     return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -71787,7 +71802,7 @@ var HeatmapGraph = class {
    *
    * @returns This graph.
    *
-   * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+   * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
    */
   flip_axes_in_place() {
     return flip_graph_axes_in_place(this);
@@ -71806,9 +71821,7 @@ var HeatmapGraph = class {
    *
    * @returns The text of the message, and its binary buffers.
    *
-   * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-   *
-   * @throws {RangeError} If a value (at the path in the message) is out of its range.
+   * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
@@ -78440,29 +78453,6 @@ function canvas_text_measurer() {
 }
 
 // src/render/validations.ts
-var InvalidGraphError = class extends Error {
-  /** Where the problem is, e.g. `graph.data.points.colors.vector[3]` (with 0-based indices). */
-  path;
-  /**
-   * Construct the error of a problem.
-   *
-   * @param where Where the problem is.
-   * @param message What is wrong.
-   */
-  constructor(where, message) {
-    super(message);
-    this.name = "InvalidGraphError";
-    this.path = location(where);
-  }
-};
-function location(where) {
-  return dotted_path(
-    "graph",
-    "",
-    where.map((segment) => String(segment)),
-    0
-  );
-}
 var MINIMAL_PLAIN_EXPONENT = -4;
 var MAXIMAL_PLAIN_EXPONENT = 5;
 var MAXIMAL_DIGITS = 17;
@@ -78647,7 +78637,7 @@ function validate_tree(where, tree) {
   try {
     check_tree(tree, location(where));
   } catch (error) {
-    if (error instanceof RangeError) {
+    if (error instanceof InvalidGraphError && error.path === null) {
       throw new InvalidGraphError(where, `invalid ${error.message}`);
     }
     throw error;
@@ -79464,7 +79454,7 @@ function field_value(value, path) {
   let field_value2 = value;
   for (const field of path.split(".")) {
     if (typeof field_value2 !== "object" || field_value2 === null || !(field in field_value2)) {
-      throw new Error(`not a field of the configuration: ${path}`);
+      throw new InvalidGraphError(null, `not a field of the configuration: ${path}`);
     }
     field_value2 = field_value2[field];
   }
@@ -79497,7 +79487,7 @@ function irrelevant_axis_field_reason(axis_field, axis, axis_path, facts) {
   } else if (axis_path === "title" || axis_path.startsWith("title_font.")) {
     return facts.no_title_reason ?? null;
   } else {
-    throw new Error(`not a leaf field of an axis: ${axis_field}.${axis_path}`);
+    throw new InvalidGraphError(null, `not a leaf field of an axis: ${axis_field}.${axis_path}`);
   }
 }
 function validate_axis_fields(where, configuration, axis_field, facts) {
@@ -80432,7 +80422,8 @@ function write_side_placement2(module, placement, offsets) {
 }
 function placement_failure_error(failure, side, index) {
   if (failure === NEGATIVE_WEIGHT_FAILURE) {
-    return new Error(
+    return new InvalidGraphError(
+      null,
       `can't slant the pre-squared values of the heatmap ${side}: the value at index ${String(index)} is negative`
     );
   }
@@ -84733,7 +84724,7 @@ function figure_fonts(layout) {
     return [];
   }
   if (!Array.isArray(fonts)) {
-    throw new Error(`the figure's layout.meta.${FONTS_META_KEY} isn't an array`);
+    throw new InvalidGraphError(null, `the figure's layout.meta.${FONTS_META_KEY} isn't an array`);
   }
   return fonts.map((font) => new BundledFont(font));
 }
@@ -87564,7 +87555,10 @@ function figure_graph_kind(layout) {
   const meta = layout?.meta;
   const kind = meta?.[KIND_META_KEY];
   if (typeof kind !== "string" || !Object.hasOwn(DEFAULT_BASE_PATHS, kind)) {
-    throw new Error(`the figure's layout.meta.${KIND_META_KEY} isn't the kind of a graph: ${String(kind)}`);
+    throw new InvalidGraphError(
+      null,
+      `the figure's layout.meta.${KIND_META_KEY} isn't the kind of a graph: ${String(kind)}`
+    );
   }
   return kind;
 }
@@ -87634,17 +87628,23 @@ var Drawing = class {
    * Construct a {@link Drawing} from its fields.
    *
    * @param options The fields.
-   * @throws {Error} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the sizes are
-   * given for an HTML page, or missing for another format.
+   * @throws {InvalidGraphError} If the content isn't bytes for a PNG or a PDF, or text for another format. Or if the
+   * sizes are given for an HTML page, or missing for another format.
    */
   constructor(options) {
     const is_html = options.format === "HtmlFormat" || options.format === "StandaloneHtmlFormat";
     const is_bytes = options.format === "PngFormat" || options.format === "PdfFormat";
     if (is_bytes !== options.content instanceof Uint8Array) {
-      throw new Error(`the content of a drawing of ${options.format} must be ${is_bytes ? "bytes" : "text"}`);
+      throw new InvalidGraphError(
+        null,
+        `the content of a drawing of ${options.format} must be ${is_bytes ? "bytes" : "text"}`
+      );
     }
     if (is_html !== (options.sizes === null)) {
-      throw new Error(`a drawing of ${options.format} must ${is_html ? "have no" : "have"} sizes`);
+      throw new InvalidGraphError(
+        null,
+        `a drawing of ${options.format} must ${is_html ? "have no" : "have"} sizes`
+      );
     }
     this.format = options.format;
     this.content = options.content;
@@ -89990,7 +89990,8 @@ function validate_graph(graph) {
   }
 }
 function not_drawn_graph_error() {
-  return new Error(
+  return new InvalidGraphError(
+    null,
     "not a PointsGraph, LineGraph, LinesGraph, BarsGraph, SeriesBarsGraph, DistributionGraph, DistributionsGraph or HeatmapGraph"
   );
 }
@@ -90204,7 +90205,7 @@ function validate_free_size(free_size) {
   for (const field of ["width", "height"]) {
     const length = free_size[field];
     if (length < 0) {
-      throw new Error(`invalid ${field} of the size of a figure: ${String(length)}`);
+      throw new InvalidGraphError(null, `invalid ${field} of the size of a figure: ${String(length)}`);
     }
   }
 }
@@ -90624,7 +90625,7 @@ function validate_buttons(buttons) {
   const names = /* @__PURE__ */ new Set([DOWNLOAD_BUTTON_NAME]);
   for (const { name } of buttons) {
     if (names.has(name)) {
-      throw new Error(`the name of a button of the mode bar isn't unique: ${name}`);
+      throw new InvalidGraphError(null, `the name of a button of the mode bar isn't unique: ${name}`);
     }
     names.add(name);
   }
@@ -90680,10 +90681,10 @@ function show_mode_bar(element, options) {
   return {
     close() {
       if (state === "replaced") {
-        throw new Error("can't close a mode bar which another show_mode_bar replaced");
+        throw new InvalidGraphError(null, "can't close a mode bar which another show_mode_bar replaced");
       }
       if (state === "closed") {
-        throw new Error("can't close a mode bar twice");
+        throw new InvalidGraphError(null, "can't close a mode bar twice");
       }
       state = "closed";
       shown_rows.delete(element);
@@ -90837,10 +90838,10 @@ var REPLACED_ERROR_MESSAGE = "can't close a shown graph which another show repla
 var REPLACED_SIZES_ERROR_MESSAGE = "can't get the sizes of a shown graph which another show replaced";
 var STALE_GRAPH = {
   get sizes() {
-    throw new Error(REPLACED_SIZES_ERROR_MESSAGE);
+    throw new InvalidGraphError(null, REPLACED_SIZES_ERROR_MESSAGE);
   },
   close() {
-    throw new Error(REPLACED_ERROR_MESSAGE);
+    throw new InvalidGraphError(null, REPLACED_ERROR_MESSAGE);
   }
 };
 var shown_errors = /* @__PURE__ */ new WeakMap();
@@ -91142,19 +91143,19 @@ async function show_graph_placing_labels(element, graph, options, place) {
   const shown_graph = {
     get sizes() {
       if (is_replaced) {
-        throw new Error(REPLACED_SIZES_ERROR_MESSAGE);
+        throw new InvalidGraphError(null, REPLACED_SIZES_ERROR_MESSAGE);
       }
       if (is_closed) {
-        throw new Error("can't get the sizes of a closed shown graph");
+        throw new InvalidGraphError(null, "can't get the sizes of a closed shown graph");
       }
       return drawn_sizes;
     },
     close() {
       if (is_replaced) {
-        throw new Error(REPLACED_ERROR_MESSAGE);
+        throw new InvalidGraphError(null, REPLACED_ERROR_MESSAGE);
       }
       if (is_closed) {
-        throw new Error("can't close a shown graph twice");
+        throw new InvalidGraphError(null, "can't close a shown graph twice");
       }
       shown_graphs.delete(element);
       hide_error(element);
@@ -92375,7 +92376,7 @@ function add_hovers(entities, hovers, options = {}) {
   const title = options.title ?? null;
   if (entities instanceof VectorEntitiesData) {
     if (hovers instanceof Matrix || hovers.some((hover) => typeof hover !== "string")) {
-      throw new TypeError("the hovers of vector entities must be an array of strings");
+      throw new InvalidGraphError(null, "the hovers of vector entities must be an array of strings");
     }
     const texts = hovers.map((text) => titled_hover(text, title));
     add_vector_hover_line(entities, new VectorHoverTexts({ texts }));
@@ -92472,7 +92473,7 @@ function copy_side({ destination, source, placement }) {
 }
 function check_heatmap_side(value, message) {
   if (!(value instanceof HeatmapSide)) {
-    throw new TypeError(`${message}: ${sink_name(value)}`);
+    throw new InvalidGraphError(null, `${message}: ${sink_name(value)}`);
   }
 }
 function sinks_leaves(sinks) {
@@ -92529,7 +92530,10 @@ function matrix_data_fields(sinks, what) {
   const data_fields = [];
   for (const sink of sinks_collection(sinks)) {
     if (sink instanceof HeatmapSide || is_data_leaf(sink) && !is_matrix_data_leaf(sink)) {
-      throw new TypeError(`can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`);
+      throw new InvalidGraphError(
+        null,
+        `can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`
+      );
     }
     if (!is_matrix_data_leaf(sink) && !is_configuration_leaf(sink)) {
       check_sink(sink);
@@ -92537,7 +92541,10 @@ function matrix_data_fields(sinks, what) {
       if ("rows_entities" in data) {
         data_fields.push(data);
       } else if ("values" in data) {
-        throw new TypeError(`can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`);
+        throw new InvalidGraphError(
+          null,
+          `can't ${what} the rows and columns of a vector sink: ${sink_name(sink)}`
+        );
       }
     }
   }
@@ -92551,11 +92558,14 @@ function is_sinks_array(sinks) {
 }
 function check_sink(sink) {
   if (sink instanceof PartFields) {
-    throw new TypeError(`a part isn't a sink, so give one of its roles or its entities: ${sink_name(sink)}`);
+    throw new InvalidGraphError(
+      null,
+      `a part isn't a sink, so give one of its roles or its entities: ${sink_name(sink)}`
+    );
   }
   const value = sink;
   if (typeof value !== "object" || value === null || Object.getPrototypeOf(value) !== Object.prototype || !["configuration", "values", "axis", "colors", "sizes"].some((field) => field in value)) {
-    throw new TypeError(`not a sink: ${sink_name(value)}`);
+    throw new InvalidGraphError(null, `not a sink: ${sink_name(value)}`);
   }
 }
 function sink_name(sink) {
@@ -92574,14 +92584,15 @@ function is_configuration_leaf(value) {
   return value instanceof AxisConfiguration || value instanceof ScaleConfiguration || value instanceof ColorsConfiguration || value instanceof SizesConfiguration;
 }
 function matrix_sink_error(leaf) {
-  return new TypeError(`can't put a value per entity into a matrix sink: ${sink_name(leaf)}`);
+  return new InvalidGraphError(null, `can't put a value per entity into a matrix sink: ${sink_name(leaf)}`);
 }
 function vector_sink_error(leaf) {
-  return new TypeError(`can't put a value per matrix entry into a vector sink: ${sink_name(leaf)}`);
+  return new InvalidGraphError(null, `can't put a value per matrix entry into a vector sink: ${sink_name(leaf)}`);
 }
 function put_entities_names(entities, name_per_entry) {
   if (entities.names !== null && !is_same_names(entities.names, name_per_entry)) {
-    throw new Error(
+    throw new InvalidGraphError(
+      null,
       `the names: ${JSON.stringify(name_per_entry)}
 differ from the names the entities already have: ${JSON.stringify(entities.names)}`
     );
@@ -92593,7 +92604,7 @@ function merged_names(names, other_names) {
     return other_names;
   }
   if (other_names !== null && !is_same_names(names, other_names)) {
-    throw new Error("the sinks have entities with different names");
+    throw new InvalidGraphError(null, "the sinks have entities with different names");
   }
   return names;
 }
@@ -92606,7 +92617,8 @@ function titled_hover(hover, title) {
 function add_vector_hover_line(entities, line) {
   const first = entities.hover_lines[0];
   if (first !== void 0 && vector_hover_line_size(first) !== vector_hover_line_size(line)) {
-    throw new RangeError(
+    throw new InvalidGraphError(
+      null,
       `invalid size of added hovers: ${String(vector_hover_line_size(line))}
 is different from size of existing hovers: ${String(vector_hover_line_size(first))}`
     );
@@ -92618,7 +92630,8 @@ function add_matrix_hover_line(entities, line) {
   if (first !== void 0) {
     const [existing, added] = [matrix_hover_line_size(first), matrix_hover_line_size(line)];
     if (existing !== added) {
-      throw new RangeError(
+      throw new InvalidGraphError(
+        null,
         `invalid size of added hovers: ${added}
 is different from size of existing hovers: ${existing}`
       );

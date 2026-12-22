@@ -10,7 +10,7 @@ import {
     to_wire,
     Tree,
 } from "../../scripts/test/golden/typescript/types.ts";
-import { Matrix } from "../src/schema_support.ts";
+import { InvalidGraphError, Matrix } from "../src/schema_support.ts";
 import { unknown_kind, WireReader, WireWriter } from "../src/wire.ts";
 import { work_beats } from "./work_beats.ts";
 
@@ -47,10 +47,10 @@ function full_data(): PointsGraphData {
     });
 }
 
-// Fail unless a function throws an error of a class, whose message is at a path.
-function assert_fails_at(run: () => unknown, error_class: ErrorConstructor, path: string): void {
+// Fail unless a function throws an `InvalidGraphError`, whose message is at a path.
+function assert_fails_at(run: () => unknown, path: string): void {
     assert.throws(run, (error: unknown) => {
-        assert.ok(error instanceof error_class, String(error));
+        assert.ok(error instanceof InvalidGraphError, String(error));
         assert.ok(error.message.startsWith(`${path}: `), error.message);
         return true;
     });
@@ -165,7 +165,7 @@ describe("to_wire and from_wire", () => {
         assert.deepEqual(reader.indices({ $buffer: 0 }, "value.order"), new Uint8Array([2, 1]));
         assert.deepEqual(reader.indices([0], "value.order"), [0]);
         const below = new WireReader(descriptions, [new Uint8Array([1, 0])]);
-        assert_fails_at(() => below.indices(reference, "value.order"), RangeError, "value.order[1]");
+        assert_fails_at(() => below.indices(reference, "value.order"), "value.order[1]");
     });
 
     it("beat while they read large buffers of strings and bools", async () => {
@@ -200,22 +200,20 @@ describe("to_wire and from_wire", () => {
     });
 
     it("name the value in error paths", () => {
-        assert_fails_at(() => to_wire(new Box({ x0: Number.NaN }), { name: "box" }), RangeError, "box.x0");
+        assert_fails_at(() => to_wire(new Box({ x0: Number.NaN }), { name: "box" }), "box.x0");
     });
 });
 
 describe("to_wire fails", () => {
-    const cases: { name: string; value: () => unknown; error_class: ErrorConstructor; path: string }[] = [
+    const cases: { name: string; value: () => unknown; path: string }[] = [
         {
             name: "on a non-finite number",
             value: () => new Box({ x0: -Infinity }),
-            error_class: RangeError,
             path: "value.x0",
         },
         {
             name: "on a non-finite number in a buffer",
             value: () => new PointsGraphData({ xs: [0, Number.NaN] }),
-            error_class: RangeError,
             path: "value.xs[1]",
         },
         {
@@ -229,7 +227,6 @@ describe("to_wire fails", () => {
                         layout: "column_major",
                     }),
                 }),
-            error_class: RangeError,
             path: "value.matrix[1, 0]",
         },
         {
@@ -239,31 +236,26 @@ describe("to_wire fails", () => {
                 tree.heights = new Float64Array([Number.NaN, 1]);
                 return new PointsGraphData({ tree });
             },
-            error_class: RangeError,
             path: "value.tree.heights[0]",
         },
         {
             name: "on an empty vector",
             value: () => new PointsGraphData({ xs: [] }),
-            error_class: RangeError,
             path: "value.xs",
         },
         {
             name: "on an empty inline array",
             value: () => new PointsGraphData({ labels: [] }),
-            error_class: RangeError,
             path: "value.labels",
         },
         {
             name: "on a NUL in a string of a buffer",
             value: () => new PointsGraphData({ names: ["a", "b\0"] }),
-            error_class: RangeError,
             path: "value.names[1]",
         },
         {
             name: "on a lone surrogate in a string of a buffer",
             value: () => new PointsGraphData({ marks: [["a"], ["\ud800"]] }),
-            error_class: RangeError,
             path: "value.marks[1, 0]",
         },
         {
@@ -273,7 +265,6 @@ describe("to_wire fails", () => {
                 tree.lefts[1] = 0;
                 return new PointsGraphData({ tree });
             },
-            error_class: RangeError,
             path: "value.tree",
         },
         {
@@ -283,7 +274,6 @@ describe("to_wire fails", () => {
                 (data.labels as unknown[])[0] = 3;
                 return data;
             },
-            error_class: TypeError,
             path: "value.labels[0]",
         },
         {
@@ -293,7 +283,6 @@ describe("to_wire fails", () => {
                 (data.hover_lines as unknown[]).push(5);
                 return data;
             },
-            error_class: TypeError,
             path: "value.hover_lines[0]",
         },
         {
@@ -303,14 +292,13 @@ describe("to_wire fails", () => {
                 (data.lines as unknown[]).push(new Box());
                 return data;
             },
-            error_class: TypeError,
             path: "value.lines[0]",
         },
-        { name: "on a value which isn't of a struct", value: () => 5, error_class: TypeError, path: "value" },
+        { name: "on a value which isn't of a struct", value: () => 5, path: "value" },
     ];
-    for (const { name, value, error_class, path } of cases) {
+    for (const { name, value, path } of cases) {
         it(name, () => {
-            assert_fails_at(() => to_wire(value() as Box), error_class, path);
+            assert_fails_at(() => to_wire(value() as Box), path);
         });
     }
 });
@@ -320,7 +308,6 @@ describe("from_wire fails", () => {
         for (const type_name of ["Nothing", "toString"]) {
             assert_fails_at(
                 () => from_wire(type_name as "Box", message_text({}, DEFAULT_DESCRIPTIONS), default_buffers()),
-                TypeError,
                 "from_wire",
             );
         }
@@ -331,13 +318,12 @@ describe("from_wire fails", () => {
     });
 
     it("naming the value in error paths", () => {
-        assert_fails_at(() => from_wire("Box", "5", [], { name: "box" }), Error, "box");
+        assert_fails_at(() => from_wire("Box", "5", [], { name: "box" }), "box");
     });
 
     it("on a message which doesn't fit its type", () => {
         assert_fails_at(
             () => from_wire("PointsGraphData", message_text({ xs: [1, "a"] }, DEFAULT_DESCRIPTIONS), default_buffers()),
-            Error,
             "value.xs[1]",
         );
     });
@@ -347,7 +333,6 @@ describe("from_wire fails", () => {
         buffers[2] = new Uint8Array(new Int32Array([0, -1]).buffer);
         assert_fails_at(
             () => from_wire("PointsGraphData", message_text({}, DEFAULT_DESCRIPTIONS), buffers),
-            RangeError,
             "value.order[1]",
         );
     });

@@ -2063,7 +2063,7 @@ export class PointsGraph {
      *
      * @returns The new graph.
      *
-     * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+     * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
      */
     flip_axes(): this {
         return flip_graph_axes_in_place(clone_sharing_data(this));
@@ -2074,7 +2074,7 @@ export class PointsGraph {
      *
      * @returns This graph.
      *
-     * @throws {TypeError} If the graph is of a kind which has no axes to flip.
+     * @throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.
      */
     flip_axes_in_place(): this {
         return flip_graph_axes_in_place(this);
@@ -2095,9 +2095,7 @@ export class PointsGraph {
      *
      * @returns The text of the message, and its binary buffers.
      *
-     * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
-     *
-     * @throws {RangeError} If a value (at the path in the message) is out of its range.
+     * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
      */
     to_wire(): Wire {
         return to_wire(this, { name: "graph" });
@@ -3558,9 +3556,7 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
  *
  * @returns The text of the message, and its binary buffers.
  *
- * @throws {TypeError} If a value (at the path in the message) is of the wrong kind.
- *
- * @throws {RangeError} If a value (at the path in the message) is out of its range.
+ * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
  */
 export function to_wire(value: SchemaTypes[keyof SchemaTypes], options: WireOptions = {}): Wire {
     const writer = new WireWriter();
@@ -3587,8 +3583,7 @@ export function to_wire(value: SchemaTypes[keyof SchemaTypes], options: WireOpti
  *
  * @returns The value.
  *
- * @throws {Error} If the message doesn't fit the type, naming the path of the problem. A `TypeError` or a `RangeError`
- * names the path of a value of the wrong kind or out of its range.
+ * @throws {InvalidGraphError} If the message doesn't fit the type, naming the path of the problem.
  */
 export function from_wire<Name extends keyof SchemaTypes>(
     type_name: Name,
@@ -3972,7 +3967,7 @@ function clone_value(value: unknown): unknown {
  *
  * @returns The clone.
  *
- * @throws {TypeError} If the value isn't of a struct of the schema.
+ * @throws {InvalidGraphError} If the value isn't of a struct of the schema.
  */
 export function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>(value: Value): Value {
     return clone_value(value) as Value;

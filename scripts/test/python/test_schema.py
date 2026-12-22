@@ -76,9 +76,9 @@ def test_abstract_types() -> None:
     assert issubclass(schema.PointsGraphData, schema.AbstractGraphData)
     assert issubclass(schema.PointsGraphConfiguration, schema.AbstractGraphConfiguration)
     assert issubclass(schema.Failed, schema.Outcome)
-    with pytest.raises(TypeError, match="^Shape is abstract: construct one of its members$"):
+    with pytest.raises(ValueError, match="^Shape is abstract: construct one of its members$"):
         schema.Shape()
-    with pytest.raises(TypeError, match="^Graph is abstract"):
+    with pytest.raises(ValueError, match="^Graph is abstract"):
         schema.Graph()  # type: ignore[abstract]
 
 
@@ -96,7 +96,7 @@ def test_shared_fields() -> None:
     for hover_format in hover_formats:
         hover_format.digits = 3
         assert hover_format.digits == 3
-    with pytest.raises(TypeError, match="NumberFormat.digits"):
+    with pytest.raises(ValueError, match="NumberFormat.digits"):
         hover_formats[0].digits = "a"  # type: ignore[assignment]
     graphs: list[schema.Graph] = [schema.PointsGraph(configuration=schema.PointsGraphConfiguration(title="T"))]
     assert graphs[0].configuration.title == "T"
@@ -133,7 +133,7 @@ def test_tuple_elements() -> None:
     data = schema.PointsGraphData(polygon=[(1, 2), schema.Point(x=3, y=4)], edges=[(0, 1)])
     assert data.polygon == [schema.Point(x=1, y=2), schema.Point(x=3, y=4)]
     assert data.edges == [schema.Edge(source=0, target=1)]
-    with pytest.raises(TypeError, match=r"PointsGraphData\.edges\[0\]"):
+    with pytest.raises(ValueError, match=r"PointsGraphData\.edges\[0\]"):
         schema.PointsGraphData(edges=[(1, 2, 3)])
 
 
@@ -162,25 +162,25 @@ def test_array_shorthands() -> None:
 def test_array_shorthand_errors() -> None:
     data = schema.PointsGraphData()
     expected = r"expected a HoverLine \(or one of its shorthands\), got"
-    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[1\]: {expected} list: \[True\]$"):
+    with pytest.raises(ValueError, match=rf"^PointsGraphData\.hover_lines\[1\]: {expected} list: \[True\]$"):
         data.hover_lines = [["a"], [True]]
-    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} str: 'ab'$"):
+    with pytest.raises(ValueError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} str: 'ab'$"):
         data.hover_lines = ["ab"]
-    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} list: \[\]$"):
+    with pytest.raises(ValueError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} list: \[\]$"):
         data.hover_lines = [[]]
-    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} ndarray"):
+    with pytest.raises(ValueError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} ndarray"):
         data.hover_lines = [np.array([], dtype=str)]
-    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} list: \[\['a'\]\]$"):
+    with pytest.raises(ValueError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} list: \[\['a'\]\]$"):
         data.hover_lines = [[["a"]]]
-    with pytest.raises(TypeError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} ndarray"):
+    with pytest.raises(ValueError, match=rf"^PointsGraphData\.hover_lines\[0\]: {expected} ndarray"):
         data.hover_lines = [np.array([["a"]])]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix_hover_lines\[0\]: expected a MatrixHoverLine"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix_hover_lines\[0\]: expected a MatrixHoverLine"):
         data.matrix_hover_lines = [["a"]]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.hover_lines: expected a sequence, got str"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.hover_lines: expected a sequence, got str"):
         data.hover_lines = "ab"
-    with pytest.raises(TypeError, match=r"^HoverTexts\.texts\[1\]: expected a str, got int: 1$"):
+    with pytest.raises(ValueError, match=r"^HoverTexts\.texts\[1\]: expected a str, got int: 1$"):
         data.hover_lines = [["a", 1]]  # type: ignore[list-item]
-    with pytest.raises(TypeError, match=r"^HoverTexts\.texts\[1\]: expected a str, got float: nan$"):
+    with pytest.raises(ValueError, match=r"^HoverTexts\.texts\[1\]: expected a str, got float: nan$"):
         data.hover_lines = [pd.Categorical(["a", None])]
 
 
@@ -193,9 +193,11 @@ def test_nested_unions() -> None:
     assert issubclass(schema.BaseHoverFormat, schema.HoverFormat)
     assert not issubclass(schema.LogFormat, schema.BaseHoverFormat)
     assert round_trip(schema.PointsGraphConfiguration, configuration) == configuration
-    with pytest.raises(TypeError, match=r"^LogFormat\.format: expected a BaseHoverFormat \(or one of its shorthands\)"):
+    with pytest.raises(
+        ValueError, match=r"^LogFormat\.format: expected a BaseHoverFormat \(or one of its shorthands\)"
+    ):
         schema.LogFormat(format=schema.LogFormat(format=schema.NumberFormat()))  # type: ignore[arg-type]
-    with pytest.raises(TypeError, match=r"^BaseHoverFormat is abstract: construct one of its members$"):
+    with pytest.raises(ValueError, match=r"^BaseHoverFormat is abstract: construct one of its members$"):
         schema.BaseHoverFormat()  # type: ignore[abstract]
 
 
@@ -253,20 +255,20 @@ def test_conversions() -> None:
 
 def test_type_errors() -> None:
     configuration = schema.PointsGraphConfiguration()
-    with pytest.raises(TypeError, match=r"^PointsGraphConfiguration\.title: expected a str, got int: 1$"):
+    with pytest.raises(ValueError, match=r"^PointsGraphConfiguration\.title: expected a str, got int: 1$"):
         configuration.title = 1  # type: ignore[assignment]
-    with pytest.raises(TypeError, match=r"^PointsGraphConfiguration\.is_shown: expected a bool"):
+    with pytest.raises(ValueError, match=r"^PointsGraphConfiguration\.is_shown: expected a bool"):
         configuration.is_shown = 1  # type: ignore[assignment]
-    with pytest.raises(TypeError, match=r"^PointsGraphConfiguration\.width: expected an int, got bool"):
+    with pytest.raises(ValueError, match=r"^PointsGraphConfiguration\.width: expected an int, got bool"):
         configuration.width = True
-    with pytest.raises(TypeError, match=r"^PointsGraphConfiguration\.mode: expected a Mode, got str"):
+    with pytest.raises(ValueError, match=r"^PointsGraphConfiguration\.mode: expected a Mode, got str"):
         configuration.mode = "fast"  # type: ignore[assignment]
-    with pytest.raises(TypeError, match=r"^PointsGraphConfiguration\.palette: expected a Palette \(or one of its"):
+    with pytest.raises(ValueError, match=r"^PointsGraphConfiguration\.palette: expected a Palette \(or one of its"):
         configuration.palette = 5  # type: ignore[assignment]
-    with pytest.raises(TypeError, match=r"^PointsGraphConfiguration\.shape: expected a Shape"):
+    with pytest.raises(ValueError, match=r"^PointsGraphConfiguration\.shape: expected a Shape"):
         configuration.shape = "round"  # type: ignore[assignment]
     with pytest.raises(
-        TypeError, match=r"^PointsGraphConfiguration\.box: expected a Box \(or a tuple of its 2 fields\)"
+        ValueError, match=r"^PointsGraphConfiguration\.box: expected a Box \(or a tuple of its 2 fields\)"
     ):
         configuration.box = (1, 2, 3)
     with pytest.raises(ValueError, match=r"^Box\.x1: does not fit in a float32$"):
@@ -279,42 +281,42 @@ def test_type_errors() -> None:
     with pytest.raises(ValueError, match=r"^Size\.height: does not fit in an int32$"):
         schema.Size(width=1, height=2**31)
     configuration.width = -(2**31 - 1)
-    with pytest.raises(TypeError, match=r"^CategoricalPalette\.colors\[0\]: expected a str"):
+    with pytest.raises(ValueError, match=r"^CategoricalPalette\.colors\[0\]: expected a str"):
         configuration.palette = {"A": 1}
-    with pytest.raises(TypeError, match=r"^ContinuousPalette\.values\[0\]: expected a "):
+    with pytest.raises(ValueError, match=r"^ContinuousPalette\.values\[0\]: expected a "):
         configuration.palette = [("A", "red")]
     data = schema.PointsGraphData()
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.order\[1\]: expected a \(0-based\) index, got int: -1$"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.order\[1\]: expected a \(0-based\) index, got int: -1$"):
         data.order = [0, -1]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.order: expected a sequence of integers, got str"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.order: expected a sequence of integers, got str"):
         data.order = "01"
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix\[0, 1\]: expected a float"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix\[0, 1\]: expected a float"):
         data.matrix = [[1, "2"]]  # type: ignore[assignment]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.tree: expected a Tree"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.tree: expected a Tree"):
         data.tree = 1  # type: ignore[assignment]
 
 
 def test_array_errors() -> None:
     data = schema.PointsGraphData()
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.xs\[1\]: expected a float, got bool"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.xs\[1\]: expected a float, got bool"):
         data.xs = [1, True]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.xs: expected a sequence of numbers, got str"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.xs: expected a sequence of numbers, got str"):
         data.xs = "12"
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.xs: expected a 1-dimensional array of numbers"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.xs: expected a 1-dimensional array of numbers"):
         data.xs = np.zeros((2, 2))
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.sizes: expected a 1-dimensional array of numbers"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.sizes: expected a 1-dimensional array of numbers"):
         data.sizes = np.array([True])
     with pytest.raises(ValueError, match=r"^PointsGraphData\.xs\[1\]: does not fit in a float32$"):
         data.xs = [0, 1e39]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.counts: expected a 1-dimensional array of integers"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.counts: expected a 1-dimensional array of integers"):
         data.counts = np.array([1.0])
     with pytest.raises(ValueError, match=r"^PointsGraphData\.counts\[0\]: does not fit in an int32$"):
         data.counts = [2**31]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.order\[1\]: expected a \(0-based\) index, got int16: "):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.order\[1\]: expected a \(0-based\) index, got int16: "):
         data.order = np.array([0, -1], dtype=np.int16)
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.mask\[0\]: expected a bool, got int"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.mask\[0\]: expected a bool, got int"):
         data.mask = [1]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
         data.names = np.array([1])
 
 
@@ -353,7 +355,7 @@ def test_64_bit_integers() -> None:
         data.counts = np.array([2**63], dtype=np.uint64)
     with pytest.raises(ValueError, match=r"^PointsGraphData\.order\[0\]: does not fit in an int32$"):
         data.order = np.array([2**31], dtype=np.int64)
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.order\[0\]: expected a \(0-based\) index, got int32: "):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.order\[0\]: expected a \(0-based\) index, got int32: "):
         data.order = np.array([-1], dtype=np.int64)
 
 
@@ -382,19 +384,19 @@ def test_matrices() -> None:
 
 def test_matrix_errors() -> None:
     data = schema.PointsGraphData()
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix: expected a 2-dimensional array of numbers"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix: expected a 2-dimensional array of numbers"):
         data.matrix = np.zeros(2)
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix: expected a 2-dimensional array of numbers"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix: expected a 2-dimensional array of numbers"):
         data.matrix = np.array([[True]])
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix: expected a sequence of rows of numbers, got int"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix: expected a sequence of rows of numbers, got int"):
         data.matrix = 1
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.matrix\[1\]: expected a sequence, got float"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix\[1\]: expected a sequence, got float"):
         data.matrix = [[1], 2.0]  # type: ignore[assignment]
     with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix\[1\]: has 1 elements, but the first row has 2$"):
         data.matrix = [[1, 2], [3]]
     with pytest.raises(ValueError, match=r"^PointsGraphData\.matrix\[0, 1\]: does not fit in a float32$"):
         data.matrix = [[1, 1e39]]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.marks\[0, 0\]: expected a str, got int"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.marks\[0, 0\]: expected a str, got int"):
         data.marks = [[1]]
     with pytest.raises(ValueError, match=r"^value\[0, 1\]: does not fit in an int32$"):
         schema._default_array([[1, 2**31]], "value", schema._INTEGERS)
@@ -474,17 +476,17 @@ def test_tree() -> None:
     assert tree != schema.Tree(linkage_matrix=linkage_matrix, order=tree.order, linkage="average")
     assert repr(tree).startswith("Tree(linkage_matrix=array(")
     assert schema.PointsGraphData(tree=tree).tree is tree
-    with pytest.raises(TypeError, match=r"^Tree: expected an \(n - 1\) x 4 linkage matrix and n leaves"):
+    with pytest.raises(ValueError, match=r"^Tree: expected an \(n - 1\) x 4 linkage matrix and n leaves"):
         schema.Tree(linkage_matrix=np.zeros((2, 3)), order=[0, 1, 2], linkage="ward")
-    with pytest.raises(TypeError, match=r"^Tree: expected an \(n - 1\) x 4 linkage matrix and n leaves"):
+    with pytest.raises(ValueError, match=r"^Tree: expected an \(n - 1\) x 4 linkage matrix and n leaves"):
         schema.Tree(linkage_matrix=linkage_matrix, order=[0, 1], linkage="ward")
-    with pytest.raises(TypeError, match=r"^Tree\.order\[0\]: expected a \(0-based\) index"):
+    with pytest.raises(ValueError, match=r"^Tree\.order\[0\]: expected a \(0-based\) index"):
         schema.Tree(linkage_matrix=linkage_matrix, order=[-1, 0, 1], linkage="ward")
-    with pytest.raises(TypeError, match=r"^Tree\.order: expected a sequence, got int"):
+    with pytest.raises(ValueError, match=r"^Tree\.order: expected a sequence, got int"):
         schema.Tree(linkage_matrix=linkage_matrix, order=3, linkage="ward")  # type: ignore[arg-type]
     assert schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[], linkage="ward").order == []
     assert schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[0], linkage="ward").order == [0]
-    with pytest.raises(TypeError, match=r"^Tree: expected an \(n - 1\) x 4 linkage matrix and n leaves"):
+    with pytest.raises(ValueError, match=r"^Tree: expected an \(n - 1\) x 4 linkage matrix and n leaves"):
         schema.Tree(linkage_matrix=np.zeros((0, 4)), order=[0, 1], linkage="ward")
 
 
@@ -525,13 +527,13 @@ def test_categorical_values() -> None:
     data.marks = pd.DataFrame({"x": pd.Categorical(["a", "b"]), "y": pd.Categorical(["c", "a"])})
     assert data.marks is not None
     assert data.marks.tolist() == [["a", "c"], ["b", "a"]]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.names\[1\]: expected a str, got float: nan$"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.names\[1\]: expected a str, got float: nan$"):
         data.names = pd.Categorical(["a", None])
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.names\[1\]: expected a str, got NAType: <NA>$"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.names\[1\]: expected a str, got NAType: <NA>$"):
         data.names = pd.Series(["a", None], dtype="string")
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.marks\[1, 1\]: expected a str, got float: nan$"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.marks\[1, 1\]: expected a str, got float: nan$"):
         data.marks = pd.DataFrame({"x": pd.Categorical(["a", "b"]), "y": pd.Categorical(["c", None])})
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.names: expected a 1-dimensional array of strings"):
         data.names = pd.Categorical([1, 2])
 
 
@@ -600,20 +602,22 @@ def test_numbers_or_strings_errors() -> None:
         data.hovers = np.array(["a", 1], dtype=object)
     with pytest.raises(ValueError, match=r"^PointsGraphData\.cell_hovers\[1, 0\]: expected a string$"):
         data.cell_hovers = [["a"], [1]]  # type: ignore[assignment]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.hovers\[0\]: expected a float or a str, got bool"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.hovers\[0\]: expected a float or a str, got bool"):
         data.hovers = [True]
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.hovers\[1\]: expected a float or a str, got NoneType"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.hovers\[1\]: expected a float or a str, got NoneType"):
         data.hovers = ["a", None]  # type: ignore[assignment]
     with pytest.raises(ValueError, match=r"^PointsGraphData\.hovers\[1\]: expected a string$"):
         data.hovers = pd.Categorical(["a", None])
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.hovers\[1\]: expected a float or a str, got NAType"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.hovers\[1\]: expected a float or a str, got NAType"):
         data.hovers = pd.Series(["a", None], dtype="string")
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.hovers: expected a 1-dimensional array of numbers or str"):
+    with pytest.raises(ValueError, match=r"^PointsGraphData\.hovers: expected a 1-dimensional array of numbers or str"):
         data.hovers = np.array([True])
-    with pytest.raises(TypeError, match=r"^PointsGraphData\.cell_hovers: expected a 2-dimensional array of numbers or"):
+    with pytest.raises(
+        ValueError, match=r"^PointsGraphData\.cell_hovers: expected a 2-dimensional array of numbers or"
+    ):
         data.cell_hovers = np.array([[True]])
     with pytest.raises(
-        TypeError, match=r"^PointsGraphData\.hovers: expected a sequence of numbers or strings, got int"
+        ValueError, match=r"^PointsGraphData\.hovers: expected a sequence of numbers or strings, got int"
     ):
         data.hovers = 1
     with pytest.raises(ValueError, match=r"^value\.hovers\[1\]: is not finite: NaN$"):

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { fill_template, TemplateError } from "../src/template_filler.ts";
-import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture } from "./fixture_files.ts";
+import { fill_template } from "../src/template_filler.ts";
+import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture, refusal_kind } from "./fixture_files.ts";
 import {
     template_filler_cases,
     template_filler_file,
@@ -41,7 +41,10 @@ describe("the template filler's fixture", () => {
             if ("expected" in file) {
                 assert.equal(filled(file.inputs), file.expected);
             } else {
-                assert.throws(() => filled(file.inputs), TemplateError);
+                assert.throws(
+                    () => filled(file.inputs),
+                    (error) => refusal_kind(error) === file.error,
+                );
             }
         });
     }
