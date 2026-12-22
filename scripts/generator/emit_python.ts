@@ -14,6 +14,9 @@
 // use. The leaves of each union are registered by their `kind` after all the classes.
 //
 // The calls of the SomeGraphs page go through one driver, which the package of the language sets with `set_driver`.
+// The package also writes some graph operations by hand: the flips of a graph's axes, its clone which shares its data,
+// and `add_hovers` of the data of entities. Each is a method which calls the code the package sets with
+// `set_graph_operations`.
 //
 // Each graph class has a method per view of its graph kind (see python_views.py), which builds the view from the
 // graph's own objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a
@@ -57,6 +60,8 @@ import { unreachable } from "./unreachable.ts";
 export const PYTHON_MODULE = "somegraphs_schema";
 
 const GRAPH = "Graph";
+// The structs of the data of entities, which have an `add_hovers` method.
+const HOVERED_ENTITIES: ReadonlySet<string> = new Set(["VectorEntitiesData", "MatrixEntitiesData"]);
 // The module of a schema is as long as the schema makes it, and so is each struct, whose properties are attributes. A
 // field may have the name of a builtin (such as `format`), which its `__init__` parameter redefines. A union whose base
 // class has abstract properties is abstract to mypy, which rejects it where the helpers take a `type[Struct]`.
@@ -156,6 +161,7 @@ const MODULE_NAMES: ReadonlySet<string> = new Set([
     "to_wire",
     "from_wire",
     "set_driver",
+    "set_graph_operations",
     "b64decode",
     "b64encode",
     "loads",
@@ -302,6 +308,7 @@ export function python_module(model: Model): string {
                 "",
                 `${INDENT}__slots__ = ()`,
                 ...graph_fields.flatMap((field) => abstract_property(field, true, model)),
+                ...graph_methods(),
             ].join("\n"),
         );
     }
@@ -426,7 +433,15 @@ function check_names(model: Model): void {
 
 // The exported names, sorted.
 function exported_names(model: Model): string[] {
-    const names = ["SCHEMA_VERSION", "SchemaEnum", "SchemaStruct", "from_wire", "set_driver", "to_wire"];
+    const names = [
+        "SCHEMA_VERSION",
+        "SchemaEnum",
+        "SchemaStruct",
+        "from_wire",
+        "set_driver",
+        "set_graph_operations",
+        "to_wire",
+    ];
     if (model.tree !== null) {
         names.push(TREE_NAME);
     }
@@ -611,7 +626,8 @@ function enum_class(definition: EnumDefinition): string {
     ].join("\n");
 }
 
-// The abstract base class of a union, with the abstract properties of its fields. Those of `Graph` are read-only.
+// The abstract base class of a union, with the abstract properties of its fields. Those of `Graph` are read-only, and
+// `Graph` also has the graph methods.
 function union_class(union: UnionDefinition, fields: readonly Field[], model: Model): string {
     return [
         `class ${union.name}(${union.parent ?? "SchemaStruct"}):`,
@@ -619,7 +635,68 @@ function union_class(union: UnionDefinition, fields: readonly Field[], model: Mo
         "",
         `${INDENT}__slots__ = ()`,
         ...fields.flatMap((field) => abstract_property(field, union.name === GRAPH, model)),
+        ...(union.name === GRAPH ? graph_methods() : []),
     ].join("\n");
+}
+
+// The methods of every graph: the flips of its axes and its clone which shares its data. The package of the language
+// writes them by hand, and registers them with `set_graph_operations`.
+function graph_methods(): string[] {
+    const refusal = "Raises a ``ValueError`` if the graph is of a kind which has no axes to flip.";
+    return [
+        ...operation_method("flip_axes", [], "Self", [
+            "A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It " +
+                "shares the arrays and matrices of this graph. This graph stays as it was.",
+            refusal,
+        ]),
+        ...operation_method("flip_axes_in_place", [], "Self", [
+            "Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap. Returns this graph.",
+            refusal,
+        ]),
+        ...operation_method("clone_sharing_data", [], "Self", [
+            "A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a " +
+                "field of the clone, or of a struct it holds, leaves this graph as it is.",
+        ]),
+    ];
+}
+
+// The `add_hovers` method of the data of entities. The package of the language writes it by hand, and registers it
+// with `set_graph_operations`.
+function add_hovers_method(): string[] {
+    return operation_method("add_hovers", ["hovers: npt.ArrayLike", "*", "title: str | None = None"], "None", [
+        "Add a line to the hover of each of the entities: its text, prefixed by the ``title`` (if any) as " +
+            "``title: text``. The hover lines of the same entities must all have the same size.",
+        "Raises a ``ValueError`` if the texts don't fit the entities, or if the entities already have hover lines " +
+            "of another size.",
+    ]);
+}
+
+// A method which calls a graph operation of the package of the language, with its keyword arguments (see
+// `set_graph_operations`), preceded by an empty line.
+function operation_method(
+    name: string,
+    parameters: readonly string[],
+    result: string,
+    sentences: readonly string[],
+): string[] {
+    const arguments_text = parameters
+        .filter((parameter) => parameter !== "*")
+        .map((parameter) => {
+            const argument = parameter.slice(0, parameter.indexOf(":"));
+            return `"${argument}": ${argument}`;
+        })
+        .join(", ");
+    const call = `_call_graph_operation("${name}", self, {${arguments_text}})`;
+    const text = [
+        ...sentences,
+        "The package of the language does it, by the code it sets with :py:obj:`set_graph_operations`.",
+    ].join(" ");
+    return [
+        "",
+        `${INDENT}def ${name}(${["self", ...parameters].join(", ")}) -> ${result}:`,
+        docstring([text], `${INDENT}${INDENT}`),
+        `${INDENT}${INDENT}${result === "None" ? call : `return cast(${result}, ${call})`}`,
+    ];
 }
 
 // The fields which every member of a union has, with the same name and type, in the order of the first member's. A
@@ -787,6 +864,9 @@ function struct_class(definition: StructDefinition, base: string, model: Model, 
         for (const method of view_methods(name, view, model, view_blocks)) {
             lines.push("", method);
         }
+    }
+    if (HOVERED_ENTITIES.has(name)) {
+        lines.push(...add_hovers_method());
     }
     return lines.join("\n");
 }

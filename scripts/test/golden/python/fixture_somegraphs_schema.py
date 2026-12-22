@@ -82,6 +82,7 @@ __all__ = [
     "Triangle",
     "from_wire",
     "set_driver",
+    "set_graph_operations",
     "to_wire",
 ]
 
@@ -733,6 +734,28 @@ def _call_driver(call_name: str, call_arguments: list[Any]) -> Any:
             f"no driver is set to make the call {call_name} of the SomeGraphs page (import somegraphspy)"
         )
     return _DRIVER(call_name, call_arguments)
+
+
+# The code which does the graph operations of the package of the language (see ``set_graph_operations``), or ``None``
+# before one is set.
+_GRAPH_OPERATIONS: Callable[[str, SchemaStruct, dict[str, Any]], Any] | None = None
+
+
+def set_graph_operations(operations: Callable[[str, SchemaStruct, dict[str, Any]], Any] | None) -> None:
+    """
+    Set the code which does the graph operations which the package of the language writes by hand, or clear it with
+    ``None``. ``somegraphspy`` sets it when it is imported. The code takes the name of an operation (the name of the
+    method which calls it), the object it works on, and its keyword arguments, and returns its result.
+    """
+    global _GRAPH_OPERATIONS  # pylint: disable=global-statement
+    _GRAPH_OPERATIONS = operations
+
+
+# The result of a graph operation, which the code of the package does. Fail if no code is set.
+def _call_graph_operation(operation_name: str, value: SchemaStruct, arguments: dict[str, Any]) -> Any:
+    if _GRAPH_OPERATIONS is None:
+        raise RuntimeError(f"no code is set to do the graph operation {operation_name} (import somegraphspy)")
+    return _GRAPH_OPERATIONS(operation_name, value, arguments)
 
 
 # The parsed message of a page of a value: ``{"message": <wire JSON>, "buffers": [<base64>, ...]}``.
@@ -2007,6 +2030,31 @@ class Graph(SchemaStruct):
         """
         The configuration.
         """
+
+    def flip_axes(self) -> Self:
+        """
+        A new graph with the axes of this one flipped: X and Y, or the rows and the columns of a heatmap. It shares the
+        arrays and matrices of this graph. This graph stays as it was. Raises a ``ValueError`` if the graph is of a kind
+        which has no axes to flip. The package of the language does it, by the code it sets with
+        :py:obj:`set_graph_operations`.
+        """
+        return cast(Self, _call_graph_operation("flip_axes", self, {}))
+
+    def flip_axes_in_place(self) -> Self:
+        """
+        Flip the axes of this graph: X and Y, or the rows and the columns of a heatmap. Returns this graph. Raises a
+        ``ValueError`` if the graph is of a kind which has no axes to flip. The package of the language does it, by the
+        code it sets with :py:obj:`set_graph_operations`.
+        """
+        return cast(Self, _call_graph_operation("flip_axes_in_place", self, {}))
+
+    def clone_sharing_data(self) -> Self:
+        """
+        A clone of this graph which shares its arrays and matrices. Every struct it holds is new, so setting a field of
+        the clone, or of a struct it holds, leaves this graph as it is. The package of the language does it, by the code
+        it sets with :py:obj:`set_graph_operations`.
+        """
+        return cast(Self, _call_graph_operation("clone_sharing_data", self, {}))
 
 
 class Outcome(SchemaStruct):

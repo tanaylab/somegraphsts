@@ -625,6 +625,28 @@ def _call_driver(call_name: str, call_arguments: list[Any]) -> Any:
     return _DRIVER(call_name, call_arguments)
 
 
+# The code which does the graph operations of the package of the language (see ``set_graph_operations``), or ``None``
+# before one is set.
+_GRAPH_OPERATIONS: Callable[[str, SchemaStruct, dict[str, Any]], Any] | None = None
+
+
+def set_graph_operations(operations: Callable[[str, SchemaStruct, dict[str, Any]], Any] | None) -> None:
+    """
+    Set the code which does the graph operations which the package of the language writes by hand, or clear it with
+    ``None``. ``somegraphspy`` sets it when it is imported. The code takes the name of an operation (the name of the
+    method which calls it), the object it works on, and its keyword arguments, and returns its result.
+    """
+    global _GRAPH_OPERATIONS  # pylint: disable=global-statement
+    _GRAPH_OPERATIONS = operations
+
+
+# The result of a graph operation, which the code of the package does. Fail if no code is set.
+def _call_graph_operation(operation_name: str, value: SchemaStruct, arguments: dict[str, Any]) -> Any:
+    if _GRAPH_OPERATIONS is None:
+        raise RuntimeError(f"no code is set to do the graph operation {operation_name} (import somegraphspy)")
+    return _GRAPH_OPERATIONS(operation_name, value, arguments)
+
+
 # The parsed message of a page of a value: ``{"message": <wire JSON>, "buffers": [<base64>, ...]}``.
 def _page_message(value: SchemaStruct, name: str) -> dict[str, Any]:
     message, buffers = _wire_message(value, name)

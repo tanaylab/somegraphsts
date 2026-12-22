@@ -312,6 +312,42 @@ def test_driver_and_page_messages() -> None:
             schema._page_message_value(text, schema.PointsGraphData, "data")
 
 
+# The graph operations which the package of the language writes by hand go through the code which
+# `set_graph_operations` sets. The code here records each call, and returns the object it works on.
+def test_graph_operations() -> None:
+    graph = schema.PointsGraph()
+    with pytest.raises(
+        RuntimeError, match=r"^no code is set to do the graph operation flip_axes \(import somegraphspy\)$"
+    ):
+        graph.flip_axes()
+    calls: list[tuple[str, Any, dict[str, Any]]] = []
+
+    # The same code is set in the fixture's module and in the real one, whose structs are of different classes.
+    def operations(operation_name: str, value: Any, arguments: dict[str, Any]) -> Any:
+        calls.append((operation_name, value, arguments))
+        return value
+
+    entities = somegraphs_schema.VectorEntitiesData()
+    schema.set_graph_operations(operations)
+    somegraphs_schema.set_graph_operations(operations)
+    try:
+        assert graph.flip_axes() is graph
+        assert graph.flip_axes_in_place() is graph
+        assert graph.clone_sharing_data() is graph
+        entities.add_hovers(["a"], title="T")
+    finally:
+        schema.set_graph_operations(None)
+        somegraphs_schema.set_graph_operations(None)
+    assert calls == [
+        ("flip_axes", graph, {}),
+        ("flip_axes_in_place", graph, {}),
+        ("clone_sharing_data", graph, {}),
+        ("add_hovers", entities, {"hovers": ["a"], "title": "T"}),
+    ]
+    with pytest.raises(RuntimeError, match=r"^no code is set to do the graph operation add_hovers"):
+        entities.add_hovers(["a"])
+
+
 # The descriptions and the bytes of the buffers of a canonical case. Each buffer is its values of a dtype (in its own
 # order, with its length or its rows, columns and layout, if given), or its raw bytes with its length or its rows,
 # columns and layout.
