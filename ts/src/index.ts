@@ -105,6 +105,7 @@ export {
     type VectorDataOptions,
     visit_configuration_sinks,
     visit_data_sinks,
+    visit_graph_parts,
 } from "./sources.ts";
 export {
     fill_template,

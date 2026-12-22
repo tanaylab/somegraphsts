@@ -13,7 +13,7 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="visit_data_sinks"><span class="tsd-kind-call-signature">visit_data_sinks</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/Sinks.html" class="tsd-signature-type tsd-kind-type-alias">Sinks</a><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">visitor</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">leaf</span><span class="tsd-signature-symbol">:</span> <a href="../types/DataLeaf.html" class="tsd-signature-type tsd-kind-type-alias">DataLeaf</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#visit_data_sinks" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="visit_data_sinks"><span class="tsd-kind-call-signature">visit_data_sinks</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">visitor</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">leaf</span><span class="tsd-signature-symbol">:</span> <a href="../types/DataLeaf.html" class="tsd-signature-type tsd-kind-type-alias">DataLeaf</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/Sinks.html" class="tsd-signature-type tsd-kind-type-alias">Sinks</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#visit_data_sinks" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
 roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
@@ -22,11 +22,11 @@ into its entries only, not into the entities of its rows and columns, which a va
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
-<li><span><span class="tsd-kind-parameter">sinks</span>: <a href="../types/Sinks.html" class="tsd-signature-type tsd-kind-type-alias">Sinks</a></span>
-<div class="tsd-comment tsd-typography"><p>The sinks.</p>
-</div></li>
 <li><span><span class="tsd-kind-parameter">visitor</span>: <span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">leaf</span><span class="tsd-signature-symbol">:</span> <a href="../types/DataLeaf.html" class="tsd-signature-type tsd-kind-type-alias">DataLeaf</a><span class="tsd-signature-symbol">)</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span></span>
 <div class="tsd-comment tsd-typography"><p>The function to call on each leaf.</p>
+</div></li>
+<li><span><span class="tsd-kind-parameter">sinks</span>: <a href="../types/Sinks.html" class="tsd-signature-type tsd-kind-type-alias">Sinks</a></span>
+<div class="tsd-comment tsd-typography"><p>The sinks.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { typescript_keys, typescript_types } from "../generator/emit_typescript.ts";
+import { typescript_keys, typescript_parts, typescript_types } from "../generator/emit_typescript.ts";
 import { load_schema } from "../generator/load_schema.ts";
 import {
     array_of,
@@ -42,11 +42,16 @@ function keys_of(definitions: Json): string {
     return typescript_keys(load_schema(inputs_file(definitions)), "../schema_support.ts", "../render/keys.ts");
 }
 
+// The TypeScript parts of the inputs schema with these definitions.
+function parts_of(definitions: Json): string {
+    return typescript_parts(load_schema(inputs_file(definitions)));
+}
+
 // A nullable type.
 function nullable(type: Json): Json {
     return { oneOf: [type, { type: "null" }] };
 }
-describe("typescript_types and typescript_keys emit", () => {
+describe("typescript_types, typescript_keys and typescript_parts emit", () => {
     const definitions = {
         Index: INDEX,
         Buffer: BUFFER,
@@ -209,7 +214,40 @@ describe("typescript_types and typescript_keys emit", () => {
         assert.match(with_tree, /function write_tree_key\(value: Tree, builder: KeyBuilder\): void \{/);
     });
 
-    it("the wire form and the keys of a schema of only enums", () => {
+    it("the parts of arrays of nullable unions and of nullable structs, and of a union, but not of the tree", () => {
+        const parts = parts_of({
+            ...definitions,
+            Tree: TREE,
+            Box: struct({ tree: field(nullable(ref("Tree")), null) }),
+        });
+        assert.match(parts, /^import \{[^}]*\bBox,[^}]*\bHolder,[^}]*\} from "\.\/types\.ts";$/m);
+        assert.match(
+            parts,
+            new RegExp(
+                [
+                    String.raw`function holder_parts\(value: Holder\): object\[\] \{`,
+                    String.raw`const parts: object\[\] = \[\];`,
+                    String.raw`for \(const value_1 of value\.marks\) \{`,
+                    String.raw`if \(value_1 !== null\) \{`,
+                    String.raw`parts\.push\(value_1\);`,
+                    String.raw`\}`,
+                    String.raw`\}`,
+                    String.raw`for \(const value_1 of value\.points\) \{`,
+                    String.raw`if \(value_1 !== null\) \{`,
+                    String.raw`parts\.push\(value_1\);`,
+                    String.raw`\}`,
+                    String.raw`\}`,
+                    String.raw`parts\.push\(value\.coloring\);`,
+                    String.raw`return parts;`,
+                ].join(String.raw`\s*`),
+            ),
+        );
+        assert.match(parts, /if \(value instanceof Holder\) \{\s*return holder_parts\(value\);/);
+        assert.doesNotMatch(parts, /function (box|ring|point)_parts/);
+        assert.match(parts, /\|\| value instanceof Box\) \{\s*return \[\];\s*\}\s*return null;/);
+    });
+
+    it("the wire form, the keys and the parts of a schema of only enums", () => {
         const enums_definitions = { Mode: { description: "A mode.", type: "string", enum: ["fast", "slow"] } };
         const enums = typescript_of(enums_definitions);
         assert.match(enums, /^import \{ type_error \} from "\.\/schema_support\.ts";$/m);
@@ -219,6 +257,9 @@ describe("typescript_types and typescript_keys emit", () => {
             keys_of(enums_definitions),
             /export function write_key\(value: SchemaTypes\[keyof SchemaTypes\], _builder: KeyBuilder\)/,
         );
+        const parts = parts_of(enums_definitions);
+        assert.match(parts, /export function struct_parts\(_value: unknown\): object\[\] \| null \{\s*return null;/);
+        assert.doesNotMatch(parts, /import/);
     });
 
     it("the key of a struct without fields", () => {

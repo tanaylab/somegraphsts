@@ -43,7 +43,8 @@ SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json sc
 WASM_TS = ts/src/generated/somegraphs_wasm.ts
 # The page templates, which the bundle holds for its downloads of a graph as a page.
 PAGE_TEMPLATES_TS = ts/src/generated/page_templates.ts
-SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
+SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/parts.ts ts/src/schema/check_schema.js \
+    ts/src/schema/check_schema.d.ts
 # wawoff2's WOFF2 decoder, which the subsetter entry bundles (see scripts/woff2_decoder.ts).
 WOFF2_DECODER = ts/src/generated/woff2_decoder.cjs
 # svg-to-pdfkit with our fixes, which the PDF entry bundles (see scripts/svg_to_pdfkit.ts).

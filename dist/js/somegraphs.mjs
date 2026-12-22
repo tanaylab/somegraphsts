@@ -91660,19 +91660,618 @@ function held_fonts(fonts) {
   return bytes;
 }
 
+// src/schema/parts.ts
+function figure_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.margins);
+  parts.push(value.size);
+  parts.push(value.data_size);
+  parts.push(value.minimal_net_data_size);
+  parts.push(value.title_font);
+  for (const value_1 of value.fonts) {
+    parts.push(value_1);
+  }
+  return parts;
+}
+function axis_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.scale);
+  parts.push(value.ticks_font);
+  parts.push(value.title_font);
+  return parts;
+}
+function band_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.line);
+  return parts;
+}
+function bands_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.low);
+  parts.push(value.middle);
+  parts.push(value.high);
+  return parts;
+}
+function legend_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.font);
+  parts.push(value.title_font);
+  return parts;
+}
+function sizes_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.scale);
+  parts.push(value.legend);
+  return parts;
+}
+function colors_configuration_parts(value) {
+  const parts = [];
+  if (value.palette !== null) {
+    parts.push(value.palette);
+  }
+  parts.push(value.scale);
+  parts.push(value.legend);
+  return parts;
+}
+function log_format_parts(value) {
+  const parts = [];
+  parts.push(value.format);
+  return parts;
+}
+function vector_hover_values_parts(value) {
+  const parts = [];
+  if (value.hover_format !== null) {
+    parts.push(value.hover_format);
+  }
+  return parts;
+}
+function matrix_hover_values_parts(value) {
+  const parts = [];
+  if (value.hover_format !== null) {
+    parts.push(value.hover_format);
+  }
+  return parts;
+}
+function vector_entities_data_parts(value) {
+  const parts = [];
+  for (const value_1 of value.hover_lines) {
+    parts.push(value_1);
+  }
+  return parts;
+}
+function arrangement_data_parts(value) {
+  const parts = [];
+  parts.push(value.groups);
+  parts.push(value.subgroups);
+  parts.push(value.order_by);
+  return parts;
+}
+function matrix_entities_data_parts(value) {
+  const parts = [];
+  for (const value_1 of value.hover_lines) {
+    parts.push(value_1);
+  }
+  return parts;
+}
+function annotation_data_parts(value) {
+  const parts = [];
+  parts.push(value.values);
+  parts.push(value.colors);
+  return parts;
+}
+function scatters_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.colors);
+  parts.push(value.sizes);
+  return parts;
+}
+function labels_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.font);
+  parts.push(value.border);
+  parts.push(value.line);
+  return parts;
+}
+function points_graph_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.x_axis);
+  parts.push(value.y_axis);
+  parts.push(value.points);
+  parts.push(value.labels);
+  parts.push(value.borders);
+  parts.push(value.edges);
+  parts.push(value.vertical_bands);
+  parts.push(value.horizontal_bands);
+  parts.push(value.diagonal_bands);
+  return parts;
+}
+function points_data_parts(value) {
+  const parts = [];
+  parts.push(value.colors);
+  parts.push(value.sizes);
+  parts.push(value.entities);
+  return parts;
+}
+function borders_data_parts(value) {
+  const parts = [];
+  parts.push(value.colors);
+  parts.push(value.sizes);
+  return parts;
+}
+function edges_data_parts(value) {
+  const parts = [];
+  if (value.points !== null) {
+    for (const value_1 of value.points) {
+      parts.push(value_1);
+    }
+  }
+  parts.push(value.colors);
+  parts.push(value.sizes);
+  parts.push(value.entities);
+  return parts;
+}
+function selection_data_parts(value) {
+  const parts = [];
+  if (value.box !== null) {
+    parts.push(value.box);
+  }
+  if (value.polygon !== null) {
+    for (const value_1 of value.polygon) {
+      parts.push(value_1);
+    }
+  }
+  return parts;
+}
+function points_graph_data_parts(value) {
+  const parts = [];
+  parts.push(value.x);
+  parts.push(value.y);
+  parts.push(value.points);
+  parts.push(value.borders);
+  parts.push(value.edges);
+  parts.push(value.vertical_bands);
+  parts.push(value.horizontal_bands);
+  parts.push(value.diagonal_bands);
+  parts.push(value.selection);
+  return parts;
+}
+function points_graph_parts(value) {
+  const parts = [];
+  parts.push(value.data);
+  parts.push(value.configuration);
+  return parts;
+}
+function line_graph_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.x_axis);
+  parts.push(value.y_axis);
+  parts.push(value.line);
+  parts.push(value.vertical_bands);
+  parts.push(value.horizontal_bands);
+  parts.push(value.diagonal_bands);
+  return parts;
+}
+function line_graph_data_parts(value) {
+  const parts = [];
+  parts.push(value.x);
+  parts.push(value.y);
+  parts.push(value.points);
+  parts.push(value.vertical_bands);
+  parts.push(value.horizontal_bands);
+  parts.push(value.diagonal_bands);
+  return parts;
+}
+function line_graph_parts(value) {
+  const parts = [];
+  parts.push(value.data);
+  parts.push(value.configuration);
+  return parts;
+}
+function lines_graph_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.x_axis);
+  parts.push(value.y_axis);
+  parts.push(value.line);
+  parts.push(value.vertical_bands);
+  parts.push(value.horizontal_bands);
+  parts.push(value.diagonal_bands);
+  parts.push(value.legend);
+  return parts;
+}
+function line_data_parts(value) {
+  const parts = [];
+  parts.push(value.x);
+  parts.push(value.y);
+  parts.push(value.points);
+  return parts;
+}
+function lines_graph_data_parts(value) {
+  const parts = [];
+  for (const value_1 of value.lines) {
+    parts.push(value_1);
+  }
+  parts.push(value.vertical_bands);
+  parts.push(value.horizontal_bands);
+  parts.push(value.diagonal_bands);
+  return parts;
+}
+function lines_graph_parts(value) {
+  const parts = [];
+  parts.push(value.data);
+  parts.push(value.configuration);
+  return parts;
+}
+function bars_graph_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.value_axis);
+  parts.push(value.bar_axis);
+  parts.push(value.value_bands);
+  parts.push(value.colors);
+  parts.push(value.bars);
+  parts.push(value.annotations);
+  parts.push(value.annotations_font);
+  return parts;
+}
+function bars_graph_data_parts(value) {
+  const parts = [];
+  parts.push(value.values);
+  parts.push(value.bars);
+  parts.push(value.colors);
+  for (const value_1 of value.annotations) {
+    parts.push(value_1);
+  }
+  parts.push(value.value_bands);
+  return parts;
+}
+function bars_graph_parts(value) {
+  const parts = [];
+  parts.push(value.data);
+  parts.push(value.configuration);
+  return parts;
+}
+function series_bars_graph_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.value_axis);
+  parts.push(value.bar_axis);
+  parts.push(value.bars);
+  parts.push(value.annotations);
+  parts.push(value.annotations_font);
+  parts.push(value.sub_graphs);
+  return parts;
+}
+function series_data_parts(value) {
+  const parts = [];
+  parts.push(value.values);
+  parts.push(value.bars);
+  return parts;
+}
+function series_bars_graph_data_parts(value) {
+  const parts = [];
+  for (const value_1 of value.series) {
+    parts.push(value_1);
+  }
+  parts.push(value.bars);
+  for (const value_1 of value.annotations) {
+    parts.push(value_1);
+  }
+  return parts;
+}
+function series_bars_graph_parts(value) {
+  const parts = [];
+  parts.push(value.data);
+  parts.push(value.configuration);
+  return parts;
+}
+function distribution_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.line);
+  return parts;
+}
+function distribution_graph_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.distribution);
+  parts.push(value.value_axis);
+  parts.push(value.value_bands);
+  parts.push(value.density_axis);
+  parts.push(value.cumulative_bands);
+  return parts;
+}
+function distributions_graph_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.distribution);
+  parts.push(value.value_axis);
+  parts.push(value.value_bands);
+  parts.push(value.density_axis);
+  parts.push(value.series_axis);
+  parts.push(value.sub_graphs);
+  return parts;
+}
+function distribution_data_parts(value) {
+  const parts = [];
+  parts.push(value.values);
+  parts.push(value.points);
+  return parts;
+}
+function distribution_graph_data_parts(value) {
+  const parts = [];
+  parts.push(value.distribution);
+  parts.push(value.value_bands);
+  parts.push(value.cumulative_bands);
+  return parts;
+}
+function distributions_graph_data_parts(value) {
+  const parts = [];
+  for (const value_1 of value.distributions) {
+    parts.push(value_1);
+  }
+  parts.push(value.value_bands);
+  return parts;
+}
+function distribution_graph_parts(value) {
+  const parts = [];
+  parts.push(value.data);
+  parts.push(value.configuration);
+  return parts;
+}
+function distributions_graph_parts(value) {
+  const parts = [];
+  parts.push(value.data);
+  parts.push(value.configuration);
+  return parts;
+}
+function heatmap_side_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.title_font);
+  parts.push(value.ticks_font);
+  parts.push(value.annotations);
+  parts.push(value.annotations_font);
+  parts.push(value.dendogram_line);
+  return parts;
+}
+function entries_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.colors);
+  return parts;
+}
+function heatmap_graph_configuration_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.entries);
+  parts.push(value.rows);
+  parts.push(value.columns);
+  return parts;
+}
+function heatmap_side_data_parts(value) {
+  const parts = [];
+  parts.push(value.entities);
+  parts.push(value.arrangement);
+  for (const value_1 of value.annotations) {
+    parts.push(value_1);
+  }
+  return parts;
+}
+function heatmap_graph_data_parts(value) {
+  const parts = [];
+  parts.push(value.entries);
+  parts.push(value.cells);
+  parts.push(value.rows);
+  parts.push(value.columns);
+  return parts;
+}
+function heatmap_graph_parts(value) {
+  const parts = [];
+  parts.push(value.data);
+  parts.push(value.configuration);
+  return parts;
+}
+function graph_sizes_parts(value) {
+  const parts = [];
+  parts.push(value.figure);
+  parts.push(value.plot);
+  parts.push(value.data);
+  parts.push(value.used_data);
+  parts.push(value.net_data);
+  parts.push(value.minimal);
+  return parts;
+}
+function heatmap_graph_placement_parts(value) {
+  const parts = [];
+  parts.push(value.rows);
+  parts.push(value.columns);
+  return parts;
+}
+function struct_parts(value) {
+  if (value instanceof FigureConfiguration) {
+    return figure_configuration_parts(value);
+  }
+  if (value instanceof AxisConfiguration) {
+    return axis_configuration_parts(value);
+  }
+  if (value instanceof BandConfiguration) {
+    return band_configuration_parts(value);
+  }
+  if (value instanceof BandsConfiguration) {
+    return bands_configuration_parts(value);
+  }
+  if (value instanceof LegendConfiguration) {
+    return legend_configuration_parts(value);
+  }
+  if (value instanceof SizesConfiguration) {
+    return sizes_configuration_parts(value);
+  }
+  if (value instanceof ColorsConfiguration) {
+    return colors_configuration_parts(value);
+  }
+  if (value instanceof LogFormat) {
+    return log_format_parts(value);
+  }
+  if (value instanceof VectorHoverValues) {
+    return vector_hover_values_parts(value);
+  }
+  if (value instanceof MatrixHoverValues) {
+    return matrix_hover_values_parts(value);
+  }
+  if (value instanceof VectorEntitiesData) {
+    return vector_entities_data_parts(value);
+  }
+  if (value instanceof ArrangementData) {
+    return arrangement_data_parts(value);
+  }
+  if (value instanceof MatrixEntitiesData) {
+    return matrix_entities_data_parts(value);
+  }
+  if (value instanceof AnnotationData) {
+    return annotation_data_parts(value);
+  }
+  if (value instanceof ScattersConfiguration) {
+    return scatters_configuration_parts(value);
+  }
+  if (value instanceof LabelsConfiguration) {
+    return labels_configuration_parts(value);
+  }
+  if (value instanceof PointsGraphConfiguration) {
+    return points_graph_configuration_parts(value);
+  }
+  if (value instanceof PointsData) {
+    return points_data_parts(value);
+  }
+  if (value instanceof BordersData) {
+    return borders_data_parts(value);
+  }
+  if (value instanceof EdgesData) {
+    return edges_data_parts(value);
+  }
+  if (value instanceof SelectionData) {
+    return selection_data_parts(value);
+  }
+  if (value instanceof PointsGraphData) {
+    return points_graph_data_parts(value);
+  }
+  if (value instanceof PointsGraph) {
+    return points_graph_parts(value);
+  }
+  if (value instanceof LineGraphConfiguration) {
+    return line_graph_configuration_parts(value);
+  }
+  if (value instanceof LineGraphData) {
+    return line_graph_data_parts(value);
+  }
+  if (value instanceof LineGraph) {
+    return line_graph_parts(value);
+  }
+  if (value instanceof LinesGraphConfiguration) {
+    return lines_graph_configuration_parts(value);
+  }
+  if (value instanceof LineData) {
+    return line_data_parts(value);
+  }
+  if (value instanceof LinesGraphData) {
+    return lines_graph_data_parts(value);
+  }
+  if (value instanceof LinesGraph) {
+    return lines_graph_parts(value);
+  }
+  if (value instanceof BarsGraphConfiguration) {
+    return bars_graph_configuration_parts(value);
+  }
+  if (value instanceof BarsGraphData) {
+    return bars_graph_data_parts(value);
+  }
+  if (value instanceof BarsGraph) {
+    return bars_graph_parts(value);
+  }
+  if (value instanceof SeriesBarsGraphConfiguration) {
+    return series_bars_graph_configuration_parts(value);
+  }
+  if (value instanceof SeriesData) {
+    return series_data_parts(value);
+  }
+  if (value instanceof SeriesBarsGraphData) {
+    return series_bars_graph_data_parts(value);
+  }
+  if (value instanceof SeriesBarsGraph) {
+    return series_bars_graph_parts(value);
+  }
+  if (value instanceof DistributionConfiguration) {
+    return distribution_configuration_parts(value);
+  }
+  if (value instanceof DistributionGraphConfiguration) {
+    return distribution_graph_configuration_parts(value);
+  }
+  if (value instanceof DistributionsGraphConfiguration) {
+    return distributions_graph_configuration_parts(value);
+  }
+  if (value instanceof DistributionData) {
+    return distribution_data_parts(value);
+  }
+  if (value instanceof DistributionGraphData) {
+    return distribution_graph_data_parts(value);
+  }
+  if (value instanceof DistributionsGraphData) {
+    return distributions_graph_data_parts(value);
+  }
+  if (value instanceof DistributionGraph) {
+    return distribution_graph_parts(value);
+  }
+  if (value instanceof DistributionsGraph) {
+    return distributions_graph_parts(value);
+  }
+  if (value instanceof HeatmapSideConfiguration) {
+    return heatmap_side_configuration_parts(value);
+  }
+  if (value instanceof EntriesConfiguration) {
+    return entries_configuration_parts(value);
+  }
+  if (value instanceof HeatmapGraphConfiguration) {
+    return heatmap_graph_configuration_parts(value);
+  }
+  if (value instanceof HeatmapSideData) {
+    return heatmap_side_data_parts(value);
+  }
+  if (value instanceof HeatmapGraphData) {
+    return heatmap_graph_data_parts(value);
+  }
+  if (value instanceof HeatmapGraph) {
+    return heatmap_graph_parts(value);
+  }
+  if (value instanceof GraphSizes) {
+    return graph_sizes_parts(value);
+  }
+  if (value instanceof HeatmapGraphPlacement) {
+    return heatmap_graph_placement_parts(value);
+  }
+  if (value instanceof PixelSize || value instanceof MaybePixelSize || value instanceof MarginsConfiguration || value instanceof FontConfiguration || value instanceof BundledFont || value instanceof ScaleConfiguration || value instanceof LineConfiguration || value instanceof BandsData || value instanceof AutomaticColors || value instanceof NamedPalette || value instanceof ContinuousPalette || value instanceof CategoricalPalette || value instanceof VectorValuesData || value instanceof NumberFormat || value instanceof PercentFormat || value instanceof ScientificFormat || value instanceof VectorHoverTexts || value instanceof MatrixHoverTexts || value instanceof MatrixValuesData || value instanceof AnnotationSize || value instanceof SubGraphsConfiguration || value instanceof Edge || value instanceof Box || value instanceof Point || value instanceof BarsConfiguration || value instanceof PixelRectangle || value instanceof SidePlacement) {
+    return [];
+  }
+  return null;
+}
+
 // src/sources.ts
-function visit_data_sinks(sinks, visitor) {
+function visit_data_sinks(visitor, sinks) {
   for (const leaf of sinks_leaves(sinks)) {
     if (is_data_leaf(leaf)) {
       visitor(leaf);
     }
   }
 }
-function visit_configuration_sinks(sinks, visitor) {
+function visit_configuration_sinks(visitor, sinks) {
   for (const leaf of sinks_leaves(sinks)) {
     if (!is_data_leaf(leaf)) {
       visitor(leaf);
     }
+  }
+}
+function visit_graph_parts(visitor, target) {
+  const visited = /* @__PURE__ */ new Set();
+  for (const part of is_sinks_array(target) ? target : [target]) {
+    visit_part(visitor, part, visited);
   }
 }
 function put_vector_data(sinks, value_per_entry, options = {}) {
@@ -91680,7 +92279,7 @@ function put_vector_data(sinks, value_per_entry, options = {}) {
   const title = options.title ?? null;
   const hover_title = options.hover_title === void 0 ? title : options.hover_title;
   const hover_format = options.hover_format ?? null;
-  visit_data_sinks(sinks, (leaf) => {
+  visit_data_sinks((leaf) => {
     if (leaf instanceof VectorValuesData) {
       leaf.vector = values;
       leaf.title = title;
@@ -91691,16 +92290,16 @@ function put_vector_data(sinks, value_per_entry, options = {}) {
     } else if (!(leaf instanceof ArrangementData)) {
       throw matrix_sink_error(leaf);
     }
-  });
+  }, sinks);
 }
 function put_vector_names_data(sinks, name_per_entry) {
-  visit_data_sinks(sinks, (leaf) => {
+  visit_data_sinks((leaf) => {
     if (leaf instanceof VectorEntitiesData) {
       put_entities_names(leaf, name_per_entry);
     } else if (is_matrix_data_leaf(leaf)) {
       throw matrix_sink_error(leaf);
     }
-  });
+  }, sinks);
 }
 function get_vector_names_data(sinks) {
   let names = null;
@@ -91713,39 +92312,39 @@ function get_vector_names_data(sinks) {
 }
 function put_vector_mask_data(sinks, is_shown_per_entry) {
   const mask = [...is_shown_per_entry];
-  visit_data_sinks(sinks, (leaf) => {
+  visit_data_sinks((leaf) => {
     if (leaf instanceof VectorEntitiesData) {
       leaf.mask = mask;
     } else if (is_matrix_data_leaf(leaf)) {
       throw matrix_sink_error(leaf);
     }
-  });
+  }, sinks);
 }
 function put_vector_order_data(sinks, order) {
   const indices = to_indices(order, "put_vector_order_data.order");
-  visit_data_sinks(sinks, (leaf) => {
+  visit_data_sinks((leaf) => {
     if (leaf instanceof VectorEntitiesData) {
       leaf.order = indices;
     } else if (is_matrix_data_leaf(leaf)) {
       throw matrix_sink_error(leaf);
     }
-  });
+  }, sinks);
 }
 function put_vector_tree_data(sinks, hclust) {
-  visit_data_sinks(sinks, (leaf) => {
+  visit_data_sinks((leaf) => {
     if (leaf instanceof ArrangementData) {
       leaf.hclust = hclust;
     } else if (is_matrix_data_leaf(leaf)) {
       throw matrix_sink_error(leaf);
     }
-  });
+  }, sinks);
 }
 function put_matrix_data(sinks, value_per_row_per_column, options = {}) {
   const matrix = to_number_matrix(value_per_row_per_column, "put_matrix_data.value_per_row_per_column");
   const title = options.title ?? null;
   const hover_title = options.hover_title === void 0 ? title : options.hover_title;
   const hover_format = options.hover_format ?? null;
-  visit_data_sinks(sinks, (leaf) => {
+  visit_data_sinks((leaf) => {
     if (leaf instanceof MatrixValuesData) {
       leaf.matrix = matrix;
       leaf.title = title;
@@ -91754,7 +92353,7 @@ function put_matrix_data(sinks, value_per_row_per_column, options = {}) {
     } else {
       throw vector_sink_error(leaf);
     }
-  });
+  }, sinks);
 }
 function put_matrix_names_data(sinks, options) {
   const { name_per_row, name_per_column } = options;
@@ -91792,7 +92391,7 @@ function add_hovers(entities, hovers, options = {}) {
   }
 }
 function put_entities_data(sinks, source) {
-  visit_data_sinks(sinks, (leaf) => {
+  visit_data_sinks((leaf) => {
     if (leaf instanceof VectorEntitiesData) {
       leaf.names = source.names;
       leaf.hover_lines = source.hover_lines.map((line) => clone_sharing_data(line));
@@ -91801,10 +92400,10 @@ function put_entities_data(sinks, source) {
     } else if (is_matrix_data_leaf(leaf)) {
       throw matrix_sink_error(leaf);
     }
-  });
+  }, sinks);
 }
 function put_arrangement_data(sinks, source) {
-  visit_data_sinks(sinks, (leaf) => {
+  visit_data_sinks((leaf) => {
     if (leaf instanceof ArrangementData) {
       leaf.hclust = source.hclust;
       leaf.groups = clone_sharing_data(source.groups);
@@ -91814,7 +92413,7 @@ function put_arrangement_data(sinks, source) {
     } else if (is_matrix_data_leaf(leaf)) {
       throw matrix_sink_error(leaf);
     }
-  });
+  }, sinks);
 }
 function put_placement(target, placement) {
   check_heatmap_side(target, "can't put a placement into anything but a heatmap side");
@@ -91889,13 +92488,16 @@ function sink_leaves(sink) {
   if (is_data_leaf(sink) || is_configuration_leaf(sink)) {
     return [sink];
   }
+  return sink_parts(sink).flatMap(sink_leaves);
+}
+function sink_parts(sink) {
   if (sink instanceof HeatmapSide) {
     const data = sink.data();
     return [data.entities, data.arrangement];
   }
   check_sink(sink);
   if ("configuration" in sink) {
-    return [...sink_leaves(sink.data), ...sink_leaves(sink.configuration)];
+    return [sink.data, sink.configuration];
   }
   if ("values" in sink) {
     return [sink.values, sink.entities];
@@ -91907,6 +92509,21 @@ function sink_leaves(sink) {
     return [sink.colors];
   }
   return [sink.sizes];
+}
+function visit_part(visitor, part, visited) {
+  if (!visited.has(part)) {
+    visited.add(part);
+    visitor(part);
+    for (const held_part of held_parts(part)) {
+      visit_part(visitor, held_part, visited);
+    }
+  }
+}
+function held_parts(part) {
+  if (is_data_leaf(part) || is_configuration_leaf(part) || part instanceof LegendConfiguration) {
+    return [];
+  }
+  return struct_parts(part) ?? sink_parts(part);
 }
 function matrix_data_fields(sinks, what) {
   const data_fields = [];
@@ -92318,5 +92935,6 @@ export {
   to_wire,
   used_fonts,
   visit_configuration_sinks,
-  visit_data_sinks
+  visit_data_sinks,
+  visit_graph_parts
 };

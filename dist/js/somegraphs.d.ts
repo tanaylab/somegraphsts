@@ -7660,19 +7660,41 @@ export interface CopySideOptions {
  * roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
  * into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit.
  *
- * @param sinks The sinks.
  * @param visitor The function to call on each leaf.
+ * @param sinks The sinks.
  * @throws {TypeError} If a sink isn't a {@link Sink}.
  */
-export declare function visit_data_sinks(sinks: Sinks, visitor: (leaf: DataLeaf) => void): void;
+export declare function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void;
 /**
  * Call a visitor on each configuration leaf which the sinks reach, once (see {@link visit_data_sinks}).
  *
- * @param sinks The sinks.
  * @param visitor The function to call on each leaf.
+ * @param sinks The sinks.
  * @throws {TypeError} If a sink isn't a {@link Sink}.
  */
-export declare function visit_configuration_sinks(sinks: Sinks, visitor: (leaf: ConfigurationLeaf) => void): void;
+export declare function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void;
+/**
+ * Call a visitor on every struct which the target reaches: a whole graph, or some sinks. Each is visited once, however
+ * many reach it, before the structs it holds. A view, and a half of one, are visited too. The walk doesn't go into a
+ * leaf, the struct of a role (such as an {@link AxisConfiguration}), which the visitor handles whole. For example, this
+ * hides every legend of a graph:
+ *
+ * ```ts
+ * visit_graph_parts((part) => {
+ *     if ("legend" in part) {
+ *         part.legend = new LegendConfiguration();
+ *     }
+ * }, graph);
+ * ```
+ *
+ * A put uses {@link visit_data_sinks} or {@link visit_configuration_sinks} instead. These call the visitor only on the
+ * leaves of their half.
+ *
+ * @param visitor The function to call on each struct.
+ * @param target A graph, or some sinks.
+ * @throws {TypeError} If the target isn't a graph or {@link Sinks}.
+ */
+export declare function visit_graph_parts(visitor: (part: object) => void, target: Sinks | Graph): void;
 /**
  * Put a value per entry into the sinks: as the values of a role, with the `title`, and as a hover line of the
  * entities, unless it isn't `is_hovered`. The values are stored as they are: their configuration put says how to show

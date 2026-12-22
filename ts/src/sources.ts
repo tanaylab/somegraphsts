@@ -1,11 +1,14 @@
 // Writing data into graph objects: the sinks which a put writes, and the kind-neutral puts of data. A put takes data
 // in hand and writes it into its sinks. It never reads a data source.
+import { struct_parts } from "./schema/parts.ts";
 import {
     ArrangementData,
     AxisConfiguration,
     clone_sharing_data,
     ColorsConfiguration,
+    type Graph,
     type HoverFormat,
+    LegendConfiguration,
     MatrixEntitiesData,
     type MatrixHoverLine,
     MatrixHoverTexts,
@@ -167,11 +170,11 @@ export interface CopySideOptions {
  * roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
  * into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit.
  *
- * @param sinks The sinks.
  * @param visitor The function to call on each leaf.
+ * @param sinks The sinks.
  * @throws {TypeError} If a sink isn't a {@link Sink}.
  */
-export function visit_data_sinks(sinks: Sinks, visitor: (leaf: DataLeaf) => void): void {
+export function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void {
     for (const leaf of sinks_leaves(sinks)) {
         if (is_data_leaf(leaf)) {
             visitor(leaf);
@@ -182,15 +185,43 @@ export function visit_data_sinks(sinks: Sinks, visitor: (leaf: DataLeaf) => void
 /**
  * Call a visitor on each configuration leaf which the sinks reach, once (see {@link visit_data_sinks}).
  *
- * @param sinks The sinks.
  * @param visitor The function to call on each leaf.
+ * @param sinks The sinks.
  * @throws {TypeError} If a sink isn't a {@link Sink}.
  */
-export function visit_configuration_sinks(sinks: Sinks, visitor: (leaf: ConfigurationLeaf) => void): void {
+export function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void {
     for (const leaf of sinks_leaves(sinks)) {
         if (!is_data_leaf(leaf)) {
             visitor(leaf);
         }
+    }
+}
+
+/**
+ * Call a visitor on every struct which the target reaches: a whole graph, or some sinks. Each is visited once, however
+ * many reach it, before the structs it holds. A view, and a half of one, are visited too. The walk doesn't go into a
+ * leaf, the struct of a role (such as an {@link AxisConfiguration}), which the visitor handles whole. For example, this
+ * hides every legend of a graph:
+ *
+ * ```ts
+ * visit_graph_parts((part) => {
+ *     if ("legend" in part) {
+ *         part.legend = new LegendConfiguration();
+ *     }
+ * }, graph);
+ * ```
+ *
+ * A put uses {@link visit_data_sinks} or {@link visit_configuration_sinks} instead. These call the visitor only on the
+ * leaves of their half.
+ *
+ * @param visitor The function to call on each struct.
+ * @param target A graph, or some sinks.
+ * @throws {TypeError} If the target isn't a graph or {@link Sinks}.
+ */
+export function visit_graph_parts(visitor: (part: object) => void, target: Sinks | Graph): void {
+    const visited = new Set<object>();
+    for (const part of is_sinks_array(target) ? target : [target]) {
+        visit_part(visitor, part, visited);
     }
 }
 
@@ -214,7 +245,7 @@ export function put_vector_data(
     const title = options.title ?? null;
     const hover_title = options.hover_title === undefined ? title : options.hover_title;
     const hover_format = options.hover_format ?? null;
-    visit_data_sinks(sinks, (leaf) => {
+    visit_data_sinks((leaf) => {
         if (leaf instanceof VectorValuesData) {
             leaf.vector = values;
             leaf.title = title;
@@ -226,7 +257,7 @@ export function put_vector_data(
             // The arrangement of a heatmap side is written through its own views (its groups, its subgroups).
             throw matrix_sink_error(leaf);
         }
-    });
+    }, sinks);
 }
 
 /**
@@ -240,13 +271,13 @@ export function put_vector_data(
  * @throws {Error} If some entities already have other names.
  */
 export function put_vector_names_data(sinks: Sinks, name_per_entry: readonly string[]): void {
-    visit_data_sinks(sinks, (leaf) => {
+    visit_data_sinks((leaf) => {
         if (leaf instanceof VectorEntitiesData) {
             put_entities_names(leaf, name_per_entry);
         } else if (is_matrix_data_leaf(leaf)) {
             throw matrix_sink_error(leaf);
         }
-    });
+    }, sinks);
 }
 
 /**
@@ -278,13 +309,13 @@ export function get_vector_names_data(sinks: Sinks): string[] | null {
  */
 export function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: readonly boolean[]): void {
     const mask = [...is_shown_per_entry];
-    visit_data_sinks(sinks, (leaf) => {
+    visit_data_sinks((leaf) => {
         if (leaf instanceof VectorEntitiesData) {
             leaf.mask = mask;
         } else if (is_matrix_data_leaf(leaf)) {
             throw matrix_sink_error(leaf);
         }
-    });
+    }, sinks);
 }
 
 /**
@@ -297,13 +328,13 @@ export function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: readonly 
  */
 export function put_vector_order_data(sinks: Sinks, order: NumbersInput): void {
     const indices = to_indices(order, "put_vector_order_data.order");
-    visit_data_sinks(sinks, (leaf) => {
+    visit_data_sinks((leaf) => {
         if (leaf instanceof VectorEntitiesData) {
             leaf.order = indices;
         } else if (is_matrix_data_leaf(leaf)) {
             throw matrix_sink_error(leaf);
         }
-    });
+    }, sinks);
 }
 
 /**
@@ -314,13 +345,13 @@ export function put_vector_order_data(sinks: Sinks, order: NumbersInput): void {
  * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export function put_vector_tree_data(sinks: Sinks, hclust: Tree | null): void {
-    visit_data_sinks(sinks, (leaf) => {
+    visit_data_sinks((leaf) => {
         if (leaf instanceof ArrangementData) {
             leaf.hclust = hclust;
         } else if (is_matrix_data_leaf(leaf)) {
             throw matrix_sink_error(leaf);
         }
-    });
+    }, sinks);
 }
 
 /**
@@ -343,7 +374,7 @@ export function put_matrix_data(
     const title = options.title ?? null;
     const hover_title = options.hover_title === undefined ? title : options.hover_title;
     const hover_format = options.hover_format ?? null;
-    visit_data_sinks(sinks, (leaf) => {
+    visit_data_sinks((leaf) => {
         if (leaf instanceof MatrixValuesData) {
             leaf.matrix = matrix;
             leaf.title = title;
@@ -352,7 +383,7 @@ export function put_matrix_data(
         } else {
             throw vector_sink_error(leaf);
         }
-    });
+    }, sinks);
 }
 
 /**
@@ -437,7 +468,7 @@ export function add_hovers(
  * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export function put_entities_data(sinks: Sinks, source: VectorEntitiesData): void {
-    visit_data_sinks(sinks, (leaf) => {
+    visit_data_sinks((leaf) => {
         if (leaf instanceof VectorEntitiesData) {
             leaf.names = source.names;
             leaf.hover_lines = source.hover_lines.map((line) => clone_sharing_data(line));
@@ -446,7 +477,7 @@ export function put_entities_data(sinks: Sinks, source: VectorEntitiesData): voi
         } else if (is_matrix_data_leaf(leaf)) {
             throw matrix_sink_error(leaf);
         }
-    });
+    }, sinks);
 }
 
 /**
@@ -459,7 +490,7 @@ export function put_entities_data(sinks: Sinks, source: VectorEntitiesData): voi
  * @throws {TypeError} If a sink is of a matrix, which has no place for a value per entity.
  */
 export function put_arrangement_data(sinks: Sinks, source: ArrangementData): void {
-    visit_data_sinks(sinks, (leaf) => {
+    visit_data_sinks((leaf) => {
         if (leaf instanceof ArrangementData) {
             leaf.hclust = source.hclust;
             leaf.groups = clone_sharing_data(source.groups);
@@ -469,7 +500,7 @@ export function put_arrangement_data(sinks: Sinks, source: ArrangementData): voi
         } else if (is_matrix_data_leaf(leaf)) {
             throw matrix_sink_error(leaf);
         }
-    });
+    }, sinks);
 }
 
 /**
@@ -617,21 +648,26 @@ function sinks_leaves(sinks: Sinks): (DataLeaf | ConfigurationLeaf)[] {
     return [...leaves];
 }
 
-// The leaves of one `sink`. A view holds its data half and its configuration half. A data half holds its values and
-// its entities, and a matrix one only those of its entries. A configuration half holds its configuration, whose scale
-// is the one inside it. A side of a heatmap holds its entities and its arrangement, but not its annotations, which are
-// roles of their own.
+// The leaves of one `sink`.
 function sink_leaves(sink: Sink): readonly (DataLeaf | ConfigurationLeaf)[] {
     if (is_data_leaf(sink) || is_configuration_leaf(sink)) {
         return [sink];
     }
+    return sink_parts(sink).flatMap(sink_leaves);
+}
+
+// The sinks which a `sink` other than a leaf holds. A view holds its data half and its configuration half. A data half
+// holds its values and its entities, and a matrix one only those of its entries. A configuration half holds its
+// configuration, whose scale is the one inside it. A side of a heatmap holds its entities and its arrangement, but not
+// its annotations, which are roles of their own.
+function sink_parts(sink: Exclude<Sink, DataLeaf | ConfigurationLeaf>): readonly Sink[] {
     if (sink instanceof HeatmapSide) {
         const data = sink.data();
         return [data.entities, data.arrangement];
     }
     check_sink(sink);
     if ("configuration" in sink) {
-        return [...sink_leaves(sink.data), ...sink_leaves(sink.configuration)];
+        return [sink.data, sink.configuration];
     }
     if ("values" in sink) {
         return [sink.values, sink.entities];
@@ -643,6 +679,27 @@ function sink_leaves(sink: Sink): readonly (DataLeaf | ConfigurationLeaf)[] {
         return [sink.colors];
     }
     return [sink.sizes];
+}
+
+// Call the `visitor` on a `part` of a graph and on the structs it holds (see `visit_graph_parts`), unless it was
+// already `visited`.
+function visit_part(visitor: (part: object) => void, part: object, visited: Set<object>): void {
+    if (!visited.has(part)) {
+        visited.add(part);
+        visitor(part);
+        for (const held_part of held_parts(part)) {
+            visit_part(visitor, held_part, visited);
+        }
+    }
+}
+
+// The structs which a `part` of a graph holds, which the walk goes into: none for a leaf or a legend, which the visitor
+// handles whole, the parts of a struct, or the sinks which a view holds.
+function held_parts(part: object): readonly object[] {
+    if (is_data_leaf(part) || is_configuration_leaf(part) || part instanceof LegendConfiguration) {
+        return [];
+    }
+    return struct_parts(part) ?? sink_parts(part as Exclude<Sink, DataLeaf | ConfigurationLeaf>);
 }
 
 // The data halves of the matrix views among the `sinks`. The `what` names what is done to their rows and columns, for
@@ -672,8 +729,8 @@ function sinks_collection(sinks: Sinks): readonly Sink[] {
     return is_sinks_array(sinks) ? sinks : [sinks];
 }
 
-// Whether the `sinks` are an array of sinks, rather than a single one.
-function is_sinks_array(sinks: Sinks): sinks is readonly Sink[] {
+// Whether the `sinks` are an array of sinks, rather than a single one (or a graph).
+function is_sinks_array(sinks: Sinks | Graph): sinks is readonly Sink[] {
     return Array.isArray(sinks);
 }
 

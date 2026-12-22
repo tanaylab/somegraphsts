@@ -29,6 +29,9 @@
 // A second module has the keys of the values, which the renderer uses, and the package doesn't export. `write_key`
 // writes a value to a key (see render/keys.ts) through a writer of the key of each struct, which writes each field.
 //
+// A third module has the parts of the values, which `visit_graph_parts` (see sources.ts) walks, and the package doesn't
+// export. `struct_parts` gives the structs which the fields of a value hold.
+//
 // Values on the wire are complete, so the checks require every field. The checks are compiled from an augmented copy of
 // the inputs schema: each union gets ajv's `discriminator` on `kind` (with a `kind` enum of its leaf structs, which
 // nested unions need), so a bad value of a union gives a single error.
@@ -2193,6 +2196,115 @@ function write_key_text(structs: readonly StructDefinition[]): string {
         (has_structs ? "" : UNUSED_PARAMETERS) +
         `export function write_key(value: SchemaTypes[keyof SchemaTypes], ${has_structs ? "builder" : "_builder"}: ` +
         `${KEY_BUILDER}): void {\n${body_text(lines)}\n}`
+    );
+}
+
+/**
+ * The TypeScript parts of the values, which `visit_graph_parts` (see `sources.ts`) walks: the parts of each struct
+ * which holds any, and `struct_parts`, which gives the parts of a value of any struct. The parts of a struct are the
+ * structs which its fields hold, directly or in arrays. The tree isn't a part. The module imports the classes of the
+ * types module (`types.ts`) beside it.
+ *
+ * @param model The model of the schema.
+ * @returns The (unformatted) source of the parts module.
+ * @throws {Error} If the schema can't be expressed in TypeScript (e.g. a definition named `KeyBuilder`).
+ */
+export function typescript_parts(model: Model): string {
+    check_names(model);
+    const structs = [...model.definitions.values()].filter((definition) => definition.kind === "struct");
+    const holders = structs.filter(is_parts_holder);
+    const blocks = [...holders.map(parts_text), struct_parts_text(structs)];
+    const imports =
+        structs.length > 0 ? [import_line(new Map(structs.map(({ name }) => [name, false])), "./types.ts")] : [];
+    return `${[GENERATED_HEADER, ...imports, ...blocks].join("\n\n")}\n`;
+}
+
+// Whether a struct holds any parts.
+function is_parts_holder(definition: StructDefinition): boolean {
+    return definition.fields.some(({ type }) => part_statements(type, "", 1).length > 0);
+}
+
+// The function which gives the parts of a struct, in the order of its fields.
+function parts_text(definition: StructDefinition): string {
+    const { name, fields } = definition;
+    const lines = ["const parts: object[] = [];"];
+    for (const field of fields) {
+        lines.push(...part_statements(field.type, `value.${field.name}`, 1));
+    }
+    lines.push("return parts;");
+    return (
+        `// The parts of ${article(name)} ${name}: the structs which its fields hold.\n` +
+        `function ${snake_name(name)}_parts(value: ${name}): object[] {\n${body_text(lines)}\n}`
+    );
+}
+
+// The statements which add the parts which a field's value holds. Nested loops name their items by their depth.
+function part_statements(type: FieldType, value: string, depth: number): string[] {
+    switch (type.kind) {
+        case "scalar":
+        case "index":
+        case "enum":
+        case "matrix":
+        case "tree":
+            return [];
+        case "struct":
+        case "union":
+            return [`parts.push(${value});`];
+        case "array": {
+            const [item] = parameters(depth);
+            const element = part_statements(type.element, item, depth + 1);
+            if (element.length === 0) {
+                return [];
+            }
+            return [`for (const ${item} of ${value}) {`, ...element.map((line) => INDENT + line), "}"];
+        }
+        case "nullable": {
+            const inner = part_statements(type.inner, value, depth);
+            if (inner.length === 0) {
+                return [];
+            }
+            return [`if (${value} !== null) {`, ...inner.map((line) => INDENT + line), "}"];
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// The lint exception of `struct_parts` of a schema without structs, which doesn't use its parameter.
+const UNUSED_PART_PARAMETER =
+    "// eslint-disable-next-line @typescript-eslint/no-unused-vars -- struct_parts takes its value.\n";
+
+// The `struct_parts` function, which gives the parts of a value of any struct, by its class.
+function struct_parts_text(structs: readonly StructDefinition[]): string {
+    const doc = tsdoc(
+        [
+            "The parts of a value of a struct of the schema: the structs which its fields hold, directly or in " +
+                "arrays, in the order of its fields. The tree isn't a part.",
+            "@param value The value.",
+            "@returns The parts, or `null` if the value isn't of a struct of the schema.",
+        ],
+        "",
+    );
+    const lines: string[] = [];
+    const empties: string[] = [];
+    for (const definition of structs) {
+        if (is_parts_holder(definition)) {
+            const { name } = definition;
+            lines.push(`if (value instanceof ${name}) {`, `${INDENT}return ${snake_name(name)}_parts(value);`, "}");
+        } else {
+            empties.push(`value instanceof ${definition.name}`);
+        }
+    }
+    if (empties.length > 0) {
+        lines.push(`if (${empties.join(" || ")}) {`, `${INDENT}return [];`, "}");
+    }
+    lines.push("return null;");
+    const has_structs = structs.length > 0;
+    return (
+        doc +
+        (has_structs ? "" : UNUSED_PART_PARAMETER) +
+        `export function struct_parts(${has_structs ? "value" : "_value"}: unknown): object[] | null {\n` +
+        `${body_text(lines)}\n}`
     );
 }
 

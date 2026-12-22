@@ -7,6 +7,7 @@ import { describe, it } from "node:test";
 
 import {
     HeatmapGraph,
+    LinesGraph,
     PointsGraph,
     SidePlacement,
     Tree,
@@ -24,6 +25,7 @@ import {
     type Sink,
     visit_configuration_sinks,
     visit_data_sinks,
+    visit_graph_parts,
 } from "../src/sources.ts";
 import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture } from "./fixture_files.ts";
 import {
@@ -96,7 +98,7 @@ describe("the puts", () => {
     it("walk a side into its entities and arrangement, and a configuration into its colors", () => {
         const graph = new HeatmapGraph();
         const leaves: DataLeaf[] = [];
-        visit_data_sinks([graph.rows_side(), graph.entries_matrix_fields()], (leaf) => leaves.push(leaf));
+        visit_data_sinks((leaf) => leaves.push(leaf), [graph.rows_side(), graph.entries_matrix_fields()]);
         assert.deepEqual(leaves, [
             graph.data.rows.entities,
             graph.data.rows.arrangement,
@@ -104,7 +106,7 @@ describe("the puts", () => {
             graph.data.cells,
         ]);
         const configurations: unknown[] = [];
-        visit_configuration_sinks(graph.entries_matrix_fields(), (leaf) => configurations.push(leaf));
+        visit_configuration_sinks((leaf) => configurations.push(leaf), graph.entries_matrix_fields());
         assert.deepEqual(configurations, [graph.configuration.entries.colors]);
     });
 
@@ -183,5 +185,45 @@ describe("the copies", () => {
         copy_side({ destination: graph.rows_side(), source, placement });
         assert.deepEqual(graph.data.rows.entities.names, ["x", "y"]);
         assert.equal(graph.data.rows.entities.order, placement.order);
+    });
+});
+
+describe("visit_graph_parts", () => {
+    it("visits each struct of a graph once, before the structs it holds, but not inside a leaf or a legend", () => {
+        const graph = new LinesGraph();
+        const parts: object[] = [];
+        visit_graph_parts((part) => parts.push(part), graph);
+        assert.equal(parts[0], graph);
+        assert.equal(new Set(parts).size, parts.length);
+        const { legend } = graph.configuration;
+        assert.ok(parts.indexOf(graph.configuration) < parts.indexOf(legend));
+        assert.ok(parts.includes(graph.configuration.x_axis));
+        assert.ok(!parts.includes(graph.configuration.x_axis.scale));
+        assert.ok(!parts.includes(legend.font));
+    });
+
+    it("visits the views and their halves, and walks a side into its entities and arrangement", () => {
+        const graph = new HeatmapGraph();
+        const side = graph.rows_side();
+        const fields = graph.entries_matrix_fields();
+        const parts: object[] = [];
+        visit_graph_parts((part) => parts.push(part), [side, fields, graph.data.cells]);
+        assert.deepEqual(parts, [
+            side,
+            graph.data.rows.entities,
+            graph.data.rows.arrangement,
+            fields,
+            fields.data,
+            graph.data.entries,
+            graph.data.cells,
+            fields.configuration,
+            graph.configuration.entries.colors,
+        ]);
+    });
+
+    it("refuses a target which is neither a graph nor sinks", () => {
+        assert.throws(() => {
+            visit_graph_parts(() => undefined, { name: "x" } as unknown as Sink);
+        }, /^TypeError: not a sink: an object with name$/);
     });
 });

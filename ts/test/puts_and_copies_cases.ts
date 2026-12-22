@@ -1,14 +1,16 @@
 // The cases of the puts' and copies' fixture, which every language's puts and copies pass. Each case gives a graph, a
 // function, its sinks (by the names of their views) and its arguments. It expects the data of the graph after the
 // function, and its configuration if the case gives one, or what a get returns. A case of `clone_sharing_data` changes
-// the clone, and also expects the clone after its changes. A case which must be refused has `"error": true` in its
-// file.
+// the clone, and also expects the clone after its changes. A case of `visit_graph_parts` visits its sinks, or the whole
+// graph if it names none. It expects the kinds of the visited structs of the schema, sorted, one per struct. The views
+// differ between the languages, so they aren't listed. A case which must be refused has `"error": true` in its file.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { view_method_names } from "../../scripts/generator/load_views.ts";
 import type { View } from "../../scripts/generator/model.ts";
+import { struct_parts } from "../src/schema/parts.ts";
 import {
     ArrangementData,
     BarsGraph,
@@ -52,6 +54,7 @@ import {
     type Sink,
     type Sinks,
     type VectorDataOptions,
+    visit_graph_parts,
 } from "../src/sources.ts";
 import { HeatmapSide, type IndexOptions, PartFields, type PartRole } from "../src/views.ts";
 import { type Json, WireReader } from "../src/wire.ts";
@@ -105,7 +108,8 @@ export type PutsFunction =
     | "copy_annotations"
     | "copy_configuration"
     | "copy_side"
-    | "clone_sharing_data";
+    | "clone_sharing_data"
+    | "visit_graph_parts";
 
 /** A graph of a case: its kind, its data and maybe its configuration, as values of wire messages. */
 export interface PutsGraph {
@@ -127,7 +131,7 @@ export interface PutsInputs {
     readonly function: PutsFunction;
     /**
      * The sinks: one, or an array of them. `add_hovers` takes one, which is entities. The sinks of a copy are its
-     * `destination`.
+     * `destination`. The sinks of `visit_graph_parts` are its `target`, which is the whole graph if there are none.
      */
     readonly sinks: SinkName | readonly SinkName[];
     /**
@@ -161,10 +165,12 @@ export interface PutsGraphState {
 /**
  * What a case expects: the data of the graph after a put, as the value of a wire message, or what a get returns. A
  * case which gives the configuration of its graph also expects the configuration after the put. A case of
- * `clone_sharing_data` also expects the clone after its changes. The arrays of a wire message are all inline.
+ * `clone_sharing_data` also expects the clone after its changes. A case of `visit_graph_parts` expects the sorted
+ * `kinds` of the structs of the schema which it visits. The arrays of a wire message are all inline.
  */
 export type PutsExpected =
     | (PutsGraphState & { readonly clone?: PutsGraphState })
+    | { readonly kinds: Json }
     | { readonly names: Json }
     | { readonly name_per_row: Json; readonly name_per_column: Json };
 
@@ -582,6 +588,18 @@ function result_cases(): PutsCase[] {
         ),
         ...copy_cases(),
         ...clone_cases(),
+        ...visit_cases(),
+    ];
+}
+
+// The cases of `visit_graph_parts`: a whole graph, whose legend is visited but not walked into, and some sinks, which
+// share a leaf.
+function visit_cases(): PutsCase[] {
+    const lines = new LinesGraph({ data: { lines: [{ x: { vector: VALUES }, y: { vector: VALUES } }] } });
+    const sinks = [{ view: "rows_side" }, { view: "entries" }, { view: "entries", leaf: "entities" as const }];
+    return [
+        visit_case("visit_graph_parts.lines", lines, []),
+        visit_case("visit_graph_parts.sinks", named_heatmap(), sinks),
     ];
 }
 
@@ -899,6 +917,11 @@ function clone_case(name: string, graph: SchemaTypes["Graph"], clone_changes: Cl
     };
 }
 
+// A case of `visit_graph_parts`, of its sinks, or of the whole graph if it names none.
+function visit_case(name: string, graph: SchemaTypes["Graph"], sinks: readonly SinkName[]): PutsCase {
+    return { name, inputs: { graph: puts_graph(graph), function: "visit_graph_parts", sinks, arguments: {} } };
+}
+
 // The function of a case, which its name starts with. A refusal which names no function puts vector data.
 function function_of(name: string): PutsFunction {
     const [first] = name.split(".");
@@ -1028,6 +1051,16 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
             const clone = graph.clone_sharing_data();
             change_clone(clone, inputs.clone_changes ?? missing("the clone changes of a clone_sharing_data case"));
             return { ...graph_state(graph, inputs), clone: graph_state(clone, inputs) };
+        }
+        case "visit_graph_parts": {
+            const kinds: string[] = [];
+            const target = is_names_array(inputs.sinks) && inputs.sinks.length === 0 ? graph : sinks;
+            visit_graph_parts((part) => {
+                if (struct_parts(part) !== null) {
+                    kinds.push(part.constructor.name);
+                }
+            }, target);
+            return { kinds: kinds.sort() };
         }
     }
     return graph_state(graph, inputs);
