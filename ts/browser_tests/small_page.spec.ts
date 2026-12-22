@@ -534,6 +534,134 @@ test("a drawing's save in a small page downloads its content, and a save refuses
     expect(opened.logged_errors).toEqual([]);
 });
 
+test("a drawing's show in a small page shows it in an element, and closing it removes it and frees its URL", async ({
+    page,
+}) => {
+    const url = await write_page("show_drawing", fixture_graph("points"));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const shown = await page.evaluate(async () => {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+        const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+        const graph = new bundle.PointsGraph({ data: { x: { vector: [1, 2] }, y: { vector: [3, 4] } } });
+        const element = document.createElement("div");
+        element.style.width = "300px";
+        element.style.height = "200px";
+        element.textContent = "the element's text";
+        document.body.append(element);
+        // Whether a URL still serves its file.
+        const is_served = (served_url: string | null): Promise<boolean | null> =>
+            served_url === null
+                ? Promise.resolve(null)
+                : fetch(served_url).then(
+                      (response) => response.ok,
+                      () => false,
+                  );
+        const formats = ["PngFormat", "SvgFormat", "PdfFormat", "HtmlFormat"] as const;
+        const shows = [];
+        for (const format of formats) {
+            const drawing = await graph.render({ format });
+            const shown_drawing = drawing.show(element);
+            const node = element.firstElementChild as HTMLElement;
+            if (node instanceof HTMLImageElement) {
+                await node.decode();
+            }
+            const node_url = node.getAttribute("src");
+            const figure = drawing.sizes?.figure ?? null;
+            shows.push({
+                format,
+                n_children: element.childNodes.length,
+                tag: node.tagName,
+                width: node.style.width,
+                height: node.style.height,
+                figure_size: figure === null ? null : [`${String(figure.width)}px`, `${String(figure.height)}px`],
+                natural_size: node instanceof HTMLImageElement ? [node.naturalWidth, node.naturalHeight] : null,
+                is_content_srcdoc: node instanceof HTMLIFrameElement && node.srcdoc === drawing.content,
+                url_fragment: node_url === null ? null : node_url.replace(/^[^#]*/u, ""),
+                is_url_served: await is_served(node_url),
+            });
+            shown_drawing.close();
+            shown_drawing.close();
+            shows.push({ format, n_children: element.childNodes.length, is_url_served: await is_served(node_url) });
+        }
+        const replaced = (await graph.render({ format: "SvgFormat" })).show(element);
+        (await graph.render({ format: "PngFormat" })).show(element);
+        const n_replacing_children = element.childNodes.length;
+        replaced.close();
+        const png_figure = (await graph.render({ format: "PngFormat" })).sizes?.figure;
+        return {
+            shows,
+            n_replacing_children,
+            n_after_closing_replaced: element.childNodes.length,
+            figure_size: png_figure === undefined ? null : [png_figure.width, png_figure.height],
+        };
+    });
+    const [width, height] = shown.figure_size ?? [0, 0];
+    const pixels = [`${String(width)}px`, `${String(height)}px`];
+    expect(shown.shows).toEqual([
+        {
+            format: "PngFormat",
+            n_children: 1,
+            tag: "IMG",
+            width: pixels[0],
+            height: pixels[1],
+            figure_size: pixels,
+            natural_size: [width, height],
+            is_content_srcdoc: false,
+            url_fragment: "",
+            is_url_served: true,
+        },
+        { format: "PngFormat", n_children: 0, is_url_served: false },
+        {
+            format: "SvgFormat",
+            n_children: 1,
+            tag: "IMG",
+            width: pixels[0],
+            height: pixels[1],
+            figure_size: pixels,
+            natural_size: [width, height],
+            is_content_srcdoc: false,
+            url_fragment: "",
+            is_url_served: true,
+        },
+        { format: "SvgFormat", n_children: 0, is_url_served: false },
+        {
+            format: "PdfFormat",
+            n_children: 1,
+            tag: "IFRAME",
+            width: "100%",
+            height: "100%",
+            figure_size: pixels,
+            natural_size: null,
+            is_content_srcdoc: false,
+            url_fragment: "#zoom=100",
+            is_url_served: true,
+        },
+        { format: "PdfFormat", n_children: 0, is_url_served: false },
+        {
+            format: "HtmlFormat",
+            n_children: 1,
+            tag: "IFRAME",
+            width: "100%",
+            height: "100%",
+            figure_size: null,
+            natural_size: null,
+            is_content_srcdoc: true,
+            url_fragment: null,
+            is_url_served: null,
+        },
+        { format: "HtmlFormat", n_children: 0, is_url_served: null },
+    ]);
+    expect(shown.n_replacing_children).toBe(1);
+    expect(shown.n_after_closing_replaced).toBe(1);
+    expect(opened.errors).toEqual([]);
+    // Chromium logs each fetch of a freed URL: those of the closed PNG, SVG and PDF.
+    expect(opened.logged_errors).toHaveLength(3);
+    for (const logged_error of opened.logged_errors) {
+        expect(logged_error).toMatch(/^Fetch API cannot load blob:.*\. URL scheme "blob" is not supported\.$/);
+    }
+});
+
 test("a small page's download button gives the SVG which the graph's render gives at the shown size", async ({
     page,
 }) => {

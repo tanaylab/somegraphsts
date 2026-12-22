@@ -8,6 +8,7 @@ import type { PlotlyFigure } from "./common.ts";
 import type { DrawnGraph } from "./graphs.ts";
 import { base64 } from "./pages.ts";
 import { save_drawing } from "./saves.ts";
+import { show_drawing, type ShownDrawing } from "./shown_drawings.ts";
 
 /** The name of the kind of a graph, as the wire's tag has it (e.g. `"HeatmapGraph"`). */
 export type GraphKind = DrawnGraph["kind"];
@@ -173,6 +174,20 @@ export class Drawing {
      */
     save(options: DrawingSaveOptions = {}): void {
         save_drawing(this, options);
+    }
+
+    /**
+     * Show the drawing in an element of a page, which may hold nothing else. A PNG and an SVG show as an image at the
+     * drawing's figure size. A PDF shows in the browser's PDF viewer, in a frame which fills the element. The viewer
+     * shows the page at 100%, which is the figure's size, with its toolbar and margins around it. An HTML page shows in
+     * a frame which fills the element, since it lays out the graph at the size it is shown at. Showing another drawing
+     * in the element replaces it.
+     *
+     * @param element The element.
+     * @returns The shown drawing, to close when it is no longer shown.
+     */
+    show(element: HTMLElement): ShownDrawing {
+        return show_drawing(this, element);
     }
 }
 

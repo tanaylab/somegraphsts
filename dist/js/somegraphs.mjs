@@ -87498,6 +87498,61 @@ function refuse_directory(directory) {
   }
 }
 
+// src/render/shown_drawings.ts
+function show_drawing(drawing, element) {
+  let url = null;
+  let node;
+  switch (drawing.format) {
+    case "PngFormat":
+    case "SvgFormat": {
+      url = URL.createObjectURL(drawing_blob(drawing.format, drawing.content));
+      const image = document.createElement("img");
+      image.src = url;
+      image.alt = `a drawing of a ${drawing.graph_kind}`;
+      node = image;
+      break;
+    }
+    case "PdfFormat": {
+      url = URL.createObjectURL(drawing_blob(drawing.format, drawing.content));
+      const frame = document.createElement("iframe");
+      frame.src = `${url}#zoom=100`;
+      node = frame;
+      break;
+    }
+    case "HtmlFormat":
+    case "StandaloneHtmlFormat": {
+      const frame = document.createElement("iframe");
+      frame.srcdoc = drawing.content;
+      node = frame;
+      break;
+    }
+  }
+  node.style.display = "block";
+  node.style.border = "none";
+  const sizes = drawing.sizes;
+  if (sizes === null || drawing.format === "PdfFormat") {
+    node.style.width = "100%";
+    node.style.height = "100%";
+  } else {
+    node.style.width = `${String(sizes.figure.width)}px`;
+    node.style.height = `${String(sizes.figure.height)}px`;
+  }
+  element.replaceChildren(node);
+  let is_closed = false;
+  return {
+    close: () => {
+      if (is_closed) {
+        return;
+      }
+      is_closed = true;
+      node.remove();
+      if (url !== null) {
+        URL.revokeObjectURL(url);
+      }
+    }
+  };
+}
+
 // src/render/results.ts
 var KIND_META_KEY = "some_graphs_kind";
 function figure_with_kind(figure, graph_kind) {
@@ -87607,6 +87662,19 @@ var Drawing = class {
    */
   save(options = {}) {
     save_drawing(this, options);
+  }
+  /**
+   * Show the drawing in an element of a page, which may hold nothing else. A PNG and an SVG show as an image at the
+   * drawing's figure size. A PDF shows in the browser's PDF viewer, in a frame which fills the element. The viewer
+   * shows the page at 100%, which is the figure's size, with its toolbar and margins around it. An HTML page shows in
+   * a frame which fills the element, since it lays out the graph at the size it is shown at. Showing another drawing
+   * in the element replaces it.
+   *
+   * @param element The element.
+   * @returns The shown drawing, to close when it is no longer shown.
+   */
+  show(element) {
+    return show_drawing(this, element);
   }
 };
 var PLOTLY_DTYPES = /* @__PURE__ */ new Map([

@@ -171,6 +171,11 @@ export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | Seri
  * @throws {Error} If the `path` is in an axis, but isn't a leaf field of the axis.
  */
 export declare function is_relevant_field(configuration: AbstractGraphConfiguration, path: string): boolean;
+/** A drawing which a drawing's `show` shows in an element. */
+export interface ShownDrawing {
+	/** Remove the shown drawing from its element, and free its URL. Closing it again does nothing. */
+	close(): void;
+}
 /** The name of the kind of a graph, as the wire's tag has it (e.g. `"HeatmapGraph"`). */
 export type GraphKind = DrawnGraph["kind"];
 /**
@@ -270,6 +275,17 @@ export declare class Drawing {
 	 * suffix of a format, or if this page already saved a file of the name.
 	 */
 	save(options?: DrawingSaveOptions): void;
+	/**
+	 * Show the drawing in an element of a page, which may hold nothing else. A PNG and an SVG show as an image at the
+	 * drawing's figure size. A PDF shows in the browser's PDF viewer, in a frame which fills the element. The viewer
+	 * shows the page at 100%, which is the figure's size, with its toolbar and margins around it. An HTML page shows in
+	 * a frame which fills the element, since it lays out the graph at the size it is shown at. Showing another drawing
+	 * in the element replaces it.
+	 *
+	 * @param element The element.
+	 * @returns The shown drawing, to close when it is no longer shown.
+	 */
+	show(element: HTMLElement): ShownDrawing;
 }
 /**
  * A button of a host, which the mode bar shows after its download button (see {@link ShowOptions} and

@@ -106,6 +106,12 @@ path is the graph kind's (e.g. `heatmap`). A base path which ends with the suffi
 file of the same name twice in a page is an error too. Pass another base path to save another file. The default format
 is a PNG, and {@link set_figure_defaults} sets another.
 
+A drawing's `show(element)` shows it in an element of a page, which may hold nothing else. A PNG and an SVG show as an
+image at the drawing's figure size. A PDF shows in the browser's PDF viewer, in a frame which fills the element. The
+viewer shows the page at 100%, which is the figure's size, with its toolbar and margins around it. An HTML page shows in
+a frame which fills the element. It returns a {@link ShownDrawing}, to close when the drawing is no longer shown.
+Closing it removes the drawing from the element. Showing another drawing in the element replaces it.
+
 The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 `font_family` of the figure's configuration (see {@link FigureConfiguration}). Each text also has its own font: its
 size, and whether it is bold and whether it is italic (see {@link FontConfiguration}). In a browser, a canvas measures

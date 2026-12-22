@@ -49,6 +49,7 @@ export {
 export { type FigureDefaultsOptions, set_figure_defaults } from "./render/saves.ts";
 export { type PlotlyLibrary, show_error, type ShownGraph, type ShowOptions } from "./render/show_graph.ts";
 export { show_page } from "./render/show_page.ts";
+export { type ShownDrawing } from "./render/shown_drawings.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
 export { InvalidGraphError, type Where } from "./render/validations.ts";
 export {
