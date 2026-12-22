@@ -6,6 +6,10 @@
 // differ between the languages, so they aren't listed. A case which must be refused has `"error": "invalid"` in its
 // file.
 
+import "./plotly_globals.ts";
+// The package sets the graph operations, which the entities' `add_hovers` calls.
+import "../src/index.ts";
+
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -34,7 +38,6 @@ import {
 } from "../src/schema/types.ts";
 import { type Matrix, matrix_entry } from "../src/schema_support.ts";
 import {
-    add_hovers,
     copy_annotations,
     copy_arrangement,
     copy_configuration,
@@ -1022,11 +1025,17 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
                 name_per_column: given.name_per_column as string[],
             });
             break;
-        case "add_hovers":
-            add_hovers(entities_sink(sinks), given.hovers as string[] | string[][], {
-                title: (given.title ?? null) as string | null,
-            });
+        case "add_hovers": {
+            const entities = entities_sink(sinks);
+            const options = { title: (given.title ?? null) as string | null };
+            // The hovers of a refused case may not fit the entities, which the method refuses.
+            if (entities instanceof VectorEntitiesData) {
+                entities.add_hovers(given.hovers as string[], options);
+            } else {
+                entities.add_hovers(given.hovers as string[][], options);
+            }
             break;
+        }
         case "put_entities_data":
             put_entities_data(sinks, read_wire("VectorEntitiesData", given.source ?? null));
             break;

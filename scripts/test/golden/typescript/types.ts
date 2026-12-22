@@ -4,13 +4,13 @@ import { flip_graph_axes_in_place } from "../../../../ts/src/flip_axes.ts";
 import {
     type CompileOptions,
     type Drawing,
+    graph_operations,
     type GraphFigure,
-    renderer,
     type RenderOptions,
     type SaveOptions,
     type ShownGraph,
     type ShowOptions,
-} from "../../../../ts/src/renderer.ts";
+} from "../../../../ts/src/graph_operations.ts";
 import {
     check_array,
     check_boolean,
@@ -2113,7 +2113,7 @@ export class PointsGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -2131,7 +2131,7 @@ export class PointsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -2151,7 +2151,7 @@ export class PointsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -2168,7 +2168,7 @@ export class PointsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 

@@ -590,7 +590,8 @@ So entities which 2 views share get one hover line. A part isn't a sink. Give on
   `name_per_column`, each `null` if they have none.
 - {@link put_vector_mask_data}, {@link put_vector_order_data} and {@link put_vector_tree_data} set the mask, the order
   and the clustering tree.
-- {@link add_hovers} adds a hover line of texts to entities.
+- The `add_hovers` method of entities adds a hover line of texts to them: {@link VectorEntitiesData.add_hovers} and
+  {@link MatrixEntitiesData.add_hovers}.
 - {@link put_entities_data} and {@link put_arrangement_data} copy entities or an arrangement into the sinks. The copies
   share the arrays.
 - {@link put_placement} puts a computed placement into one side of a heatmap, such as `await other.placement()` of a

@@ -6047,6 +6047,18 @@ var require_color = __commonJS({
   }
 });
 
+// src/graph_operations.ts
+var the_graph_operations = null;
+function set_graph_operations(operations) {
+  the_graph_operations = operations;
+}
+function graph_operations() {
+  if (the_graph_operations === null) {
+    throw new Error("no graph operations are set (the graph objects need the package, not only its schema module)");
+  }
+  return the_graph_operations;
+}
+
 // src/heartbeats.ts
 var BEAT_INTERVAL = 1e3;
 var last_beat_time = Number.NEGATIVE_INFINITY;
@@ -7344,18 +7356,6 @@ function transposed(matrix) {
   });
 }
 
-// src/renderer.ts
-var the_renderer = null;
-function set_renderer(renderer2) {
-  the_renderer = renderer2;
-}
-function renderer() {
-  if (the_renderer === null) {
-    throw new Error("no renderer is set (the graph objects need the package, not only its schema module)");
-  }
-  return the_renderer;
-}
-
 // src/views.ts
 var PartFields = class {
   /** The graph the part belongs to. */
@@ -7443,7 +7443,7 @@ var HeatmapSide = class {
    * @returns The final order of its entries, and the tree they were placed by, if one was needed.
    */
   async placement() {
-    const placement = await renderer().place_heatmap(this.graph);
+    const placement = await graph_operations().place_heatmap(this.graph);
     return this.is_rows ? placement.rows : placement.columns;
   }
 };
@@ -66187,6 +66187,20 @@ var VectorEntitiesData = class {
     );
     check_maybe(this.#order, `${path}.order`, (value_1, path_1) => to_indices(value_1, path_1));
   }
+  /**
+   * Add a line to the hover of each of the entities: its text, prefixed by the `title` (if any) as `title: text`. The
+   * hover lines of the same entities must all have the same size.
+   *
+   * @param hovers The text of each entity.
+   *
+   * @param options The options: the title of the line.
+   *
+   * @throws {InvalidGraphError} If the texts don't fit the entities, or if the entities already have hover lines of
+   * another size.
+   */
+  add_hovers(hovers, options = {}) {
+    graph_operations().add_hovers(this, hovers, options);
+  }
 };
 var ArrangementData = class {
   /** A clustering tree of the entries (for example, from the `SidePlacement` of a previously generated graph). */
@@ -66374,6 +66388,20 @@ var MatrixEntitiesData = class {
       `${path}.hover_lines`,
       (value_1, path_1) => walk_member(value_1, path_1, MATRIX_HOVER_LINE_UNION)
     );
+  }
+  /**
+   * Add a line to the hover of each of the entities: its text, prefixed by the `title` (if any) as `title: text`. The
+   * hover lines of the same entities must all have the same size.
+   *
+   * @param hovers The text of each cell: a {@link Matrix}, or an array of rows.
+   *
+   * @param options The options: the title of the line.
+   *
+   * @throws {InvalidGraphError} If the texts don't fit the entities, or if the entities already have hover lines of
+   * another size.
+   */
+  add_hovers(hovers, options = {}) {
+    graph_operations().add_hovers(this, hovers, options);
   }
 };
 var AnnotationData = class {
@@ -67691,7 +67719,7 @@ var PointsGraph = class {
    * graph's configuration fixes.
    */
   compile(options = {}) {
-    return renderer().compile(this, options);
+    return graph_operations().compile(this, options);
   }
   /**
    * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
@@ -67708,7 +67736,7 @@ var PointsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render(this, options);
+    return graph_operations().render(this, options);
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
@@ -67727,7 +67755,7 @@ var PointsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   show(element, options = {}) {
-    return renderer().show(this, element, options);
+    return graph_operations().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -67743,7 +67771,7 @@ var PointsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   save(options = {}) {
-    return renderer().save(this, options);
+    return graph_operations().save(this, options);
   }
 };
 var LineGraphConfiguration = class {
@@ -68173,7 +68201,7 @@ var LineGraph = class {
    * graph's configuration fixes.
    */
   compile(options = {}) {
-    return renderer().compile(this, options);
+    return graph_operations().compile(this, options);
   }
   /**
    * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
@@ -68190,7 +68218,7 @@ var LineGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render(this, options);
+    return graph_operations().render(this, options);
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
@@ -68209,7 +68237,7 @@ var LineGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   show(element, options = {}) {
-    return renderer().show(this, element, options);
+    return graph_operations().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -68225,7 +68253,7 @@ var LineGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   save(options = {}) {
-    return renderer().save(this, options);
+    return graph_operations().save(this, options);
   }
 };
 var LinesGraphConfiguration = class {
@@ -68830,7 +68858,7 @@ var LinesGraph = class {
    * graph's configuration fixes.
    */
   compile(options = {}) {
-    return renderer().compile(this, options);
+    return graph_operations().compile(this, options);
   }
   /**
    * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
@@ -68847,7 +68875,7 @@ var LinesGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render(this, options);
+    return graph_operations().render(this, options);
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
@@ -68866,7 +68894,7 @@ var LinesGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   show(element, options = {}) {
-    return renderer().show(this, element, options);
+    return graph_operations().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -68882,7 +68910,7 @@ var LinesGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   save(options = {}) {
-    return renderer().save(this, options);
+    return graph_operations().save(this, options);
   }
 };
 var BarsConfiguration = class {
@@ -69357,7 +69385,7 @@ var BarsGraph = class {
    * graph's configuration fixes.
    */
   compile(options = {}) {
-    return renderer().compile(this, options);
+    return graph_operations().compile(this, options);
   }
   /**
    * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
@@ -69374,7 +69402,7 @@ var BarsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render(this, options);
+    return graph_operations().render(this, options);
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
@@ -69393,7 +69421,7 @@ var BarsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   show(element, options = {}) {
-    return renderer().show(this, element, options);
+    return graph_operations().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -69409,7 +69437,7 @@ var BarsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   save(options = {}) {
-    return renderer().save(this, options);
+    return graph_operations().save(this, options);
   }
 };
 var SeriesBarsGraphConfiguration = class {
@@ -69951,7 +69979,7 @@ var SeriesBarsGraph = class {
    * graph's configuration fixes.
    */
   compile(options = {}) {
-    return renderer().compile(this, options);
+    return graph_operations().compile(this, options);
   }
   /**
    * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
@@ -69968,7 +69996,7 @@ var SeriesBarsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render(this, options);
+    return graph_operations().render(this, options);
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
@@ -69987,7 +70015,7 @@ var SeriesBarsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   show(element, options = {}) {
-    return renderer().show(this, element, options);
+    return graph_operations().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -70003,7 +70031,7 @@ var SeriesBarsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   save(options = {}) {
-    return renderer().save(this, options);
+    return graph_operations().save(this, options);
   }
 };
 var DistributionConfiguration = class {
@@ -70742,7 +70770,7 @@ var DistributionGraph = class {
    * graph's configuration fixes.
    */
   compile(options = {}) {
-    return renderer().compile(this, options);
+    return graph_operations().compile(this, options);
   }
   /**
    * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
@@ -70759,7 +70787,7 @@ var DistributionGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render(this, options);
+    return graph_operations().render(this, options);
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
@@ -70778,7 +70806,7 @@ var DistributionGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   show(element, options = {}) {
-    return renderer().show(this, element, options);
+    return graph_operations().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -70794,7 +70822,7 @@ var DistributionGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   save(options = {}) {
-    return renderer().save(this, options);
+    return graph_operations().save(this, options);
   }
 };
 var DistributionsGraph = class {
@@ -70932,7 +70960,7 @@ var DistributionsGraph = class {
    * graph's configuration fixes.
    */
   compile(options = {}) {
-    return renderer().compile(this, options);
+    return graph_operations().compile(this, options);
   }
   /**
    * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
@@ -70949,7 +70977,7 @@ var DistributionsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render(this, options);
+    return graph_operations().render(this, options);
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
@@ -70968,7 +70996,7 @@ var DistributionsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   show(element, options = {}) {
-    return renderer().show(this, element, options);
+    return graph_operations().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -70984,7 +71012,7 @@ var DistributionsGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   save(options = {}) {
-    return renderer().save(this, options);
+    return graph_operations().save(this, options);
   }
 };
 var HeatmapSideConfiguration = class {
@@ -71838,7 +71866,7 @@ var HeatmapGraph = class {
    * graph's configuration fixes.
    */
   compile(options = {}) {
-    return renderer().compile(this, options);
+    return graph_operations().compile(this, options);
   }
   /**
    * Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows it, at the
@@ -71855,7 +71883,7 @@ var HeatmapGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render(this, options);
+    return graph_operations().render(this, options);
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
@@ -71874,7 +71902,7 @@ var HeatmapGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   show(element, options = {}) {
-    return renderer().show(this, element, options);
+    return graph_operations().show(this, element, options);
   }
   /**
    * Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its file (see the
@@ -71890,7 +71918,7 @@ var HeatmapGraph = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   save(options = {}) {
-    return renderer().save(this, options);
+    return graph_operations().save(this, options);
   }
 };
 var PixelRectangle = class {
@@ -87609,7 +87637,7 @@ var GraphFigure = class {
    * @throws {FontLoadError} If a font can't be fetched or loaded.
    */
   render(options) {
-    return renderer().render_figure(this, options);
+    return graph_operations().render_figure(this, options);
   }
 };
 var Drawing = class {
@@ -91581,86 +91609,6 @@ function global_plotly2() {
   return plotly;
 }
 
-// src/render/show_page.ts
-var DEFAULT_TITLE = "SomeGraphs graph";
-async function show_page() {
-  const element = page_element(GRAPH_ELEMENT_ID);
-  let page_graph;
-  try {
-    page_graph = read_page_graph();
-  } catch (error) {
-    set_default_title(null);
-    show_error(element, error);
-    throw error;
-  }
-  set_default_title(page_graph.graph);
-  return page_graph.graph.show(element, { ...page_graph.options, on_sizes: set_body_data_area });
-}
-function set_default_title(graph) {
-  if (document.title === "") {
-    const title = graph?.data.figure_title ?? null;
-    const text = title === null ? "" : plain_text(title).trim();
-    document.title = text === "" ? DEFAULT_TITLE : text;
-  }
-}
-function set_body_data_area(sizes) {
-  const used_data = sizes.used_data;
-  const dataset = document.body.dataset;
-  dataset["left"] = String(used_data.left);
-  dataset["top"] = String(used_data.top);
-  dataset["width"] = String(used_data.width);
-  dataset["height"] = String(used_data.height);
-}
-function read_page_graph() {
-  const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
-  if (graph_wire === null) {
-    throw new Error("the page has no graph");
-  }
-  const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, { name: "graph" });
-  const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
-  const options = {};
-  if (placement_wire !== null) {
-    options.placement = from_wire("HeatmapGraphPlacement", placement_wire.json, placement_wire.buffers, {
-      name: "placement"
-    });
-  }
-  const fonts = held_fonts(used_fonts(graph));
-  if (fonts !== null) {
-    options.fonts = fonts;
-  }
-  const base_path = JSON.parse(page_element(BASE_PATH_ELEMENT_ID).textContent);
-  if (typeof base_path === "string") {
-    options.base_path = base_path;
-  } else if (base_path !== null) {
-    throw new Error(`the base path of the page isn't a string or null: ${JSON.stringify(base_path)}`);
-  }
-  return { graph, options };
-}
-function page_element(id) {
-  const element = document.getElementById(id);
-  if (element === null) {
-    throw new Error(`the page has no element #${id}`);
-  }
-  return element;
-}
-function element_wire(id, name) {
-  const message = JSON.parse(page_element(id).textContent);
-  return message === null ? null : page_message_wire(message, { name });
-}
-function held_fonts(fonts) {
-  const element = document.getElementById(FONTS_ELEMENT_ID);
-  if (element === null) {
-    return null;
-  }
-  const bytes = page_fonts_bytes(JSON.parse(element.textContent));
-  for (const font of fonts) {
-    if (!bytes.has(font.url)) {
-      throw new Error(`the page has no bytes of the font: ${font.url}`);
-    }
-  }
-  return bytes;
-}
-
 // src/schema/parts.ts
 function figure_configuration_parts(value) {
   const parts = [];
@@ -92647,6 +92595,86 @@ function matrix_hover_line_size(line) {
   return `${String(matrix.rows)} x ${String(matrix.columns)}`;
 }
 
+// src/render/show_page.ts
+var DEFAULT_TITLE = "SomeGraphs graph";
+async function show_page() {
+  const element = page_element(GRAPH_ELEMENT_ID);
+  let page_graph;
+  try {
+    page_graph = read_page_graph();
+  } catch (error) {
+    set_default_title(null);
+    show_error(element, error);
+    throw error;
+  }
+  set_default_title(page_graph.graph);
+  return page_graph.graph.show(element, { ...page_graph.options, on_sizes: set_body_data_area });
+}
+function set_default_title(graph) {
+  if (document.title === "") {
+    const title = graph?.data.figure_title ?? null;
+    const text = title === null ? "" : plain_text(title).trim();
+    document.title = text === "" ? DEFAULT_TITLE : text;
+  }
+}
+function set_body_data_area(sizes) {
+  const used_data = sizes.used_data;
+  const dataset = document.body.dataset;
+  dataset["left"] = String(used_data.left);
+  dataset["top"] = String(used_data.top);
+  dataset["width"] = String(used_data.width);
+  dataset["height"] = String(used_data.height);
+}
+function read_page_graph() {
+  const graph_wire = element_wire(GRAPH_MESSAGE_ID, "graph");
+  if (graph_wire === null) {
+    throw new Error("the page has no graph");
+  }
+  const graph = from_wire("Graph", graph_wire.json, graph_wire.buffers, { name: "graph" });
+  const placement_wire = element_wire(PLACEMENT_MESSAGE_ID, "placement");
+  const options = {};
+  if (placement_wire !== null) {
+    options.placement = from_wire("HeatmapGraphPlacement", placement_wire.json, placement_wire.buffers, {
+      name: "placement"
+    });
+  }
+  const fonts = held_fonts(used_fonts(graph));
+  if (fonts !== null) {
+    options.fonts = fonts;
+  }
+  const base_path = JSON.parse(page_element(BASE_PATH_ELEMENT_ID).textContent);
+  if (typeof base_path === "string") {
+    options.base_path = base_path;
+  } else if (base_path !== null) {
+    throw new Error(`the base path of the page isn't a string or null: ${JSON.stringify(base_path)}`);
+  }
+  return { graph, options };
+}
+function page_element(id) {
+  const element = document.getElementById(id);
+  if (element === null) {
+    throw new Error(`the page has no element #${id}`);
+  }
+  return element;
+}
+function element_wire(id, name) {
+  const message = JSON.parse(page_element(id).textContent);
+  return message === null ? null : page_message_wire(message, { name });
+}
+function held_fonts(fonts) {
+  const element = document.getElementById(FONTS_ELEMENT_ID);
+  if (element === null) {
+    return null;
+  }
+  const bytes = page_fonts_bytes(JSON.parse(element.textContent));
+  for (const font of fonts) {
+    if (!bytes.has(font.url)) {
+      throw new Error(`the page has no bytes of the font: ${font.url}`);
+    }
+  }
+  return bytes;
+}
+
 // src/template_filler.ts
 var PURPOSE_NAMES = {
   FileNamePurpose: "file_name",
@@ -92796,13 +92824,14 @@ function names_text(names, form) {
 
 // src/index.ts
 var VERSION = "0.1.0";
-set_renderer({
+set_graph_operations({
   compile: compile_graph,
   render: render_graph,
   show: show_graph_object,
   save: save_graph,
   render_figure,
-  place_heatmap
+  place_heatmap,
+  add_hovers
 });
 export {
   AnnotationData,
@@ -92899,7 +92928,6 @@ export {
   VectorHoverTexts,
   VectorHoverValues,
   VectorValuesData,
-  add_hovers,
   announce_draw,
   base64,
   base64_bytes,

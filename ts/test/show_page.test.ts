@@ -1,6 +1,6 @@
 import "./plotly_globals.ts";
 import "./text_measurer.ts";
-// The package sets the renderer, which a graph's `show` calls.
+// The package sets the graph operations, which a graph's `show` calls.
 import "../src/index.ts";
 
 import assert from "node:assert/strict";

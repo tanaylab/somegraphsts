@@ -2,8 +2,8 @@
 // Plotly exports the drawn figure. A figure renders as Plotly exports it. A graph also renders as an HTML page. And
 // saving a graph's drawing, and showing a graph in an element.
 
+import type { FigureRenderOptions, RenderOptions, SaveOptions } from "../graph_operations.ts";
 import { announce_draw } from "../heartbeats.ts";
-import type { FigureRenderOptions, RenderOptions, SaveOptions } from "../renderer.ts";
 import { type DrawingFormat, type MaybePixelSize, type MaybePixelSizeOptions, PixelSize } from "../schema/types.ts";
 import { InvalidGraphError } from "../schema_support.ts";
 import { figure_fonts, load_fonts, used_fonts } from "./bundled_fonts.ts";

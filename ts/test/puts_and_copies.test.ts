@@ -1,10 +1,10 @@
 import "./plotly_globals.ts";
-// The package sets the renderer, which a heatmap side's placement calls.
-import "../src/index.ts";
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+// The package sets the graph operations, which a heatmap side's placement calls. Its exports are checked too.
+import * as package_exports from "../src/index.ts";
 import {
     HeatmapGraph,
     LinesGraph,
@@ -111,6 +111,14 @@ describe("the puts", () => {
         const configurations: unknown[] = [];
         visit_configuration_sinks((leaf) => configurations.push(leaf), graph.entries_matrix_fields());
         assert.deepEqual(configurations, [graph.configuration.entries.colors]);
+    });
+
+    it("add hovers by a method of the entities, which the package doesn't export as a function", () => {
+        const graph = new PointsGraph();
+        graph.points_entities().add_hovers(["a", "b"], { title: "T" });
+        const [line] = graph.data.points.entities.hover_lines as VectorHoverTexts[];
+        assert.deepEqual(line?.texts, ["T: a", "T: b"]);
+        assert.ok(!("add_hovers" in package_exports));
     });
 
     it("put new hover lines which share the source's arrays", () => {

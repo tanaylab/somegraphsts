@@ -49,8 +49,9 @@ const TYPESCRIPT_VIEWS = join(import.meta.dirname, "..", "..", "ts", "src", "vie
 // The hand-written flips module, whose flip of the axes of a graph the generated graph classes import.
 const TYPESCRIPT_FLIPS = join(import.meta.dirname, "..", "..", "ts", "src", "flip_axes.ts");
 
-// The hand-written renderer module, through which the generated graph classes call the renderer.
-const TYPESCRIPT_RENDERER = join(import.meta.dirname, "..", "..", "ts", "src", "renderer.ts");
+// The hand-written graph operations module, through which the generated classes call the renderer and the adds of
+// hovers.
+const TYPESCRIPT_OPERATIONS = join(import.meta.dirname, "..", "..", "ts", "src", "graph_operations.ts");
 
 // The hand-written keys module of the renderer, whose key builder the generated keys of the classes import.
 const TYPESCRIPT_KEYS = join(import.meta.dirname, "..", "..", "ts", "src", "render", "keys.ts");
@@ -70,9 +71,16 @@ const GENERATORS: Readonly<
         const keys_module = relative(directory, TYPESCRIPT_KEYS);
         const views_module = relative(directory, TYPESCRIPT_VIEWS);
         const flips_module = relative(directory, TYPESCRIPT_FLIPS);
-        const renderer_module = relative(directory, TYPESCRIPT_RENDERER);
+        const operations_module = relative(directory, TYPESCRIPT_OPERATIONS);
         const keys = typescript_keys(model, support_module, keys_module);
-        const types = typescript_types(model, support_module, wire_module, views_module, flips_module, renderer_module);
+        const types = typescript_types(
+            model,
+            support_module,
+            wire_module,
+            views_module,
+            flips_module,
+            operations_module,
+        );
         return new Map([
             ["types.ts", await formatted(types, "types.ts")],
             ["keys.ts", await formatted(keys, "keys.ts")],

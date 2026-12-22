@@ -1,7 +1,7 @@
 // Saving a drawing in a page: the browser downloads its file into its own download folder. And the default format of a
 // graph's save, as `set_figure_defaults` sets it.
 
-import type { DrawingSaveOptions } from "../renderer.ts";
+import type { DrawingSaveOptions } from "../graph_operations.ts";
 import { DEFAULT_BASE_PATHS, type DrawingFormat, FILE_SUFFIXES } from "../schema/types.ts";
 import { InvalidGraphError } from "../schema_support.ts";
 import type { Drawing, GraphKind } from "./results.ts";

@@ -1,6 +1,6 @@
 // The graphs of every kind which is drawn: validating a graph, and drawing it as a Plotly figure, by its kind.
 
-import type { CompileOptions } from "../renderer.ts";
+import type { CompileOptions } from "../graph_operations.ts";
 import { write_key } from "../schema/keys.ts";
 import {
     type AbstractGraphConfiguration,

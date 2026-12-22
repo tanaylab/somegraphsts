@@ -1,14 +1,18 @@
-// The renderer, as the graph objects reach it. The renderer's modules import the generated graph classes, so the
-// classes can't import the renderer back. The package sets the renderer when it loads (see index.ts).
+// The graph operations, as the graph objects reach them: the renderer's, and the adds of hovers. The modules of these
+// operations import the generated classes, so the classes can't import them back. The package sets the operations when
+// it loads (see index.ts).
 import type { Drawing, GraphFigure } from "./render/results.ts";
 import type { ShownGraph, ShowOptions } from "./render/show_graph.ts";
 import type {
     DrawingFormat,
     HeatmapGraph,
     HeatmapGraphPlacement,
+    MatrixEntitiesData,
     MaybePixelSize,
     MaybePixelSizeOptions,
+    VectorEntitiesData,
 } from "./schema/types.ts";
+import type { Matrix } from "./schema_support.ts";
 
 export type { Drawing, GraphFigure, ShownGraph, ShowOptions };
 
@@ -62,8 +66,14 @@ export interface FigureRenderOptions {
     format: DrawingFormat;
 }
 
-/** What the graph objects call of the renderer. */
-export interface Renderer {
+/** The options of the `add_hovers` of the data of entities. */
+export interface AddHoversOptions {
+    /** The title of the line, which prefixes each text as `title: text`. By default, the line has no title. */
+    title?: string | null;
+}
+
+/** What the graph objects call of the graph operations. */
+export interface GraphOperations {
     /**
      * Compile a graph to its Plotly figure, with its sizes and the graph's kind. A graph is known by its `kind`.
      *
@@ -112,29 +122,41 @@ export interface Renderer {
      * @returns The placement of the rows and the columns.
      */
     place_heatmap(graph: HeatmapGraph): Promise<HeatmapGraphPlacement>;
+    /**
+     * Add a line to the hover of each of the entities.
+     *
+     * @param entities The entities: of a vector, or the cells of a matrix.
+     * @param hovers The text of each entity.
+     * @param options The options.
+     */
+    add_hovers(
+        entities: VectorEntitiesData | MatrixEntitiesData,
+        hovers: readonly string[] | Matrix<string[]> | readonly (readonly string[])[],
+        options: AddHoversOptions,
+    ): void;
 }
 
-// The renderer, or `null` before the package sets it.
-let the_renderer: Renderer | null = null;
+// The graph operations, or `null` before the package sets them.
+let the_graph_operations: GraphOperations | null = null;
 
 /**
- * Set the renderer which the graph objects call. The package sets it when it loads.
+ * Set the graph operations which the graph objects call. The package sets them when it loads.
  *
- * @param renderer The renderer.
+ * @param operations The graph operations.
  */
-export function set_renderer(renderer: Renderer): void {
-    the_renderer = renderer;
+export function set_graph_operations(operations: GraphOperations): void {
+    the_graph_operations = operations;
 }
 
 /**
- * The renderer which the graph objects call.
+ * The graph operations which the graph objects call.
  *
- * @returns The renderer.
- * @throws {Error} If no renderer is set, since the package wasn't loaded.
+ * @returns The graph operations.
+ * @throws {Error} If no graph operations are set, since the package wasn't loaded.
  */
-export function renderer(): Renderer {
-    if (the_renderer === null) {
-        throw new Error("no renderer is set (the graph objects need the package, not only its schema module)");
+export function graph_operations(): GraphOperations {
+    if (the_graph_operations === null) {
+        throw new Error("no graph operations are set (the graph objects need the package, not only its schema module)");
     }
-    return the_renderer;
+    return the_graph_operations;
 }

@@ -14,8 +14,8 @@
 // objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a part. The
 // views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also a field.
 // Each graph class also has `flip_axes` and `flip_axes_in_place`, which call the hand-written flips (see flip_axes.ts),
-// `clone_sharing_data`, `to_wire`, and `compile`, `render`, `show` and `save`, which call the renderer (see
-// renderer.ts).
+// `clone_sharing_data`, `to_wire`, and `compile`, `render`, `show` and `save`, which call the graph operations (see
+// graph_operations.ts). The classes of the data of entities have `add_hovers`, which calls the graph operations too.
 //
 // The module also has the wire form of the values (wire.ts has its shared part). `to_wire` writes a value through a
 // writer of each struct, which checks each field (as `check` does) while it writes it. `from_wire` checks a message
@@ -160,6 +160,12 @@ const GRAPH_MEMBERS: ReadonlySet<string> = new Set([
     "to_wire",
     "compile",
 ]);
+// The structs of the data of entities, which have an `add_hovers` method, each mapped to whether its entities are the
+// cells of a matrix.
+const HOVERED_ENTITIES: ReadonlyMap<string, boolean> = new Map([
+    ["VectorEntitiesData", false],
+    ["MatrixEntitiesData", true],
+]);
 // The scalar types of a single value. A number or string is only the element of an array.
 type SingleScalar = Exclude<ScalarName, "number_or_string">;
 const SCALAR_TYPES: Readonly<Record<SingleScalar, string>> = {
@@ -203,16 +209,16 @@ const TREE_FIELD_TYPES: Readonly<Record<TreeFieldName, FieldType>> = {
 };
 
 // What the generated module uses: the names it imports from the support module, from the wire module, from the views
-// module, from the flips module and from the renderer module (each mapped to whether only its type is used), the enums
-// whose values it lists, the structs and unions whose shapes it declares, the structs and unions whose input types it
-// declares, and the blocks of the views of the parts (their shapes and their classes).
+// module, from the flips module and from the graph operations module (each mapped to whether only its type is used),
+// the enums whose values it lists, the structs and unions whose shapes it declares, the structs and unions whose input
+// types it declares, and the blocks of the views of the parts (their shapes and their classes).
 interface Context {
     readonly model: Model;
     readonly imports: Map<string, boolean>;
     readonly wire_imports: Map<string, boolean>;
     readonly view_imports: Map<string, boolean>;
     readonly flip_imports: Map<string, boolean>;
-    readonly renderer_imports: Map<string, boolean>;
+    readonly operation_imports: Map<string, boolean>;
     readonly view_blocks: string[];
     readonly enums: Set<string>;
     readonly struct_shapes: Set<string>;
@@ -230,7 +236,8 @@ interface Context {
  * @param wire_module The path of the wire module (`wire.ts`), relative to the generated module.
  * @param views_module The path of the views module (`views.ts`), relative to the generated module.
  * @param flips_module The path of the flips module (`flip_axes.ts`), relative to the generated module.
- * @param renderer_module The path of the renderer module (`renderer.ts`), relative to the generated module.
+ * @param operations_module The path of the graph operations module (`graph_operations.ts`), relative to the generated
+ * module.
  * @returns The (unformatted) source of the types module.
  * @throws {Error} If the schema can't be expressed in TypeScript (e.g. a definition named `Matrix`).
  */
@@ -240,7 +247,7 @@ export function typescript_types(
     wire_module: string,
     views_module: string,
     flips_module: string,
-    renderer_module: string,
+    operations_module: string,
 ): string {
     check_names(model);
     const context: Context = {
@@ -249,7 +256,7 @@ export function typescript_types(
         wire_imports: new Map(),
         view_imports: new Map(),
         flip_imports: new Map(),
-        renderer_imports: new Map(),
+        operation_imports: new Map(),
         view_blocks: [],
         enums: new Set(),
         struct_shapes: new Set(),
@@ -324,7 +331,7 @@ export function typescript_types(
     );
     const imports = [
         ...(context.flip_imports.size > 0 ? [import_line(context.flip_imports, flips_module)] : []),
-        ...(context.renderer_imports.size > 0 ? [import_line(context.renderer_imports, renderer_module)] : []),
+        ...(context.operation_imports.size > 0 ? [import_line(context.operation_imports, operations_module)] : []),
         import_line(context.imports, support_module),
         ...(context.view_imports.size > 0 ? [import_line(context.view_imports, views_module)] : []),
         import_line(context.wire_imports, wire_module),
@@ -414,9 +421,9 @@ function use_flip(context: Context, name: string, is_type: boolean): string {
     return name;
 }
 
-// Use a name of the renderer module, as a type only or (also) as a value. Returns the name.
-function use_renderer(context: Context, name: string, is_type: boolean): string {
-    context.renderer_imports.set(name, (context.renderer_imports.get(name) ?? true) && is_type);
+// Use a name of the graph operations module, as a type only or (also) as a value. Returns the name.
+function use_operation(context: Context, name: string, is_type: boolean): string {
+    context.operation_imports.set(name, (context.operation_imports.get(name) ?? true) && is_type);
     return name;
 }
 
@@ -488,6 +495,10 @@ function struct_blocks(definition: StructDefinition, context: Context, is_tree: 
     }
     if (context.model.graphs.some((graph) => graph.name === name)) {
         members.push(...graph_methods(context));
+    }
+    const is_matrix_entities = HOVERED_ENTITIES.get(name);
+    if (is_matrix_entities !== undefined) {
+        members.push(add_hovers_method(is_matrix_entities, context));
     }
     return [
         `${doc_comment(definition.doc, "")}export class ${name} {\n${members.join("\n\n")}\n}`,
@@ -572,7 +583,7 @@ function check_text(definition: StructDefinition, context: Context, is_tree: boo
 const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
 
 // The methods of every graph class: the flips of its axes (by the flips module), its clone which shares its data, its
-// wire message, and its compile, its render, its show and its save (by the renderer).
+// wire message, and its compile, its render, its show and its save (by the graph operations).
 function graph_methods(context: Context): string[] {
     const flip = use_flip(context, "flip_graph_axes_in_place", false);
     const refusal = "@throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.";
@@ -626,7 +637,7 @@ function graph_methods(context: Context): string[] {
         ),
         method_text(
             "compile",
-            [`options: ${use_renderer(context, "CompileOptions", true)} = {}`],
+            [`options: ${use_operation(context, "CompileOptions", true)} = {}`],
             [
                 "Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed " +
                     "first. The renderer keeps the placements of the sides it placed last, and reuses a side which " +
@@ -636,12 +647,12 @@ function graph_methods(context: Context): string[] {
                 "@throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length for a " +
                     "dimension which the graph's configuration fixes.",
             ],
-            `Promise<${use_renderer(context, "GraphFigure", true)}>`,
-            [`return ${use_renderer(context, "renderer", false)}().compile(this, options);`],
+            `Promise<${use_operation(context, "GraphFigure", true)}>`,
+            [`return ${use_operation(context, "graph_operations", false)}().compile(this, options);`],
         ),
         method_text(
             "render",
-            [`options: ${use_renderer(context, "RenderOptions", true)}`],
+            [`options: ${use_operation(context, "RenderOptions", true)}`],
             [
                 "Render this graph as a drawing in a format. A PNG, an SVG or a PDF is of the graph as a page shows " +
                     "it, at the size of its free dimensions, as Plotly exports it. A PNG and an SVG hold where the " +
@@ -652,12 +663,12 @@ function graph_methods(context: Context): string[] {
                     "dimension which the graph's configuration fixes, or any length for an HTML page.",
                 "@throws {FontLoadError} If a font can't be fetched or loaded.",
             ],
-            `Promise<${use_renderer(context, "Drawing", true)}>`,
-            [`return ${use_renderer(context, "renderer", false)}().render(this, options);`],
+            `Promise<${use_operation(context, "Drawing", true)}>`,
+            [`return ${use_operation(context, "graph_operations", false)}().render(this, options);`],
         ),
         method_text(
             "show",
-            ["element: HTMLElement", `options: ${use_renderer(context, "ShowOptions", true)} = {}`],
+            ["element: HTMLElement", `options: ${use_operation(context, "ShowOptions", true)} = {}`],
             [
                 "Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each " +
                     "size of the element. Its mode bar's download button downloads the files which `render` and " +
@@ -669,12 +680,12 @@ function graph_methods(context: Context): string[] {
                 "@throws {InvalidGraphError} If the graph can't be drawn, or if the size gives a length.",
                 "@throws {FontLoadError} If a font can't be fetched or loaded.",
             ],
-            `Promise<${use_renderer(context, "ShownGraph", true)}>`,
-            [`return ${use_renderer(context, "renderer", false)}().show(this, element, options);`],
+            `Promise<${use_operation(context, "ShownGraph", true)}>`,
+            [`return ${use_operation(context, "graph_operations", false)}().show(this, element, options);`],
         ),
         method_text(
             "save",
-            [`options: ${use_renderer(context, "SaveOptions", true)} = {}`],
+            [`options: ${use_operation(context, "SaveOptions", true)} = {}`],
             [
                 "Render this graph as a drawing (see `render`), then save the drawing: the browser downloads its " +
                     "file (see the drawing's `save`). By default, the format is the one `set_figure_defaults` sets, " +
@@ -686,9 +697,32 @@ function graph_methods(context: Context): string[] {
                 "@throws {FontLoadError} If a font can't be fetched or loaded.",
             ],
             "Promise<void>",
-            [`return ${use_renderer(context, "renderer", false)}().save(this, options);`],
+            [`return ${use_operation(context, "graph_operations", false)}().save(this, options);`],
         ),
     ];
+}
+
+// The `add_hovers` method of the data of entities (by the graph operations), of a vector or of the cells of a matrix.
+function add_hovers_method(is_matrix_entities: boolean, context: Context): string {
+    const hovers = is_matrix_entities
+        ? `${use(context, "Matrix", true)}<string[]> | readonly (readonly string[])[]`
+        : "readonly string[]";
+    return method_text(
+        "add_hovers",
+        [`hovers: ${hovers}`, `options: ${use_operation(context, "AddHoversOptions", true)} = {}`],
+        [
+            "Add a line to the hover of each of the entities: its text, prefixed by the `title` (if any) as " +
+                "`title: text`. The hover lines of the same entities must all have the same size.",
+            is_matrix_entities
+                ? "@param hovers The text of each cell: a {@link Matrix}, or an array of rows."
+                : "@param hovers The text of each entity.",
+            "@param options The options: the title of the line.",
+            "@throws {InvalidGraphError} If the texts don't fit the entities, or if the entities already have " +
+                "hover lines of another size.",
+        ],
+        "void",
+        [`${use_operation(context, "graph_operations", false)}().add_hovers(this, hovers, options);`],
+    );
 }
 
 // The methods of a graph class for one of its views.

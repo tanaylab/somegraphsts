@@ -2,15 +2,16 @@
 
 import { flip_graph_axes_in_place } from "../flip_axes.ts";
 import {
+    type AddHoversOptions,
     type CompileOptions,
     type Drawing,
+    graph_operations,
     type GraphFigure,
-    renderer,
     type RenderOptions,
     type SaveOptions,
     type ShownGraph,
     type ShowOptions,
-} from "../renderer.ts";
+} from "../graph_operations.ts";
 import {
     check_array,
     check_boolean,
@@ -3115,6 +3116,21 @@ export class VectorEntitiesData {
         );
         check_maybe(this.#order, `${path}.order`, (value_1, path_1) => to_indices(value_1, path_1));
     }
+
+    /**
+     * Add a line to the hover of each of the entities: its text, prefixed by the `title` (if any) as `title: text`. The
+     * hover lines of the same entities must all have the same size.
+     *
+     * @param hovers The text of each entity.
+     *
+     * @param options The options: the title of the line.
+     *
+     * @throws {InvalidGraphError} If the texts don't fit the entities, or if the entities already have hover lines of
+     * another size.
+     */
+    add_hovers(hovers: readonly string[], options: AddHoversOptions = {}): void {
+        graph_operations().add_hovers(this, hovers, options);
+    }
 }
 
 /** The fields of a new {@link VectorEntitiesData}. A field which isn't given has its default. */
@@ -3406,6 +3422,21 @@ export class MatrixEntitiesData {
         check_array(this.#hover_lines, `${path}.hover_lines`, (value_1, path_1) =>
             walk_member(value_1, path_1, MATRIX_HOVER_LINE_UNION),
         );
+    }
+
+    /**
+     * Add a line to the hover of each of the entities: its text, prefixed by the `title` (if any) as `title: text`. The
+     * hover lines of the same entities must all have the same size.
+     *
+     * @param hovers The text of each cell: a {@link Matrix}, or an array of rows.
+     *
+     * @param options The options: the title of the line.
+     *
+     * @throws {InvalidGraphError} If the texts don't fit the entities, or if the entities already have hover lines of
+     * another size.
+     */
+    add_hovers(hovers: Matrix<string[]> | readonly (readonly string[])[], options: AddHoversOptions = {}): void {
+        graph_operations().add_hovers(this, hovers, options);
     }
 }
 
@@ -5331,7 +5362,7 @@ export class PointsGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -5349,7 +5380,7 @@ export class PointsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -5369,7 +5400,7 @@ export class PointsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -5386,7 +5417,7 @@ export class PointsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 
@@ -5955,7 +5986,7 @@ export class LineGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -5973,7 +6004,7 @@ export class LineGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -5993,7 +6024,7 @@ export class LineGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -6010,7 +6041,7 @@ export class LineGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 
@@ -6808,7 +6839,7 @@ export class LinesGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -6826,7 +6857,7 @@ export class LinesGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -6846,7 +6877,7 @@ export class LinesGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -6863,7 +6894,7 @@ export class LinesGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 
@@ -7497,7 +7528,7 @@ export class BarsGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -7515,7 +7546,7 @@ export class BarsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -7535,7 +7566,7 @@ export class BarsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -7552,7 +7583,7 @@ export class BarsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 
@@ -8276,7 +8307,7 @@ export class SeriesBarsGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -8294,7 +8325,7 @@ export class SeriesBarsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -8314,7 +8345,7 @@ export class SeriesBarsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -8331,7 +8362,7 @@ export class SeriesBarsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 
@@ -9383,7 +9414,7 @@ export class DistributionGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -9401,7 +9432,7 @@ export class DistributionGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -9421,7 +9452,7 @@ export class DistributionGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -9438,7 +9469,7 @@ export class DistributionGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 
@@ -9604,7 +9635,7 @@ export class DistributionsGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -9622,7 +9653,7 @@ export class DistributionsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -9642,7 +9673,7 @@ export class DistributionsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -9659,7 +9690,7 @@ export class DistributionsGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 
@@ -11042,7 +11073,7 @@ export class HeatmapGraph {
      * graph's configuration fixes.
      */
     compile(options: CompileOptions = {}): Promise<GraphFigure> {
-        return renderer().compile(this, options);
+        return graph_operations().compile(this, options);
     }
 
     /**
@@ -11060,7 +11091,7 @@ export class HeatmapGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: RenderOptions): Promise<Drawing> {
-        return renderer().render(this, options);
+        return graph_operations().render(this, options);
     }
 
     /**
@@ -11080,7 +11111,7 @@ export class HeatmapGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     show(element: HTMLElement, options: ShowOptions = {}): Promise<ShownGraph> {
-        return renderer().show(this, element, options);
+        return graph_operations().show(this, element, options);
     }
 
     /**
@@ -11097,7 +11128,7 @@ export class HeatmapGraph {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     save(options: SaveOptions = {}): Promise<void> {
-        return renderer().save(this, options);
+        return graph_operations().save(this, options);
     }
 }
 

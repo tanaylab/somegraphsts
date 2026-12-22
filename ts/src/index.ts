@@ -18,11 +18,20 @@
 // eslint-disable-next-line @typescript-eslint/triple-slash-reference -- they are ambient declarations.
 /// <reference path="./render/harfbuzz_subset.d.ts" />
 
+import { set_graph_operations } from "./graph_operations.ts";
 import { compile_graph } from "./render/graphs.ts";
 import { place_heatmap } from "./render/heatmap_placement.ts";
 import { render_figure, render_graph, save_graph, show_graph_object } from "./render/rendering.ts";
-import { set_renderer } from "./renderer.ts";
+import { add_hovers } from "./sources.ts";
 
+export {
+    type AddHoversOptions,
+    type CompileOptions,
+    type DrawingSaveOptions,
+    type FigureRenderOptions,
+    type RenderOptions,
+    type SaveOptions,
+} from "./graph_operations.ts";
 export { announce_draw, beat, count_work } from "./heartbeats.ts";
 export { sum_float32 } from "./numerics.ts";
 export { fetched_font, figure_fonts, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
@@ -51,13 +60,6 @@ export { type PlotlyLibrary, show_error, type ShownGraph, type ShowOptions } fro
 export { show_page } from "./render/show_page.ts";
 export { type ShownDrawing } from "./render/shown_drawings.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
-export {
-    type CompileOptions,
-    type DrawingSaveOptions,
-    type FigureRenderOptions,
-    type RenderOptions,
-    type SaveOptions,
-} from "./renderer.ts";
 export * from "./schema/types.ts";
 export {
     type IntegerArray,
@@ -71,7 +73,6 @@ export {
     type Where,
 } from "./schema_support.ts";
 export {
-    add_hovers,
     type ConfigurationLeaf,
     copy_annotations,
     copy_arrangement,
@@ -142,12 +143,13 @@ export { type Wire, type WireOptions } from "./wire.ts";
 /** The version of the somegraphsts package. */
 export const VERSION = "0.1.0";
 
-// The graph objects call the renderer through the renderer module.
-set_renderer({
+// The graph objects call the graph operations through the graph operations module.
+set_graph_operations({
     compile: compile_graph,
     render: render_graph,
     show: show_graph_object,
     save: save_graph,
     render_figure,
     place_heatmap,
+    add_hovers,
 });

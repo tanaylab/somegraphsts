@@ -4,7 +4,7 @@
 
 import "./plotly_globals.ts";
 import "./text_measurer.ts";
-// The package sets the renderer, which a graph's compile calls.
+// The package sets the graph operations, which a graph's compile calls.
 import "../src/index.ts";
 
 import { is_html_format, refuse_html_size } from "../src/render/rendering.ts";

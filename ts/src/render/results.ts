@@ -1,8 +1,8 @@
 // The results of the graphs' calls: the Plotly figure which compiling a graph gives, and the drawing which rendering a
 // graph gives.
 
+import { type DrawingSaveOptions, type FigureRenderOptions, graph_operations } from "../graph_operations.ts";
 import { count_work } from "../heartbeats.ts";
-import { type DrawingSaveOptions, type FigureRenderOptions, renderer } from "../renderer.ts";
 import { DEFAULT_BASE_PATHS, type DrawingFormat, type GraphSizes } from "../schema/types.ts";
 import { InvalidGraphError } from "../schema_support.ts";
 import type { PlotlyFigure } from "./common.ts";
@@ -115,7 +115,7 @@ export class GraphFigure {
      * @throws {FontLoadError} If a font can't be fetched or loaded.
      */
     render(options: FigureRenderOptions): Promise<Drawing> {
-        return renderer().render_figure(this, options);
+        return graph_operations().render_figure(this, options);
     }
 }
 

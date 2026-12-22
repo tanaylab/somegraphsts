@@ -33,7 +33,7 @@ function typescript_of(definitions: Json): string {
         "./wire.ts",
         "./views.ts",
         "./flip_axes.ts",
-        "./renderer.ts",
+        "./graph_operations.ts",
     );
 }
 
@@ -113,9 +113,9 @@ describe("typescript_types, typescript_keys and typescript_parts emit", () => {
             graphs,
             new RegExp(
                 [
-                    String.raw`^import \{ type CompileOptions, type Drawing, type GraphFigure,`,
-                    String.raw` renderer, type RenderOptions, type SaveOptions, type ShownGraph, type ShowOptions \}`,
-                    String.raw` from "\.\/renderer\.ts";$`,
+                    String.raw`^import \{ type CompileOptions, type Drawing, graph_operations, type GraphFigure,`,
+                    String.raw` type RenderOptions, type SaveOptions, type ShownGraph, type ShowOptions \}`,
+                    String.raw` from "\.\/graph_operations\.ts";$`,
                 ].join(""),
                 "m",
             ),
@@ -126,28 +126,38 @@ describe("typescript_types, typescript_keys and typescript_parts emit", () => {
         assert.match(graphs, /to_wire\(\): Wire \{\s*return to_wire\(this, \{ name: "graph" \}\);/);
         assert.match(
             graphs,
-            /compile\(options: CompileOptions = \{\}\): Promise<GraphFigure> \{\s*return renderer\(\)/,
+            /compile\(options: CompileOptions = \{\}\): Promise<GraphFigure> \{\s*return graph_operations\(\)/,
         );
-        assert.match(graphs, /return renderer\(\)\.compile\(this, options\);/);
+        assert.match(graphs, /return graph_operations\(\)\.compile\(this, options\);/);
         assert.match(
             graphs,
-            /render\(options: RenderOptions\): Promise<Drawing> \{\s*return renderer\(\)\.render\(this, options\);/,
+            new RegExp(
+                [
+                    String.raw`render\(options: RenderOptions\): Promise<Drawing> \{`,
+                    String.raw`\s*return graph_operations\(\)\.render\(this, options\);`,
+                ].join(""),
+            ),
         );
         assert.match(
             graphs,
             new RegExp(
                 [
                     String.raw`show\(element: HTMLElement, options: ShowOptions = \{\}\): Promise<ShownGraph> \{`,
-                    String.raw`\s*return renderer\(\)\.show\(this, element, options\);`,
+                    String.raw`\s*return graph_operations\(\)\.show\(this, element, options\);`,
                 ].join(""),
             ),
         );
         assert.match(
             graphs,
-            /save\(options: SaveOptions = \{\}\): Promise<void> \{\s*return renderer\(\)\.save\(this, options\);/,
+            new RegExp(
+                [
+                    String.raw`save\(options: SaveOptions = \{\}\): Promise<void> \{`,
+                    String.raw`\s*return graph_operations\(\)\.save\(this, options\);`,
+                ].join(""),
+            ),
         );
         assert.equal(graphs.match(/\n {4}flip_axes\(\): /g)?.length, 1);
-        assert.doesNotMatch(typescript, /flip_axes|renderer/);
+        assert.doesNotMatch(typescript, /flip_axes|graph_operations/);
     });
 
     it("matrices of integers and of booleans", () => {
@@ -357,7 +367,7 @@ describe("typescript_types of views", () => {
             "./wire.ts",
             "./views.ts",
             "./flip_axes.ts",
-            "./renderer.ts",
+            "./graph_operations.ts",
         );
     }
 
@@ -367,6 +377,34 @@ describe("typescript_types of views", () => {
         });
         assert.match(typescript, /^import \{[^}]*\bPartFields\b[^}]*\} from "\.\/views\.ts";$/m);
         assert.doesNotMatch(typescript_of({ Box: struct({}) }), /views\.ts/);
+    });
+
+    it("the add_hovers method of the data of the entities of a vector and of the cells of a matrix", () => {
+        const typescript = typescript_with_views(() => {
+            // The real views.
+        });
+        assert.match(
+            typescript,
+            new RegExp(
+                [
+                    String.raw`export class VectorEntitiesData \{[^]*?`,
+                    String.raw`add_hovers\(hovers: readonly string\[\], options: AddHoversOptions = \{\}\): void \{`,
+                    String.raw`\s*graph_operations\(\)\.add_hovers\(this, hovers, options\);`,
+                ].join(""),
+            ),
+        );
+        assert.match(
+            typescript,
+            new RegExp(
+                [
+                    String.raw`export class MatrixEntitiesData \{[^]*?add_hovers\(`,
+                    String.raw`hovers: Matrix<string\[\]> \| readonly \(readonly string\[\]\)\[\], `,
+                    String.raw`options: AddHoversOptions = \{\}\): void \{`,
+                    String.raw`\s*graph_operations\(\)\.add_hovers\(this, hovers, options\);`,
+                ].join(""),
+            ),
+        );
+        assert.equal(typescript.match(/\n {4}add_hovers\(/g)?.length, 2);
     });
 
     const cases: { name: string; change: Parameters<typeof real_views_with>[0]; message: RegExp }[] = [
