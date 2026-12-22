@@ -236,8 +236,10 @@ build/.did.lint-r: $(SCRIPTS) $(R_SCHEMA) .lintr | build
 
 typecheck: build/.did.typecheck build/.did.typecheck-python
 
+# An explicit export of the package which hides a star-exported one passes tsc, so a script checks for it.
 build/.did.typecheck: $(TS_SOURCES) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) tsc --noEmit
+	$(NODE) scripts/shadowed_exports.ts ts/src/index.ts
 	@touch $@
 
 # The tests import the golden module and the real module, so this checks them too.
