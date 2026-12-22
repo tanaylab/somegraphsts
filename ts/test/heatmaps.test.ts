@@ -1124,7 +1124,7 @@ describe("heatmap_cell_hover", () => {
             new MatrixHoverValues({ values: cells_texts((value) => `s${String(value)}`), title: "S" }),
             new MatrixHoverValues({ values: entries, title: "V" }),
         ];
-        const hover = "W: 2.5<br>5<br>S: s5<br>V: 5.00";
+        const hover = "W: 2.5<br>5<br>S: s5<br>V: 5";
         assert.equal(cell_hover(graph, 1, 2), hover);
         graph.configuration.entries.colors.scale.log_base = "Log2Base";
         graph.configuration.entries.colors.scale.log_regularization = 1;

@@ -25,7 +25,7 @@ test_that("defaults", {
     expect_true(configuration$is_shown)
     expect_identical(configuration$title, "Points of \"$x\"")
     data <- PointsGraphData()
-    expect_identical(data$xs, c(0, 1))
+    expect_identical(data$xs, c(0L, 1L))
     expect_null(data$sizes)
     expect_null(data$labels)
     expect_identical(data$order, c(1L, 2L))
@@ -85,7 +85,7 @@ test_that("conversions", {
     data <- PointsGraphData(order = c(2, 1), labels = c("a", NA), xs = 1:2)
     expect_identical(data$order, c(2L, 1L))
     expect_identical(data$labels, c("a", NA))
-    expect_identical(data$xs, c(1, 2))
+    expect_identical(data$xs, 1:2)
     data$labels <- c(NA, NA)
     expect_identical(data$labels, c(NA_character_, NA_character_))
     data$names <- c(first = "a")
@@ -270,7 +270,13 @@ test_that("wire inline arrays", {
     expect_identical(data$xs, c(1, 2.5))
     expect_identical(data$counts, 3L)
     expect_identical(data$order, c(2L, 1L))
-    expect_identical(data$matrix, matrix(c(1, 2, 3, 4), nrow = 2, byrow = TRUE))
+    expect_identical(data$matrix, matrix(c(1L, 2L, 3L, 4L), nrow = 2, byrow = TRUE))
+    json$value$xs <- list(1, -2^31)
+    json$value$matrix <- list(list(1, 2), list(3, 4.5))
+    text <- as.character(jsonlite::toJSON(json, auto_unbox = TRUE, null = "null", digits = I(17)))
+    data <- from_wire("PointsGraphData", text)
+    expect_identical(data$xs, structure(c(1, -2^31), somegraphs_dtype = "int32"))
+    expect_identical(data$matrix, matrix(c(1, 2, 3, 4.5), nrow = 2, byrow = TRUE))
 })
 
 test_that("wire tree", {
@@ -316,10 +322,12 @@ test_that("wire dtypes", {
     expect_identical(parsed(wire$json)$buffers[[1]], list(dtype = "int16", length = 2L))
     expect_identical(wire$buffers[[1]], as.raw(c(0xff, 0xff, 0x2c, 0x01)))
     back <- round_trip("PointsGraphData", data)
-    expect_identical(back$xs, structure(c(-1, 300), somegraphs_dtype = "int16"))
+    expect_identical(back$xs, structure(c(-1L, 300L), somegraphs_dtype = "int16"))
     expect_identical(back$counts, structure(c(1, 2^32 - 1), somegraphs_dtype = "uint32"))
     floats <- round_trip("PointsGraphData", PointsGraphData(xs = c(1.5, 2)))$xs
     expect_identical(floats, structure(c(1.5, 2), somegraphs_dtype = "float32"))
+    integers <- round_trip("PointsGraphData", PointsGraphData(xs = 1:2))$xs
+    expect_identical(integers, structure(1:2, somegraphs_dtype = "int32"))
     least <- read_buffer_field("counts", "int32", c(0, 0, 0, 0x80))
     expect_identical(least$counts, structure(-2^31, somegraphs_dtype = "int32"))
     widest <- read_buffer_field("order", "int32", c(0xff, 0xff, 0xff, 0x7f, 0, 0, 0, 0))
@@ -388,12 +396,12 @@ test_that("wire numbers or strings", {
     expect_identical(data$hovers, c("x", "y", "x"))
     back <- round_trip("PointsGraphData", data)
     expect_identical(back$hovers, structure(c("x", "y", "x"), somegraphs_dtype = "string"))
-    expect_identical(back$cell_hovers, structure(matrix(c(1, 2, 3, 4), nrow = 2), somegraphs_dtype = "int16"))
+    expect_identical(back$cell_hovers, structure(matrix(c(1L, 2L, 3L, 4L), nrow = 2), somegraphs_dtype = "int16"))
     data$hovers <- 1:3
     data$cell_hovers <- grid
     expect_identical(data$cell_hovers, matrix(c("x", "y", "x", "z"), nrow = 2))
     back <- round_trip("PointsGraphData", data)
-    expect_identical(back$hovers, structure(c(1, 2, 3), somegraphs_dtype = "float32"))
+    expect_identical(back$hovers, structure(1:3, somegraphs_dtype = "int32"))
     expect_identical(back$cell_hovers, structure(matrix(c("x", "y", "x", "z"), nrow = 2), somegraphs_dtype = "string"))
     expect_failure_message(
         data$hovers <- c(1, NA),

@@ -20,10 +20,11 @@ export type IntegerArray = Int8Array | Int16Array | Int32Array | Uint8Array | Ui
 
 /**
  * What a field of numbers, integers or indices accepts. A typed array which the field holds ({@link NumberArray} or
- * {@link IntegerArray}) is kept as it is. A `BigInt64Array` or a `BigUint64Array` is converted: to a `Float64Array` for
- * numbers (which holds integers exactly up to 2^53), and to an `Int32Array` for integers and indices. Any other array
- * is copied into a `Float32Array` (for numbers) or an `Int32Array` (for integers and indices), after each element is
- * checked.
+ * {@link IntegerArray}) is kept as it is. A `BigInt64Array` or a `BigUint64Array` is converted to an `Int32Array`. For
+ * numbers, one with an element which doesn't fit in an int32 is converted to a `Float64Array` (which holds integers
+ * exactly up to 2^53) instead. Any other array is copied into an `Int32Array`, after each element is checked. For
+ * numbers, one with an element which isn't an integer that fits in an int32 is copied into a `Float32Array` instead.
+ * JS can't tell `1.0` from `1`, so an array of whole floating point numbers becomes an `Int32Array` too.
  */
 export type NumbersInput = ArrayLike<number> | BigInt64Array | BigUint64Array;
 
@@ -601,12 +602,25 @@ function is_bigint_array(value: unknown): value is BigInt64Array | BigUint64Arra
     return value instanceof BigInt64Array || value instanceof BigUint64Array;
 }
 
+// Whether every element of a typed array of 64-bit integers fits in an int32.
+function is_int32_bigints(values: BigInt64Array | BigUint64Array): boolean {
+    for (const element of values) {
+        if (element < BigInt(INT32_MINIMUM) || element > BigInt(INT32_MAXIMUM)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 // The numbers of a field, with the paths of the elements (see `to_numbers`).
 function numbers_of(value: unknown, path: string, paths: ElementPath): NumberArray {
     if (is_number_array(value)) {
         return value;
     }
     if (is_bigint_array(value)) {
+        if (is_int32_bigints(value)) {
+            return Int32Array.from(value, Number);
+        }
         const numbers = new Float64Array(value.length);
         for (let index = 0; index < value.length; index += 1) {
             const element = value[index] as bigint;
@@ -620,11 +634,11 @@ function numbers_of(value: unknown, path: string, paths: ElementPath): NumberArr
     if (!is_array_like(value)) {
         throw type_error(path, "an array of numbers", value);
     }
-    const numbers = new Float32Array(value.length);
-    for (let index = 0; index < value.length; index += 1) {
-        numbers[index] = check_number(value[index], paths(index));
+    const numbers = Array.from({ length: value.length }, (_, index) => check_number(value[index], paths(index)));
+    if (numbers.every((number) => Number.isInteger(number) && number >= INT32_MINIMUM && number <= INT32_MAXIMUM)) {
+        return Int32Array.from(numbers);
     }
-    return numbers;
+    return Float32Array.from(numbers);
 }
 
 // The integers or indices of a field, with the paths of the elements (see `to_integers` and `to_indices`).

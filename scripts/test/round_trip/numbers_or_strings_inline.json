@@ -80,7 +80,7 @@
             { "dtype": "string", "values": ["a", ""] },
             { "dtype": "float32", "rows": 2, "columns": 2, "layout": "row_major", "values": [1, -2, 3, 4.5] },
             { "dtype": "string", "values": ["t", "u"] },
-            { "dtype": "float32", "values": [1, 2] },
+            { "dtype": "int32", "values": [1, 2] },
             { "dtype": "string", "rows": 1, "columns": 1, "layout": "row_major", "values": ["s"] },
             { "dtype": "string", "rows": 1, "columns": 2, "layout": "row_major", "values": ["k", "l"] }
         ]

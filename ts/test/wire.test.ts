@@ -147,7 +147,7 @@ describe("to_wire and from_wire", () => {
         assert.deepEqual(read.xs, new Float32Array([1, 2.5]));
         assert.deepEqual(read.counts, new Int32Array([3, 4]));
         assert.equal(read.matrix.layout, "row_major");
-        assert.deepEqual(read.matrix.values, new Float32Array([1, 2]));
+        assert.deepEqual(read.matrix.values, new Int32Array([1, 2]));
     });
 
     it("read a message with no buffers when none are given", () => {

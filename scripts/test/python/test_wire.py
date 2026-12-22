@@ -62,8 +62,8 @@ def test_wire_arrays() -> None:
     assert read.names.dtype == np.dtype("T")
 
 
-# A field converts a 64-bit integer array when it is set (see `test_64_bit_integers`), so it is written as `float64`
-# numbers, or as `int32` integers and indices. One which got into a field around the conversion fails.
+# A field converts a 64-bit integer array when it is set (see `test_64_bit_integers`), so it is written as `int32`, or
+# as `float64` numbers which don't fit in it. One which got into a field around the conversion fails.
 def test_wire_64_bit_integers() -> None:
     data = schema.PointsGraphData(
         xs=np.array([-(2**53), 2**53], dtype=np.int64),
@@ -90,7 +90,7 @@ def test_wire_shared_buffers() -> None:
     assert wire["buffers"] == [
         {"dtype": "float32", "length": 2},
         {"dtype": "int32", "length": 2},
-        {"dtype": "float32", "rows": 1, "columns": 1, "layout": "row_major"},
+        {"dtype": "int32", "rows": 1, "columns": 1, "layout": "row_major"},
     ]
     assert len(buffers) == 3
     assert [wire["value"][name] for name in ("xs", "sizes", "counts", "order")] == [
@@ -112,6 +112,7 @@ def test_wire_shared_buffers() -> None:
     read = schema.from_wire(schema.PointsGraphData, json.dumps(wire), buffers)
     assert read.counts.tolist() == [2, 1]
     assert read.order.tolist() == [1, 0]
+    assert read.matrix.dtype == np.int32
     reader = schema._WireReader([("int32", (2,), None)], [np.array([2, 1], dtype="<i4").tobytes()])
     reference = {"$buffer": 0, "base": 1}
     first = schema._read_buffer(reference, reader, "value", schema._INDICES, 1)

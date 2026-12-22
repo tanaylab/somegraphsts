@@ -27,10 +27,11 @@ export type NumberArray = Float32Array | Float64Array | Int8Array | Int16Array |
 export type IntegerArray = Int8Array | Int16Array | Int32Array | Uint8Array | Uint16Array | Uint32Array | Float64Array;
 /**
  * What a field of numbers, integers or indices accepts. A typed array which the field holds ({@link NumberArray} or
- * {@link IntegerArray}) is kept as it is. A `BigInt64Array` or a `BigUint64Array` is converted: to a `Float64Array` for
- * numbers (which holds integers exactly up to 2^53), and to an `Int32Array` for integers and indices. Any other array
- * is copied into a `Float32Array` (for numbers) or an `Int32Array` (for integers and indices), after each element is
- * checked.
+ * {@link IntegerArray}) is kept as it is. A `BigInt64Array` or a `BigUint64Array` is converted to an `Int32Array`. For
+ * numbers, one with an element which doesn't fit in an int32 is converted to a `Float64Array` (which holds integers
+ * exactly up to 2^53) instead. Any other array is copied into an `Int32Array`, after each element is checked. For
+ * numbers, one with an element which isn't an integer that fits in an int32 is copied into a `Float32Array` instead.
+ * JS can't tell `1.0` from `1`, so an array of whole floating point numbers becomes an `Int32Array` too.
  */
 export type NumbersInput = ArrayLike<number> | BigInt64Array | BigUint64Array;
 /** The values of a {@link Matrix}: a typed array of numbers, or an array of strings or of booleans. */

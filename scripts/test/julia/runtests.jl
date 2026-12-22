@@ -907,16 +907,18 @@ end
             @test data.order isa Vector{Int32}
             @test data.matrix isa Matrix{Float64}
             data.hovers = [1, 2]
+            @test data.hovers isa Vector{Int32}
+            data.hovers = [1, 2^31]
             @test data.hovers isa Vector{Float64}
             data.hovers = nothing
             @test data.hovers === nothing
             data.cell_hovers = [1 2]
-            @test data.cell_hovers isa Matrix{Float64}
+            @test data.cell_hovers isa Matrix{Int32}
             data.cell_hovers = nothing
             @test data.cell_hovers === nothing
             line = LineData()
             line.ys = [1, 2]
-            @test line.ys isa Vector{Float64}
+            @test line.ys isa Vector{Int32}
             line.style = DashLine
             @test line.style == DashLine
             text, buffers = to_wire(data)
@@ -964,8 +966,15 @@ end
             @test data.xs == [1, 2.5]
             @test data.counts isa Vector{Int32}
             @test data.order == [2, 1]
-            @test data.matrix isa Matrix{Float32}
+            @test data.matrix isa Matrix{Int32}
             @test data.matrix == [1 2; 3 4; 5 6]
+            json["value"]["xs"] = [1, 2]
+            json["value"]["matrix"] = [[1, 2.5]]
+            data = from_wire(PointsGraphData, JSON.json(json))
+            @test data.xs isa Vector{Int32}
+            @test data.xs == [1, 2]
+            @test data.matrix isa Matrix{Float32}
+            @test data.matrix == [1 2.5]
             reader = SomeGraphsSchemaHarness.SomeGraphsSchema.WireReader(Vector{UInt8}[], Any[], "x")
             integers =
                 SomeGraphsSchemaHarness.SomeGraphsSchema.read_bufferable_matrix(Any[Any[1, 2]], reader, "x", :integer)

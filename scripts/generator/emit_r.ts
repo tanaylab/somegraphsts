@@ -19,6 +19,7 @@ import {
     type FieldType,
     FILE_SUFFIXES,
     INDEX_NAME,
+    is_int32_literal,
     type JsonValue,
     type Model,
     type ScalarName,
@@ -693,19 +694,31 @@ function r_value(type: FieldType, value: JsonValue | undefined, model: Model): s
                 return `list(${value.map((element) => r_value(type.element, element, model)).join(", ")})`;
             }
             // A null element of a vector is `NA`. A scalar array is never empty, so an empty vector holds enum values.
-            const elements = value.map((element) => (element === null ? "NA" : r_value(type.element, element, model)));
+            // The numbers of an `int32` buffer are R integers.
+            const is_int32 = type.buffer !== null && is_int32_literal(type.element, value);
+            const elements = value.map((element) => {
+                if (element === null) {
+                    return "NA";
+                }
+                return is_int32 ? scalar_value("integer", element) : r_value(type.element, element, model);
+            });
             return elements.length > 0 ? `c(${elements.join(", ")})` : "character(0)";
         }
         case "matrix": {
             if (!Array.isArray(value)) {
                 throw new Error(`internal error: the matrix ${JSON.stringify(value)} isn't an array`); // UNTESTED
             }
-            const elements = value.flatMap((row) => {
+            const values = value.flatMap((row) => {
                 if (!Array.isArray(row)) {
                     throw new Error(`internal error: the row ${JSON.stringify(row)} isn't an array`); // UNTESTED
                 }
-                return row.map((element) => r_value(type.element, element, model));
+                return row;
             });
+            // The numbers of an `int32` buffer are R integers.
+            const is_int32 = type.buffer !== null && is_int32_literal(type.element, values);
+            const elements = values.map((element) =>
+                is_int32 ? scalar_value("integer", element) : r_value(type.element, element, model),
+            );
             // Qualified, since the default may be of a field named `matrix`.
             return `base::matrix(c(${elements.join(", ")}), nrow = ${String(value.length)}, byrow = TRUE)`;
         }

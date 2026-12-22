@@ -794,7 +794,7 @@ describe("graph_to_figure of a points graph", () => {
     it("shows numeric hover values", () => {
         const graph = points_graph();
         graph.data.points.entities.hover_lines = [
-            new VectorHoverValues({ values: graph.data.y.vector as Float32Array, title: "Y" }),
+            new VectorHoverValues({ values: Float32Array.from(graph.data.y.vector as ArrayLike<number>), title: "Y" }),
         ];
         assert.deepEqual(trace_hover_texts(graph, 0), [
             "Y: 0.00",
@@ -809,6 +809,16 @@ describe("graph_to_figure of a points graph", () => {
             "Y: 81.0",
             "Y: 100",
         ]);
+    });
+
+    it("shows hover values of whole numbers in full", () => {
+        const graph = points_graph();
+        const values = Array.from({ length: 11 }, (_, index) => index * index);
+        graph.data.points.entities.hover_lines = [new VectorHoverValues({ values, title: "Y" })];
+        assert.deepEqual(
+            trace_hover_texts(graph, 0),
+            values.map((value) => `Y: ${String(value)}`),
+        );
     });
 
     it("draws nothing of borders or edges which are all hidden, whether their scales include hidden ones", () => {

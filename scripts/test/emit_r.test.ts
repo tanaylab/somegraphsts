@@ -96,7 +96,7 @@ describe("r_module emits", () => {
         assert.match(r, /counts = c\(1L\)/);
         assert.match(r, /indices = c\(1L\)/);
         assert.match(r, /no_modes = character\(0\)/);
-        assert.match(r, /grid = base::matrix\(c\(1, 2, 3, 4\), nrow = 2, byrow = TRUE\)/);
+        assert.match(r, /grid = base::matrix\(c\(1L, 2L, 3L, 4L\), nrow = 2, byrow = TRUE\)/);
         assert.match(r, /at = 3L/);
         assert.match(r, /at = \.check_index/);
         assert.match(r, /maybe_boxes = list\(NULL\)/);

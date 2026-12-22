@@ -56,7 +56,7 @@ describe("the generated classes", () => {
     it("fill the defaults", () => {
         const data = new PointsGraphData();
         assert.equal(data.kind, "PointsGraphData");
-        assert.deepEqual(data.xs, new Float32Array([0, 1]));
+        assert.deepEqual(data.xs, new Int32Array([0, 1]));
         assert.deepEqual(data.counts, new Int32Array([1, 1]));
         assert.deepEqual(data.order, new Int32Array([0, 1]));
         assert.deepEqual(data.matrix, new Matrix({ values: new Float32Array([1, 2.5]), rows: 1, columns: 2 }));
@@ -219,7 +219,7 @@ describe("the generated classes", () => {
             [1, "red"],
         ];
         assert.ok(configuration.palette instanceof ContinuousPalette);
-        assert.deepEqual(configuration.palette.values, new Float32Array([0, 1]));
+        assert.deepEqual(configuration.palette.values, new Int32Array([0, 1]));
         assert.deepEqual(configuration.palette.colors, ["white", "red"]);
         configuration.palette = new AutomaticColors();
         assert.ok(configuration.palette instanceof AutomaticColors);
@@ -282,9 +282,15 @@ describe("the generated classes", () => {
         data.xs = xs;
         assert.equal(data.xs, xs);
         data.xs = [1, 2];
-        assert.ok(data.xs instanceof Float32Array);
+        assert.deepEqual(data.xs, new Int32Array([1, 2]));
+        data.xs = [1, 2 ** 31];
+        assert.deepEqual(data.xs, new Float32Array([1, 2 ** 31]));
+        data.xs = [1, 2.5];
+        assert.deepEqual(data.xs, new Float32Array([1, 2.5]));
         data.xs = new BigInt64Array([1n, -2n]);
-        assert.deepEqual(data.xs, new Float64Array([1, -2]));
+        assert.deepEqual(data.xs, new Int32Array([1, -2]));
+        data.xs = new BigInt64Array([1n, 2n ** 31n]);
+        assert.deepEqual(data.xs, new Float64Array([1, 2 ** 31]));
         assert.throws(() => (data.xs = new BigInt64Array([2n ** 60n])), {
             name: "RangeError",
             message:
@@ -340,7 +346,7 @@ describe("the generated classes", () => {
         data.hovers = hovers;
         assert.equal(data.hovers, hovers);
         data.hovers = [1, 2];
-        assert.deepEqual(data.hovers, new Float32Array([1, 2]));
+        assert.deepEqual(data.hovers, new Int32Array([1, 2]));
         assert.throws(() => (data.hovers = ["a", 1] as string[]), {
             name: "TypeError",
             message: "PointsGraphData.hovers[1]: expected a string, got number: 1",
@@ -353,7 +359,7 @@ describe("the generated classes", () => {
             [1, 2],
             [3, 4],
         ];
-        assert.deepEqual(data.matrix, new Matrix({ values: new Float32Array([1, 2, 3, 4]), rows: 2, columns: 2 }));
+        assert.deepEqual(data.matrix, new Matrix({ values: new Int32Array([1, 2, 3, 4]), rows: 2, columns: 2 }));
         const columns = Matrix.from_columns([
             [1, 2],
             [3, 4],
@@ -377,7 +383,7 @@ describe("the generated classes", () => {
         data.cell_hovers = [["a"], ["b"]];
         assert.deepEqual(data.cell_hovers?.values, ["a", "b"]);
         data.cell_hovers = [[1], [2]];
-        assert.deepEqual(data.cell_hovers?.values, new Float32Array([1, 2]));
+        assert.deepEqual(data.cell_hovers?.values, new Int32Array([1, 2]));
     });
 
     it("check what JavaScript code put in a plain field, or in an array in place", () => {

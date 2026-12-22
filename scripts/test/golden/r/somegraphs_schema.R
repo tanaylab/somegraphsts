@@ -262,6 +262,17 @@
 .check_strings <- .check_vector("character", "a string", is.character, .is_any, as.character)
 .check_indices <- .check_vector("numeric", "a (1-based) index", is.numeric, .is_index, as.integer)
 
+# Numbers which may be sent as a buffer, as R holds them: integers stay integers, and are written as `int32`, as TS and
+# Python keep an array of `int32`. Any other numbers are held as doubles.
+.as_numbers <- function(values) {
+    if (!is.integer(values)) {
+        storage.mode(values) <- "double"
+    }
+    values
+}
+
+.check_numbers <- .check_vector("numeric", "a number", is.numeric, .is_any, .as_numbers)
+
 # Whole numbers, beyond the range of R's integers too.
 .is_whole_number <- function(values) {
     is.finite(values) & values == round(values)
@@ -311,13 +322,14 @@
 
 .check_typed_logicals <- .check_typed(.check_logicals(FALSE), .check_logicals(FALSE), "boolean")
 .check_typed_integers <- .check_typed(.check_integers(FALSE), .check_wide_integers(FALSE), "integer")
-.check_typed_doubles <- .check_typed(.check_doubles(FALSE), .check_doubles(FALSE), "number")
+.check_typed_doubles <- .check_typed(.check_numbers(FALSE), .check_doubles(FALSE), "number")
 .check_typed_strings <- .check_typed(.check_strings(FALSE), .check_strings(FALSE), "string")
 .check_typed_indices <- .check_typed(.check_indices(FALSE), .check_wide_indices(FALSE), "index")
 
 # The maker of checks of atomic matrices, whose type is `vector_type` and whose elements are each a `what`. The
 # matrix's type is `is_type`, each of its elements is `is_valid` (and not missing), and the matrix is held with the
-# `storage_mode`. A factor with a `dim` is accepted as a character matrix of its values.
+# `storage_mode`, or as numbers (see `.as_numbers`) if it is `NULL`. A factor with a `dim` is accepted as a character
+# matrix of its values.
 .check_matrix <- function(vector_type, what, is_type, is_valid, storage_mode) {
     function(value, path) { # ONLY SEEMS TESTED
         if (vector_type == "character") { # ONLY SEEMS TESTED
@@ -332,6 +344,9 @@
             .type_fail(element_path, what, value[[invalid[1, 1], invalid[1, 2]]]) # ONLY SEEMS TESTED
         }
         value <- unname(value) # ONLY SEEMS TESTED
+        if (is.null(storage_mode)) { # ONLY SEEMS TESTED
+            return(.as_numbers(value)) # ONLY SEEMS TESTED
+        }
         storage.mode(value) <- storage_mode # ONLY SEEMS TESTED
         value # ONLY SEEMS TESTED
     }
@@ -341,12 +356,13 @@
 .check_matrix_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole, "integer")
 .check_matrix_doubles <- .check_matrix("numeric", "a number", is.numeric, .is_any, "double")
 .check_matrix_strings <- .check_matrix("character", "a string", is.character, .is_any, "character")
+.check_matrix_numbers <- .check_matrix("numeric", "a number", is.numeric, .is_any, NULL)
 # Integers held as doubles, as R holds those of the `uint32` dtype.
 .check_matrix_wide_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole_number, "double")
 
 .check_typed_matrix_logicals <- .check_typed(.check_matrix_logicals, .check_matrix_logicals, "boolean")
 .check_typed_matrix_integers <- .check_typed(.check_matrix_integers, .check_matrix_wide_integers, "integer")
-.check_typed_matrix_doubles <- .check_typed(.check_matrix_doubles, .check_matrix_doubles, "number")
+.check_typed_matrix_doubles <- .check_typed(.check_matrix_numbers, .check_matrix_doubles, "number")
 .check_typed_matrix_strings <- .check_typed(.check_matrix_strings, .check_matrix_strings, "string")
 
 # The maker of checks of values of numbers or strings. A `character` value or a factor is checked by `check_strings`,
@@ -528,8 +544,10 @@ to_wire <- function(value, name = "value") {
 #' dtypes as integers, those of a
 #' \code{"bool"} buffer as logicals, and those of a \code{"string"} buffer as characters. Each buffer is decoded once,
 #' however many references share it. A vector or matrix sent inline (as a JSON array, of rows for a matrix) has no
-#' \code{"somegraphs_dtype"} attribute. This fails, naming the path (starting with \code{name}), for anything which
-#' doesn't fit the type, such as an empty vector or matrix of scalars, and if a buffer isn't referenced.
+#' \code{"somegraphs_dtype"} attribute. Its numbers are integers if each is a JSON integer which fits in an
+#' \code{"int32"}, as every language reads them, and doubles otherwise. This fails, naming the path (starting with
+#' \code{name}), for anything which doesn't fit the type, such as an empty vector or matrix of scalars, and if a buffer
+#' isn't referenced.
 #'
 #' @param type_name The name of a struct or of a union of the schema.
 #' @param json The JSON text.
@@ -1125,9 +1143,23 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         } else if (kind == "index") { # ONLY SEEMS TESTED
             .read_indices(.read_inline(json, path, kind), path) # ONLY SEEMS TESTED
         } else { # ONLY SEEMS TESTED
-            .read_inline(json, path, kind) # ONLY SEEMS TESTED
+            .read_inline(json, path, .inline_kind(kind, .is_int32_json(json))) # ONLY SEEMS TESTED
         }
     }
+}
+
+# The kind to read an inline array of the elements of a `kind` as: integers if they are numbers (or numbers or
+# strings) which are all integers that fit in an `int32` (`is_int32`), as every language reads them.
+.inline_kind <- function(kind, is_int32) {
+    if (kind %in% c("number", "number_or_string") && is_int32) "integer" else kind
+}
+
+# Whether parsed JSON is an array of integers which fit in an `int32`. `jsonlite` parses each of them into an integer,
+# except -2^31, which R's integers can't hold.
+.is_int32_json <- function(json) {
+    .is_json_array(json) && all(vapply(json, function(element) {
+        is.integer(element) || identical(element, -2^31)
+    }, logical(1)))
 }
 
 .read_typed_logicals <- .read_bufferable("boolean")
@@ -1144,7 +1176,8 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         if (.is_json_object(json)) { # ONLY SEEMS TESTED
             .read_matrix_buffer(json, reader, path, kind) # ONLY SEEMS TESTED
         } else { # ONLY SEEMS TESTED
-            .read_inline_matrix(json, path, kind) # ONLY SEEMS TESTED
+            is_int32 <- .is_json_array(json) && all(vapply(json, .is_int32_json, logical(1)))
+            .read_inline_matrix(json, path, .inline_kind(kind, is_int32)) # ONLY SEEMS TESTED
         }
     }
 }
@@ -1603,7 +1636,7 @@ NamedPalette <- function(name) {
 #' @param colors The color of each value.
 #' @return A new \code{ContinuousPalette}.
 #' @export
-ContinuousPalette <- function(values = c(0, 1), colors = c("white", "red")) {
+ContinuousPalette <- function(values = c(0L, 1L), colors = c("white", "red")) {
     .new_struct(c("ContinuousPalette", "Palette", "SchemaStruct"), list(values = values, colors = colors))
 }
 
@@ -1902,7 +1935,7 @@ Edge <- function(source, target) {
 #' @return A new \code{LineData}.
 #' @export
 LineData <- function(
-    ys = c(0, 1),
+    ys = c(0L, 1L),
     name = NULL,
     distribution = "CurveDistribution",
     distributions = c("CurveDistribution"),
@@ -2075,7 +2108,7 @@ NULL
 #' @return A new \code{PointsGraphData}.
 #' @export
 PointsGraphData <- function(
-    xs = c(0, 1),
+    xs = c(0L, 1L),
     sizes = NULL,
     counts = c(1L, 1L),
     mask = NULL,

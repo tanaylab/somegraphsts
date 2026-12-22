@@ -43,7 +43,7 @@
         }
     },
     "buffers": [
-        { "dtype": "float32", "values": [0, 1] },
+        { "dtype": "int32", "values": [0, 1] },
         { "dtype": "int32", "values": [1, 1] },
         { "dtype": "int32", "values": [0, 1] },
         { "dtype": "float32", "rows": 1, "columns": 2, "layout": "row_major", "values": [1, 2.5] }

@@ -93,7 +93,7 @@ describe("julia_module emits", () => {
     });
 
     it("writes literal matrices with the default dtypes, as rows or as a single column", () => {
-        assert.match(julia, /grid::AbstractMatrix\{<:Real\} = Float32\[1 2; 3 4\]/);
+        assert.match(julia, /grid::AbstractMatrix\{<:Real\} = Int32\[1 2; 3 4\]/);
         assert.match(julia, /column::AbstractMatrix\{<:AbstractString\} = String\["a"; "b";;\]/);
     });
 

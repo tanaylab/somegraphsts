@@ -81,7 +81,7 @@ describe("the puts", () => {
         put_vector_data([graph.x_axis_vector_fields(), graph.y_axis_vector_fields()], [1, 2]);
         const [line] = graph.data.points.entities.hover_lines;
         assert.equal(graph.data.points.entities.hover_lines.length, 1);
-        assert.ok(graph.data.x.vector instanceof Float32Array);
+        assert.ok(graph.data.x.vector instanceof Int32Array);
         assert.equal(graph.data.y.vector, graph.data.x.vector);
         assert.equal((line as { values: unknown }).values, graph.data.x.vector);
     });

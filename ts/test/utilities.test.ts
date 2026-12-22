@@ -420,7 +420,7 @@ describe("validate_numeric_values", () => {
 describe("numeric_values", () => {
     it("are the numbers of values data", () => {
         assert.equal(numeric_values(new VectorValuesData()), null);
-        assert.deepEqual(numeric_values(new VectorValuesData({ vector: [1] })), new Float32Array([1]));
+        assert.deepEqual(numeric_values(new VectorValuesData({ vector: [1] })), new Int32Array([1]));
     });
 });
 

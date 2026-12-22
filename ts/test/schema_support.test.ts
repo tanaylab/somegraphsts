@@ -161,7 +161,7 @@ describe("the support of the classes", () => {
     });
 
     it("converts the values of a matrix into those of the field", () => {
-        const floats = Matrix.from_rows([[1, 2]]);
+        const floats = new Matrix({ values: new Float32Array([1, 2]), rows: 1, columns: 2 });
         const integers = to_integer_matrix(floats, "x");
         assert.notEqual(integers, floats);
         assert.deepEqual(integers, new Matrix({ values: new Int32Array([1, 2]), rows: 1, columns: 2 }));
@@ -207,6 +207,11 @@ describe("the support of the classes", () => {
     });
 
     it("converts 64-bit integers into numbers", () => {
+        assert.deepEqual(
+            to_numbers(new BigInt64Array([-(2n ** 31n), 2n ** 31n - 1n]), "x"),
+            new Int32Array([-(2 ** 31), 2 ** 31 - 1]),
+        );
+        assert.deepEqual(to_numbers(new BigInt64Array([-(2n ** 31n) - 1n]), "x"), new Float64Array([-(2 ** 31) - 1]));
         assert.deepEqual(to_numbers(new BigUint64Array([2n ** 53n]), "x"), new Float64Array([2 ** 53]));
     });
 

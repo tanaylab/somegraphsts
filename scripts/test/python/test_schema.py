@@ -39,8 +39,8 @@ def test_defaults() -> None:
     assert data.matrix.tolist() == [[1.0, 2.5]]
     assert data.marks is None
     assert data.labels is None
-    assert data.xs.dtype == np.float32
-    assert data.xs.tolist() == [0.0, 1.0]
+    assert data.xs.dtype == np.int32
+    assert data.xs.tolist() == [0, 1]
     assert data.counts.dtype == np.int32
     assert data.sizes is None
     assert data.mask is None
@@ -203,6 +203,16 @@ def test_arrays() -> None:
     data = schema.PointsGraphData(xs=[1, 2.5])
     assert data.xs.dtype == np.float32
     assert data.xs.tolist() == [1.0, 2.5]
+    data.xs = [1, -2]
+    assert data.xs.dtype == np.int32
+    assert data.xs.tolist() == [1, -2]
+    data.xs = [1, 2**31]
+    assert data.xs.dtype == np.float32
+    data.xs = [1.0, 2.0]
+    assert data.xs.dtype == np.float32
+    data.matrix = [[1, 2], [3, 4]]
+    assert data.matrix.dtype == np.int32
+    assert data.matrix.tolist() == [[1, 2], [3, 4]]
     ints = np.array([3, 4], dtype=np.int16)
     data.xs = ints
     assert data.xs is ints
@@ -308,8 +318,8 @@ def test_array_errors() -> None:
         data.names = np.array([1])
 
 
-# A field converts a 64-bit integer array when it is set, since no dtype of the wire holds 64-bit integers: to `float64`
-# numbers, which hold integers exactly up to 2**53, or to `int32` integers and indices.
+# A field converts a 64-bit integer array when it is set, since no dtype of the wire holds 64-bit integers: to `int32`,
+# or for numbers which don't fit in it, to `float64`, which holds integers exactly up to 2**53.
 def test_64_bit_integers() -> None:
     data = schema.PointsGraphData(
         xs=np.array([-(2**53), 2**53], dtype=np.int64),
@@ -325,7 +335,10 @@ def test_64_bit_integers() -> None:
     assert data.order.dtype == np.int32
     assert data.matrix.dtype == np.float64
     assert data.hovers is not None
-    assert data.hovers.dtype == np.float64
+    assert data.hovers.dtype == np.int32
+    data.xs = np.array([1, -2], dtype=np.int64)
+    assert data.xs.dtype == np.int32
+    assert data.xs.tolist() == [1, -2]
     with pytest.raises(ValueError, match=r"^PointsGraphData\.xs\[1\]: does not fit exactly in a float64$"):
         data.xs = np.array([1, 2**53 + 1], dtype=np.int64)
     with pytest.raises(ValueError, match=r"^PointsGraphData\.xs\[0\]: does not fit exactly in a float64$"):

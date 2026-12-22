@@ -33,8 +33,11 @@ its type's name. Julia, Python and R read and write the same messages. A graph's
 Arrays of numbers are typed arrays. A field keeps a typed array of a dtype it takes, with no copy: `Float32Array`,
 `Float64Array`, `Int8Array`, `Int16Array`, `Int32Array`, `Uint8Array`, `Uint16Array` or `Uint32Array` for numbers, and
 the integer ones or a `Float64Array` of integers for integers and indices. The message uses the same dtype. A
-`BigInt64Array` or a `BigUint64Array` is converted, since the wire has no 64-bit integers: to a `Float64Array` for
-numbers, and to an `Int32Array` for integers and indices. Booleans are `boolean[]`, and strings are `string[]`.
+`BigInt64Array` or a `BigUint64Array` is converted, since the wire has no 64-bit integers: to an `Int32Array`. For
+numbers, one with a value which doesn't fit in an int32 becomes a `Float64Array` instead. A plain array of numbers
+becomes an `Int32Array` if each number is an integer which fits in an int32, and a `Float32Array` otherwise. JS can't
+tell `1.0` from `1`, so an array of whole floating point numbers becomes an `Int32Array` too. A hover shows an integer
+in full, and a floating point number with 3 significant digits. Booleans are `boolean[]`, and strings are `string[]`.
 
 {@includeCode test/consumer/consumer.ts#dtypes}
 

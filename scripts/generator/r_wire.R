@@ -59,8 +59,10 @@ to_wire <- function(value, name = "value") {
 #' dtypes as integers, those of a
 #' \code{"bool"} buffer as logicals, and those of a \code{"string"} buffer as characters. Each buffer is decoded once,
 #' however many references share it. A vector or matrix sent inline (as a JSON array, of rows for a matrix) has no
-#' \code{"somegraphs_dtype"} attribute. This fails, naming the path (starting with \code{name}), for anything which
-#' doesn't fit the type, such as an empty vector or matrix of scalars, and if a buffer isn't referenced.
+#' \code{"somegraphs_dtype"} attribute. Its numbers are integers if each is a JSON integer which fits in an
+#' \code{"int32"}, as every language reads them, and doubles otherwise. This fails, naming the path (starting with
+#' \code{name}), for anything which doesn't fit the type, such as an empty vector or matrix of scalars, and if a buffer
+#' isn't referenced.
 #'
 #' @param type_name The name of a struct or of a union of the schema.
 #' @param json The JSON text.
@@ -656,9 +658,23 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         } else if (kind == "index") { # ONLY SEEMS TESTED
             .read_indices(.read_inline(json, path, kind), path) # ONLY SEEMS TESTED
         } else { # ONLY SEEMS TESTED
-            .read_inline(json, path, kind) # ONLY SEEMS TESTED
+            .read_inline(json, path, .inline_kind(kind, .is_int32_json(json))) # ONLY SEEMS TESTED
         }
     }
+}
+
+# The kind to read an inline array of the elements of a `kind` as: integers if they are numbers (or numbers or
+# strings) which are all integers that fit in an `int32` (`is_int32`), as every language reads them.
+.inline_kind <- function(kind, is_int32) {
+    if (kind %in% c("number", "number_or_string") && is_int32) "integer" else kind
+}
+
+# Whether parsed JSON is an array of integers which fit in an `int32`. `jsonlite` parses each of them into an integer,
+# except -2^31, which R's integers can't hold.
+.is_int32_json <- function(json) {
+    .is_json_array(json) && all(vapply(json, function(element) {
+        is.integer(element) || identical(element, -2^31)
+    }, logical(1)))
 }
 
 .read_typed_logicals <- .read_bufferable("boolean")
@@ -675,7 +691,8 @@ from_wire <- function(type_name, json, buffers = list(), name = "value") {
         if (.is_json_object(json)) { # ONLY SEEMS TESTED
             .read_matrix_buffer(json, reader, path, kind) # ONLY SEEMS TESTED
         } else { # ONLY SEEMS TESTED
-            .read_inline_matrix(json, path, kind) # ONLY SEEMS TESTED
+            is_int32 <- .is_json_array(json) && all(vapply(json, .is_int32_json, logical(1)))
+            .read_inline_matrix(json, path, .inline_kind(kind, is_int32)) # ONLY SEEMS TESTED
         }
     }
 }

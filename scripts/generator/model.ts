@@ -150,6 +150,23 @@ export function element_dtypes(element: FieldType): readonly Dtype[] {
     }
 }
 
+/**
+ * Whether a literal array of numbers has the dtype `int32`: each of its values is an integer which fits in one. Every
+ * language reads such an array as `int32`, rather than with the default dtype of its elements.
+ *
+ * @param element The element type of an array which may be sent as a buffer.
+ * @param values The values of the array, or of all the rows of a matrix.
+ * @returns Whether the array is of numbers (or of numbers or strings) and has the dtype `int32`.
+ */
+export function is_int32_literal(element: FieldType, values: readonly JsonValue[]): boolean {
+    if (element.kind !== "scalar" || (element.scalar !== "number" && element.scalar !== "number_or_string")) {
+        return false;
+    }
+    return values.every(
+        (value) => typeof value === "number" && Number.isInteger(value) && value >= -(2 ** 31) && value < 2 ** 31,
+    );
+}
+
 /** The name of the definition of a reference to a binary buffer holding the elements of an array. */
 export const BUFFER_NAME = "Buffer";
 

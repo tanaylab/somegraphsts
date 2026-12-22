@@ -63,15 +63,16 @@ expect(String(read.data.x.vector) === "1,2,3", "the x vector read back");
 // A typed array whose dtype the field takes is kept as is, and written in its dtype.
 const counts = new Uint16Array([1, 2, 3]);
 const data = new PointsGraphData({ x: [counts, null] });
-// Any other array of numbers is copied into a Float32Array, or an Int32Array for integers and indices.
+// Any other array of numbers is copied into an Int32Array if each is an integer which fits in one, and into a
+// Float32Array otherwise. One of integers or of indices is copied into an Int32Array.
 data.y.vector = [4, 5, 6];
 const { json } = to_wire(data);
 // #endregion dtypes
 
 expect(data.x.vector === counts, "the typed array kept as is");
-expect(data.y.vector instanceof Float32Array, "a plain array copied into a Float32Array");
+expect(data.y.vector instanceof Int32Array, "a plain array of integers copied into an Int32Array");
 expect(dtype_of(json, "x") === "uint16", "x written as uint16");
-expect(dtype_of(json, "y") === "float32", "y written as float32");
+expect(dtype_of(json, "y") === "int32", "y written as int32");
 
 // #region figure
 // In a browser, a canvas measures the texts of the figure. Elsewhere, a measurer must be set first. This one counts

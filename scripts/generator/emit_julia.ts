@@ -25,6 +25,7 @@ import {
     FILE_SUFFIXES,
     type GraphKind,
     INDEX_NAME,
+    is_int32_literal,
     type JsonValue,
     type Model,
     type ScalarName,
@@ -1447,15 +1448,19 @@ function julia_type(type: FieldType, is_element = false): string {
     }
 }
 
-// The Julia type of the elements of a literal vector which may be a buffer: the default dtype of its elements. Numbers
-// or strings are strings if the `first` value is a string.
-function buffer_default_type(element: FieldType, first: JsonValue | undefined): string {
+// The Julia type of the elements of a literal vector or matrix which may be a buffer: the dtype of its `values` (see
+// `is_int32_literal`), or else the default dtype of its elements. Numbers or strings are strings if the first value is
+// a string.
+function buffer_default_type(element: FieldType, values: readonly JsonValue[]): string {
     switch (element.kind) {
         case "index":
             return "Int32";
         case "scalar":
+            if (is_int32_literal(element, values)) {
+                return "Int32";
+            }
             if (element.scalar === "number_or_string") {
-                return typeof first === "string" ? "String" : "Float32";
+                return typeof values[0] === "string" ? "String" : "Float32";
             }
             return BUFFER_DEFAULT_TYPES[element.scalar];
         default:
@@ -1530,7 +1535,7 @@ function julia_value(type: FieldType, value: JsonValue | undefined, model: Model
             }
             const elements = value.map((element) => julia_value(type.element, element, model));
             const element_type =
-                type.buffer === null ? concrete_type(type.element) : buffer_default_type(type.element, value[0]);
+                type.buffer === null ? concrete_type(type.element) : buffer_default_type(type.element, value);
             return `${element_type}[${elements.join(", ")}]`;
         }
         case "matrix": {
@@ -1538,7 +1543,7 @@ function julia_value(type: FieldType, value: JsonValue | undefined, model: Model
                 throw new Error(`internal error: the matrix ${JSON.stringify(value)} isn't rows`); // UNTESTED
             }
             const rows = value.map((row) => row.map((element) => julia_value(type.element, element, model)));
-            const element_type = buffer_default_type(type.element, value[0]?.[0]);
+            const element_type = buffer_default_type(type.element, value.flat());
             // A matrix of one column is `T[a; b;;]`, since `T[a; b]` is a vector.
             if (rows.every((row) => row.length === 1)) {
                 return `${element_type}[${rows.map((row) => row.join("")).join("; ")};;]`;

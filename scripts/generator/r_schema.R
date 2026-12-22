@@ -260,6 +260,17 @@
 .check_strings <- .check_vector("character", "a string", is.character, .is_any, as.character)
 .check_indices <- .check_vector("numeric", "a (1-based) index", is.numeric, .is_index, as.integer)
 
+# Numbers which may be sent as a buffer, as R holds them: integers stay integers, and are written as `int32`, as TS and
+# Python keep an array of `int32`. Any other numbers are held as doubles.
+.as_numbers <- function(values) {
+    if (!is.integer(values)) {
+        storage.mode(values) <- "double"
+    }
+    values
+}
+
+.check_numbers <- .check_vector("numeric", "a number", is.numeric, .is_any, .as_numbers)
+
 # Whole numbers, beyond the range of R's integers too.
 .is_whole_number <- function(values) {
     is.finite(values) & values == round(values)
@@ -309,13 +320,14 @@
 
 .check_typed_logicals <- .check_typed(.check_logicals(FALSE), .check_logicals(FALSE), "boolean")
 .check_typed_integers <- .check_typed(.check_integers(FALSE), .check_wide_integers(FALSE), "integer")
-.check_typed_doubles <- .check_typed(.check_doubles(FALSE), .check_doubles(FALSE), "number")
+.check_typed_doubles <- .check_typed(.check_numbers(FALSE), .check_doubles(FALSE), "number")
 .check_typed_strings <- .check_typed(.check_strings(FALSE), .check_strings(FALSE), "string")
 .check_typed_indices <- .check_typed(.check_indices(FALSE), .check_wide_indices(FALSE), "index")
 
 # The maker of checks of atomic matrices, whose type is `vector_type` and whose elements are each a `what`. The
 # matrix's type is `is_type`, each of its elements is `is_valid` (and not missing), and the matrix is held with the
-# `storage_mode`. A factor with a `dim` is accepted as a character matrix of its values.
+# `storage_mode`, or as numbers (see `.as_numbers`) if it is `NULL`. A factor with a `dim` is accepted as a character
+# matrix of its values.
 .check_matrix <- function(vector_type, what, is_type, is_valid, storage_mode) {
     function(value, path) { # ONLY SEEMS TESTED
         if (vector_type == "character") { # ONLY SEEMS TESTED
@@ -330,6 +342,9 @@
             .type_fail(element_path, what, value[[invalid[1, 1], invalid[1, 2]]]) # ONLY SEEMS TESTED
         }
         value <- unname(value) # ONLY SEEMS TESTED
+        if (is.null(storage_mode)) { # ONLY SEEMS TESTED
+            return(.as_numbers(value)) # ONLY SEEMS TESTED
+        }
         storage.mode(value) <- storage_mode # ONLY SEEMS TESTED
         value # ONLY SEEMS TESTED
     }
@@ -339,12 +354,13 @@
 .check_matrix_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole, "integer")
 .check_matrix_doubles <- .check_matrix("numeric", "a number", is.numeric, .is_any, "double")
 .check_matrix_strings <- .check_matrix("character", "a string", is.character, .is_any, "character")
+.check_matrix_numbers <- .check_matrix("numeric", "a number", is.numeric, .is_any, NULL)
 # Integers held as doubles, as R holds those of the `uint32` dtype.
 .check_matrix_wide_integers <- .check_matrix("numeric", "an integer", is.numeric, .is_whole_number, "double")
 
 .check_typed_matrix_logicals <- .check_typed(.check_matrix_logicals, .check_matrix_logicals, "boolean")
 .check_typed_matrix_integers <- .check_typed(.check_matrix_integers, .check_matrix_wide_integers, "integer")
-.check_typed_matrix_doubles <- .check_typed(.check_matrix_doubles, .check_matrix_doubles, "number")
+.check_typed_matrix_doubles <- .check_typed(.check_matrix_numbers, .check_matrix_doubles, "number")
 .check_typed_matrix_strings <- .check_typed(.check_matrix_strings, .check_matrix_strings, "string")
 
 # The maker of checks of values of numbers or strings. A `character` value or a factor is checked by `check_strings`,

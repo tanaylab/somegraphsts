@@ -6268,11 +6268,22 @@ function is_integer_typed_array(value) {
 function is_bigint_array(value) {
   return value instanceof BigInt64Array || value instanceof BigUint64Array;
 }
+function is_int32_bigints(values) {
+  for (const element of values) {
+    if (element < BigInt(INT32_MINIMUM) || element > BigInt(INT32_MAXIMUM)) {
+      return false;
+    }
+  }
+  return true;
+}
 function numbers_of(value, path, paths) {
   if (is_number_array(value)) {
     return value;
   }
   if (is_bigint_array(value)) {
+    if (is_int32_bigints(value)) {
+      return Int32Array.from(value, Number);
+    }
     const numbers2 = new Float64Array(value.length);
     for (let index = 0; index < value.length; index += 1) {
       const element = value[index];
@@ -6286,11 +6297,11 @@ function numbers_of(value, path, paths) {
   if (!is_array_like(value)) {
     throw type_error(path, "an array of numbers", value);
   }
-  const numbers = new Float32Array(value.length);
-  for (let index = 0; index < value.length; index += 1) {
-    numbers[index] = check_number(value[index], paths(index));
+  const numbers = Array.from({ length: value.length }, (_, index) => check_number(value[index], paths(index)));
+  if (numbers.every((number) => Number.isInteger(number) && number >= INT32_MINIMUM && number <= INT32_MAXIMUM)) {
+    return Int32Array.from(numbers);
   }
-  return numbers;
+  return Float32Array.from(numbers);
 }
 function integers_of(value, path, paths, is_index) {
   if (is_integer_typed_array(value)) {
