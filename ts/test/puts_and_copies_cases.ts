@@ -662,6 +662,13 @@ function refusal_cases(): PutsCase[] {
             "can't put a value per entity into a matrix sink: MatrixValuesData",
         ),
         refused_case(
+            "refuses.put_vector_data.booleans",
+            named_points(),
+            { view: "x_axis" },
+            { value_per_entry: [true, false, true] },
+            "put_vector_data.value_per_entry[0]: expected a number, got boolean: true",
+        ),
+        refused_case(
             "refuses.put_matrix_data.vector",
             named_points(),
             { view: "x_axis" },
