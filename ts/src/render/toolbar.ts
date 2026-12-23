@@ -1,5 +1,5 @@
 // The buttons of a shown graph: the host's own buttons, the icon of the download button, and a row of buttons which
-// looks like Plotly's mode bar, over a static image of a graph. The row is plain DOM with inline styles, so it needs
+// looks like Plotly's toolbar, over a static image of a graph. The row is plain DOM with inline styles, so it needs
 // neither Plotly nor the page's styles.
 
 import type { DrawingFormat } from "../schema/types.ts";
@@ -7,22 +7,22 @@ import { InvalidGraphError } from "../schema_support.ts";
 import { toggle_download_menu } from "./download_menu.ts";
 
 /**
- * A button of a host, which the mode bar shows after its download button (see {@link ShowOptions} and
- * {@link show_mode_bar}). Its `name` and `title` are as in Plotly's `modeBarButtonsToAdd`.
+ * A button of a host, which the toolbar shows after its download button (see {@link ShowOptions} and
+ * {@link show_toolbar}). Its `name` and `title` are as in Plotly's `modeBarButtonsToAdd`.
  */
 export interface ShownGraphButton {
-    /** The name of the button, unique among the buttons of the mode bar. It can't be `download`. */
+    /** The name of the button, unique among the buttons of the toolbar. It can't be `download`. */
     readonly name: string;
     /** The tooltip of the button. */
     readonly title: string;
     /** The icon of the button. */
-    readonly icon: ModeBarIcon;
+    readonly icon: ToolbarIcon;
     /** Called when the user clicks the button. */
     readonly on_click: () => void;
 }
 
-/** The icon of a button of the mode bar: an SVG path in a box, as Plotly's icons are. */
-export interface ModeBarIcon {
+/** The icon of a button of the toolbar: an SVG path in a box, as Plotly's icons are. */
+export interface ToolbarIcon {
     /** The width of the box. */
     readonly width: number;
     /** The height of the box. */
@@ -31,40 +31,40 @@ export interface ModeBarIcon {
     readonly path: string;
 }
 
-/** The options of {@link show_mode_bar}. */
-export interface ModeBarOptions {
+/** The options of {@link show_toolbar}. */
+export interface ToolbarOptions {
     /** Called with the format which the user chose in the download menu. The host writes the file. */
     on_download: (format: DrawingFormat) => void;
     /** The host's own buttons, which follow the download button, in their order. By default, none. */
     buttons?: readonly ShownGraphButton[];
 }
 
-/** A row of buttons which {@link show_mode_bar} shows over an element. */
-export interface ShownModeBar {
+/** A row of buttons which {@link show_toolbar} shows over an element. */
+export interface ShownToolbar {
     /**
      * Remove the row.
      *
-     * @throws {InvalidGraphError} If the row is removed already, or another {@link show_mode_bar} in its element
+     * @throws {InvalidGraphError} If the row is removed already, or another {@link show_toolbar} in its element
      * replaced it.
      */
     close(): void;
 }
 
-/** The name of the download button of the mode bar. */
+/** The name of the download button of the toolbar. */
 export const DOWNLOAD_BUTTON_NAME = "download";
 
-/** The tooltip of the download button of the mode bar. */
+/** The tooltip of the download button of the toolbar. */
 export const DOWNLOAD_BUTTON_TITLE = "Download plot";
 
-/** The icon of the download button of the mode bar: an arrow down into a tray. */
+/** The icon of the download button of the toolbar: an arrow down into a tray. */
 export const DOWNLOAD_ICON = {
     width: 1000,
     height: 1000,
     path: "M440 100h120v380h180l-240 280-240-280h180z M100 640h120v140h560v-140h120v260h-800z",
 } as const;
 
-// The colors of Plotly's mode bar over a white figure: its background, its icons, and a hovered icon.
-const MODE_BAR_BACKGROUND_COLOR = "rgba(255, 255, 255, 0.5)";
+// The colors of Plotly's toolbar over a white figure: its background, its icons, and a hovered icon.
+const TOOLBAR_BACKGROUND_COLOR = "rgba(255, 255, 255, 0.5)";
 const ICON_COLOR = "rgba(68, 68, 68, 0.3)";
 const HOVERED_ICON_COLOR = "rgba(68, 68, 68, 0.7)";
 
@@ -81,18 +81,18 @@ export function validate_buttons(buttons: readonly ShownGraphButton[]): void {
     const names = new Set<string>([DOWNLOAD_BUTTON_NAME]);
     for (const { name } of buttons) {
         if (names.has(name)) {
-            throw new InvalidGraphError(null, `the name of a button of the mode bar isn't unique: ${name}`);
+            throw new InvalidGraphError(null, `the name of a button of the toolbar isn't unique: ${name}`);
         }
         names.add(name);
     }
 }
 
 /**
- * Show a row of buttons which looks like Plotly's mode bar over an element, which shows a static image of a graph. A
+ * Show a row of buttons which looks like Plotly's toolbar over an element, which shows a static image of a graph. A
  * host gives its static images the same buttons as the graphs which a graph's `show` draws.
  *
  * The row is at the top right of the element. It shows only while the mouse is over the element, or the focus is in
- * it, as Plotly's mode bar does. Its colors are those of Plotly's mode bar over a white figure. The element is
+ * it, as Plotly's toolbar does. Its colors are those of Plotly's toolbar over a white figure. The element is
  * positioned (`position: relative`, unless it is positioned already) while it shows the row.
  *
  * The first button is the download button: the icon and the tooltip of a shown graph's. It shows the same menu
@@ -107,7 +107,7 @@ export function validate_buttons(buttons: readonly ShownGraphButton[]): void {
  * @returns The shown row, to close when it is no longer shown.
  * @throws {InvalidGraphError} If a name of a host's button isn't unique, or is `download`.
  */
-export function show_mode_bar(element: HTMLElement, options: ModeBarOptions): ShownModeBar {
+export function show_toolbar(element: HTMLElement, options: ToolbarOptions): ShownToolbar {
     const on_download = options.on_download;
     const buttons = (options.buttons ?? []).map((button) => ({ ...button, icon: { ...button.icon } }));
     validate_buttons(buttons);
@@ -116,14 +116,14 @@ export function show_mode_bar(element: HTMLElement, options: ModeBarOptions): Sh
     row.setAttribute(
         "style",
         "position: absolute; top: 2px; right: 2px; z-index: 1001; display: flex; padding-left: 8px; opacity: 0; " +
-            `transition: opacity 0.3s ease 0s; background-color: ${MODE_BAR_BACKGROUND_COLOR};`,
+            `transition: opacity 0.3s ease 0s; background-color: ${TOOLBAR_BACKGROUND_COLOR};`,
     );
-    const download_button = mode_bar_button(DOWNLOAD_BUTTON_NAME, DOWNLOAD_BUTTON_TITLE, DOWNLOAD_ICON, () => {
+    const download_button = toolbar_button(DOWNLOAD_BUTTON_NAME, DOWNLOAD_BUTTON_TITLE, DOWNLOAD_ICON, () => {
         toggle_download_menu(download_button, on_download);
     });
     row.append(download_button);
     for (const { name, title, icon, on_click } of buttons) {
-        row.append(mode_bar_button(name, title, icon, on_click));
+        row.append(toolbar_button(name, title, icon, on_click));
     }
     let is_mouse_over = false;
     const update_opacity = (): void => {
@@ -159,10 +159,10 @@ export function show_mode_bar(element: HTMLElement, options: ModeBarOptions): Sh
     return {
         close(): void {
             if (state === "replaced") {
-                throw new InvalidGraphError(null, "can't close a mode bar which another show_mode_bar replaced");
+                throw new InvalidGraphError(null, "can't close a toolbar which another show_toolbar replaced");
             }
             if (state === "closed") {
-                throw new InvalidGraphError(null, "can't close a mode bar twice");
+                throw new InvalidGraphError(null, "can't close a toolbar twice");
             }
             state = "closed";
             shown_rows.delete(element);
@@ -171,9 +171,9 @@ export function show_mode_bar(element: HTMLElement, options: ModeBarOptions): Sh
     };
 }
 
-// A button of the row, as Plotly's mode bar draws one: its name, its title, its icon, and what clicking it does. Its
+// A button of the row, as Plotly's toolbar draws one: its name, its title, its icon, and what clicking it does. Its
 // icon is darker while it is hovered or focused.
-function mode_bar_button(name: string, title: string, icon: ModeBarIcon, click: () => void): HTMLButtonElement {
+function toolbar_button(name: string, title: string, icon: ToolbarIcon, click: () => void): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
     button.title = title;

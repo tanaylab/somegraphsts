@@ -10,11 +10,11 @@ const ELEMENT_ID = "static-graph";
 const DOWNLOAD_ICON_PATH = "M440 100h120v380h180l-240 280-240-280h180z M100 640h120v140h560v-140h120v260h-800z";
 
 // The window of the test page: the bundle, what the row reported, and the shown row.
-interface ModeBarWindow {
+interface ToolbarWindow {
     readonly somegraphs: typeof somegraphs_module;
     downloads: string[];
     clicks: string[];
-    shown: somegraphs_module.ShownModeBar;
+    shown: somegraphs_module.ShownToolbar;
 }
 
 // Show a row over a new element of 640 x 480 pixels, whose own inline `position` is a value (if any). Each of the
@@ -29,7 +29,7 @@ async function show_row(
     await page.waitForFunction(() => "somegraphs" in window);
     return await page.evaluate(
         ({ names, element_id, element_position }) => {
-            const test_window = window as unknown as ModeBarWindow;
+            const test_window = window as unknown as ToolbarWindow;
             const element = document.createElement("div");
             element.id = element_id;
             element.style.width = "640px";
@@ -41,7 +41,7 @@ async function show_row(
             test_window.downloads = [];
             test_window.clicks = [];
             try {
-                test_window.shown = test_window.somegraphs.show_mode_bar(element, {
+                test_window.shown = test_window.somegraphs.show_toolbar(element, {
                     on_download: (format) => {
                         test_window.downloads.push(format);
                     },
@@ -89,7 +89,7 @@ async function click_row_button(page: Page, title: string): Promise<void> {
     await page.locator(`#${ELEMENT_ID} button[title="${title}"]`).click();
 }
 
-test("show_mode_bar shows the download button, then the host's buttons, only while the mouse is over", async ({
+test("show_toolbar shows the download button, then the host's buttons, only while the mouse is over", async ({
     page,
 }) => {
     expect(await show_row(page, ["edit", "pin"])).toBeNull();
@@ -105,7 +105,7 @@ test("show_mode_bar shows the download button, then the host's buttons, only whi
     expect(await row_opacity(page)).toBe("0");
 });
 
-test("show_mode_bar gives the format which the download menu chose, and calls the host's buttons", async ({ page }) => {
+test("show_toolbar gives the format which the download menu chose, and calls the host's buttons", async ({ page }) => {
     await show_row(page, ["edit"]);
     await click_row_button(page, "Download plot");
     expect(await page.getByRole("menuitem").allTextContents()).toEqual([
@@ -121,19 +121,19 @@ test("show_mode_bar gives the format which the download menu chose, and calls th
     await click_row_button(page, "edit");
     expect(
         await page.evaluate(() => {
-            const test_window = window as unknown as ModeBarWindow;
+            const test_window = window as unknown as ToolbarWindow;
             return [test_window.downloads, test_window.clicks];
         }),
     ).toEqual([["StandaloneHtmlFormat", "PngFormat"], ["edit"]]);
 });
 
-test("show_mode_bar positions a static element while it shows the row", async ({ page }) => {
+test("show_toolbar positions a static element while it shows the row", async ({ page }) => {
     await show_row(page, []);
     const position = async (): Promise<string> =>
         page.evaluate((element_id) => (document.getElementById(element_id) as HTMLElement).style.position, ELEMENT_ID);
     expect(await position()).toBe("relative");
     await page.evaluate(() => {
-        (window as unknown as ModeBarWindow).shown.close();
+        (window as unknown as ToolbarWindow).shown.close();
     });
     expect(await position()).toBe("");
     expect(await page.locator(`#${ELEMENT_ID} button`).count()).toBe(0);
@@ -141,13 +141,13 @@ test("show_mode_bar positions a static element while it shows the row", async ({
     expect(await position()).toBe("absolute");
 });
 
-test("show_mode_bar replaces the row which the element shows, and a row can't close twice", async ({ page }) => {
+test("show_toolbar replaces the row which the element shows, and a row can't close twice", async ({ page }) => {
     await show_row(page, ["edit"]);
     const errors = await page.evaluate((element_id) => {
-        const test_window = window as unknown as ModeBarWindow;
+        const test_window = window as unknown as ToolbarWindow;
         const element = document.getElementById(element_id) as HTMLElement;
         const replaced = test_window.shown;
-        const shown = test_window.somegraphs.show_mode_bar(element, { on_download: () => undefined });
+        const shown = test_window.somegraphs.show_toolbar(element, { on_download: () => undefined });
         const messages: string[] = [];
         for (const row of [replaced, shown, shown]) {
             try {
@@ -159,16 +159,16 @@ test("show_mode_bar replaces the row which the element shows, and a row can't cl
         return messages;
     }, ELEMENT_ID);
     expect(errors).toEqual([
-        "can't close a mode bar which another show_mode_bar replaced",
-        "can't close a mode bar twice",
+        "can't close a toolbar which another show_toolbar replaced",
+        "can't close a toolbar twice",
     ]);
     expect(await page.locator(`#${ELEMENT_ID} button`).count()).toBe(0);
 });
 
-test("show_mode_bar fails if a name of a host's button isn't unique", async ({ page }) => {
+test("show_toolbar fails if a name of a host's button isn't unique", async ({ page }) => {
     for (const button_names of [["download"], ["edit", "pin", "edit"]]) {
         expect(await show_row(page, button_names)).toBe(
-            `the name of a button of the mode bar isn't unique: ${String(button_names.at(-1))}`,
+            `the name of a button of the toolbar isn't unique: ${String(button_names.at(-1))}`,
         );
         expect(await page.locator(`#${ELEMENT_ID} button`).count()).toBe(0);
     }

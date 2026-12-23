@@ -47,13 +47,6 @@ export {
 export { svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
 export { type DrawnGraph, is_relevant_field } from "./render/graphs.ts";
 export { place_heatmap } from "./render/heatmap_placement.ts";
-export {
-    type ModeBarIcon,
-    type ModeBarOptions,
-    show_mode_bar,
-    type ShownGraphButton,
-    type ShownModeBar,
-} from "./render/mode_bar.ts";
 export { base64, base64_bytes, page_message, page_message_wire } from "./render/pages.ts";
 export {
     Drawing,
@@ -68,6 +61,13 @@ export { type PlotlyLibrary, show_error, type ShownGraph, type ShowOptions } fro
 export { show_page } from "./render/show_page.ts";
 export { type ShownDrawing } from "./render/shown_drawings.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
+export {
+    show_toolbar,
+    type ShownGraphButton,
+    type ShownToolbar,
+    type ToolbarIcon,
+    type ToolbarOptions,
+} from "./render/toolbar.ts";
 export * from "./schema/types.ts";
 export {
     type IntegerArray,

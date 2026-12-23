@@ -5,7 +5,7 @@
 // the plot area stay there, also over an axis inside it. A drag box of a subplot never takes the drags of another's. A
 // twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn figure, and the selections which
 // the user makes in a points graph. Downloading the graph as a file, from a button which replaces Plotly's own. The
-// host's own buttons in the mode bar. Also showing why a graph can't be drawn, in a box in the element.
+// host's own buttons in the toolbar. Also showing why a graph can't be drawn, in a box in the element.
 
 import { announce_draw } from "../heartbeats.ts";
 import {
@@ -52,16 +52,16 @@ import {
 } from "./graphs.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
 import { place_point_labels } from "./label_placement.ts";
+import { graph_to_html } from "./pages.ts";
+import { download_file, drawing_blob } from "./saves.ts";
+import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
 import {
     DOWNLOAD_BUTTON_NAME,
     DOWNLOAD_BUTTON_TITLE,
     DOWNLOAD_ICON,
     type ShownGraphButton,
     validate_buttons,
-} from "./mode_bar.ts";
-import { graph_to_html } from "./pages.ts";
-import { download_file, drawing_blob } from "./saves.ts";
-import { are_same_ranges, type AxisLine, type PointLabels, type PointLabelsPlacer } from "./scatters.ts";
+} from "./toolbar.ts";
 import { axis_data_value } from "./utilities.ts";
 
 /**
@@ -167,7 +167,7 @@ export interface ShowOptions {
      * of a graph have the same name. By default, the graph kind's default base path (see `DEFAULT_BASE_PATHS`).
      */
     base_path?: string;
-    /** The host's own buttons, which the mode bar shows after the download button, in their order. By default, none. */
+    /** The host's own buttons, which the toolbar shows after the download button, in their order. By default, none. */
     buttons?: readonly ShownGraphButton[];
 }
 
@@ -274,16 +274,16 @@ interface ElementGraph {
 // The graph which each element shows.
 const shown_graphs = new WeakMap<HTMLElement, ElementGraph>();
 
-// The configuration of the mode bar of a shown figure: Plotly's download button is replaced by one which shows the
+// The configuration of the toolbar of a shown figure: Plotly's download button is replaced by one which shows the
 // download menu of the shown graph, and the host's buttons follow it.
-interface ModeBarConfig {
+interface ToolbarConfig {
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     readonly modeBarButtonsToRemove: readonly string[];
     // eslint-disable-next-line @typescript-eslint/naming-convention -- plotly's name.
     readonly modeBarButtonsToAdd: readonly PlotlyObject[];
 }
 
-// The download button of the mode bar. Plotly draws the whole figure again when a `react` gives it a configuration
+// The download button of the toolbar. Plotly draws the whole figure again when a `react` gives it a configuration
 // with another function, so the button's `click` is one function.
 const DOWNLOAD_BUTTON = {
     name: DOWNLOAD_BUTTON_NAME,
@@ -459,7 +459,7 @@ const shown_errors = new WeakMap<HTMLElement, ShownError>();
 
 /**
  * Show a graph in an element of a page, with Plotly, as a graph's `show` does. "Showing a graph" in the usage page
- * says how the shown graph behaves: its size, the user's view, the drags, selections and hovers, the mode bar, and
+ * says how the shown graph behaves: its size, the user's view, the drags, selections and hovers, the toolbar, and
  * showing the next graph. The figure's `uirevision` and `datarevision` are those of `graph_to_figure`.
  *
  * @param element The element.
@@ -537,7 +537,7 @@ export async function show_graph_placing_labels(
 ): Promise<ShownGraph> {
     const plotly = options.plotly ?? global_plotly();
     const buttons = options.buttons ?? [];
-    const mode_bar = mode_bar_config(buttons);
+    const toolbar = toolbar_config(buttons);
     const replaced_graph = shown_graphs.get(element);
     if (replaced_graph === undefined) {
         // A box without a graph under it is in the element's flow, so it is removed before the element is measured.
@@ -586,8 +586,8 @@ export async function show_graph_placing_labels(
         const sizes = shown_sizes;
         announce_draw(shown_figure);
         const drawing = is_fresh
-            ? plotly.newPlot(element, plotly_copy(shown_figure, mode_bar))
-            : plotly.react(element, plotly_copy(shown_figure, mode_bar));
+            ? plotly.newPlot(element, plotly_copy(shown_figure, toolbar))
+            : plotly.react(element, plotly_copy(shown_figure, toolbar));
         return drawing.then(() => {
             drawn_sizes = sizes;
         });
@@ -1022,22 +1022,22 @@ const PLOTLY_LAYOUT_DATA_ARRAYS: ReadonlySet<string> = new Set(["tickvals", "tic
 // A copy of a figure to give Plotly. Plotly writes the user's zoom and clicks on the legend into the objects it is
 // given. The layout is copied whole, except its template, which every figure shares (see `plotly_figure`), and its
 // arrays of data (see `PLOTLY_LAYOUT_DATA_ARRAYS`), which the copy shares. Each trace is copied with the objects it
-// holds, which share their arrays (and their typed arrays) with the figure's. The configuration has the given mode bar
-// (see `mode_bar_config`).
-function plotly_copy(figure: PlotlyFigure, mode_bar: ModeBarConfig): PlotlyFigure {
+// holds, which share their arrays (and their typed arrays) with the figure's. The configuration has the given toolbar
+// (see `toolbar_config`).
+function plotly_copy(figure: PlotlyFigure, toolbar: ToolbarConfig): PlotlyFigure {
     const layout_entries = Object.entries(figure.layout).map(
         ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)] as const,
     );
     return {
         data: figure.data.map((trace) => copied_objects(trace, false) as PlotlyObject),
         layout: Object.fromEntries(layout_entries),
-        config: { ...figure.config, ...mode_bar },
+        config: { ...figure.config, ...toolbar },
         frames: [...figure.frames],
     };
 }
 
-// The configuration of the mode bar of a figure: the download button, then the host's buttons.
-function mode_bar_config(buttons: readonly ShownGraphButton[]): ModeBarConfig {
+// The configuration of the toolbar of a figure: the download button, then the host's buttons.
+function toolbar_config(buttons: readonly ShownGraphButton[]): ToolbarConfig {
     return {
         modeBarButtonsToRemove: ["toImage"],
         modeBarButtonsToAdd: [

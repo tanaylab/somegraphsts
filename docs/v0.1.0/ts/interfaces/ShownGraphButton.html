@@ -11,10 +11,10 @@
 <li><a href="" aria-current="page">ShownGraphButton</a></li></ul>
 <h1>Interface ShownGraphButton</h1></div>
 <section class="tsd-panel tsd-comment">
-<div class="tsd-comment tsd-typography"><p>A button of a host, which the mode bar shows after its download button (see <a href="ShowOptions.html" class="tsd-kind-interface">ShowOptions</a> and
-<a href="../functions/show_mode_bar.html" class="tsd-kind-function">show_mode_bar</a>). Its <code>name</code> and <code>title</code> are as in Plotly's <code>modeBarButtonsToAdd</code>.</p>
+<div class="tsd-comment tsd-typography"><p>A button of a host, which the toolbar shows after its download button (see <a href="ShowOptions.html" class="tsd-kind-interface">ShowOptions</a> and
+<a href="../functions/show_toolbar.html" class="tsd-kind-function">show_toolbar</a>). Its <code>name</code> and <code>title</code> are as in Plotly's <code>modeBarButtonsToAdd</code>.</p>
 </div></section>
-<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">ShownGraphButton</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#icon">icon</a><span class="tsd-signature-symbol">:</span> <a href="ModeBarIcon.html" class="tsd-signature-type tsd-kind-interface">ModeBarIcon</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#name">name</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#on_click">on_click</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#title">title</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
+<div class="tsd-signature"><span class="tsd-signature-keyword">interface</span> <span class="tsd-kind-interface">ShownGraphButton</span> <span class="tsd-signature-symbol">{</span><br/>    <a class="tsd-kind-property" href="#icon">icon</a><span class="tsd-signature-symbol">:</span> <a href="ToolbarIcon.html" class="tsd-signature-type tsd-kind-interface">ToolbarIcon</a><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#name">name</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#on_click">on_click</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-symbol">()</span> <span class="tsd-signature-symbol">=&gt;</span> <span class="tsd-signature-type">void</span><span class="tsd-signature-symbol">;</span><br/>    <a class="tsd-kind-property" href="#title">title</a><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">;</span><br/><span class="tsd-signature-symbol">}</span></div>
 <section class="tsd-panel-group tsd-index-group">
 <section class="tsd-panel tsd-index-panel">
 <details class="tsd-index-content tsd-accordion" open><summary class="tsd-accordion-summary tsd-index-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
@@ -32,13 +32,13 @@
 <section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="icon"><code class="tsd-tag">Readonly</code><span>icon</span><a href="#icon" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-signature"><span class="tsd-kind-property">icon</span><span class="tsd-signature-symbol">:</span> <a href="ModeBarIcon.html" class="tsd-signature-type tsd-kind-interface">ModeBarIcon</a></div>
+<div class="tsd-signature"><span class="tsd-kind-property">icon</span><span class="tsd-signature-symbol">:</span> <a href="ToolbarIcon.html" class="tsd-signature-type tsd-kind-interface">ToolbarIcon</a></div>
 <div class="tsd-comment tsd-typography"><p>The icon of the button.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="name"><code class="tsd-tag">Readonly</code><span>name</span><a href="#name" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">name</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span></div>
-<div class="tsd-comment tsd-typography"><p>The name of the button, unique among the buttons of the mode bar. It can't be <code>download</code>.</p>
+<div class="tsd-comment tsd-typography"><p>The name of the button, unique among the buttons of the toolbar. It can't be <code>download</code>.</p>
 </div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="on_click"><code class="tsd-tag">Readonly</code><span>on_<wbr/>click</span><a href="#on_click" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>

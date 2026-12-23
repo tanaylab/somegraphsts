@@ -68294,7 +68294,7 @@ var PointsGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
    * the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
@@ -68776,7 +68776,7 @@ var LineGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
    * the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
@@ -69433,7 +69433,7 @@ var LinesGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
    * the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
@@ -69960,7 +69960,7 @@ var BarsGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
    * the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
@@ -70554,7 +70554,7 @@ var SeriesBarsGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
    * the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
@@ -71345,7 +71345,7 @@ var DistributionGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
    * the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
@@ -71535,7 +71535,7 @@ var DistributionsGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
    * the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
@@ -72441,7 +72441,7 @@ var HeatmapGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its mode bar's download button downloads the files which `render` and `save` make. "Showing a graph" in
+   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
    * the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
@@ -91274,7 +91274,7 @@ function error_box(kind, path, message) {
   return box;
 }
 
-// src/render/mode_bar.ts
+// src/render/toolbar.ts
 var DOWNLOAD_BUTTON_NAME = "download";
 var DOWNLOAD_BUTTON_TITLE = "Download plot";
 var DOWNLOAD_ICON = {
@@ -91282,7 +91282,7 @@ var DOWNLOAD_ICON = {
   height: 1e3,
   path: "M440 100h120v380h180l-240 280-240-280h180z M100 640h120v140h560v-140h120v260h-800z"
 };
-var MODE_BAR_BACKGROUND_COLOR = "rgba(255, 255, 255, 0.5)";
+var TOOLBAR_BACKGROUND_COLOR = "rgba(255, 255, 255, 0.5)";
 var ICON_COLOR = "rgba(68, 68, 68, 0.3)";
 var HOVERED_ICON_COLOR = "rgba(68, 68, 68, 0.7)";
 var shown_rows = /* @__PURE__ */ new WeakMap();
@@ -91290,12 +91290,12 @@ function validate_buttons(buttons) {
   const names = /* @__PURE__ */ new Set([DOWNLOAD_BUTTON_NAME]);
   for (const { name } of buttons) {
     if (names.has(name)) {
-      throw new InvalidGraphError(null, `the name of a button of the mode bar isn't unique: ${name}`);
+      throw new InvalidGraphError(null, `the name of a button of the toolbar isn't unique: ${name}`);
     }
     names.add(name);
   }
 }
-function show_mode_bar(element, options) {
+function show_toolbar(element, options) {
   const on_download = options.on_download;
   const buttons = (options.buttons ?? []).map((button) => ({ ...button, icon: { ...button.icon } }));
   validate_buttons(buttons);
@@ -91303,14 +91303,14 @@ function show_mode_bar(element, options) {
   const row = document.createElement("div");
   row.setAttribute(
     "style",
-    `position: absolute; top: 2px; right: 2px; z-index: 1001; display: flex; padding-left: 8px; opacity: 0; transition: opacity 0.3s ease 0s; background-color: ${MODE_BAR_BACKGROUND_COLOR};`
+    `position: absolute; top: 2px; right: 2px; z-index: 1001; display: flex; padding-left: 8px; opacity: 0; transition: opacity 0.3s ease 0s; background-color: ${TOOLBAR_BACKGROUND_COLOR};`
   );
-  const download_button = mode_bar_button(DOWNLOAD_BUTTON_NAME, DOWNLOAD_BUTTON_TITLE, DOWNLOAD_ICON, () => {
+  const download_button = toolbar_button(DOWNLOAD_BUTTON_NAME, DOWNLOAD_BUTTON_TITLE, DOWNLOAD_ICON, () => {
     toggle_download_menu(download_button, on_download);
   });
   row.append(download_button);
   for (const { name, title, icon, on_click } of buttons) {
-    row.append(mode_bar_button(name, title, icon, on_click));
+    row.append(toolbar_button(name, title, icon, on_click));
   }
   let is_mouse_over = false;
   const update_opacity = () => {
@@ -91346,10 +91346,10 @@ function show_mode_bar(element, options) {
   return {
     close() {
       if (state === "replaced") {
-        throw new InvalidGraphError(null, "can't close a mode bar which another show_mode_bar replaced");
+        throw new InvalidGraphError(null, "can't close a toolbar which another show_toolbar replaced");
       }
       if (state === "closed") {
-        throw new InvalidGraphError(null, "can't close a mode bar twice");
+        throw new InvalidGraphError(null, "can't close a toolbar twice");
       }
       state = "closed";
       shown_rows.delete(element);
@@ -91357,7 +91357,7 @@ function show_mode_bar(element, options) {
     }
   };
 }
-function mode_bar_button(name, title, icon, click) {
+function toolbar_button(name, title, icon, click) {
   const button = document.createElement("button");
   button.type = "button";
   button.title = title;
@@ -91544,7 +91544,7 @@ async function show_graph(element, graph, options = {}) {
 async function show_graph_placing_labels(element, graph, options, place) {
   const plotly = options.plotly ?? global_plotly();
   const buttons = options.buttons ?? [];
-  const mode_bar = mode_bar_config(buttons);
+  const toolbar = toolbar_config(buttons);
   const replaced_graph = shown_graphs.get(element);
   if (replaced_graph === void 0) {
     hide_error(element);
@@ -91576,7 +91576,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   const draw_figure = (is_fresh) => {
     const sizes = shown_sizes;
     announce_draw(shown_figure);
-    const drawing = is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure, mode_bar)) : plotly.react(element, plotly_copy(shown_figure, mode_bar));
+    const drawing = is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure, toolbar)) : plotly.react(element, plotly_copy(shown_figure, toolbar));
     return drawing.then(() => {
       drawn_sizes = sizes;
     });
@@ -91917,18 +91917,18 @@ function is_trace_shown(trace) {
   }
 }
 var PLOTLY_LAYOUT_DATA_ARRAYS = /* @__PURE__ */ new Set(["tickvals", "ticktext"]);
-function plotly_copy(figure, mode_bar) {
+function plotly_copy(figure, toolbar) {
   const layout_entries = Object.entries(figure.layout).map(
     ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)]
   );
   return {
     data: figure.data.map((trace) => copied_objects(trace, false)),
     layout: Object.fromEntries(layout_entries),
-    config: { ...figure.config, ...mode_bar },
+    config: { ...figure.config, ...toolbar },
     frames: [...figure.frames]
   };
 }
-function mode_bar_config(buttons) {
+function toolbar_config(buttons) {
   return {
     modeBarButtonsToRemove: ["toImage"],
     modeBarButtonsToAdd: [
@@ -93606,8 +93606,8 @@ export {
   set_figure_defaults,
   set_text_measurer,
   show_error,
-  show_mode_bar,
   show_page,
+  show_toolbar,
   sum_float32,
   svg_to_pdf,
   svg_to_png,

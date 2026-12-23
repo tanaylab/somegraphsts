@@ -324,15 +324,15 @@ with the color the point is drawn in, as Plotly's own label is. A point without 
 the points (their names in boxes) are the one exception: the figure holds the hover text of each, and Plotly shows it
 when the label is hovered. Placing the labels again keeps their hover texts.
 
-### The mode bar
+### The toolbar
 
-A host adds its own buttons to the mode bar by the `buttons` option (e.g. an "Edit" button). Each is a
+A host adds its own buttons to the toolbar by the `buttons` option (e.g. an "Edit" button). Each is a
 {@link ShownGraphButton}: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and an
 `on_click`, which gets no arguments. They follow the download button, in their order. Clicking one calls its
 `on_click`. Their names are unique, and none is `download`. A name of a button which isn't unique, or which is
 `download`, fails the call.
 
-The mode bar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's own,
+The toolbar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's own,
 whose icon is a camera. It shows a menu of the formats: "PNG", "PDF", "SVG", "HTML" and "Standalone HTML". The file's
 name is the last part of the `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g. `.standalone.html`).
 A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They are the files which a
@@ -347,8 +347,8 @@ or inline in a standalone page. A standalone page holds the bundle's text, and p
 Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and the shown graph
 stays as it is.
 
-A host which shows a static image of a graph gives it the same buttons with {@link show_mode_bar}. It puts a row which
-looks like Plotly's mode bar over the image's element. The row has the download button, with the same menu, then the
+A host which shows a static image of a graph gives it the same buttons with {@link show_toolbar}. It puts a row which
+looks like Plotly's toolbar over the image's element. The row has the download button, with the same menu, then the
 host's `buttons`. Choosing a format in the menu calls the `on_download` option with it (a {@link DrawingFormat}), and
 the host writes the file.
 

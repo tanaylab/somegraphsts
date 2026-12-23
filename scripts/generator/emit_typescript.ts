@@ -671,7 +671,7 @@ function graph_methods(context: Context): string[] {
             ["element: HTMLElement", `options: ${use_operation(context, "ShowOptions", true)} = {}`],
             [
                 "Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each " +
-                    "size of the element. Its mode bar's download button downloads the files which `render` and " +
+                    "size of the element. Its toolbar's download button downloads the files which `render` and " +
                     '`save` make. "Showing a graph" in the usage page says how the shown graph behaves.',
                 "@param element The element. It may hold nothing else.",
                 "@param options The options: the base path of the downloads, and what a host gives (e.g. its own " +
