@@ -21,12 +21,15 @@
 import { set_graph_operations } from "./graph_operations.ts";
 import { compile_graph } from "./render/graphs.ts";
 import { place_heatmap } from "./render/heatmap_placement.ts";
+import { heatmap_cell_size, heatmap_data_size } from "./render/heatmap_sizes.ts";
 import { render_figure, render_graph, save_graph, show_graph_object } from "./render/rendering.ts";
 import { add_hovers } from "./sources.ts";
 
 export {
     type AddHoversOptions,
+    type CellSizeOptions,
     type CompileOptions,
+    type DataSizeOptions,
     type DrawingSaveOptions,
     type FigureRenderOptions,
     type RenderOptions,
@@ -172,5 +175,7 @@ set_graph_operations({
     save: save_graph,
     render_figure,
     place_heatmap,
+    heatmap_data_size,
+    heatmap_cell_size,
     add_hovers,
 });

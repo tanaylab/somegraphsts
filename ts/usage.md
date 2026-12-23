@@ -87,6 +87,13 @@ is an {@link InvalidGraphError}. The figure grows if the graph needs more. A {@l
 building one of a fractional size fails. A graph's `show` gives the sizes of the figure it drew, as the shown graph's
 `sizes`, and to its `on_sizes` option when they change.
 
+A heatmap graph's {@link HeatmapGraph.data_size} gives the data size whose cells are of a size (see
+{@link DataSizeOptions}). A cell may be less than a pixel, and a dimension may be left out. Set the result as the
+figure's `data_size` to show the cells at this size. {@link HeatmapGraph.cell_size} is its reverse: the size of the
+cells of a data size (see {@link CellSizeOptions}). The data area also holds the gaps between the groups of the shown
+entries, so both place the graph first, and are async. Compute them again whenever the shown entries or their groups
+change.
+
 The figure, its sizes and the graph's kind (e.g. `"HeatmapGraph"`) are the fields of a {@link GraphFigure}. Its
 `to_json()` gives the JSON text which Plotly reads. The rows of a matrix (e.g. the `z` of a heatmap) are one Plotly
 typed array, `{"dtype": ..., "bdata": <base64>, "shape": ...}`. A graph rendered in a format is a {@link Drawing}: its

@@ -15,7 +15,8 @@
 //
 // The calls of the SomeGraphs page go through one driver, which the package of the language sets with `set_driver`.
 // The package also writes some graph operations by hand: the flips of a graph's axes, its clone which shares its data,
-// its compile, render, show and save, and `add_hovers` of the data of entities. Each is a method which calls the code
+// its compile, render, show and save, a heatmap graph's `data_size` and `cell_size`, and `add_hovers` of the data of
+// entities. Each is a method which calls the code
 // the package sets with `set_graph_operations`. The package also writes the types of the results of compile and render,
 // which the module imports only for type checking.
 //
@@ -63,6 +64,8 @@ export const PYTHON_MODULE = "somegraphs_schema";
 const GRAPH = "Graph";
 // The structs of the data of entities, which have an `add_hovers` method.
 const HOVERED_ENTITIES: ReadonlySet<string> = new Set(["VectorEntitiesData", "MatrixEntitiesData"]);
+// The graph class which has the `data_size` and `cell_size` methods.
+const HEATMAP_GRAPH = "HeatmapGraph";
 // The types which the drawing methods of a graph take: its format, and the size of its figure.
 const DRAWING_FORMAT = "DrawingFormat";
 const MAYBE_PIXEL_SIZE = "MaybePixelSize";
@@ -738,6 +741,28 @@ function drawing_methods(): string[] {
     ];
 }
 
+// The `data_size` and `cell_size` methods of the heatmap graph. The package of the language writes them by hand, and
+// registers them with `set_graph_operations`.
+function heatmap_size_methods(): string[] {
+    return [
+        ...operation_method("data_size", ["*", "cell_size: MaybeFloatSize | tuple[Any, ...]"], MAYBE_PIXEL_SIZE, [
+            "The size in pixels of the data area of this graph whose cells are of the ``cell_size`` (in pixels, " +
+                "possibly less than one). The columns give the width, and the rows the height. Each is the cell's " +
+                "size times the number of the side's shown entries, plus the gaps between its groups, rounded up. A " +
+                "``None`` dimension stays ``None``. Set the result as the figure's ``data_size`` to show the cells " +
+                "at this size. Compute it again whenever the shown entries or their groups change.",
+            "Raises a ``ValueError`` if the graph can't be drawn or placed, or a cell size isn't above zero.",
+        ]),
+        ...operation_method("cell_size", ["*", "data_size: PixelSize | tuple[Any, ...]"], "FloatSize", [
+            "The size in pixels of the cells of this graph whose data area is of the ``data_size``, the reverse of " +
+                ":py:meth:`data_size`. The columns give the width, and the rows the height. Each is what the gaps " +
+                "between the side's groups leave of the data area, divided by the number of the side's shown " +
+                "entries, as a 32-bit float.",
+            "Raises a ``ValueError`` if the graph can't be drawn or placed, or the data size isn't above the gaps.",
+        ]),
+    ];
+}
+
 // The `add_hovers` method of the data of entities. The package of the language writes it by hand, and registers it
 // with `set_graph_operations`.
 function add_hovers_method(): string[] {
@@ -943,6 +968,9 @@ function struct_class(definition: StructDefinition, base: string, model: Model, 
         for (const method of view_methods(name, view, model, view_blocks)) {
             lines.push("", method);
         }
+    }
+    if (name === HEATMAP_GRAPH) {
+        lines.push(...heatmap_size_methods());
     }
     if (HOVERED_ENTITIES.has(name)) {
         lines.push(...add_hovers_method());

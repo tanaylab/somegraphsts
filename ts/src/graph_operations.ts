@@ -5,11 +5,16 @@ import type { Drawing, GraphFigure } from "./render/results.ts";
 import type { ShownGraph, ShowOptions } from "./render/show_graph.ts";
 import type {
     DrawingFormat,
+    FloatSize,
     HeatmapGraph,
     HeatmapGraphPlacement,
     MatrixEntitiesData,
+    MaybeFloatSize,
+    MaybeFloatSizeOptions,
     MaybePixelSize,
     MaybePixelSizeOptions,
+    PixelSize,
+    PixelSizeOptions,
     VectorEntitiesData,
 } from "./schema/types.ts";
 import type { Matrix } from "./schema_support.ts";
@@ -64,6 +69,21 @@ export interface SaveOptions extends DrawingSaveOptions {
 export interface FigureRenderOptions {
     /** The format of the drawing: a PNG, an SVG or a PDF, since HTML renders only from a graph. */
     format: DrawingFormat;
+}
+
+/** The options of a heatmap graph's `data_size`. */
+export interface DataSizeOptions {
+    /**
+     * The size of the cells in pixels, possibly less than one. The columns give the width, and the rows the height. A
+     * dimension which isn't given isn't given in the result either.
+     */
+    cell_size: MaybeFloatSize | MaybeFloatSizeOptions;
+}
+
+/** The options of a heatmap graph's `cell_size`. */
+export interface CellSizeOptions {
+    /** The size of the data area in whole pixels. The columns give the width, and the rows the height. */
+    data_size: PixelSize | PixelSizeOptions;
 }
 
 /** The options of the `add_hovers` of the data of entities. */
@@ -122,6 +142,22 @@ export interface GraphOperations {
      * @returns The placement of the rows and the columns.
      */
     place_heatmap(graph: HeatmapGraph): Promise<HeatmapGraphPlacement>;
+    /**
+     * The size of the data area of a heatmap graph whose cells are of a size.
+     *
+     * @param graph The heatmap graph.
+     * @param options The options.
+     * @returns The size of the data area.
+     */
+    heatmap_data_size(graph: HeatmapGraph, options: DataSizeOptions): Promise<MaybePixelSize>;
+    /**
+     * The size of the cells of a heatmap graph whose data area is of a size.
+     *
+     * @param graph The heatmap graph.
+     * @param options The options.
+     * @returns The size of the cells.
+     */
+    heatmap_cell_size(graph: HeatmapGraph, options: CellSizeOptions): Promise<FloatSize>;
     /**
      * Add a line to the hover of each of the entities.
      *

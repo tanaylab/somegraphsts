@@ -72474,6 +72474,36 @@ var HeatmapGraph = class {
   save(options = {}) {
     return graph_operations().save(this, options);
   }
+  /**
+   * The size in pixels of the data area of this graph whose cells are of a size (in pixels, possibly less than one).
+   * The columns give the width, and the rows the height. Each is the cell's size times the number of the side's shown
+   * entries, plus the gaps between its groups, rounded up. A `null` dimension stays `null`. The graph is placed
+   * first. Set the result as the figure's `data_size` to show the cells at this size. Compute it again whenever the
+   * shown entries or their groups change.
+   *
+   * @param options The options: the size of the cells.
+   *
+   * @returns The size of the data area.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn or placed, or a cell size isn't above zero.
+   */
+  data_size(options) {
+    return graph_operations().heatmap_data_size(this, options);
+  }
+  /**
+   * The size in pixels of the cells of this graph whose data area is of a size, the reverse of `data_size`. The
+   * columns give the width, and the rows the height. Each is what the gaps between the side's groups leave of the
+   * data area, divided by the number of the side's shown entries, as a 32-bit float. The graph is placed first.
+   *
+   * @param options The options: the size of the data area.
+   *
+   * @returns The size of the cells.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn or placed, or the data size isn't above the gaps.
+   */
+  cell_size(options) {
+    return graph_operations().heatmap_cell_size(this, options);
+  }
 };
 var PixelRectangle = class {
   #left;
@@ -87071,22 +87101,29 @@ function entries_gap_pixels(order, groups, subgroups, side_configuration) {
 function side_sizing(graph, placement, side) {
   const side_data = graph.data[side];
   const side_configuration = graph.configuration[side];
-  const mask = side_data.entities.mask;
-  const gap_pixels_per_entry = entries_gap_pixels(
-    displayed_order(placement[side].order, mask, false),
-    side_data.arrangement.groups.vector,
-    side_data.arrangement.subgroups.vector,
-    side_configuration
-  );
-  const n_shown_entries = mask === null ? entries_matrix(graph)[side] : mask.filter((is_shown) => is_shown).length;
+  const { n_shown_entries, gap_pixels } = heatmap_side_extent(graph, placement, side);
   return {
     overheads: sub_graphs_overheads({
       n_annotations: side_annotations(side_data).length,
       annotation_size: side_configuration.annotations,
       dendogram_size: side_configuration.dendogram_size
     }),
-    gaps: gap_pixels_per_entry === null ? [] : [[`gaps between the ${side} groups`, total_gap_pixels(gap_pixels_per_entry)]],
+    gaps: gap_pixels === 0 ? [] : [[`gaps between the ${side} groups`, gap_pixels]],
     least_entries_length: Math.ceil(n_shown_entries / side_configuration.max_entries_per_pixel)
+  };
+}
+function heatmap_side_extent(graph, placement, side) {
+  const side_data = graph.data[side];
+  const mask = side_data.entities.mask;
+  const gap_pixels_per_entry = entries_gap_pixels(
+    displayed_order(placement[side].order, mask, false),
+    side_data.arrangement.groups.vector,
+    side_data.arrangement.subgroups.vector,
+    graph.configuration[side]
+  );
+  return {
+    n_shown_entries: mask === null ? entries_matrix(graph)[side] : mask.filter((is_shown) => is_shown).length,
+    gap_pixels: gap_pixels_per_entry === null ? 0 : total_gap_pixels(gap_pixels_per_entry)
   };
 }
 function side_annotations(side_data) {
@@ -90964,6 +91001,43 @@ function validate_free_size(free_size) {
   }
 }
 
+// src/render/heatmap_sizes.ts
+async function heatmap_data_size(graph, options) {
+  const cell_size = options.cell_size instanceof MaybeFloatSize ? options.cell_size : new MaybeFloatSize(options.cell_size);
+  const { columns, rows } = await sides_extents(graph);
+  return new MaybePixelSize({
+    width: side_data_pixels("width", cell_size.width, columns),
+    height: side_data_pixels("height", cell_size.height, rows)
+  });
+}
+async function heatmap_cell_size(graph, options) {
+  const data_size = options.data_size instanceof PixelSize ? options.data_size : new PixelSize(options.data_size);
+  const { columns, rows } = await sides_extents(graph);
+  validate_dimension_is_above("data_size", "width", data_size.width, columns.gap_pixels, "integer");
+  validate_dimension_is_above("data_size", "height", data_size.height, rows.gap_pixels, "integer");
+  return new FloatSize({
+    width: Math.fround((data_size.width - columns.gap_pixels) / columns.n_shown_entries),
+    height: Math.fround((data_size.height - rows.gap_pixels) / rows.n_shown_entries)
+  });
+}
+async function sides_extents(graph) {
+  const placement = await place_heatmap(graph);
+  return {
+    columns: heatmap_side_extent(graph, placement, "columns"),
+    rows: heatmap_side_extent(graph, placement, "rows")
+  };
+}
+function side_data_pixels(dimension, cell_size, extent) {
+  if (cell_size === null) {
+    return null;
+  }
+  validate_dimension_is_above("cell_size", dimension, cell_size, 0, "float64");
+  return Math.ceil(round_to_even((cell_size * extent.n_shown_entries + extent.gap_pixels) * 100) / 100);
+}
+function validate_dimension_is_above(option, dimension, value, minimum, type) {
+  validate_is_above([option, dimension], value, minimum, type, `${option}.${dimension}`);
+}
+
 // src/generated/page_templates.ts
 var SMALL_PAGE_TEMPLATE_BASE64 = "PCFkb2N0eXBlIGh0bWw+CjwhLS0KICAgIFRoZSB0ZW1wbGF0ZSBvZiBhIHNtYWxsIHBhZ2UsIHdoaWNoIHNob3dzIG9uZSBncmFwaCBmaWxsaW5nIHRoZSB3aW5kb3cuIEl0IGxvYWRzIHBsb3RseS5qcyBhbmQgdGhlIGNsYXNzaWMtc2NyaXB0CiAgICBidW5kbGUgZnJvbSBqc0RlbGl2ciwgZWFjaCBhdCBhbiBleGFjdCB2ZXJzaW9uLCBhbmQgb25seSB3aXRoIHRoZSBpbnRlZ3JpdHkgd2hpY2ggdGhlIGJ1aWxkIHdyb3RlIChzZWUKICAgIHNjcmlwdHMvc21hbGxfcGFnZS50cykuIEl0IGFsc28gaG9sZHMgdGhlIGNvZGUgb2YgdGhlIGVycm9yIGJveCwgd2hpY2ggdGhlIGJ1aWxkIHdyaXRlcyBmcm9tIGl0cyBzb3VyY2UsIGFzIHRoZQogICAgYnVuZGxlJ3MgYHNob3dfZXJyb3JgIHVzZXMgaXQuIEVhY2ggcGxhY2Vob2xkZXIgaXMgYW4gSFRNTCBjb21tZW50LCB3aGljaCBgZ3JhcGhfdG9faHRtbGAgKGFuZCBlYWNoIG90aGVyIGhvc3QpCiAgICByZXBsYWNlcyBieSBpdHMgdmFsdWUgKHNlZSB0aGUgdXNhZ2UgcGFnZSkuCi0tPgo8aHRtbCBsYW5nPSJlbiI+CiAgICA8aGVhZD4KICAgICAgICA8bWV0YSBjaGFyc2V0PSJ1dGYtOCIgLz4KICAgICAgICA8bWV0YSBuYW1lPSJ2aWV3cG9ydCIgY29udGVudD0id2lkdGg9ZGV2aWNlLXdpZHRoLCBpbml0aWFsLXNjYWxlPTEiIC8+CiAgICAgICAgPHRpdGxlPjwhLS1TT01FR1JBUEhTX1RJVExFLS0+PC90aXRsZT4KICAgICAgICA8c3R5bGU+CiAgICAgICAgICAgIGh0bWwsCiAgICAgICAgICAgIGJvZHksCiAgICAgICAgICAgICNzb21lZ3JhcGhzLWdyYXBoIHsKICAgICAgICAgICAgICAgIGhlaWdodDogMTAwJTsKICAgICAgICAgICAgICAgIG1hcmdpbjogMDsKICAgICAgICAgICAgfQogICAgICAgIDwvc3R5bGU+CiAgICA8L2hlYWQ+CiAgICA8Ym9keT4KICAgICAgICA8IS0tU09NRUdSQVBIU19OT1RFQk9PS19QQVJULS0+CiAgICAgICAgPGRpdiBpZD0ic29tZWdyYXBocy1ncmFwaCI+PC9kaXY+CiAgICAgICAgPHNjcmlwdD4KICAgICAgICAgICAgLy8gSWYgYSBzY3JpcHQgb2YgdGhlIENETiBkb2Vzbid0IGxvYWQgKG9mZmxpbmUsIG9yIGl0cyBpbnRlZ3JpdHkgZGlmZmVycyksIHRoZSBwYWdlIHNob3dzIGFuIGVycm9yIGJveAogICAgICAgICAgICAvLyBpbnN0ZWFkIG9mIHRoZSBncmFwaCwgYW5kIGxvZ3MgZWFjaCBlcnJvci4KICAgICAgICAgICAgZnVuY3Rpb24gZXJyb3JfYm94KGtpbmQsIHBhdGgsIG1lc3NhZ2UpIHsKICAgICAgICAgICAgICAgIGNvbnN0IG1vbm9zcGFjZSA9ICJ1aS1tb25vc3BhY2UsIE1lbmxvLCBDb25zb2xhcywgbW9ub3NwYWNlIjsKICAgICAgICAgICAgICAgIGNvbnN0IGJveCA9IGRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoImRpdiIpOwogICAgICAgICAgICAgICAgYm94LmNsYXNzTmFtZSA9ICJzb21lZ3JhcGhzLWVycm9yIjsKICAgICAgICAgICAgICAgIGJveC5zZXRBdHRyaWJ1dGUoCiAgICAgICAgICAgICAgICAgICAgInN0eWxlIiwKICAgICAgICAgICAgICAgICAgICAiYm94LXNpemluZzogYm9yZGVyLWJveDsgbWF4LXdpZHRoOiAxMDAlOyBtYXgtaGVpZ2h0OiAxMDAlOyBvdmVyZmxvdzogYXV0bzsgcGFkZGluZzogMTJweCAxNnB4OyAiICsKICAgICAgICAgICAgICAgICAgICAgICAgImJvcmRlci1sZWZ0OiA0cHggc29saWQgI2Q5MzAyNTsgY29sb3Itc2NoZW1lOiBsaWdodCBkYXJrOyBiYWNrZ3JvdW5kLWNvbG9yOiBDYW52YXM7ICIgKwogICAgICAgICAgICAgICAgICAgICAgICAiY29sb3I6IENhbnZhc1RleHQ7IGZvbnQ6IDE0cHgvMS40IHN5c3RlbS11aSwgc2Fucy1zZXJpZjsgdGV4dC1hbGlnbjogbGVmdDsgdXNlci1zZWxlY3Q6IHRleHQ7IiwKICAgICAgICAgICAgICAgICk7CiAgICAgICAgICAgICAgICBjb25zdCB0aXRsZSA9IGRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoImRpdiIpOwogICAgICAgICAgICAgICAgdGl0bGUuc2V0QXR0cmlidXRlKCJzdHlsZSIsICJmb250LXNpemU6IDE2cHg7IGZvbnQtd2VpZ2h0OiBib2xkOyIpOwogICAgICAgICAgICAgICAgdGl0bGUudGV4dENvbnRlbnQgPSAiVGhpcyBncmFwaCBjYW4ndCBiZSBkcmF3biI7CiAgICAgICAgICAgICAgICBjb25zdCBraW5kX2xpbmUgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCJkaXYiKTsKICAgICAgICAgICAgICAgIGtpbmRfbGluZS50ZXh0Q29udGVudCA9IGtpbmQ7CiAgICAgICAgICAgICAgICBib3guYXBwZW5kKHRpdGxlLCBraW5kX2xpbmUpOwogICAgICAgICAgICAgICAgaWYgKHBhdGggIT09IG51bGwpIHsKICAgICAgICAgICAgICAgICAgICBjb25zdCBwYXRoX2NvZGUgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCJjb2RlIik7CiAgICAgICAgICAgICAgICAgICAgcGF0aF9jb2RlLnNldEF0dHJpYnV0ZSgic3R5bGUiLCBgZm9udC1mYW1pbHk6ICR7bW9ub3NwYWNlfTtgKTsKICAgICAgICAgICAgICAgICAgICBwYXRoX2NvZGUudGV4dENvbnRlbnQgPSBwYXRoOwogICAgICAgICAgICAgICAgICAgIGNvbnN0IHBhdGhfbGluZSA9IGRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoImRpdiIpOwogICAgICAgICAgICAgICAgICAgIHBhdGhfbGluZS5hcHBlbmQoIkZpZWxkOiAiLCBwYXRoX2NvZGUpOwogICAgICAgICAgICAgICAgICAgIGJveC5hcHBlbmQocGF0aF9saW5lKTsKICAgICAgICAgICAgICAgIH0KICAgICAgICAgICAgICAgIGNvbnN0IG1lc3NhZ2VfYmxvY2sgPSBkb2N1bWVudC5jcmVhdGVFbGVtZW50KCJwcmUiKTsKICAgICAgICAgICAgICAgIG1lc3NhZ2VfYmxvY2suc2V0QXR0cmlidXRlKAogICAgICAgICAgICAgICAgICAgICJzdHlsZSIsCiAgICAgICAgICAgICAgICAgICAgIm1hcmdpbjogOHB4IDAgMDsgcGFkZGluZzogOHB4OyBvdmVyZmxvdzogYXV0bzsgd2hpdGUtc3BhY2U6IHByZTsgYm9yZGVyOiAxcHggc29saWQgR3JheVRleHQ7ICIgKwogICAgICAgICAgICAgICAgICAgICAgICBgZm9udDogMTNweC8xLjQgJHttb25vc3BhY2V9O2AsCiAgICAgICAgICAgICAgICApOwogICAgICAgICAgICAgICAgbWVzc2FnZV9ibG9jay50ZXh0Q29udGVudCA9IG1lc3NhZ2U7CiAgICAgICAgICAgICAgICBib3guYXBwZW5kKG1lc3NhZ2VfYmxvY2spOwogICAgICAgICAgICAgICAgcmV0dXJuIGJveDsKICAgICAgICAgICAgfQogICAgICAgICAgICBsZXQgaXNfc29tZWdyYXBoc19vZmZsaW5lID0gZmFsc2U7CiAgICAgICAgICAgIGZ1bmN0aW9uIHNob3dfc29tZWdyYXBoc19vZmZsaW5lKGVycm9yKSB7CiAgICAgICAgICAgICAgICBjb25zb2xlLmVycm9yKGVycm9yKTsKICAgICAgICAgICAgICAgIGlmICghaXNfc29tZWdyYXBoc19vZmZsaW5lKSB7CiAgICAgICAgICAgICAgICAgICAgaXNfc29tZWdyYXBoc19vZmZsaW5lID0gdHJ1ZTsKICAgICAgICAgICAgICAgICAgICBjb25zdCBtZXNzYWdlID0KICAgICAgICAgICAgICAgICAgICAgICAgIlRoaXMgZ3JhcGggbmVlZHMgYW4gaW50ZXJuZXQgY29ubmVjdGlvbjsgdXNlIHRoZSBzdGFuZGFsb25lIEhUTUwgZXhwb3J0IGluc3RlYWQuXG4iICsKICAgICAgICAgICAgICAgICAgICAgICAgZXJyb3IubWVzc2FnZTsKICAgICAgICAgICAgICAgICAgICBjb25zdCBib3ggPSBlcnJvcl9ib3goIkEgc2NyaXB0IG9mIHRoZSBwYWdlIGNhbid0IGJlIGxvYWRlZC4iLCBudWxsLCBtZXNzYWdlKTsKICAgICAgICAgICAgICAgICAgICBkb2N1bWVudC5nZXRFbGVtZW50QnlJZCgic29tZWdyYXBocy1ncmFwaCIpLnJlcGxhY2VDaGlsZHJlbihib3gpOwogICAgICAgICAgICAgICAgfQogICAgICAgICAgICB9CiAgICAgICAgPC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdAogICAgICAgICAgICBzcmM9Imh0dHBzOi8vY2RuLmpzZGVsaXZyLm5ldC9ucG0vcGxvdGx5LmpzLWRpc3QtbWluQDQuMy4xL3Bsb3RseS5taW4uanMiCiAgICAgICAgICAgIGludGVncml0eT0ic2hhMzg0LTJkWTlUZGhJV2JHOHMzM1RKUFBOTjJZbzhCbjJpeDhKdTRNbUgzd2pNWUdzSVNJcEtoaXRVejVRQjFOTzE1aTQiCiAgICAgICAgICAgIGNyb3Nzb3JpZ2luPSJhbm9ueW1vdXMiCiAgICAgICAgICAgIG9uZXJyb3I9InNob3dfc29tZWdyYXBoc19vZmZsaW5lKG5ldyBFcnJvcihgZmFpbGVkIHRvIGxvYWQgJHt0aGlzLnNyY31gKSkiCiAgICAgICAgPjwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQKICAgICAgICAgICAgc3JjPSJodHRwczovL2Nkbi5qc2RlbGl2ci5uZXQvbnBtL3NvbWVncmFwaHN0c0AwLjEuMC1kZXYvc29tZWdyYXBocy5paWZlLmpzIgogICAgICAgICAgICBpbnRlZ3JpdHk9Int7QlVORExFX0lOVEVHUklUWX19IgogICAgICAgICAgICBjcm9zc29yaWdpbj0iYW5vbnltb3VzIgogICAgICAgICAgICBvbmVycm9yPSJzaG93X3NvbWVncmFwaHNfb2ZmbGluZShuZXcgRXJyb3IoYGZhaWxlZCB0byBsb2FkICR7dGhpcy5zcmN9YCkpIgogICAgICAgID48L3NjcmlwdD4KICAgICAgICA8c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2pzb24iIGlkPSJzb21lZ3JhcGhzLWJhc2UtcGF0aCI+CiAgICAgICAgICAgIDwhLS1TT01FR1JBUEhTX0JBU0VfUEFUSC0tPgogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vanNvbiIgaWQ9InNvbWVncmFwaHMtZ3JhcGgtbWVzc2FnZSI+CiAgICAgICAgICAgIDwhLS1TT01FR1JBUEhTX0dSQVBILS0+CiAgICAgICAgPC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiBpZD0ic29tZWdyYXBocy1wbGFjZW1lbnQtbWVzc2FnZSI+CiAgICAgICAgICAgIDwhLS1TT01FR1JBUEhTX1BMQUNFTUVOVC0tPgogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQ+CiAgICAgICAgICAgIGlmICghaXNfc29tZWdyYXBoc19vZmZsaW5lKSB7CiAgICAgICAgICAgICAgICBTb21lR3JhcGhzLnNob3dfcGFnZSgpOwogICAgICAgICAgICB9CiAgICAgICAgPC9zY3JpcHQ+CiAgICA8L2JvZHk+CjwvaHRtbD4K";
 var STANDALONE_PAGE_TEMPLATE_BASE64 = "PCFkb2N0eXBlIGh0bWw+CjwhLS0KICAgIFRoZSB0ZW1wbGF0ZSBvZiBhIHN0YW5kYWxvbmUgcGFnZSwgd2hpY2ggc2hvd3Mgb25lIGdyYXBoIGZpbGxpbmcgdGhlIHdpbmRvdywgb2ZmbGluZS4gRWFjaCBwbGFjZWhvbGRlciBpcyBhbiBIVE1MCiAgICBjb21tZW50LCB3aGljaCBgZ3JhcGhfdG9faHRtbGAgKGFuZCBlYWNoIG90aGVyIGhvc3QpIHJlcGxhY2VzIGJ5IGl0cyB2YWx1ZSAoc2VlIHRoZSB1c2FnZSBwYWdlKS4gVGhlIHNjcmlwdHMgYXJlCiAgICBpbmxpbmUgd2l0aCBubyBwYWRkaW5nLCBzbyB0aGUgYnVuZGxlIHJlYWRzIHRoZW0gYXMgdGhleSBhcmUuIFRoZSBidWlsZCB3cml0ZXMgdGhlIGludGVncml0eSBvZiB0aGUgYnVuZGxlJ3MgZmlsZQogICAgKHNlZSBzY3JpcHRzL3N0YW5kYWxvbmVfcGFnZS50cyksIHdoaWNoIHRoZSBidW5kbGUgY2FuJ3QgaG9sZC4KLS0+CjxodG1sIGxhbmc9ImVuIj4KICAgIDxoZWFkPgogICAgICAgIDxtZXRhIGNoYXJzZXQ9InV0Zi04IiAvPgogICAgICAgIDxtZXRhIG5hbWU9InZpZXdwb3J0IiBjb250ZW50PSJ3aWR0aD1kZXZpY2Utd2lkdGgsIGluaXRpYWwtc2NhbGU9MSIgLz4KICAgICAgICA8dGl0bGU+PCEtLVNPTUVHUkFQSFNfVElUTEUtLT48L3RpdGxlPgogICAgICAgIDxzdHlsZT4KICAgICAgICAgICAgaHRtbCwKICAgICAgICAgICAgYm9keSwKICAgICAgICAgICAgI3NvbWVncmFwaHMtZ3JhcGggewogICAgICAgICAgICAgICAgaGVpZ2h0OiAxMDAlOwogICAgICAgICAgICAgICAgbWFyZ2luOiAwOwogICAgICAgICAgICB9CiAgICAgICAgPC9zdHlsZT4KICAgICAgICA8IS0tIHByZXR0aWVyLWlnbm9yZSAtLT4KICAgICAgICA8c2NyaXB0IGlkPSJzb21lZ3JhcGhzLXBsb3RseSI+PCEtLVNPTUVHUkFQSFNfUExPVExZLS0+PC9zY3JpcHQ+CiAgICAgICAgPCEtLSBwcmV0dGllci1pZ25vcmUgLS0+CiAgICAgICAgPHNjcmlwdCBkYXRhLWludGVncml0eT0ie3tCVU5ETEVfSU5URUdSSVRZfX0iPjwhLS1TT01FR1JBUEhTX0JVTkRMRS0tPjwvc2NyaXB0PgogICAgICAgIDwhLS0gcHJldHRpZXItaWdub3JlIC0tPgogICAgICAgIDxzY3JpcHQgaWQ9InNvbWVncmFwaHMtcGRmIj48IS0tU09NRUdSQVBIU19QREYtLT48L3NjcmlwdD4KICAgICAgICA8IS0tIHByZXR0aWVyLWlnbm9yZSAtLT4KICAgICAgICA8c2NyaXB0IGlkPSJzb21lZ3JhcGhzLXN1YnNldCI+PCEtLVNPTUVHUkFQSFNfU1VCU0VULS0+PC9zY3JpcHQ+CiAgICA8L2hlYWQ+CiAgICA8Ym9keT4KICAgICAgICA8IS0tU09NRUdSQVBIU19OT1RFQk9PS19QQVJULS0+CiAgICAgICAgPGRpdiBpZD0ic29tZWdyYXBocy1ncmFwaCI+PC9kaXY+CiAgICAgICAgPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiBpZD0ic29tZWdyYXBocy1mb250cyI+CiAgICAgICAgICAgIDwhLS1TT01FR1JBUEhTX0ZPTlRTLS0+CiAgICAgICAgPC9zY3JpcHQ+CiAgICAgICAgPHNjcmlwdCB0eXBlPSJhcHBsaWNhdGlvbi9qc29uIiBpZD0ic29tZWdyYXBocy1iYXNlLXBhdGgiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19CQVNFX1BBVEgtLT4KICAgICAgICA8L3NjcmlwdD4KICAgICAgICA8c2NyaXB0IHR5cGU9ImFwcGxpY2F0aW9uL2pzb24iIGlkPSJzb21lZ3JhcGhzLWdyYXBoLW1lc3NhZ2UiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19HUkFQSC0tPgogICAgICAgIDwvc2NyaXB0PgogICAgICAgIDxzY3JpcHQgdHlwZT0iYXBwbGljYXRpb24vanNvbiIgaWQ9InNvbWVncmFwaHMtcGxhY2VtZW50LW1lc3NhZ2UiPgogICAgICAgICAgICA8IS0tU09NRUdSQVBIU19QTEFDRU1FTlQtLT4KICAgICAgICA8L3NjcmlwdD4KICAgICAgICA8c2NyaXB0PgogICAgICAgICAgICBTb21lR3JhcGhzLnNob3dfcGFnZSgpOwogICAgICAgIDwvc2NyaXB0PgogICAgPC9ib2R5Pgo8L2h0bWw+Cg==";
@@ -93562,6 +93636,8 @@ set_graph_operations({
   save: save_graph,
   render_figure,
   place_heatmap,
+  heatmap_data_size,
+  heatmap_cell_size,
   add_hovers
 });
 export {

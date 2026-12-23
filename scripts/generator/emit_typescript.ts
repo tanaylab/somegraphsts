@@ -15,7 +15,8 @@
 // views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also a field.
 // Each graph class also has `flip_axes` and `flip_axes_in_place`, which call the hand-written flips (see flip_axes.ts),
 // `clone_sharing_data`, `to_wire`, and `compile`, `render`, `show` and `save`, which call the graph operations (see
-// graph_operations.ts). The classes of the data of entities have `add_hovers`, which calls the graph operations too.
+// graph_operations.ts). The heatmap graph class also has `data_size` and `cell_size`, which call the graph operations
+// too. The classes of the data of entities have `add_hovers`, which calls the graph operations too.
 //
 // The module also has the wire form of the values (wire.ts has its shared part). `to_wire` writes a value through a
 // writer of each struct, which checks each field (as `check` does) while it writes it. `from_wire` checks a message
@@ -160,6 +161,8 @@ const GRAPH_MEMBERS: ReadonlySet<string> = new Set([
     "to_wire",
     "compile",
 ]);
+// The graph class which has the `data_size` and `cell_size` methods.
+const HEATMAP_GRAPH = "HeatmapGraph";
 // The structs of the data of entities, which have an `add_hovers` method, each mapped to whether its entities are the
 // cells of a matrix.
 const HOVERED_ENTITIES: ReadonlyMap<string, boolean> = new Map([
@@ -496,6 +499,9 @@ function struct_blocks(definition: StructDefinition, context: Context, is_tree: 
     if (context.model.graphs.some((graph) => graph.name === name)) {
         members.push(...graph_methods(context));
     }
+    if (name === HEATMAP_GRAPH) {
+        members.push(...heatmap_size_methods(context));
+    }
     const is_matrix_entities = HOVERED_ENTITIES.get(name);
     if (is_matrix_entities !== undefined) {
         members.push(add_hovers_method(is_matrix_entities, context));
@@ -698,6 +704,46 @@ function graph_methods(context: Context): string[] {
             ],
             "Promise<void>",
             [`return ${use_operation(context, "graph_operations", false)}().save(this, options);`],
+        ),
+    ];
+}
+
+// The `data_size` and `cell_size` methods of the heatmap graph class (by the graph operations).
+function heatmap_size_methods(context: Context): string[] {
+    const operations = `${use_operation(context, "graph_operations", false)}()`;
+    return [
+        method_text(
+            "data_size",
+            [`options: ${use_operation(context, "DataSizeOptions", true)}`],
+            [
+                "The size in pixels of the data area of this graph whose cells are of a size (in pixels, possibly " +
+                    "less than one). The columns give the width, and the rows the height. Each is the cell's size " +
+                    "times the number of the side's shown entries, plus the gaps between its groups, rounded up. A " +
+                    "`null` dimension stays `null`. The graph is placed first. Set the result as the figure's " +
+                    "`data_size` to show the cells at this size. Compute it again whenever the shown entries or " +
+                    "their groups change.",
+                "@param options The options: the size of the cells.",
+                "@returns The size of the data area.",
+                "@throws {InvalidGraphError} If the graph can't be drawn or placed, or a cell size isn't above zero.",
+            ],
+            "Promise<MaybePixelSize>",
+            [`return ${operations}.heatmap_data_size(this, options);`],
+        ),
+        method_text(
+            "cell_size",
+            [`options: ${use_operation(context, "CellSizeOptions", true)}`],
+            [
+                "The size in pixels of the cells of this graph whose data area is of a size, the reverse of " +
+                    "`data_size`. The columns give the width, and the rows the height. Each is what the gaps between " +
+                    "the side's groups leave of the data area, divided by the number of the side's shown entries, as " +
+                    "a 32-bit float. The graph is placed first.",
+                "@param options The options: the size of the data area.",
+                "@returns The size of the cells.",
+                "@throws {InvalidGraphError} If the graph can't be drawn or placed, or the data size isn't above " +
+                    "the gaps.",
+            ],
+            "Promise<FloatSize>",
+            [`return ${operations}.heatmap_cell_size(this, options);`],
         ),
     ];
 }

@@ -1018,25 +1018,51 @@ interface SideSizing {
 function side_sizing(graph: HeatmapGraph, placement: HeatmapGraphPlacement, side: HeatmapSide): SideSizing {
     const side_data = graph.data[side];
     const side_configuration = graph.configuration[side];
-    const mask = side_data.entities.mask;
-    const gap_pixels_per_entry = entries_gap_pixels(
-        displayed_order(placement[side].order, mask, false),
-        side_data.arrangement.groups.vector,
-        side_data.arrangement.subgroups.vector,
-        side_configuration,
-    );
-    const n_shown_entries = mask === null ? entries_matrix(graph)[side] : mask.filter((is_shown) => is_shown).length;
+    const { n_shown_entries, gap_pixels } = heatmap_side_extent(graph, placement, side);
     return {
         overheads: sub_graphs_overheads({
             n_annotations: side_annotations(side_data).length,
             annotation_size: side_configuration.annotations,
             dendogram_size: side_configuration.dendogram_size,
         }),
-        gaps:
-            gap_pixels_per_entry === null
-                ? []
-                : [[`gaps between the ${side} groups`, total_gap_pixels(gap_pixels_per_entry)]],
+        gaps: gap_pixels === 0 ? [] : [[`gaps between the ${side} groups`, gap_pixels]],
         least_entries_length: Math.ceil(n_shown_entries / side_configuration.max_entries_per_pixel),
+    };
+}
+
+/** The shown entries of a side of a heatmap, and the gaps between their groups (see {@link heatmap_side_extent}). */
+export interface HeatmapSideExtent {
+    /** The number of the shown entries. */
+    readonly n_shown_entries: number;
+    /** The total pixels of the gaps between the groups of the shown entries. */
+    readonly gap_pixels: number;
+}
+
+/**
+ * The number of the shown entries of a side of a valid heatmap graph, and the pixels of the gaps between their groups,
+ * as its placement orders them.
+ *
+ * @param graph The graph.
+ * @param placement The placement of the graph.
+ * @param side The side.
+ * @returns The shown entries and the gaps.
+ */
+export function heatmap_side_extent(
+    graph: HeatmapGraph,
+    placement: HeatmapGraphPlacement,
+    side: HeatmapSide,
+): HeatmapSideExtent {
+    const side_data = graph.data[side];
+    const mask = side_data.entities.mask;
+    const gap_pixels_per_entry = entries_gap_pixels(
+        displayed_order(placement[side].order, mask, false),
+        side_data.arrangement.groups.vector,
+        side_data.arrangement.subgroups.vector,
+        graph.configuration[side],
+    );
+    return {
+        n_shown_entries: mask === null ? entries_matrix(graph)[side] : mask.filter((is_shown) => is_shown).length,
+        gap_pixels: gap_pixels_per_entry === null ? 0 : total_gap_pixels(gap_pixels_per_entry),
     };
 }
 

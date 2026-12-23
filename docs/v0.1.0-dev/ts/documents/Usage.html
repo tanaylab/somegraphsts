@@ -79,6 +79,12 @@ is Plotly's default. A given length for a dimension which the configuration fixe
 is an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>. The figure grows if the graph needs more. A <a href="../classes/PixelSize.html" class="tsd-kind-class"> PixelSize</a> holds whole pixels, so
 building one of a fractional size fails. A graph's <code>show</code> gives the sizes of the figure it drew, as the shown graph's
 <code>sizes</code>, and to its <code>on_sizes</code> option when they change.</p>
+<p>A heatmap graph's <a href="../classes/HeatmapGraph.html#data_size" class="tsd-kind-method"> HeatmapGraph.data_size</a> gives the data size whose cells are of a size (see
+<a href="../interfaces/DataSizeOptions.html" class="tsd-kind-interface"> DataSizeOptions</a>). A cell may be less than a pixel, and a dimension may be left out. Set the result as the
+figure's <code>data_size</code> to show the cells at this size. <a href="../classes/HeatmapGraph.html#cell_size" class="tsd-kind-method"> HeatmapGraph.cell_size</a> is its reverse: the size of the
+cells of a data size (see <a href="../interfaces/CellSizeOptions.html" class="tsd-kind-interface"> CellSizeOptions</a>). The data area also holds the gaps between the groups of the shown
+entries, so both place the graph first, and are async. Compute them again whenever the shown entries or their groups
+change.</p>
 <p>The figure, its sizes and the graph's kind (e.g. <code>&quot;HeatmapGraph&quot;</code>) are the fields of a <a href="../classes/GraphFigure.html" class="tsd-kind-class"> GraphFigure</a>. Its
 <code>to_json()</code> gives the JSON text which Plotly reads. The rows of a matrix (e.g. the <code>z</code> of a heatmap) are one Plotly
 typed array, <code>{&quot;dtype&quot;: ..., &quot;bdata&quot;: &lt;base64&gt;, &quot;shape&quot;: ...}</code>. A graph rendered in a format is a <a href="../classes/Drawing.html" class="tsd-kind-class"> Drawing</a>: its

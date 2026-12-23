@@ -3,7 +3,9 @@
 import { flip_graph_axes_in_place } from "../flip_axes.ts";
 import {
     type AddHoversOptions,
+    type CellSizeOptions,
     type CompileOptions,
+    type DataSizeOptions,
     type Drawing,
     graph_operations,
     type GraphFigure,
@@ -11253,6 +11255,38 @@ export class HeatmapGraph {
      */
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
+    }
+
+    /**
+     * The size in pixels of the data area of this graph whose cells are of a size (in pixels, possibly less than one).
+     * The columns give the width, and the rows the height. Each is the cell's size times the number of the side's shown
+     * entries, plus the gaps between its groups, rounded up. A `null` dimension stays `null`. The graph is placed
+     * first. Set the result as the figure's `data_size` to show the cells at this size. Compute it again whenever the
+     * shown entries or their groups change.
+     *
+     * @param options The options: the size of the cells.
+     *
+     * @returns The size of the data area.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn or placed, or a cell size isn't above zero.
+     */
+    data_size(options: DataSizeOptions): Promise<MaybePixelSize> {
+        return graph_operations().heatmap_data_size(this, options);
+    }
+
+    /**
+     * The size in pixels of the cells of this graph whose data area is of a size, the reverse of `data_size`. The
+     * columns give the width, and the rows the height. Each is what the gaps between the side's groups leave of the
+     * data area, divided by the number of the side's shown entries, as a 32-bit float. The graph is placed first.
+     *
+     * @param options The options: the size of the data area.
+     *
+     * @returns The size of the cells.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn or placed, or the data size isn't above the gaps.
+     */
+    cell_size(options: CellSizeOptions): Promise<FloatSize> {
+        return graph_operations().heatmap_cell_size(this, options);
     }
 }
 
