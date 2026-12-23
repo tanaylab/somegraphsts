@@ -2040,17 +2040,21 @@ class Graph(SchemaStruct):
         directory: str | PathLike[str] | None | EllipsisType = ...,
         base_path: str | PathLike[str] | EllipsisType = ...,
         size: MaybePixelSize | tuple[Any, ...] | EllipsisType = ...,
-    ) -> None:
+    ) -> Drawing:
         """
-        Render this graph (see :py:meth:`render`), then show the drawing where there is a display (a notebook), and save
-        it in the ``directory`` if it isn't ``None``. The file is the ``base_path`` with the suffix of the format (see
-        ``FILE_SUFFIXES``), and a relative ``base_path`` is in the ``directory``. The default ``format`` and
-        ``directory`` are those which the package of the language sets as the figure defaults. The default ``base_path``
-        is the graph kind's (see ``DEFAULT_BASE_PATHS``). The package of the language does it, by the code it sets with
+        Render this graph (see :py:meth:`render`), save the drawing in the ``directory`` if it isn't ``None``, and
+        return the drawing. The file is the ``base_path`` with the suffix of the format (see ``FILE_SUFFIXES``), and a
+        relative ``base_path`` is in the ``directory``. Show never displays anything. A notebook displays the drawing
+        when it is the value of a cell. The default ``format`` and ``directory`` are those which the package of the
+        language sets as the figure defaults. The default ``base_path`` is the graph kind's (see
+        ``DEFAULT_BASE_PATHS``). The package of the language does it, by the code it sets with
         :py:obj:`set_graph_operations`.
         """
-        _call_graph_operation(
-            "show", self, {"format": format, "directory": directory, "base_path": base_path, "size": size}
+        return cast(
+            "Drawing",
+            _call_graph_operation(
+                "show", self, {"format": format, "directory": directory, "base_path": base_path, "size": size}
+            ),
         )
 
     def save(
@@ -2062,10 +2066,11 @@ class Graph(SchemaStruct):
         size: MaybePixelSize | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         """
-        Render this graph (see :py:meth:`render`), then save the drawing in a file, as :py:meth:`show` does, and show
-        nothing. The default ``format`` and ``directory`` are those which the package of the language sets as the figure
-        defaults. The default ``base_path`` is the graph kind's (see ``DEFAULT_BASE_PATHS``). The package of the
-        language does it, by the code it sets with :py:obj:`set_graph_operations`.
+        Render this graph (see :py:meth:`render`), then save the drawing in a file, named as :py:meth:`show` names it.
+        Save always saves, and displays nothing. The default ``format`` and ``directory`` are those which the package of
+        the language sets as the figure defaults. The default ``base_path`` is the graph kind's (see
+        ``DEFAULT_BASE_PATHS``). The package of the language does it, by the code it sets with
+        :py:obj:`set_graph_operations`.
         """
         _call_graph_operation(
             "save", self, {"format": format, "directory": directory, "base_path": base_path, "size": size}

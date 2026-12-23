@@ -723,15 +723,16 @@ function drawing_methods(): string[] {
             "Raises a ``ValueError`` for any given length of an HTML page, since the page lays out the graph at each " +
                 "size it is shown at.",
         ]),
-        ...operation_method("show", ["*", ...placing], "None", [
-            "Render this graph (see :py:meth:`render`), then show the drawing where there is a display (a notebook), " +
-                "and save it in the ``directory`` if it isn't ``None``. The file is the ``base_path`` with the " +
-                "suffix of the format (see ``FILE_SUFFIXES``), and a relative ``base_path`` is in the ``directory``.",
+        ...operation_method("show", ["*", ...placing], "Drawing", [
+            "Render this graph (see :py:meth:`render`), save the drawing in the ``directory`` if it isn't ``None``, " +
+                "and return the drawing. The file is the ``base_path`` with the suffix of the format (see " +
+                "``FILE_SUFFIXES``), and a relative ``base_path`` is in the ``directory``.",
+            "Show never displays anything. A notebook displays the drawing when it is the value of a cell.",
             defaults,
         ]),
         ...operation_method("save", ["*", ...placing], "None", [
-            "Render this graph (see :py:meth:`render`), then save the drawing in a file, as :py:meth:`show` does, " +
-                "and show nothing.",
+            "Render this graph (see :py:meth:`render`), then save the drawing in a file, named as :py:meth:`show` " +
+                "names it. Save always saves, and displays nothing.",
             defaults,
         ]),
     ];
