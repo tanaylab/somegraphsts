@@ -49,7 +49,7 @@ export function show_drawing(drawing: Drawing, element: HTMLElement): ShownDrawi
     }
     node.style.display = "block";
     node.style.border = "none";
-    // A frame fills the element, and holds the viewer's toolbar and margins around a PDF's page.
+    // A frame fills the element, and holds the viewer's PDF toolbar and margins around a PDF's page.
     const sizes = drawing.sizes;
     if (sizes === null || drawing.format === "PdfFormat") {
         node.style.width = "100%";

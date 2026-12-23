@@ -97,9 +97,9 @@ file of the same name twice in a page is an error too. Pass another base path to
 is a PNG, and <a href="../functions/set_figure_defaults.html" class="tsd-kind-function"> set_figure_defaults</a> sets another.</p>
 <p>A drawing's <code>show(element)</code> shows it in an element of a page, which may hold nothing else. A PNG and an SVG show as an
 image at the drawing's figure size. A PDF shows in the browser's PDF viewer, in a frame which fills the element. The
-viewer shows the page at 100%, which is the figure's size, with its toolbar and margins around it. An HTML page shows in
-a frame which fills the element. It returns a <a href="../interfaces/ShownDrawing.html" class="tsd-kind-interface"> ShownDrawing</a>, to close when the drawing is no longer shown.
-Closing it removes the drawing from the element. Showing another drawing in the element replaces it.</p>
+viewer shows the page at 100%, which is the figure's size, with its PDF toolbar and margins around it. An HTML page
+shows in a frame which fills the element. It returns a <a href="../interfaces/ShownDrawing.html" class="tsd-kind-interface"> ShownDrawing</a>, to close when the drawing is no longer
+shown. Closing it removes the drawing from the element. Showing another drawing in the element replaces it.</p>
 <p>The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 <code>font_family</code> of the figure's configuration (see <a href="../classes/FigureConfiguration.html" class="tsd-kind-class"> FigureConfiguration</a>). Each text also has its own font: its
 size, and whether it is bold and whether it is italic (see <a href="../classes/FontConfiguration.html" class="tsd-kind-class"> FontConfiguration</a>). In a browser, a canvas measures
@@ -276,29 +276,29 @@ it is hovered, and shown in a label which Plotly draws itself, as it would draw 
 with the color the point is drawn in, as Plotly's own label is. A point without a hover shows no label. The labels of
 the points (their names in boxes) are the one exception: the figure holds the hover text of each, and Plotly shows it
 when the label is hovered. Placing the labels again keeps their hover texts.</p>
-<h3 id="the-toolbar" class="tsd-anchor-link">The toolbar<a href="#the-toolbar" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<p>A host adds its own buttons to the toolbar by the <code>buttons</code> option (e.g. an &quot;Edit&quot; button). Each is a
+<h3 id="the-plotly-toolbar" class="tsd-anchor-link">The Plotly toolbar<a href="#the-plotly-toolbar" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A host adds its own buttons to the Plotly toolbar by the <code>buttons</code> option (e.g. an &quot;Edit&quot; button). Each is a
 <a href="../interfaces/ShownGraphButton.html" class="tsd-kind-interface"> ShownGraphButton</a>: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and an
 <code>on_click</code>, which gets no arguments. They follow the download button, in their order. Clicking one calls its
 <code>on_click</code>. Their names are unique, and none is <code>download</code>. A name of a button which isn't unique, or which is
 <code>download</code>, fails the call.</p>
-<p>The toolbar's download button (an arrow down into a tray, with the tooltip &quot;Download plot&quot;) replaces Plotly's own,
-whose icon is a camera. It shows a menu of the formats: &quot;PNG&quot;, &quot;PDF&quot;, &quot;SVG&quot;, &quot;HTML&quot; and &quot;Standalone HTML&quot;. The file's
-name is the last part of the <code>base_path</code> option, plus the format's suffix in <code>FILE_SUFFIXES</code> (e.g. <code>.standalone.html</code>).
-A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They are the files which a
-graph's <code>render</code> and <code>save</code> make: their texts are in the fonts which the figure bundles, which Plotly's own PNG lacks.
-An SVG and a PDF hold the subsets of these fonts, so they need the subsetter code, and a PDF also the PDF code, which
-the page loads unless it has them.</p>
+<p>The Plotly toolbar's download button (an arrow down into a tray, with the tooltip &quot;Download plot&quot;) replaces Plotly's
+own, whose icon is a camera. It shows a menu of the formats: &quot;PNG&quot;, &quot;PDF&quot;, &quot;SVG&quot;, &quot;HTML&quot; and &quot;Standalone HTML&quot;. The
+file's name is the last part of the <code>base_path</code> option, plus the format's suffix in <code>FILE_SUFFIXES</code> (e.g.
+<code>.standalone.html</code>). A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They
+are the files which a graph's <code>render</code> and <code>save</code> make: their texts are in the fonts which the figure bundles, which
+Plotly's own PNG lacks. An SVG and a PDF hold the subsets of these fonts, so they need the subsetter code, and a PDF
+also the PDF code, which the page loads unless it has them.</p>
 <p>&quot;HTML&quot; and &quot;Standalone HTML&quot; write the graph as a small page or a standalone page (as an HTML <code>render</code> does), with its
 placement and the <code>base_path</code> option. The page shows the graph afresh, without the user's view. Only a page which loads
 the classic-script bundle <code>somegraphs.iife.js</code> by a script element can write them: by its <code>src</code> with its <code>integrity</code>,
 or inline in a standalone page. A standalone page holds the bundle's text, and plotly.js's: that of the page's own
 Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and the shown graph
 stays as it is.</p>
-<p>A host which shows a static image of a graph gives it the same buttons with <a href="../functions/show_toolbar.html" class="tsd-kind-function"> show_toolbar</a>. It puts a row which
-looks like Plotly's toolbar over the image's element. The row has the download button, with the same menu, then the
-host's <code>buttons</code>. Choosing a format in the menu calls the <code>on_download</code> option with it (a <a href="../types/DrawingFormat.html" class="tsd-kind-type-alias"> DrawingFormat</a>), and
-the host writes the file.</p>
+<p>A host which shows a static image of a graph gives it the same buttons with <a href="../functions/show_plotly_toolbar.html" class="tsd-kind-function"> show_plotly_toolbar</a>. It puts a row
+which looks like the Plotly toolbar over the image's element. The row has the download button, with the same menu, then
+the host's <code>buttons</code>. Choosing a format in the menu calls the <code>on_download</code> option with it (a <a href="../types/DrawingFormat.html" class="tsd-kind-type-alias"> DrawingFormat</a>),
+and the host writes the file.</p>
 <h3 id="showing-the-next-graph" class="tsd-anchor-link">Showing the next graph<a href="#showing-the-next-graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The element may show a graph already, from an earlier <code>show</code>. The new graph replaces it only once its figure is built:
 then the earlier graph is closed, and the new one is drawn. If the same plotly.js drew the earlier graph, and the new
@@ -767,7 +767,7 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <ul>
 <li><a href="#the-users-view"><span>The user&#39;s view</span></a></li>
 <li><a href="#drags-selections-and-hovers"><span>Drags, selections and hovers</span></a></li>
-<li><a href="#the-toolbar"><span>The toolbar</span></a></li>
+<li><a href="#the-plotly-toolbar"><span>The <wbr/>Plotly toolbar</span></a></li>
 <li><a href="#showing-the-next-graph"><span>Showing the next graph</span></a></li></ul></li>
 <li><a href="#pages"><span>Pages</span></a></li>
 <li>

@@ -68294,8 +68294,8 @@ var PointsGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-   * the usage page says how the shown graph behaves.
+   * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+   * graph" in the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
    *
@@ -68776,8 +68776,8 @@ var LineGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-   * the usage page says how the shown graph behaves.
+   * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+   * graph" in the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
    *
@@ -69433,8 +69433,8 @@ var LinesGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-   * the usage page says how the shown graph behaves.
+   * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+   * graph" in the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
    *
@@ -69960,8 +69960,8 @@ var BarsGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-   * the usage page says how the shown graph behaves.
+   * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+   * graph" in the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
    *
@@ -70554,8 +70554,8 @@ var SeriesBarsGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-   * the usage page says how the shown graph behaves.
+   * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+   * graph" in the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
    *
@@ -71345,8 +71345,8 @@ var DistributionGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-   * the usage page says how the shown graph behaves.
+   * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+   * graph" in the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
    *
@@ -71535,8 +71535,8 @@ var DistributionsGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-   * the usage page says how the shown graph behaves.
+   * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+   * graph" in the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
    *
@@ -72441,8 +72441,8 @@ var HeatmapGraph = class {
   }
   /**
    * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-   * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-   * the usage page says how the shown graph behaves.
+   * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+   * graph" in the usage page says how the shown graph behaves.
    *
    * @param element The element. It may hold nothing else.
    *
@@ -88331,9 +88331,9 @@ var Drawing = class {
   /**
    * Show the drawing in an element of a page, which may hold nothing else. A PNG and an SVG show as an image at the
    * drawing's figure size. A PDF shows in the browser's PDF viewer, in a frame which fills the element. The viewer
-   * shows the page at 100%, which is the figure's size, with its toolbar and margins around it. An HTML page shows in
-   * a frame which fills the element, since it lays out the graph at the size it is shown at. Showing another drawing
-   * in the element replaces it.
+   * shows the page at 100%, which is the figure's size, with its PDF toolbar and margins around it. An HTML page
+   * shows in a frame which fills the element, since it lays out the graph at the size it is shown at. Showing another
+   * drawing in the element replaces it.
    *
    * @param element The element.
    * @returns The shown drawing, to close when it is no longer shown.
@@ -91274,7 +91274,7 @@ function error_box(kind, path, message) {
   return box;
 }
 
-// src/render/toolbar.ts
+// src/render/plotly_toolbar.ts
 var DOWNLOAD_BUTTON_NAME = "download";
 var DOWNLOAD_BUTTON_TITLE = "Download plot";
 var DOWNLOAD_ICON = {
@@ -91282,7 +91282,7 @@ var DOWNLOAD_ICON = {
   height: 1e3,
   path: "M440 100h120v380h180l-240 280-240-280h180z M100 640h120v140h560v-140h120v260h-800z"
 };
-var TOOLBAR_BACKGROUND_COLOR = "rgba(255, 255, 255, 0.5)";
+var PLOTLY_TOOLBAR_BACKGROUND_COLOR = "rgba(255, 255, 255, 0.5)";
 var ICON_COLOR = "rgba(68, 68, 68, 0.3)";
 var HOVERED_ICON_COLOR = "rgba(68, 68, 68, 0.7)";
 var shown_rows = /* @__PURE__ */ new WeakMap();
@@ -91290,12 +91290,12 @@ function validate_buttons(buttons) {
   const names = /* @__PURE__ */ new Set([DOWNLOAD_BUTTON_NAME]);
   for (const { name } of buttons) {
     if (names.has(name)) {
-      throw new InvalidGraphError(null, `the name of a button of the toolbar isn't unique: ${name}`);
+      throw new InvalidGraphError(null, `the name of a button of the Plotly toolbar isn't unique: ${name}`);
     }
     names.add(name);
   }
 }
-function show_toolbar(element, options) {
+function show_plotly_toolbar(element, options) {
   const on_download = options.on_download;
   const buttons = (options.buttons ?? []).map((button) => ({ ...button, icon: { ...button.icon } }));
   validate_buttons(buttons);
@@ -91303,14 +91303,14 @@ function show_toolbar(element, options) {
   const row = document.createElement("div");
   row.setAttribute(
     "style",
-    `position: absolute; top: 2px; right: 2px; z-index: 1001; display: flex; padding-left: 8px; opacity: 0; transition: opacity 0.3s ease 0s; background-color: ${TOOLBAR_BACKGROUND_COLOR};`
+    `position: absolute; top: 2px; right: 2px; z-index: 1001; display: flex; padding-left: 8px; opacity: 0; transition: opacity 0.3s ease 0s; background-color: ${PLOTLY_TOOLBAR_BACKGROUND_COLOR};`
   );
-  const download_button = toolbar_button(DOWNLOAD_BUTTON_NAME, DOWNLOAD_BUTTON_TITLE, DOWNLOAD_ICON, () => {
+  const download_button = plotly_toolbar_button(DOWNLOAD_BUTTON_NAME, DOWNLOAD_BUTTON_TITLE, DOWNLOAD_ICON, () => {
     toggle_download_menu(download_button, on_download);
   });
   row.append(download_button);
   for (const { name, title, icon, on_click } of buttons) {
-    row.append(toolbar_button(name, title, icon, on_click));
+    row.append(plotly_toolbar_button(name, title, icon, on_click));
   }
   let is_mouse_over = false;
   const update_opacity = () => {
@@ -91346,10 +91346,13 @@ function show_toolbar(element, options) {
   return {
     close() {
       if (state === "replaced") {
-        throw new InvalidGraphError(null, "can't close a toolbar which another show_toolbar replaced");
+        throw new InvalidGraphError(
+          null,
+          "can't close a Plotly toolbar which another show_plotly_toolbar replaced"
+        );
       }
       if (state === "closed") {
-        throw new InvalidGraphError(null, "can't close a toolbar twice");
+        throw new InvalidGraphError(null, "can't close a Plotly toolbar twice");
       }
       state = "closed";
       shown_rows.delete(element);
@@ -91357,7 +91360,7 @@ function show_toolbar(element, options) {
     }
   };
 }
-function toolbar_button(name, title, icon, click) {
+function plotly_toolbar_button(name, title, icon, click) {
   const button = document.createElement("button");
   button.type = "button";
   button.title = title;
@@ -91544,7 +91547,7 @@ async function show_graph(element, graph, options = {}) {
 async function show_graph_placing_labels(element, graph, options, place) {
   const plotly = options.plotly ?? global_plotly();
   const buttons = options.buttons ?? [];
-  const toolbar = toolbar_config(buttons);
+  const plotly_toolbar = plotly_toolbar_config(buttons);
   const replaced_graph = shown_graphs.get(element);
   if (replaced_graph === void 0) {
     hide_error(element);
@@ -91576,7 +91579,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   const draw_figure = (is_fresh) => {
     const sizes = shown_sizes;
     announce_draw(shown_figure);
-    const drawing = is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure, toolbar)) : plotly.react(element, plotly_copy(shown_figure, toolbar));
+    const drawing = is_fresh ? plotly.newPlot(element, plotly_copy(shown_figure, plotly_toolbar)) : plotly.react(element, plotly_copy(shown_figure, plotly_toolbar));
     return drawing.then(() => {
       drawn_sizes = sizes;
     });
@@ -91917,18 +91920,18 @@ function is_trace_shown(trace) {
   }
 }
 var PLOTLY_LAYOUT_DATA_ARRAYS = /* @__PURE__ */ new Set(["tickvals", "ticktext"]);
-function plotly_copy(figure, toolbar) {
+function plotly_copy(figure, plotly_toolbar) {
   const layout_entries = Object.entries(figure.layout).map(
     ([key, value]) => [key, key === "template" ? value : copied_objects(value, true)]
   );
   return {
     data: figure.data.map((trace) => copied_objects(trace, false)),
     layout: Object.fromEntries(layout_entries),
-    config: { ...figure.config, ...toolbar },
+    config: { ...figure.config, ...plotly_toolbar },
     frames: [...figure.frames]
   };
 }
-function toolbar_config(buttons) {
+function plotly_toolbar_config(buttons) {
   return {
     modeBarButtonsToRemove: ["toImage"],
     modeBarButtonsToAdd: [
@@ -93607,7 +93610,7 @@ export {
   set_text_measurer,
   show_error,
   show_page,
-  show_toolbar,
+  show_plotly_toolbar,
   sum_float32,
   svg_to_pdf,
   svg_to_png,

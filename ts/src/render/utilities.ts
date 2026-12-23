@@ -2832,10 +2832,11 @@ function too_small_error(
     );
 }
 
-// Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it, without the button of the toolbar
-// which uploads the figure to Plotly Cloud. A double click resets the axes, as the toolbar's button does, rather than
-// alternate with fitting them to the data. A click on an end of an axis opens no box to type the end in. The graph's
-// configuration sets an axis' range. In a notebook, the box's Enter also moves the focus into the cell's code.
+// Plotly's configuration of a figure's behavior in a page, as PlotlyBase gives it, without the button of the Plotly
+// toolbar which uploads the figure to Plotly Cloud. A double click resets the axes, as the Plotly toolbar's button
+// does, rather than alternate with fitting them to the data. A click on an end of an axis opens no box to type the end
+// in. The graph's configuration sets an axis' range. In a notebook, the box's Enter also moves the focus into the
+// cell's code.
 const PLOTLY_CONFIG = {
     doubleClick: "reset",
     editable: false,

@@ -49,6 +49,13 @@ export { type DrawnGraph, is_relevant_field } from "./render/graphs.ts";
 export { place_heatmap } from "./render/heatmap_placement.ts";
 export { base64, base64_bytes, page_message, page_message_wire } from "./render/pages.ts";
 export {
+    type PlotlyToolbarIcon,
+    type PlotlyToolbarOptions,
+    show_plotly_toolbar,
+    type ShownGraphButton,
+    type ShownPlotlyToolbar,
+} from "./render/plotly_toolbar.ts";
+export {
     Drawing,
     type DrawingOptions,
     figure_graph_kind,
@@ -61,13 +68,6 @@ export { type PlotlyLibrary, show_error, type ShownGraph, type ShowOptions } fro
 export { show_page } from "./render/show_page.ts";
 export { type ShownDrawing } from "./render/shown_drawings.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
-export {
-    show_toolbar,
-    type ShownGraphButton,
-    type ShownToolbar,
-    type ToolbarIcon,
-    type ToolbarOptions,
-} from "./render/toolbar.ts";
 export * from "./schema/types.ts";
 export {
     type IntegerArray,

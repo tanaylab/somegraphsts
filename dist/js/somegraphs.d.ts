@@ -3051,8 +3051,8 @@ export declare class PointsGraph {
 	render(options: RenderOptions): Promise<Drawing>;
 	/**
 	 * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-	 * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-	 * the usage page says how the shown graph behaves.
+	 * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+	 * graph" in the usage page says how the shown graph behaves.
 	 *
 	 * @param element The element. It may hold nothing else.
 	 *
@@ -3340,8 +3340,8 @@ export declare class LineGraph {
 	render(options: RenderOptions): Promise<Drawing>;
 	/**
 	 * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-	 * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-	 * the usage page says how the shown graph behaves.
+	 * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+	 * graph" in the usage page says how the shown graph behaves.
 	 *
 	 * @param element The element. It may hold nothing else.
 	 *
@@ -3713,8 +3713,8 @@ export declare class LinesGraph {
 	render(options: RenderOptions): Promise<Drawing>;
 	/**
 	 * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-	 * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-	 * the usage page says how the shown graph behaves.
+	 * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+	 * graph" in the usage page says how the shown graph behaves.
 	 *
 	 * @param element The element. It may hold nothing else.
 	 *
@@ -4050,8 +4050,8 @@ export declare class BarsGraph {
 	render(options: RenderOptions): Promise<Drawing>;
 	/**
 	 * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-	 * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-	 * the usage page says how the shown graph behaves.
+	 * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+	 * graph" in the usage page says how the shown graph behaves.
 	 *
 	 * @param element The element. It may hold nothing else.
 	 *
@@ -4431,8 +4431,8 @@ export declare class SeriesBarsGraph {
 	render(options: RenderOptions): Promise<Drawing>;
 	/**
 	 * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-	 * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-	 * the usage page says how the shown graph behaves.
+	 * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+	 * graph" in the usage page says how the shown graph behaves.
 	 *
 	 * @param element The element. It may hold nothing else.
 	 *
@@ -4955,8 +4955,8 @@ export declare class DistributionGraph {
 	render(options: RenderOptions): Promise<Drawing>;
 	/**
 	 * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-	 * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-	 * the usage page says how the shown graph behaves.
+	 * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+	 * graph" in the usage page says how the shown graph behaves.
 	 *
 	 * @param element The element. It may hold nothing else.
 	 *
@@ -5096,8 +5096,8 @@ export declare class DistributionsGraph {
 	render(options: RenderOptions): Promise<Drawing>;
 	/**
 	 * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-	 * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-	 * the usage page says how the shown graph behaves.
+	 * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+	 * graph" in the usage page says how the shown graph behaves.
 	 *
 	 * @param element The element. It may hold nothing else.
 	 *
@@ -5906,8 +5906,8 @@ export declare class HeatmapGraph {
 	render(options: RenderOptions): Promise<Drawing>;
 	/**
 	 * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-	 * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-	 * the usage page says how the shown graph behaves.
+	 * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+	 * graph" in the usage page says how the shown graph behaves.
 	 *
 	 * @param element The element. It may hold nothing else.
 	 *
@@ -7155,9 +7155,9 @@ export declare class Drawing {
 	/**
 	 * Show the drawing in an element of a page, which may hold nothing else. A PNG and an SVG show as an image at the
 	 * drawing's figure size. A PDF shows in the browser's PDF viewer, in a frame which fills the element. The viewer
-	 * shows the page at 100%, which is the figure's size, with its toolbar and margins around it. An HTML page shows in
-	 * a frame which fills the element, since it lays out the graph at the size it is shown at. Showing another drawing
-	 * in the element replaces it.
+	 * shows the page at 100%, which is the figure's size, with its PDF toolbar and margins around it. An HTML page
+	 * shows in a frame which fills the element, since it lays out the graph at the size it is shown at. Showing another
+	 * drawing in the element replaces it.
 	 *
 	 * @param element The element.
 	 * @returns The shown drawing, to close when it is no longer shown.
@@ -7165,21 +7165,21 @@ export declare class Drawing {
 	show(element: HTMLElement): ShownDrawing;
 }
 /**
- * A button of a host, which the toolbar shows after its download button (see {@link ShowOptions} and
- * {@link show_toolbar}). Its `name` and `title` are as in Plotly's `modeBarButtonsToAdd`.
+ * A button of a host, which the Plotly toolbar shows after its download button (see {@link ShowOptions} and
+ * {@link show_plotly_toolbar}). Its `name` and `title` are as in Plotly's `modeBarButtonsToAdd`.
  */
 export interface ShownGraphButton {
-	/** The name of the button, unique among the buttons of the toolbar. It can't be `download`. */
+	/** The name of the button, unique among the buttons of the Plotly toolbar. It can't be `download`. */
 	readonly name: string;
 	/** The tooltip of the button. */
 	readonly title: string;
 	/** The icon of the button. */
-	readonly icon: ToolbarIcon;
+	readonly icon: PlotlyToolbarIcon;
 	/** Called when the user clicks the button. */
 	readonly on_click: () => void;
 }
-/** The icon of a button of the toolbar: an SVG path in a box, as Plotly's icons are. */
-export interface ToolbarIcon {
+/** The icon of a button of the Plotly toolbar: an SVG path in a box, as Plotly's icons are. */
+export interface PlotlyToolbarIcon {
 	/** The width of the box. */
 	readonly width: number;
 	/** The height of the box. */
@@ -7187,29 +7187,29 @@ export interface ToolbarIcon {
 	/** The SVG path, whose `y` coordinates grow downward. */
 	readonly path: string;
 }
-/** The options of {@link show_toolbar}. */
-export interface ToolbarOptions {
+/** The options of {@link show_plotly_toolbar}. */
+export interface PlotlyToolbarOptions {
 	/** Called with the format which the user chose in the download menu. The host writes the file. */
 	on_download: (format: DrawingFormat) => void;
 	/** The host's own buttons, which follow the download button, in their order. By default, none. */
 	buttons?: readonly ShownGraphButton[];
 }
-/** A row of buttons which {@link show_toolbar} shows over an element. */
-export interface ShownToolbar {
+/** A row of buttons which {@link show_plotly_toolbar} shows over an element. */
+export interface ShownPlotlyToolbar {
 	/**
 	 * Remove the row.
 	 *
-	 * @throws {InvalidGraphError} If the row is removed already, or another {@link show_toolbar} in its element
+	 * @throws {InvalidGraphError} If the row is removed already, or another {@link show_plotly_toolbar} in its element
 	 * replaced it.
 	 */
 	close(): void;
 }
 /**
- * Show a row of buttons which looks like Plotly's toolbar over an element, which shows a static image of a graph. A
+ * Show a row of buttons which looks like the Plotly toolbar over an element, which shows a static image of a graph. A
  * host gives its static images the same buttons as the graphs which a graph's `show` draws.
  *
  * The row is at the top right of the element. It shows only while the mouse is over the element, or the focus is in
- * it, as Plotly's toolbar does. Its colors are those of Plotly's toolbar over a white figure. The element is
+ * it, as the Plotly toolbar does. Its colors are those of the Plotly toolbar over a white figure. The element is
  * positioned (`position: relative`, unless it is positioned already) while it shows the row.
  *
  * The first button is the download button: the icon and the tooltip of a shown graph's. It shows the same menu
@@ -7224,7 +7224,7 @@ export interface ShownToolbar {
  * @returns The shown row, to close when it is no longer shown.
  * @throws {InvalidGraphError} If a name of a host's button isn't unique, or is `download`.
  */
-export declare function show_toolbar(element: HTMLElement, options: ToolbarOptions): ShownToolbar;
+export declare function show_plotly_toolbar(element: HTMLElement, options: PlotlyToolbarOptions): ShownPlotlyToolbar;
 /**
  * The parts of plotly.js which a graph's `show` uses. A page gets them from a plotly.js bundle (e.g.
  * `plotly.js-dist-min`), which defines the global `Plotly`.
@@ -7320,7 +7320,10 @@ export interface ShowOptions {
 	 * of a graph have the same name. By default, the graph kind's default base path (see `DEFAULT_BASE_PATHS`).
 	 */
 	base_path?: string;
-	/** The host's own buttons, which the toolbar shows after the download button, in their order. By default, none. */
+	/**
+	 * The host's own buttons, which the Plotly toolbar shows after the download button, in their order. By default,
+	 * none.
+	 */
 	buttons?: readonly ShownGraphButton[];
 }
 /** A graph which a graph's `show` shows in an element. */

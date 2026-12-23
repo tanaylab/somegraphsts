@@ -1853,20 +1853,20 @@ async function add_download_code(page: Page): Promise<void> {
     await page.addScriptTag({ url: "/dist/js/somegraphs.pdf.js" });
 }
 
-// Click a button of the toolbar of the shown graph, by its title. The toolbar shows while the mouse is over the
-// figure.
-async function click_toolbar_button(page: Page, title: string): Promise<void> {
+// Click a button of the Plotly toolbar of the shown graph, by its title. The Plotly toolbar shows while the mouse is
+// over the figure.
+async function click_plotly_toolbar_button(page: Page, title: string): Promise<void> {
     await page.locator(`#${TEST_ELEMENT_ID}`).hover();
     await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="${title}"]`).click();
 }
 
-// Open (or close) the download menu of the shown graph, by its button in the toolbar.
+// Open (or close) the download menu of the shown graph, by its button in the Plotly toolbar.
 async function click_download_button(page: Page): Promise<void> {
-    await click_toolbar_button(page, "Download plot");
+    await click_plotly_toolbar_button(page, "Download plot");
 }
 
-// The titles of the buttons of the toolbar of the shown graph, in their order.
-async function toolbar_titles(page: Page): Promise<(string | null)[]> {
+// The titles of the buttons of the Plotly toolbar of the shown graph, in their order.
+async function plotly_toolbar_titles(page: Page): Promise<(string | null)[]> {
     return page
         .locator(`#${TEST_ELEMENT_ID} .modebar-btn`)
         .evaluateAll((buttons) => buttons.map((button) => button.getAttribute("data-title")));
@@ -1893,7 +1893,7 @@ async function downloaded_file(page: Page, label: string): Promise<{ name: strin
 
 test("show replaces Plotly's download button by its own", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
-    const titles = await toolbar_titles(page);
+    const titles = await plotly_toolbar_titles(page);
     expect(titles).toContain("Download plot");
     expect(titles).not.toContain("Download plot as a PNG");
     const icon_path = await page
@@ -1906,7 +1906,7 @@ test("show replaces Plotly's download button by its own", async ({ page }) => {
 
 test("show shows the host's buttons after its download button, and calls their on_click", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 }, { button_names: ["edit", "pin"] });
-    const titles = await toolbar_titles(page);
+    const titles = await plotly_toolbar_titles(page);
     // Plotly's logo is last.
     const download_index = titles.indexOf("Download plot");
     expect(titles.slice(download_index)).toEqual([
@@ -1918,8 +1918,8 @@ test("show shows the host's buttons after its download button, and calls their o
     expect(await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="pin"] path`).getAttribute("d")).toBe(
         "M2 2h6v6h-6z",
     );
-    await click_toolbar_button(page, "pin");
-    await click_toolbar_button(page, "edit");
+    await click_plotly_toolbar_button(page, "pin");
+    await click_plotly_toolbar_button(page, "edit");
     expect(await host_button_clicks(page)).toEqual(["pin", "edit"]);
     expect(await download_menu_labels(page)).toEqual([]);
 });
@@ -1933,20 +1933,20 @@ test("show keeps the host's buttons when a resize draws the figure again", async
     });
     await wait_calls(page, 2);
     expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react"]);
-    // Plotly draws the whole figure again, with a new toolbar, if the configuration of the react differs.
+    // Plotly draws the whole figure again, with a new Plotly toolbar, if the configuration of the react differs.
     expect(
         await page.evaluate(
             () => (window as unknown as TestWindow & { edit_button?: Element | null }).edit_button?.isConnected,
         ),
     ).toBe(true);
-    await click_toolbar_button(page, "edit");
+    await click_plotly_toolbar_button(page, "edit");
     expect(await host_button_clicks(page)).toEqual(["edit"]);
 });
 
 test("show fails if a name of a host's button isn't unique", async ({ page }) => {
     for (const button_names of [["download"], ["edit", "pin", "edit"]]) {
         await expect(show_fixture(page, "points", { width: 640, height: 480 }, { button_names })).rejects.toThrow(
-            `the name of a button of the toolbar isn't unique: ${String(button_names.at(-1))}`,
+            `the name of a button of the Plotly toolbar isn't unique: ${String(button_names.at(-1))}`,
         );
     }
 });

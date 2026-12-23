@@ -1,7 +1,7 @@
 // The interactions which Plotly offers on the figures a graph's `show` draws, done by the real mouse and keyboard:
-// the toolbar's buttons, drags in the plot and on the axes, double clicks, the mouse wheel, clicks on the legends,
-// hovers and selections. Each test also checks that the page logs no errors, and that the figure
-// settles after each interaction. The tests whose titles have `@gate` are the gate's tier: a few tests, which do
+// the Plotly toolbar's buttons, drags in the plot and on the axes, double clicks, the mouse wheel, clicks on the
+// legends, hovers and selections. Each test also checks that the page logs no errors, and that the figure settles
+// after each interaction. The tests whose titles have `@gate` are the gate's tier: a few tests, which do
 // several interactions each, in one page. The other tests are the full matrix of the interactions and the graphs.
 import "../test/plotly_globals.ts";
 
@@ -179,7 +179,7 @@ const ELEMENT_SIZE = { width: 640, height: 480 } as const;
 // in a second wait as long.
 const SETTLE_WAIT = 750;
 
-// The title of each button of the toolbar of a cartesian figure, by its role.
+// The title of each button of the Plotly toolbar of a cartesian figure, by its role.
 const BUTTONS = {
     download: "Download plot",
     share: "Share chart...",
@@ -664,8 +664,8 @@ async function expect_hover(page: Page, graph_case: GraphCase): Promise<void> {
     await wait_label(page, false);
 }
 
-// The titles of the buttons of the toolbar, in their order, with the title of Plotly's logo last.
-async function toolbar_titles(page: Page): Promise<string[]> {
+// The titles of the buttons of the Plotly toolbar, in their order, with the title of Plotly's logo last.
+async function plotly_toolbar_titles(page: Page): Promise<string[]> {
     return page.evaluate((element_id) => {
         const element = document.getElementById(element_id);
         return [...(element?.querySelectorAll(".modebar [data-title]") ?? [])].map(
@@ -674,8 +674,9 @@ async function toolbar_titles(page: Page): Promise<string[]> {
     }, TEST_ELEMENT_ID);
 }
 
-// Click a button of the toolbar, by its title. The mouse moves over the figure first, which shows the toolbar.
-async function click_toolbar(page: Page, title: string): Promise<void> {
+// Click a button of the Plotly toolbar, by its title. The mouse moves over the figure first, which shows the Plotly
+// toolbar.
+async function click_plotly_toolbar(page: Page, title: string): Promise<void> {
     const box = await plot_area_box(page);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="${title}"]`).click();
@@ -736,8 +737,8 @@ async function wheel_plot(page: Page): Promise<void> {
 // A box of the page, in pixels: its left, top, right and bottom.
 type PixelBox = readonly [number, number, number, number];
 
-// Drag a selection over the plot area, in the box mode or the lasso mode of the toolbar, from a fraction of its width
-// and its height to another. A lasso goes around the box. Returns the box in pixels.
+// Drag a selection over the plot area, in the box mode or the lasso mode of the Plotly toolbar, from a fraction of its
+// width and its height to another. A lasso goes around the box. Returns the box in pixels.
 async function drag_selection(
     page: Page,
     from: readonly [number, number],
@@ -823,9 +824,9 @@ async function wrongly_selected(page: Page, selected: readonly SelectedPoint[], 
     );
 }
 
-// Select by a drag in the box mode or the lasso mode (whichever the toolbar shows now) over a box of the plot area,
-// from a fraction of its width and its height to another (by default, over its top left), and expect Plotly to emit the
-// selected points, which are those in the box. Returns the selected points.
+// Select by a drag in the box mode or the lasso mode (whichever the Plotly toolbar shows now) over a box of the plot
+// area, from a fraction of its width and its height to another (by default, over its top left), and expect Plotly to
+// emit the selected points, which are those in the box. Returns the selected points.
 async function expect_selection(
     page: Page,
     is_lasso: boolean,
@@ -882,11 +883,11 @@ async function reset_view(
 // Each step below does an interaction with a shown graph and checks it. A step starts with the view the graph was shown
 // with, in the zoom mode, and ends so, unless it says otherwise.
 
-// Expect the toolbar to have Plotly's buttons of a cartesian figure, with those of the selections if Plotly can select
-// the graph's points. The download button of `show` replaces Plotly's own, after Plotly's other buttons.
-async function expect_toolbar_buttons(page: Page, graph_case: GraphCase): Promise<void> {
+// Expect the Plotly toolbar to have Plotly's buttons of a cartesian figure, with those of the selections if Plotly can
+// select the graph's points. The download button of `show` replaces Plotly's own, after Plotly's other buttons.
+async function expect_plotly_toolbar_buttons(page: Page, graph_case: GraphCase): Promise<void> {
     const select_buttons = graph_case.is_selectable ? [BUTTONS.box_select, BUTTONS.lasso_select] : [];
-    expect(await toolbar_titles(page)).toEqual([
+    expect(await plotly_toolbar_titles(page)).toEqual([
         BUTTONS.zoom,
         BUTTONS.pan,
         ...select_buttons,
@@ -925,7 +926,7 @@ async function zoom_by_drag(page: Page, graph_case: GraphCase): Promise<void> {
 // Pan by a drag in the pan mode, then go back to the zoom mode, and reset the view.
 async function pan_by_drag(page: Page, graph_case: GraphCase): Promise<void> {
     const initial = await shown_ranges(page);
-    await click_toolbar(page, BUTTONS.pan);
+    await click_plotly_toolbar(page, BUTTONS.pan);
     expect(await drag_mode(page)).toBe("pan");
     const before = await draw_counts(page);
     await drag_plot(page, [0.5, 0.5], [0.3, 0.4]);
@@ -945,33 +946,33 @@ async function pan_by_drag(page: Page, graph_case: GraphCase): Promise<void> {
     expect(span(panned_x)).toBeCloseTo(span(initial_x), 6);
     expect(span(panned_y)).toBeCloseTo(span(initial_y), 6);
     await expect_labels_follow(page, graph_case);
-    await click_toolbar(page, BUTTONS.zoom);
+    await click_plotly_toolbar(page, BUTTONS.zoom);
     expect(await drag_mode(page)).toBe("zoom");
     await reset_view(page, graph_case, initial);
 }
 
-// Zoom in and out, autoscale, and reset the axes, by the toolbar.
-async function zoom_by_toolbar(page: Page, graph_case: GraphCase): Promise<void> {
+// Zoom in and out, autoscale, and reset the axes, by the Plotly toolbar.
+async function zoom_by_plotly_toolbar(page: Page, graph_case: GraphCase): Promise<void> {
     const initial = await shown_ranges(page);
     const initial_x = initial["xaxis"] ?? [0, 0];
     let before = await draw_counts(page);
-    await click_toolbar(page, BUTTONS.zoom_in);
+    await click_plotly_toolbar(page, BUTTONS.zoom_in);
     await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeLessThan(span(initial_x));
     await expect_settled(page, before, most_calls(graph_case));
     expect(span(await axis_range(page, "xaxis")) / span(initial_x)).toBeCloseTo(0.5, 6);
     await expect_labels_follow(page, graph_case);
 
     before = await draw_counts(page);
-    await click_toolbar(page, BUTTONS.zoom_out);
+    await click_plotly_toolbar(page, BUTTONS.zoom_out);
     await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeGreaterThan(0.75 * span(initial_x));
     await expect_settled(page, before, most_calls(graph_case));
     await expect_ranges_of(page, initial);
     await expect_labels_follow(page, graph_case);
 
-    await click_toolbar(page, BUTTONS.zoom_out);
+    await click_plotly_toolbar(page, BUTTONS.zoom_out);
     await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeGreaterThan(1.5 * span(initial_x));
     before = await draw_counts(page);
-    await click_toolbar(page, BUTTONS.autoscale);
+    await click_plotly_toolbar(page, BUTTONS.autoscale);
     await expect
         .poll(async () =>
             page.evaluate(
@@ -988,7 +989,7 @@ async function zoom_by_toolbar(page: Page, graph_case: GraphCase): Promise<void>
     await expect_labels_follow(page, graph_case);
 
     before = await draw_counts(page);
-    await click_toolbar(page, BUTTONS.reset);
+    await click_plotly_toolbar(page, BUTTONS.reset);
     await expect.poll(async () => span(await axis_range(page, "xaxis"))).toBeCloseTo(span(initial_x), 6);
     await expect_settled(page, before, most_calls(graph_case));
     await expect_ranges_of(page, initial);
@@ -1079,12 +1080,12 @@ async function drag_axes_ends(page: Page, graph_case: GraphCase): Promise<void> 
     await reset_view(page, graph_case, initial);
 }
 
-// Download the figure as a PNG by the toolbar's download menu. The file is named by the graph kind's default base
-// path.
+// Download the figure as a PNG by the Plotly toolbar's download menu. The file is named by the graph kind's default
+// base path.
 async function download_png(page: Page, graph_case: GraphCase): Promise<void> {
     const before = await draw_counts(page);
     const download = page.waitForEvent("download");
-    await click_toolbar(page, BUTTONS.download);
+    await click_plotly_toolbar(page, BUTTONS.download);
     await page.getByRole("menuitem", { name: "PNG" }).click();
     const downloaded = await download;
     const base_path = await page.evaluate(() => {
@@ -1104,7 +1105,7 @@ async function download_png(page: Page, graph_case: GraphCase): Promise<void> {
 async function hover_after_changes(page: Page, graph_case: GraphCase): Promise<void> {
     await expect_hover(page, graph_case);
     const n_relayouts = (await draw_counts(page)).n_relayouts;
-    await click_toolbar(page, BUTTONS.zoom_out);
+    await click_plotly_toolbar(page, BUTTONS.zoom_out);
     await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBe(n_relayouts + 1);
     await expect_settled(page, await draw_counts(page), most_calls(graph_case));
     await expect_hover(page, graph_case);
@@ -1157,7 +1158,7 @@ async function zoom_then_configuration_edit(page: Page, graph_case: GraphCase): 
 // user chose while the `uirevision` stays the same (its `modebar.uirevision` defaults to it). This ends with the graph
 // drawn fresh by the data edit.
 async function pan_mode_across_shows(page: Page, graph_case: GraphCase): Promise<void> {
-    await click_toolbar(page, BUTTONS.pan);
+    await click_plotly_toolbar(page, BUTTONS.pan);
     expect(await drag_mode(page)).toBe("pan");
     await show_case_again(page, graph_case, edit_background);
     expect(await drag_mode(page)).toBe("pan");
@@ -1174,7 +1175,7 @@ async function pan_mode_across_shows(page: Page, graph_case: GraphCase): Promise
 // Select by a box, then deselect by a double click.
 async function box_select_and_deselect(page: Page, graph_case: GraphCase): Promise<void> {
     const initial = await shown_ranges(page);
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     expect(await drag_mode(page)).toBe("select");
     const before = await draw_counts(page);
     await expect_selection(page, false);
@@ -1187,24 +1188,24 @@ async function box_select_and_deselect(page: Page, graph_case: GraphCase): Promi
     expect((await shown_selections(page)).selections).toEqual([]);
     expect(await shown_ranges(page)).toEqual(initial);
     await expect_hover(page, graph_case);
-    await click_toolbar(page, BUTTONS.zoom);
+    await click_plotly_toolbar(page, BUTTONS.zoom);
 }
 
 // Select by a lasso, then deselect by a double click.
 async function lasso_select_and_deselect(page: Page, graph_case: GraphCase): Promise<void> {
-    await click_toolbar(page, BUTTONS.lasso_select);
+    await click_plotly_toolbar(page, BUTTONS.lasso_select);
     expect(await drag_mode(page)).toBe("lasso");
     const before = await draw_counts(page);
     await expect_selection(page, true);
     await expect_settled(page, before, 0);
     await expect_hover_after_deselecting(page, graph_case);
-    await click_toolbar(page, BUTTONS.zoom);
+    await click_plotly_toolbar(page, BUTTONS.zoom);
 }
 
 // Select by a box, then zoom by the wheel and resize the element, which keep the selection. This ends with the
 // selection shown, in the box selection mode, and the element resized.
 async function keep_selection_on_redraw(page: Page, graph_case: GraphCase): Promise<void> {
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     await expect_selection(page, false);
     const selected = await shown_selections(page);
     // A zoom by the wheel places the labels again (if any), and a resize draws the figure again.
@@ -1220,21 +1221,21 @@ async function keep_selection_on_redraw(page: Page, graph_case: GraphCase): Prom
 // Select by a box, then show the graph again after a data edit, which draws it fresh, then select by a box again, and
 // deselect. This ends with the graph drawn fresh by the data edit.
 async function select_after_fresh_draw(page: Page, graph_case: GraphCase): Promise<void> {
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     await expect_selection(page, false);
     const n_calls = (await plotly_calls(page)).length;
     await show_case_again(page, graph_case, data_edit());
     expect(await call_names_after(page, n_calls)).toContain("purge");
     expect((await shown_selections(page)).selections).toEqual([]);
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     await expect_selection(page, false);
     await expect_settled(page, await draw_counts(page), 0);
     await expect_hover_after_deselecting(page, graph_case);
-    await click_toolbar(page, BUTTONS.zoom);
+    await click_plotly_toolbar(page, BUTTONS.zoom);
 }
 
 // An interaction which a test of each graph does: the title of the test (given the graph's description), the step
-// which does and checks it (see `expect_toolbar_buttons`), and whether it selects points.
+// which does and checks it (see `expect_plotly_toolbar_buttons`), and whether it selects points.
 interface Interaction {
     readonly title: (description: string) => string;
     readonly step: (page: Page, graph_case: GraphCase) => Promise<void>;
@@ -1244,8 +1245,8 @@ interface Interaction {
 // The interactions of the tests of each graph.
 const INTERACTIONS: readonly Interaction[] = [
     {
-        title: (description) => `the toolbar of ${description} has Plotly's buttons of a cartesian figure`,
-        step: expect_toolbar_buttons,
+        title: (description) => `the Plotly toolbar of ${description} has Plotly's buttons of a cartesian figure`,
+        step: expect_plotly_toolbar_buttons,
         is_selection: false,
     },
     {
@@ -1259,8 +1260,9 @@ const INTERACTIONS: readonly Interaction[] = [
         is_selection: false,
     },
     {
-        title: (description) => `the toolbar zooms ${description} in and out, autoscales it, and resets its axes`,
-        step: zoom_by_toolbar,
+        title: (description) =>
+            `the Plotly toolbar zooms ${description} in and out, autoscales it, and resets its axes`,
+        step: zoom_by_plotly_toolbar,
         is_selection: false,
     },
     {
@@ -1279,7 +1281,7 @@ const INTERACTIONS: readonly Interaction[] = [
         is_selection: false,
     },
     {
-        title: (description) => `the toolbar downloads ${description} as a PNG`,
+        title: (description) => `the Plotly toolbar downloads ${description} as a PNG`,
         step: download_png,
         is_selection: false,
     },
@@ -1366,13 +1368,13 @@ async function do_steps(
 for (const graph_case of GATE_CASES) {
     const description = graph_case.description;
 
-    test(`@gate ${description} follows the toolbar, the drags in the plot, and the wheel`, async ({ page }) => {
+    test(`@gate ${description} follows the Plotly toolbar, the drags in the plot, and the wheel`, async ({ page }) => {
         test.setTimeout(GATE_TIMEOUT);
         await do_steps(page, graph_case, [
-            expect_toolbar_buttons,
+            expect_plotly_toolbar_buttons,
             zoom_by_drag,
             pan_by_drag,
-            zoom_by_toolbar,
+            zoom_by_plotly_toolbar,
             zoom_by_wheel,
             download_png,
         ]);
@@ -1618,11 +1620,11 @@ test("@gate a points graph with labels shows its hover after a click on the lege
     await expect_labels_follow(page, graph_case);
 });
 
-// The toolbar has no button which uploads the figure's data to Plotly Cloud (see `PLOTLY_CONFIG`).
-test("the toolbar has no button which shares a graph", async ({ page }) => {
+// The Plotly toolbar has no button which uploads the figure's data to Plotly Cloud (see `PLOTLY_CONFIG`).
+test("the Plotly toolbar has no button which shares a graph", async ({ page }) => {
     await show_case(page, GRAPH_CASES[0] as GraphCase);
-    expect(await toolbar_titles(page)).toContain(BUTTONS.download);
-    expect(await toolbar_titles(page)).not.toContain(BUTTONS.share);
+    expect(await plotly_toolbar_titles(page)).toContain(BUTTONS.download);
+    expect(await plotly_toolbar_titles(page)).not.toContain(BUTTONS.share);
     expect(await page.locator(`#${TEST_ELEMENT_ID} .modebar-btn[data-title="${BUTTONS.share}"]`).count()).toBe(0);
 });
 
@@ -1711,7 +1713,7 @@ test("a box selection replaces the selection which a points graph gives, also wh
     await listen_to_plotly(page);
     const given = await shown_selections(page);
     expect(given.selections).toHaveLength(1);
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     await expect_selection(page, false);
     const selected = await shown_selections(page);
     expect(selected.selections).toHaveLength(1);
@@ -1732,7 +1734,7 @@ test("a double click deselects the user's selection, not the one a points graph 
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
     const given = await shown_selections(page);
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     await double_click_plot(page);
     await expect_settled(page, await draw_counts(page), 0);
     expect((await plotly_events(page)).n_deselections).toBe(0);
@@ -1805,9 +1807,9 @@ test("the wheel and a zoom inside the selection which a points graph gives chang
 test("a double click inside the selection which a points graph gives doesn't reset the axes", async ({ page }) => {
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
-    // The zoom of the toolbar's button keeps the middle of the plot, so the top of the selection stays in view.
+    // The zoom of the Plotly toolbar's button keeps the middle of the plot, so the top of the selection stays in view.
     const before = await draw_counts(page);
-    await click_toolbar(page, BUTTONS.zoom_in);
+    await click_plotly_toolbar(page, BUTTONS.zoom_in);
     await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBeGreaterThan(before.n_relayouts);
     await expect_settled(page, before, 1);
     expect(await active_selection(page)).toBeNull();
@@ -1823,7 +1825,7 @@ test("a pan inside the selection which a points graph gives changes no axis", as
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
     const given = await shown_selections(page);
-    await click_toolbar(page, BUTTONS.pan);
+    await click_plotly_toolbar(page, BUTTONS.pan);
     await expect_no_view_change(page, async () => {
         await drag_plot(page, await in_selection(page, [0.7, 0.5]), await in_selection(page, [0.3, 0.5]));
     });
@@ -1983,7 +1985,7 @@ const INTERIOR_AXIS_CASE: GraphCase = {
 // which starts elsewhere does.
 test("a box selection which starts on an axis inside the plot selects its points", async ({ page }) => {
     await show_case(page, INTERIOR_AXIS_CASE);
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     const drag_box = await x_drag_box_fractions(page);
     expect(drag_box[1]).toBeGreaterThan(0.1);
     expect(drag_box[1]).toBeLessThan(0.9);
@@ -2017,7 +2019,7 @@ test("@gate the drag boxes of an axis inside the plot take no drags, also after 
     // Zooming in keeps the 0 of the y axis in view, and the 0 of the x axis (where the y axis is) out of view, so the
     // y axis stays at the edge of the plot.
     const before = await draw_counts(page);
-    await click_toolbar(page, BUTTONS.zoom_in);
+    await click_plotly_toolbar(page, BUTTONS.zoom_in);
     await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBeGreaterThan(before.n_relayouts);
     await expect_settled(page, before, 0);
     expect(await drag_boxes_pointer_events(page)).toEqual(expected);
@@ -2111,7 +2113,8 @@ for (const fixture of FIXED_RANGE_FIXTURES) {
         }
         await expect_settled(page, await draw_counts(page), 0);
         expect(await ranges_of()).toEqual(fixed);
-        // A heatmap has no `xy` subplot (see `click_toolbar`). The mouse over the figure's center shows the toolbar.
+        // A heatmap has no `xy` subplot (see `click_plotly_toolbar`). The mouse over the figure's center shows the
+        // Plotly toolbar.
         const before = await draw_counts(page);
         const figure = await page.locator(`#${TEST_ELEMENT_ID}`).boundingBox();
         if (figure === null) {
@@ -2236,11 +2239,11 @@ test("the log axis of a distribution follows a zoom, a pan, and drags of the lin
     await expect_twin_follows_gesture(page, async () => {
         await drag_plot(page, [0.3, 0.3], [0.7, 0.7]);
     });
-    await click_toolbar(page, BUTTONS.pan);
+    await click_plotly_toolbar(page, BUTTONS.pan);
     await expect_twin_follows_gesture(page, async () => {
         await drag_plot(page, [0.5, 0.5], [0.4, 0.3]);
     });
-    await click_toolbar(page, BUTTONS.zoom);
+    await click_plotly_toolbar(page, BUTTONS.zoom);
     // The drag boxes of the twin axis lie over those of the linear axis, and take no drags.
     await expect_twin_follows_gesture(page, async () => {
         await drag_at_drag_box(page, "ndrag", 0, 30);
@@ -2422,7 +2425,7 @@ test("@gate the line of an axis inside the plot follows its value through a zoom
 test("a box selection inside a same_scale graph widened below its data selects its points", async ({ page }) => {
     await show_fixture(page, "points.labels.same_scale.maximum", ELEMENT_SIZE);
     await listen_to_plotly(page);
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     await expect_selection(page, false, [0.2, 0.2], [0.9, 0.9]);
 });
 
@@ -2506,7 +2509,7 @@ for (const fixture of ["points.labels.categorical", "points.diagonal.percent", "
             [BUTTONS.box_select, false],
             [BUTTONS.lasso_select, true],
         ] as const) {
-            await click_toolbar(page, button);
+            await click_plotly_toolbar(page, button);
             const n_reported = await n_reported_selections(page);
             await drag_selection(page, [0.2, 0.2], [0.7, 0.7], is_lasso);
             await expect.poll(async () => n_reported_selections(page)).toBe(n_reported + 1);
@@ -2529,7 +2532,7 @@ test("show gives the on_selection the selections after a resize draws the figure
     await show_fixture(page, "points.log10", ELEMENT_SIZE, { is_recording_selections: true });
     await resize_element(page, { width: 500, height: 400 });
     await page.waitForTimeout(SETTLE_WAIT);
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     await drag_selection(page, [0.2, 0.2], [0.7, 0.7], false);
     await expect.poll(async () => n_reported_selections(page)).toBe(1);
     expect((await reported_and_shown_selections(page)).reported).not.toBeNull();
@@ -2538,7 +2541,7 @@ test("show gives the on_selection the selections after a resize draws the figure
 test("show gives the on_selection of a graph which isn't a points graph no selection", async ({ page }) => {
     await show_fixture(page, "bars.vertical.hovers", ELEMENT_SIZE, { is_recording_selections: true });
     await listen_to_plotly(page);
-    await click_toolbar(page, BUTTONS.box_select);
+    await click_plotly_toolbar(page, BUTTONS.box_select);
     await expect_selection(page, false);
     await page.waitForTimeout(SETTLE_WAIT);
     expect(await n_reported_selections(page)).toBe(0);

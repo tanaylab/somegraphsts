@@ -108,9 +108,9 @@ is a PNG, and {@link set_figure_defaults} sets another.
 
 A drawing's `show(element)` shows it in an element of a page, which may hold nothing else. A PNG and an SVG show as an
 image at the drawing's figure size. A PDF shows in the browser's PDF viewer, in a frame which fills the element. The
-viewer shows the page at 100%, which is the figure's size, with its toolbar and margins around it. An HTML page shows in
-a frame which fills the element. It returns a {@link ShownDrawing}, to close when the drawing is no longer shown.
-Closing it removes the drawing from the element. Showing another drawing in the element replaces it.
+viewer shows the page at 100%, which is the figure's size, with its PDF toolbar and margins around it. An HTML page
+shows in a frame which fills the element. It returns a {@link ShownDrawing}, to close when the drawing is no longer
+shown. Closing it removes the drawing from the element. Showing another drawing in the element replaces it.
 
 The layout fits the texts of the figure, so it measures them. All the texts, hover labels included, are in the
 `font_family` of the figure's configuration (see {@link FigureConfiguration}). Each text also has its own font: its
@@ -324,21 +324,21 @@ with the color the point is drawn in, as Plotly's own label is. A point without 
 the points (their names in boxes) are the one exception: the figure holds the hover text of each, and Plotly shows it
 when the label is hovered. Placing the labels again keeps their hover texts.
 
-### The toolbar
+### The Plotly toolbar
 
-A host adds its own buttons to the toolbar by the `buttons` option (e.g. an "Edit" button). Each is a
+A host adds its own buttons to the Plotly toolbar by the `buttons` option (e.g. an "Edit" button). Each is a
 {@link ShownGraphButton}: a name, a title (its tooltip), an icon (an SVG path in a box, as Plotly's icons are) and an
 `on_click`, which gets no arguments. They follow the download button, in their order. Clicking one calls its
 `on_click`. Their names are unique, and none is `download`. A name of a button which isn't unique, or which is
 `download`, fails the call.
 
-The toolbar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's own,
-whose icon is a camera. It shows a menu of the formats: "PNG", "PDF", "SVG", "HTML" and "Standalone HTML". The file's
-name is the last part of the `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g. `.standalone.html`).
-A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They are the files which a
-graph's `render` and `save` make: their texts are in the fonts which the figure bundles, which Plotly's own PNG lacks.
-An SVG and a PDF hold the subsets of these fonts, so they need the subsetter code, and a PDF also the PDF code, which
-the page loads unless it has them.
+The Plotly toolbar's download button (an arrow down into a tray, with the tooltip "Download plot") replaces Plotly's
+own, whose icon is a camera. It shows a menu of the formats: "PNG", "PDF", "SVG", "HTML" and "Standalone HTML". The
+file's name is the last part of the `base_path` option, plus the format's suffix in `FILE_SUFFIXES` (e.g.
+`.standalone.html`). A PNG, an SVG and a PDF hold the figure as it is shown, with the user's view, at its size. They
+are the files which a graph's `render` and `save` make: their texts are in the fonts which the figure bundles, which
+Plotly's own PNG lacks. An SVG and a PDF hold the subsets of these fonts, so they need the subsetter code, and a PDF
+also the PDF code, which the page loads unless it has them.
 
 "HTML" and "Standalone HTML" write the graph as a small page or a standalone page (as an HTML `render` does), with its
 placement and the `base_path` option. The page shows the graph afresh, without the user's view. Only a page which loads
@@ -347,10 +347,10 @@ or inline in a standalone page. A standalone page holds the bundle's text, and p
 Plotly element, or else fetched from jsDelivr. A download which fails shows its error in an alert, and the shown graph
 stays as it is.
 
-A host which shows a static image of a graph gives it the same buttons with {@link show_toolbar}. It puts a row which
-looks like Plotly's toolbar over the image's element. The row has the download button, with the same menu, then the
-host's `buttons`. Choosing a format in the menu calls the `on_download` option with it (a {@link DrawingFormat}), and
-the host writes the file.
+A host which shows a static image of a graph gives it the same buttons with {@link show_plotly_toolbar}. It puts a row
+which looks like the Plotly toolbar over the image's element. The row has the download button, with the same menu, then
+the host's `buttons`. Choosing a format in the menu calls the `on_download` option with it (a {@link DrawingFormat}),
+and the host writes the file.
 
 ### Showing the next graph
 

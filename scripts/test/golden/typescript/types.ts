@@ -2136,8 +2136,8 @@ export class PointsGraph {
 
     /**
      * Show this graph in an element of a page, interactively, with Plotly. The graph is laid out at each size of the
-     * element. Its toolbar's download button downloads the files which `render` and `save` make. "Showing a graph" in
-     * the usage page says how the shown graph behaves.
+     * element. Its Plotly toolbar's download button downloads the files which `render` and `save` make. "Showing a
+     * graph" in the usage page says how the shown graph behaves.
      *
      * @param element The element. It may hold nothing else.
      *
