@@ -37,6 +37,7 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | Drawing | View | A named role in a graph kind | the points' colors |
 | Drawing | Plotly figure | Plotly traces and layout, compiled from a graph object | |
 | Drawing | Drawing | What render makes from a graph object | an interactive drawing, an SVG |
+| Drawing | Drawings | A list of drawings, displayed in order | the drawings of a loop's shows |
 | Drawing | Renderer | Renders graph objects into drawings | |
 | Data | Kind | A type of data source | fixed; the metacells kinds |
 | Data | Data source | One data object of a kind | a daf file |
@@ -115,7 +116,7 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 | print | ingredients | returns | code text | Prints them as code |
 | render | a graph object or a plotly figure | returns | a drawing | compile, then Plotly |
 | compile | a graph object | returns | a plotly figure | Rarely used directly |
-| show | a drawing | shows | - | In a notebook or a browser |
+| show | a drawing | returns | the drawing | Saves it if given a directory; a notebook displays it |
 | save | a drawing | writes | a file | Writes the drawing's content |
 
 - Every computation on the data is a get. A constructor and an analysis graph builder compute nothing. For example,
@@ -133,6 +134,9 @@ Bottom-up. A version is the package's `version` field, and the commit it was rea
 - A graph object's show and save render it first. Its render of HTML never compiles in the host: the page compiles
   the graph object at each size. So HTML renders only from a graph object, and a plotly figure renders only to PNG,
   SVG or PDF.
+- Show never displays. A notebook displays the drawing when it is a cell's value. A `Drawings` holds a list of
+  drawings, and displays them in order when it is a cell's value. In a page, TS's show draws a graph object into an
+  element instead, and returns the shown graph.
 - Ingredients are one call of their recipe's analysis graph builder, with a property per slot as a parameter. Build
   makes that call.
 
