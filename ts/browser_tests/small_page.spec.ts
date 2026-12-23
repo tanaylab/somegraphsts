@@ -534,6 +534,31 @@ test("a drawing's save in a small page downloads its content, and a save refuses
     expect(opened.logged_errors).toEqual([]);
 });
 
+test("a graph's save of an HTML page gives the page its base path, and a render gives it none", async ({ page }) => {
+    const url = await write_page("save_page_base_path", fixture_graph("points"));
+    const opened = await open_page(page, url, [...CDN_FILES.values(), PDF_FILE, SUBSET_FILE]);
+    await expect.poll(() => drawn_size(page)).toEqual(await window_size(page));
+    const download = page.waitForEvent("download");
+    const rendered = await page.evaluate(async () => {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- the bundle's global.
+        const bundle = (window as unknown as { SomeGraphs: typeof somegraphs_module }).SomeGraphs;
+        const graph = new bundle.PointsGraph({ data: { x: { vector: [1, 2] }, y: { vector: [3, 4] } } });
+        await graph.save({ format: "HtmlFormat", base_path: "umap" });
+        return (await graph.render({ format: "HtmlFormat" })).content as string;
+    });
+    const downloaded = await download;
+    expect(downloaded.suggestedFilename()).toBe("umap.html");
+    // The JSON text of the page's base path element.
+    const page_base_path = (html: string): string | undefined =>
+        /<script type="application\/json" id="somegraphs-base-path">\s*(.*?)\s*<\/script>/su.exec(html)?.[1];
+    expect({
+        saved: page_base_path(readFileSync(await downloaded.path(), "utf8")),
+        rendered: page_base_path(rendered),
+    }).toEqual({ saved: '"umap"', rendered: "null" });
+    expect(opened.errors).toEqual([]);
+    expect(opened.logged_errors).toEqual([]);
+});
+
 test("a drawing's show in a small page shows it in an element, and closing it removes it and frees its URL", async ({
     page,
 }) => {

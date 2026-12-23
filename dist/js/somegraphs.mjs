@@ -92164,14 +92164,18 @@ function show_hover_label(plotly, element, point, hover) {
 
 // src/render/rendering.ts
 var SVG_DATA_URL_PREFIX2 = "data:image/svg+xml,";
-async function render_graph(graph, options) {
+async function render_graph(graph, options, base_path) {
   const drawn_graph = graph;
   const { format } = options;
   if (is_html_format(format)) {
     refuse_html_size(options.size ?? {});
     const is_standalone = format === "StandaloneHtmlFormat";
     const assets = await downloaded_page_assets(is_standalone, void 0);
-    const html = await graph_to_html(drawn_graph, assets, { is_standalone });
+    const html = await graph_to_html(
+      drawn_graph,
+      assets,
+      base_path === void 0 ? { is_standalone } : { is_standalone, base_path }
+    );
     return new Drawing({ format, content: html, sizes: null, graph_kind: drawn_graph.kind });
   }
   const size = compile_free_size(drawn_graph, options.size ?? {}) ?? new PixelSize({ width: PLOTLY_DEFAULT_WIDTH, height: PLOTLY_DEFAULT_HEIGHT });
@@ -92207,7 +92211,11 @@ async function save_graph(graph, options) {
   const { format, size, ...save_options } = options;
   const picked = picked_format(format);
   saved_file_name(graph.kind, picked, save_options);
-  const drawing = await render_graph(graph, size === void 0 ? { format: picked } : { format: picked, size });
+  const drawing = await render_graph(
+    graph,
+    size === void 0 ? { format: picked } : { format: picked, size },
+    save_options.base_path
+  );
   save_drawing(drawing, save_options);
 }
 async function render_figure(figure, options) {

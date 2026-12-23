@@ -42,19 +42,29 @@ const SVG_DATA_URL_PREFIX = "data:image/svg+xml,";
  *
  * @param graph The graph.
  * @param options The options: the format, and the size of the figure's free dimensions.
+ * @param base_path The base path of the files which an HTML page's download button writes, as a save gives it. By
+ * default, the graph kind's default base path.
  * @returns The drawing.
  * @throws {InvalidGraphError} If the graph can't be drawn, or the size gives a length for a dimension which the graph's
  * configuration fixes, or any length for an HTML page.
  * @throws {FontLoadError} If a font can't be fetched or loaded.
  */
-export async function render_graph(graph: { readonly kind: string }, options: RenderOptions): Promise<Drawing> {
+export async function render_graph(
+    graph: { readonly kind: string },
+    options: RenderOptions,
+    base_path?: string,
+): Promise<Drawing> {
     const drawn_graph = graph as unknown as DrawnGraph;
     const { format } = options;
     if (is_html_format(format)) {
         refuse_html_size(options.size ?? {});
         const is_standalone = format === "StandaloneHtmlFormat";
         const assets = await downloaded_page_assets(is_standalone, undefined);
-        const html = await graph_to_html(drawn_graph, assets, { is_standalone });
+        const html = await graph_to_html(
+            drawn_graph,
+            assets,
+            base_path === undefined ? { is_standalone } : { is_standalone, base_path },
+        );
         return new Drawing({ format, content: html, sizes: null, graph_kind: drawn_graph.kind });
     }
     const size =
@@ -122,7 +132,11 @@ export async function save_graph(graph: { readonly kind: string }, options: Save
     const { format, size, ...save_options } = options;
     const picked = picked_format(format);
     saved_file_name((graph as unknown as DrawnGraph).kind, picked, save_options);
-    const drawing = await render_graph(graph, size === undefined ? { format: picked } : { format: picked, size });
+    const drawing = await render_graph(
+        graph,
+        size === undefined ? { format: picked } : { format: picked, size },
+        save_options.base_path,
+    );
     save_drawing(drawing, save_options);
 }
 
