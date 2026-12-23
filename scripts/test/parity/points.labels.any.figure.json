@@ -40,15 +40,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
-            "r": 21,
-            "t": 17,
-            "b": 29,
+            "l": 35,
+            "r": 19,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.5011547344110854, 101.50115473441109],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -59,12 +59,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.018207282913165267,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.8895348837209303, 101.88953488372093],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -75,7 +75,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.014573991031390133,
             "showline": true
         },
         "annotations": [
@@ -95,7 +95,7 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 6,
+                "ax": 0,
                 "ay": -23,
                 "standoff": 6.5,
                 "arrowwidth": 1,
@@ -199,8 +199,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": -22,
-                "ay": 7,
+                "ax": -24,
+                "ay": 2,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -215,7 +215,7 @@
             "layout": {}
         },
         "uirevision": "ac8324c7cbaa14ca",
-        "datarevision": "f8fe8f0a47f05c7b"
+        "datarevision": "a227989b0fb74d44"
     },
     "config": {
         "doubleClick": "reset",

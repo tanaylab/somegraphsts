@@ -2015,9 +2015,10 @@ NULL
 #' Generic configuration for a drawn graph axis. The `scale` says how the values are mapped to the range they are shown
 #' in (see \link{ScaleConfiguration}); the rest says how the axis is drawn.
 #'
-#' The plot spans exactly the range of the values, after the `minimum` and `maximum` of the `scale` are applied. Markers
-#' of points at the ends of the range aren't clipped: they extend past the plot's border, and the margins grow to hold
-#' them.
+#' The plot spans the range of the values, after the `minimum` and `maximum` of the `scale` are applied. The axes of
+#' points, line and lines graphs pad this range at each end by the radius of their largest marker, in pixels. So every
+#' marker is inside the plot, where its hover shows. The padding doesn't move the line of the other axis (see
+#' \link{AxisPosition}). The lines of the axes and the grid lines run through the padding.
 #'
 #' The `position` is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
 #' \link{AxisPosition}); the `position_value` is given only with `ValuePosition`, in the other axis' values. The title
@@ -3339,11 +3340,11 @@ LabelsConfiguration <- function(
 #' \link{FigureConfiguration}). Like `diagonal_bands`, `same_scale` requires both axes to have the same `log_base` and
 #' `percent`.
 #'
-#' A point outside an explicit `minimum` or `maximum` of an axis is drawn at the edge, as an arrow pointing toward its
-#' real place.
+#' A point outside an explicit `minimum` or `maximum` of an axis is drawn as an arrow pointing toward its real place.
+#' The arrow's tip is at that bound, inside the plot.
 #'
-#' The points at the extreme values aren't clipped by the plot's border: they extend past it, and the margins grow to
-#' hold them. The arrow of a point outside an explicit range ends at the plot's border, inside the plot.
+#' The points at the extreme values are inside the plot, since the axes pad their ranges by the radius of the largest
+#' marker (see \link{AxisConfiguration}).
 #'
 #' Both axes are positioned (see \link{AxisConfiguration}). By default, the line of each axis is at the minimum of the
 #' other axis' values.

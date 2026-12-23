@@ -230,7 +230,7 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.24166666666666667
+            "maxheight": 0.24033149171270718
         },
         "hoverlabel": {
             "font": {
@@ -244,10 +244,10 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 60,
+            "l": 59,
             "r": 154,
             "t": 37,
-            "b": 53,
+            "b": 51,
             "autoexpand": false
         },
         "annotations": [
@@ -263,7 +263,7 @@
                 "y": 0,
                 "xanchor": "center",
                 "yanchor": "top",
-                "yshift": -29,
+                "yshift": -26.92817679558011,
                 "xref": "paper",
                 "yref": "paper",
                 "showarrow": false
@@ -281,7 +281,7 @@
                 "y": 0.5,
                 "xanchor": "right",
                 "yanchor": "middle",
-                "xshift": -35.879999999999995,
+                "xshift": -34.33995893223819,
                 "xref": "paper",
                 "yref": "paper",
                 "showarrow": false
@@ -307,7 +307,7 @@
         ],
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.5889830508474576, 101.58898305084746],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -318,12 +318,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.020718232044198894,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-2.1613832853025934, 102.16138328530259],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -334,7 +334,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.015400410677618069,
             "showline": true
         },
         "coloraxis": {
@@ -395,7 +395,7 @@
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 10,
-                "y": 0.7305555555555555,
+                "y": 0.7320441988950276,
                 "yanchor": "top",
                 "ypad": 0,
                 "len": 0.5,
@@ -408,7 +408,7 @@
             "layout": {}
         },
         "uirevision": "241d46352adc89d4",
-        "datarevision": "0c1f2968bac12b86"
+        "datarevision": "b58fb94c10a8fa19"
     },
     "config": {
         "doubleClick": "reset",

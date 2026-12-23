@@ -31,6 +31,7 @@ import {
     PLOTLY_DEFAULT_WIDTH,
     type PlotlyFigure,
     type PlotlyObject,
+    type Range,
     type TraceHover,
 } from "./common.ts";
 import {
@@ -277,7 +278,7 @@ export function graph_to_labeled_figure(
 ): LaidOutFigure {
     const graph_figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
     const figure = graph_figure.figure;
-    figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
+    figure.layout["uirevision"] = figure_uirevision(graph, figure.layout, graph_figure.uirevision_range_per_axis);
     figure.layout["datarevision"] = figure_datarevision(figure);
     return graph_figure;
 }
@@ -320,9 +321,14 @@ const PLOTLY_AXIS_KEY = /^[xy]axis\d*$/;
 
 // The `uirevision` of the figure of a valid graph, given its layout: the hex of a key of its kind, the scale
 // configuration of each of its axes, the orientation of its values (if it has one), its whole data, and the `range` and
-// the `autorange` of each axis of the layout, in the order of the layout's keys. Plotly keeps the user's zoom and
-// hidden traces while the `uirevision` stays the same.
-function figure_uirevision(graph: DrawnGraph, layout: PlotlyObject): string {
+// the `autorange` of each axis of the layout, in the order of the layout's keys. An axis in the `range_per_axis` (if
+// any) has that range instead of the layout's. Plotly keeps the user's zoom and hidden traces while the `uirevision`
+// stays the same.
+function figure_uirevision(
+    graph: DrawnGraph,
+    layout: PlotlyObject,
+    range_per_axis: ReadonlyMap<string, Range> | undefined,
+): string {
     let axes: readonly AxisConfiguration[];
     let values_orientation: ValuesOrientation | null = null;
     if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
@@ -350,7 +356,11 @@ function figure_uirevision(graph: DrawnGraph, layout: PlotlyObject): string {
     builder.list(axes_keys.length);
     for (const axis_key of axes_keys) {
         const axis_layout = layout[axis_key] as PlotlyObject;
-        const range = (axis_layout["range"] ?? null) as readonly (number | null)[] | null;
+        const given_range = range_per_axis?.get(axis_key);
+        const range =
+            given_range === undefined
+                ? ((axis_layout["range"] ?? null) as readonly (number | null)[] | null)
+                : [given_range.minimum, given_range.maximum];
         builder.string(axis_key);
         builder.list(range === null ? null : range.length);
         for (const end of range ?? []) {
@@ -369,6 +379,10 @@ function figure_uirevision(graph: DrawnGraph, layout: PlotlyObject): string {
  * keeps the `datarevision`. Plotly computes the data of the figure again only when its `datarevision` changes, and
  * otherwise ignores which arrays are new.
  *
+ * The `range` of each axis of the layout is left out. Plotly compares a range by its values, and draws a new one
+ * without computing the data again. So a range which follows the figure's size (see `AxisConfiguration`) keeps the
+ * `datarevision`.
+ *
  * @param figure The figure.
  * @returns The `datarevision`.
  * @throws {Error} If an array of the figure holds a value which is neither a scalar nor an object.
@@ -376,7 +390,10 @@ function figure_uirevision(graph: DrawnGraph, layout: PlotlyObject): string {
 export function figure_datarevision(figure: PlotlyFigure): string {
     const builder = new KeyBuilder();
     write_figure_arrays(builder, "data", figure.data);
-    write_figure_arrays(builder, "layout", figure.layout);
+    for (const [key, value] of Object.entries(figure.layout)) {
+        const kept_value = PLOTLY_AXIS_KEY.test(key) ? { ...(value as PlotlyObject), range: undefined } : value;
+        write_figure_arrays(builder, `layout.${key}`, kept_value);
+    }
     return builder.hex();
 }
 

@@ -40,15 +40,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
-            "r": 21,
-            "t": 17,
-            "b": 29,
+            "l": 35,
+            "r": 19,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.5011547344110854, 101.50115473441109],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -59,12 +59,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.018207282913165267,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.8895348837209303, 101.88953488372093],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -75,7 +75,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.014573991031390133,
             "showline": true
         },
         "annotations": [
@@ -94,8 +94,8 @@
                 "borderpad": 1,
                 "borderwidth": 0,
                 "showarrow": false,
-                "xshift": 6,
-                "yshift": 23,
+                "xshift": 2,
+                "yshift": 25,
                 "hovertext": "A",
                 "hoverlabel": {
                     "bgcolor": "#1f77b4"
@@ -116,8 +116,8 @@
                 "borderpad": 1,
                 "borderwidth": 0,
                 "showarrow": false,
-                "xshift": 23,
-                "yshift": -7,
+                "xshift": 18,
+                "yshift": -13,
                 "hovertext": "C",
                 "hoverlabel": {
                     "bgcolor": "#1f77b4"
@@ -182,8 +182,8 @@
                 "borderpad": 1,
                 "borderwidth": 0,
                 "showarrow": false,
-                "xshift": -22,
-                "yshift": -7,
+                "xshift": -2,
+                "yshift": -25,
                 "hovertext": "K",
                 "hoverlabel": {
                     "bgcolor": "#1f77b4"
@@ -195,7 +195,7 @@
             "layout": {}
         },
         "uirevision": "080410a4f6f5b415",
-        "datarevision": "f8fe8f0a47f05c7b"
+        "datarevision": "a227989b0fb74d44"
     },
     "config": {
         "doubleClick": "reset",

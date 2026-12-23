@@ -37,10 +37,10 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 60,
-            "r": 21,
-            "t": 17,
-            "b": 53,
+            "l": 59,
+            "r": 20,
+            "t": 15,
+            "b": 52,
             "autoexpand": false
         },
         "annotations": [
@@ -56,7 +56,7 @@
                 "y": 0,
                 "xanchor": "center",
                 "yanchor": "top",
-                "yshift": -29,
+                "yshift": -27.302872062663184,
                 "xref": "paper",
                 "yref": "paper",
                 "showarrow": false
@@ -74,7 +74,7 @@
                 "y": 0.5,
                 "xanchor": "right",
                 "yanchor": "middle",
-                "xshift": -35.879999999999995,
+                "xshift": -34.83330112721417,
                 "xref": "paper",
                 "yref": "paper",
                 "showarrow": false
@@ -82,7 +82,7 @@
         ],
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.069078947368421, 101.06907894736842],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -93,12 +93,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.016971279373368144,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.7567567567567566, 101.75675675675676],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -109,7 +109,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.010466988727858293,
             "showline": true
         },
         "template": {
@@ -117,7 +117,7 @@
             "layout": {}
         },
         "uirevision": "8c44363d8649d0d7",
-        "datarevision": "f8fe8f0a47f05c7b"
+        "datarevision": "a227989b0fb74d44"
     },
     "config": {
         "doubleClick": "reset",

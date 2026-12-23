@@ -553,8 +553,11 @@ describe("graph_to_figure of a points graph", () => {
         const x_axis = layout.xaxis as Record<string, unknown>;
         assert.equal(x_axis.showticklabels, false);
         assert.equal(x_axis.tickfont, undefined);
-        // The bottom margin holds half of the bottom marker, and half of the lowest tick label of the Y axis.
-        assert.equal((layout.margin as Record<string, unknown>).b, 10 + 7);
+        // The bottom margin holds the part of the lowest tick label of the Y axis below the plot, as the top margin
+        // holds the part of the highest one above it. The markers are inside the plot.
+        const margin = layout.margin as Record<string, unknown>;
+        assert.equal(margin.b, 10 + 5);
+        assert.equal(margin.t, margin.b);
     });
 
     it("turns the tick labels of the axes", () => {

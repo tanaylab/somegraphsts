@@ -6,30 +6,30 @@
             "height": 450
         },
         "plot": {
-            "left": 36,
-            "top": 19,
-            "width": 643,
-            "height": 402
+            "left": 35,
+            "top": 14,
+            "width": 646,
+            "height": 409
         },
         "data": {
-            "left": 36,
-            "top": 19,
-            "width": 643,
-            "height": 402
+            "left": 35,
+            "top": 14,
+            "width": 646,
+            "height": 409
         },
         "used_data": {
-            "left": 36,
-            "top": 19,
-            "width": 643,
-            "height": 402
+            "left": 35,
+            "top": 14,
+            "width": 646,
+            "height": 409
         },
         "net_data": {
-            "width": 643,
-            "height": 402
+            "width": 646,
+            "height": 409
         },
         "minimal": {
-            "width": 157,
-            "height": 148
+            "width": 154,
+            "height": 141
         }
     },
     "buffers": []

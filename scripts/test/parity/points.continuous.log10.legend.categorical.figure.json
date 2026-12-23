@@ -87,7 +87,7 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.12158808933002481
+            "maxheight": 0.12039312039312039
         },
         "hoverlabel": {
             "font": {
@@ -101,15 +101,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
+            "l": 35,
             "r": 86,
-            "t": 18,
-            "b": 29,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.3297872340425532, 101.32978723404256],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -120,12 +120,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.018427518427518424,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.913265306122449, 101.91326530612245],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -136,7 +136,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.012953367875647668,
             "showline": true
         },
         "coloraxis": {
@@ -177,7 +177,7 @@
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 10,
-                "y": 0.8535980148883374,
+                "y": 0.8550368550368551,
                 "yanchor": "top",
                 "ypad": 0,
                 "len": 0.5,
@@ -190,7 +190,7 @@
             "layout": {}
         },
         "uirevision": "6c178d9fccc06cd0",
-        "datarevision": "588cefa6798e0d01"
+        "datarevision": "e46af7faa06a0981"
     },
     "config": {
         "doubleClick": "reset",

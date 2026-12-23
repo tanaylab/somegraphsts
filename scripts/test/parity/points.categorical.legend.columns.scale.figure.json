@@ -315,15 +315,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
+            "l": 35,
             "r": 171,
-            "t": 18,
-            "b": 29,
+            "t": 13,
+            "b": 26,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.5657620041753653, 101.56576200417537],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -334,12 +334,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.035545023696682464,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-3.826530612244898, 103.8265306122449],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -350,7 +350,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.015182186234817811,
             "showline": true
         },
         "coloraxis": {
@@ -374,7 +374,7 @@
                 "x": 1,
                 "xanchor": "left",
                 "xpad": 93,
-                "y": 0.70935960591133,
+                "y": 0.7203791469194312,
                 "yanchor": "top",
                 "ypad": 0,
                 "len": 0.5,
@@ -416,14 +416,14 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.2413793103448276
+            "maxheight": 0.23222748815165878
         },
         "template": {
             "data": {},
             "layout": {}
         },
         "uirevision": "ed435a1f8d57fed4",
-        "datarevision": "471936620f6aa1c4"
+        "datarevision": "f2799de53dbb96be"
     },
     "config": {
         "doubleClick": "reset",

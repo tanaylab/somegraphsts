@@ -1785,6 +1785,12 @@ export interface LaidOutFigure {
     readonly figure: PlotlyFigure;
     /** The sizes of the figure, in whole pixels, as it is laid out. */
     readonly sizes: GraphSizes;
+    /**
+     * The (scaled) range of each axis of a scatter graph (e.g. `xaxis`) which its `uirevision` covers: the range before
+     * it is padded by the radius of the markers in pixels, so it doesn't depend on the figure's size. Other graphs have
+     * none, and their `uirevision` covers the ranges of the layout.
+     */
+    readonly uirevision_range_per_axis?: ReadonlyMap<string, Range>;
 }
 
 /**

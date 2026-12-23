@@ -7,29 +7,29 @@
         },
         "plot": {
             "left": 36,
-            "top": 17,
+            "top": 15,
             "width": 454,
-            "height": 354
+            "height": 357
         },
         "data": {
             "left": 36,
-            "top": 17,
+            "top": 15,
             "width": 454,
-            "height": 354
+            "height": 357
         },
         "used_data": {
             "left": 36,
-            "top": 17,
+            "top": 15,
             "width": 454,
-            "height": 354
+            "height": 357
         },
         "net_data": {
             "width": 454,
-            "height": 354
+            "height": 357
         },
         "minimal": {
             "width": 146,
-            "height": 146
+            "height": 143
         }
     },
     "buffers": []

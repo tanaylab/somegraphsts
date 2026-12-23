@@ -8,27 +8,27 @@
         "plot": {
             "left": 36,
             "top": 16,
-            "width": 643,
+            "width": 644,
             "height": 405
         },
         "data": {
             "left": 36,
             "top": 16,
-            "width": 643,
+            "width": 644,
             "height": 405
         },
         "used_data": {
             "left": 36,
             "top": 16,
-            "width": 643,
+            "width": 644,
             "height": 405
         },
         "net_data": {
-            "width": 643,
+            "width": 644,
             "height": 405
         },
         "minimal": {
-            "width": 157,
+            "width": 156,
             "height": 145
         }
     },

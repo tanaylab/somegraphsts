@@ -38,8 +38,8 @@
         "paper_bgcolor": "white",
         "margin": {
             "l": 60,
-            "r": 21,
-            "t": 17,
+            "r": 20,
+            "t": 15,
             "b": 53,
             "autoexpand": false
         },
@@ -54,7 +54,7 @@
                 }
             },
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.0708401976935749, 101.07084019769357],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -76,7 +76,7 @@
                 }
             },
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.7615176151761518, 101.76151761517615],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -92,7 +92,7 @@
             "layout": {}
         },
         "uirevision": "8c44363d8649d0d7",
-        "datarevision": "f8fe8f0a47f05c7b"
+        "datarevision": "a227989b0fb74d44"
     },
     "config": {
         "doubleClick": "reset",

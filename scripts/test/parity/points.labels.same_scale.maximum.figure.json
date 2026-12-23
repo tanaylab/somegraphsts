@@ -40,10 +40,10 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
-            "r": 21,
-            "t": 17,
-            "b": 29,
+            "l": 35,
+            "r": 19,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
@@ -58,13 +58,13 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.018207282913165267,
             "showline": true,
             "autorange": true,
             "autorangeoptions": {
-                "include": [0, 100],
-                "clipmin": 0,
-                "clipmax": 100
+                "include": [-1.8895348837209303, 101.88953488372093],
+                "clipmin": -1.8895348837209303,
+                "clipmax": 101.88953488372093
             },
             "constrain": "range",
             "constraintoward": "right"
@@ -81,13 +81,13 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.018207282913165267,
             "showline": true,
             "autorange": true,
             "autorangeoptions": {
-                "include": [0, 100],
-                "clipmin": 0,
-                "clipmax": 100
+                "include": [-1.8895348837209303, 101.88953488372093],
+                "clipmin": -1.8895348837209303,
+                "clipmax": 101.88953488372093
             },
             "constrain": "range",
             "scaleanchor": "x",
@@ -110,8 +110,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 21,
-                "ay": -9,
+                "ax": 22,
+                "ay": -3,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -136,8 +136,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 23,
-                "ay": 7,
+                "ax": 18,
+                "ay": 13,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -214,8 +214,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": -22,
-                "ay": 7,
+                "ax": -2,
+                "ay": 25,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -229,8 +229,8 @@
             "data": {},
             "layout": {}
         },
-        "uirevision": "925256b52900a24f",
-        "datarevision": "fa77021ffea9bee6"
+        "uirevision": "e35c1f2d75e30f38",
+        "datarevision": "c6eca4d129bcc5af"
     },
     "config": {
         "doubleClick": "reset",

@@ -988,13 +988,24 @@ async function watched_redraws(page: Page, n_redraws: number): Promise<Watched> 
     return page.evaluate(() => (window as unknown as WatchedWindow).watched);
 }
 
+// An edit of a points fixture with labels (see `edit_labeled_categories`) whose axes draw no lines. A zoom moves the
+// line of an axis inside the plot, which plots the figure.
+function edit_labeled_edge_categories(input: ReturnType<typeof read_graph_input>): void {
+    edit_labeled_categories(input);
+    const value = input.value as {
+        readonly configuration: { readonly x_axis: { position: string }; readonly y_axis: { position: string } };
+    };
+    value.configuration.x_axis.position = "EdgePosition";
+    value.configuration.y_axis.position = "EdgePosition";
+}
+
 test("show moves the labels without a relayout, and without computing or plotting the traces", async ({ page }) => {
     await show_fixture(
         page,
         "points.labels.categorical",
         { width: 640, height: 480 },
         {
-            edit_input: edit_labeled_categories,
+            edit_input: edit_labeled_edge_categories,
         },
     );
     await watch_reacts(page);
@@ -1149,11 +1160,12 @@ test("show keeps the ranges which the axes show, and places the labels for them,
     await wait_calls(page, 2);
     const zoomed = await shown_labels(page);
     await resize_element(page, { width: 800, height: 500 });
-    await expect_placed_labels(page, graph, 3);
+    // The resized figure draws the lines of the axes for its whole range, and the next call moves them for the zoom.
+    await expect_placed_labels(page, graph, 4);
     const resized = await shown_labels(page);
     expect(resized.size).toEqual({ width: 800, height: 500 });
     expect([resized.xs_range, resized.ys_range]).toEqual([zoomed.xs_range, zoomed.ys_range]);
-    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react"]);
+    expect((await plotly_calls(page)).map(([name]) => name)).toEqual(["newPlot", "react", "react", "react"]);
 });
 
 // An edit of the configuration of a points fixture: its x axis has a log scale.
@@ -1278,7 +1290,10 @@ for (const [description, edit] of [
         const shown = await shown_labels(page);
         expect(shown.xs_range).not.toEqual(zoomed.xs_range);
         if (edit === edit_title) {
-            expect([shown.xs_range, shown.ys_range]).toEqual([full.xs_range, full.ys_range]);
+            // The title takes height from the plot, so the y axis pads its range by more of its values.
+            expect(shown.xs_range).toEqual(full.xs_range);
+            expect(shown.ys_range[0]).toBeLessThan(full.ys_range[0]);
+            expect(shown.ys_range[1]).toBeGreaterThan(full.ys_range[1]);
         } else {
             expect(shown.xs_range).not.toEqual(full.xs_range);
         }

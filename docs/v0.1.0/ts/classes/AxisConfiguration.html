@@ -13,9 +13,9 @@
 <section class="tsd-panel tsd-comment">
 <div class="tsd-comment tsd-typography"><p>Generic configuration for a drawn graph axis. The <code>scale</code> says how the values are mapped to the range they are shown
 in (see <a href="ScaleConfiguration.html" class="tsd-kind-class">ScaleConfiguration</a>); the rest says how the axis is drawn.</p>
-<p>The plot spans exactly the range of the values, after the <code>minimum</code> and <code>maximum</code> of the <code>scale</code> are applied. Markers
-of points at the ends of the range aren't clipped: they extend past the plot's border, and the margins grow to hold
-them.</p>
+<p>The plot spans the range of the values, after the <code>minimum</code> and <code>maximum</code> of the <code>scale</code> are applied. The axes of
+points, line and lines graphs pad this range at each end by the radius of their largest marker, in pixels. So every
+marker is inside the plot, where its hover shows. The padding doesn't move the line of the other axis (see <a href="../types/AxisPosition.html" class="tsd-kind-type-alias">AxisPosition</a>). The lines of the axes and the grid lines run through the padding.</p>
 <p>The <code>position</code> is where the line of the axis is drawn, with its ticks and their labels, across the other axis (see
 <a href="../types/AxisPosition.html" class="tsd-kind-type-alias">AxisPosition</a>); the <code>position_value</code> is given only with <code>ValuePosition</code>, in the other axis' values. The title
 of a positioned axis stays at the edge of the plot. Only the axes of points, line and lines graphs are positioned, at

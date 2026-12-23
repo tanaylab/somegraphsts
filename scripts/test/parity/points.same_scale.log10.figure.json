@@ -42,10 +42,10 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
-            "r": 21,
-            "t": 17,
-            "b": 29,
+            "l": 35,
+            "r": 19,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
@@ -62,13 +62,13 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.01597051597051597,
             "showline": true,
             "autorange": true,
             "autorangeoptions": {
-                "include": [1, 101.00000000000001],
-                "clipmin": 1,
-                "clipmax": 101.00000000000001
+                "include": [0.9266885232302401, 108.99023508776754],
+                "clipmin": 0.9266885232302401,
+                "clipmax": 108.99023508776754
             },
             "constrain": "range"
         },
@@ -86,13 +86,13 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.01597051597051597,
             "showline": true,
             "autorange": true,
             "autorangeoptions": {
-                "include": [1, 101.00000000000001],
-                "clipmin": 1,
-                "clipmax": 101.00000000000001
+                "include": [0.9266885232302401, 108.99023508776754],
+                "clipmin": 0.9266885232302401,
+                "clipmax": 108.99023508776754
             },
             "constrain": "range",
             "scaleanchor": "x",
@@ -102,8 +102,8 @@
             "data": {},
             "layout": {}
         },
-        "uirevision": "a258ab46b153eb7d",
-        "datarevision": "36d901ed11d42d14"
+        "uirevision": "0f231cb1da219371",
+        "datarevision": "6392345bf2110482"
     },
     "config": {
         "doubleClick": "reset",

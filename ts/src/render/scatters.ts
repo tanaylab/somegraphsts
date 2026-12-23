@@ -62,7 +62,6 @@ import {
     type PointLabelsPlacementInputs,
 } from "./label_placement.ts";
 import {
-    add_markers,
     axis_line_place,
     CATEGORICAL_LEGEND_ORDER,
     collect_hidden_range,
@@ -993,6 +992,7 @@ function points_graph_to_figure(
         configured_points,
         configured_borders,
     });
+    const marker_radius = largest_radius(markers.radii);
     // The traces of the legends of sizes, which each pass of the layout makes anew; the last pass is the final one.
     const sizes_legends_traces: PlotlyObject[] = [];
     // The plot's size in the last pass of the layout, which is the final one.
@@ -1009,7 +1009,7 @@ function points_graph_to_figure(
             has_legend: n_legends > 0,
             has_hovers: point_hover !== null,
             sides_content,
-            markers,
+            marker_radius,
             axis_lines,
         });
 
@@ -1096,10 +1096,14 @@ function points_graph_to_figure(
 
     // The labels don't affect the margins, so they are placed once, in the final plot area.
     if (color_per_point !== null) {
+        // The layout is built at least once.
+        const plot_size = final_plot_size.value as Size;
         const [figure_xs_range, figure_ys_range] = shown_ranges(
             configuration,
             scaled_points_xs.range,
             scaled_points_ys.range,
+            plot_size,
+            marker_radius,
         );
         const shown_xs_range = labels?.shown_ranges[0] ?? figure_xs_range;
         const shown_ys_range = labels?.shown_ranges[1] ?? figure_ys_range;
@@ -1112,8 +1116,7 @@ function points_graph_to_figure(
             configured_borders,
             markers,
             layout,
-            // The layout is built at least once.
-            plot_size: final_plot_size.value as Size,
+            plot_size,
         });
         const placed = placed_point_labels(placement_inputs, {
             xs_range: shown_xs_range,
@@ -1145,7 +1148,15 @@ function points_graph_to_figure(
     }
 
     set_used_data(sizes, layout);
-    return { figure: plotly_figure([...traces, ...sizes_legends_traces], layout), sizes };
+    return {
+        figure: plotly_figure([...traces, ...sizes_legends_traces], layout),
+        sizes,
+        uirevision_range_per_axis: uirevision_range_per_axis(
+            configuration,
+            scaled_points_xs.range,
+            scaled_points_ys.range,
+        ),
+    };
 }
 
 // The color of the symbols in the legend of sizes. It is neutral, since the sizes don't depend on the colors.
@@ -1523,21 +1534,15 @@ function configured_pixel_size(configured: ConfiguredScatters, index: number): n
     return configured.pixel_size ?? (configured.pixel_sizes?.[index] as number);
 }
 
-// The markers of a scatter graph, which may extend past the plot's border: the scaled `xs` and `ys` of each marker
-// (`ys` is `null` when Plotly stacks the values), and its `radii` in pixels.
-interface ScatterMarkers {
+// The markers of the points of a points graph: the scaled `xs` and `ys` of each marker, and its `radii` in pixels.
+interface PointsMarkers {
     readonly xs: readonly number[];
-    readonly ys: readonly number[] | null;
+    readonly ys: readonly number[];
     readonly radii: readonly number[];
 }
 
-// The markers of the points of a points graph, whose `ys` are known.
-interface PointsMarkers extends ScatterMarkers {
-    readonly ys: readonly number[];
-}
-
 // The markers of the shown points of a points graph, which are as large as their borders, if `configured_borders` are
-// drawn. A clamped point is an arrow whose tip is at the plot's border, so it doesn't extend past it.
+// drawn. A clamped point is an arrow whose tip is at the scale's bound, inside the plot, so it isn't one of them.
 function points_markers(options: {
     readonly scaled_points_xs: ClampedScaledData;
     readonly scaled_points_ys: ClampedScaledData;
@@ -1581,21 +1586,10 @@ function point_marker_radius(
 // Plotly's default size of a marker (in pixels), when its size isn't set.
 const PLOTLY_MARKER_SIZE = 6;
 
-// The markers of the shown points of a line, of the `points_size` (or Plotly's default). When Plotly stacks the lines
-// (`is_stacked`), the y of each marker isn't known.
-function line_markers(options: {
-    readonly shown_points_xs: readonly number[];
-    readonly shown_points_ys: readonly number[];
-    readonly points_size: number | null;
-    readonly is_stacked: boolean;
-}): ScatterMarkers {
-    const { shown_points_xs, shown_points_ys, points_size, is_stacked } = options;
-    const radius = (points_size ?? PLOTLY_MARKER_SIZE) / 2;
-    return {
-        xs: shown_points_xs,
-        ys: is_stacked ? null : shown_points_ys,
-        radii: shown_points_xs.map(() => radius),
-    };
+// The radius (in pixels) of the markers of a line which shows points: half their `points_size` (or Plotly's default),
+// or 0 if the line has no shown points.
+function line_marker_radius(n_shown_points: number, points_size: number | null): number {
+    return n_shown_points > 0 ? (points_size ?? PLOTLY_MARKER_SIZE) / 2 : 0;
 }
 
 // The color of the trace at a (1-based) `position`. If `is_pinned` and it has none, this is the Plotly default it would
@@ -1824,7 +1818,7 @@ function push_points_trace(
             name,
             hoverinfo: "none",
             mode: "markers",
-            // Markers at the plot's border extend past it, into the margins which hold them.
+            // The plot's border doesn't clip the markers.
             cliponaxis: false,
         };
     };
@@ -1976,14 +1970,9 @@ function line_graph_to_figure(
         configuration.diagonal_bands,
     );
 
-    const markers = configuration.show_points
-        ? line_markers({
-              shown_points_xs: shown_points_xs.values,
-              shown_points_ys: shown_points_ys.values,
-              points_size: configuration.points_size,
-              is_stacked: false,
-          })
-        : null;
+    const marker_radius = configuration.show_points
+        ? line_marker_radius(shown_points_xs.values.length, configuration.points_size)
+        : 0;
     const sizing = scatters_data_sizing(configuration);
     const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
         const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
@@ -1995,7 +1984,7 @@ function line_graph_to_figure(
             has_legend: false,
             has_hovers: hover !== null,
             sides_content,
-            markers,
+            marker_radius,
             axis_lines,
         });
         set_layout_margins(layout, configuration.figure, sides_content);
@@ -2004,7 +1993,15 @@ function line_graph_to_figure(
     });
 
     set_used_data(sizes, layout);
-    return { figure: plotly_figure(traces, layout), sizes };
+    return {
+        figure: plotly_figure(traces, layout),
+        sizes,
+        uirevision_range_per_axis: uirevision_range_per_axis(
+            configuration,
+            scaled_points_xs.range,
+            scaled_points_ys.range,
+        ),
+    };
 }
 
 // The Plotly stack group of the stacked lines.
@@ -2090,7 +2087,8 @@ function lines_graph_to_figure(
     }
 
     const traces: PlotlyObject[] = [];
-    const lines_markers: ScatterMarkers[] = [];
+    // The largest radius of the markers of the lines, in pixels.
+    let marker_radius = 0;
     let has_hovers = false;
     lines_indices.forEach((line_index, line_position) => {
         const line = lines[line_index] as LineData;
@@ -2107,14 +2105,7 @@ function lines_graph_to_figure(
         const points_size = line.points_size ?? configuration.points_size;
 
         if (configuration.show_points) {
-            lines_markers.push(
-                line_markers({
-                    shown_points_xs: line_points_xs.values,
-                    shown_points_ys: line_points_ys.values,
-                    points_size,
-                    is_stacked: stacking !== null,
-                }),
-            );
+            marker_radius = Math.max(marker_radius, line_marker_radius(line_points_xs.values.length, points_size));
         }
 
         let fill: string;
@@ -2187,14 +2178,6 @@ function lines_graph_to_figure(
         configuration.diagonal_bands,
     );
 
-    const markers: ScatterMarkers | null = configuration.show_points
-        ? {
-              xs: lines_markers.flatMap((line_marks) => line_marks.xs),
-              // The markers of lines which aren't stacked have their ys.
-              ys: stacking === null ? lines_markers.flatMap((line_marks) => line_marks.ys as readonly number[]) : null,
-              radii: lines_markers.flatMap((line_marks) => line_marks.radii),
-          }
-        : null;
     // The legend shows the names of the shown lines, in the order of the data.
     const legend_labels = lines.flatMap((line) => (line.is_shown && line.name !== null ? [line.name] : []));
     const sizing = scatters_data_sizing(configuration);
@@ -2208,7 +2191,7 @@ function lines_graph_to_figure(
             has_legend: configuration.legend.show,
             has_hovers,
             sides_content,
-            markers,
+            marker_radius,
             axis_lines,
         });
 
@@ -2231,7 +2214,11 @@ function lines_graph_to_figure(
     });
 
     set_used_data(sizes, layout);
-    return { figure: plotly_figure(traces, layout), sizes };
+    return {
+        figure: plotly_figure(traces, layout),
+        sizes,
+        uirevision_range_per_axis: uirevision_range_per_axis(configuration, scaled_xs_range, scaled_ys_range),
+    };
 }
 
 /**
@@ -2441,7 +2428,7 @@ function push_line_trace(
         fill: options.fill,
         stackgroup: options.stack_group ?? null,
         groupnorm: options.group_norm ?? null,
-        // Markers at the plot's border extend past it, into the margins which hold them.
+        // The plot's border doesn't clip the markers.
         cliponaxis: false,
     });
 }
@@ -2466,9 +2453,9 @@ function data_axes_titles(graph: ScattersGraph): readonly [string | null, string
     return [graph.data.x.title, graph.data.y.title];
 }
 
-// The layout of a scatter graph of a figure `size`: the figure, its shapes, the axes, and the markers (if any) which
-// extend past the plot's border, whose content is added to the `sides_content`. The `axis_lines` (if any) get the line
-// of each axis which is drawn across the plot.
+// The layout of a scatter graph of a figure `size`: the figure, its shapes, and the axes, whose ranges are padded by
+// the `marker_radius` (see `shown_ranges`). The content of the sides is added to the `sides_content`. The
+// `axis_lines` (if any) get the line of each axis which is drawn across the plot.
 function scatters_layout(
     graph: ScattersGraph,
     options: {
@@ -2479,11 +2466,12 @@ function scatters_layout(
         readonly has_legend: boolean;
         readonly has_hovers: boolean;
         readonly sides_content: SidesContent;
-        readonly markers: ScatterMarkers | null;
+        readonly marker_radius: number;
         readonly axis_lines: Map<string, AxisLine> | null;
     },
 ): PlotlyLayout {
-    const { size, scaled_xs_range, scaled_ys_range, shapes, has_legend, has_hovers, sides_content, markers } = options;
+    const { size, scaled_xs_range, scaled_ys_range, shapes, has_legend, has_hovers, sides_content, marker_radius } =
+        options;
     const configuration = graph.configuration;
     const layout = plotly_layout(configuration.figure, {
         size,
@@ -2497,26 +2485,28 @@ function scatters_layout(
     const [x_axis_title, y_axis_title] = data_axes_titles(graph);
     const x_axis = configuration.x_axis;
     const y_axis = configuration.y_axis;
-    const [shown_xs_range, shown_ys_range] = shown_ranges(configuration, scaled_xs_range, scaled_ys_range);
+    const [shown_xs_range, shown_ys_range] = shown_ranges(
+        configuration,
+        scaled_xs_range,
+        scaled_ys_range,
+        sides_content.plot_size,
+        marker_radius,
+    );
 
-    if (markers !== null) {
-        add_markers(sides_content, {
-            x_fractions: range_fractions(markers.xs, shown_xs_range),
-            y_fractions: markers.ys === null ? null : range_fractions(markers.ys, shown_ys_range),
-            radii: markers.radii,
-        });
-    }
+    const [values_xs_range, values_ys_range] = unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range);
 
     const x_line_place = axis_line_place(x_axis, {
         field: "x_axis",
         other_axis_configuration: y_axis,
-        other_range: shown_ys_range,
+        other_values_range: values_ys_range,
+        other_shown_range: shown_ys_range,
         other_least_pixel_length: sides_content.least_plot_size.height,
     });
     const y_line_place = axis_line_place(y_axis, {
         field: "y_axis",
         other_axis_configuration: x_axis,
-        other_range: shown_xs_range,
+        other_values_range: values_xs_range,
+        other_shown_range: shown_xs_range,
         other_least_pixel_length: sides_content.least_plot_size.width,
     });
     const axis_lines = options.axis_lines;
@@ -2561,9 +2551,9 @@ function range_fractions(values: readonly number[], range: Range): number[] {
     return fractions;
 }
 
-// The (scaled) ranges which the x and y axes of a scatter graph show. The line of an axis at a `ZeroPosition` is at the
-// other axis' 0, so that axis shows it if it can.
-function shown_ranges(
+// The (scaled) ranges which the x and y axes of a scatter graph show before their padding (see `shown_ranges`). The
+// line of an axis at a `ZeroPosition` is at the other axis' 0, so that axis shows it if it can.
+function unpadded_ranges(
     configuration: ScattersGraphConfiguration,
     scaled_xs_range: Range,
     scaled_ys_range: Range,
@@ -2574,6 +2564,70 @@ function shown_ranges(
         y_axis.position === "ZeroPosition" ? zero_forced_range(scaled_xs_range, x_axis.scale) : scaled_xs_range,
         x_axis.position === "ZeroPosition" ? zero_forced_range(scaled_ys_range, y_axis.scale) : scaled_ys_range,
     ];
+}
+
+// The (scaled) range of each axis of a scatter graph which its `uirevision` covers (see `LaidOutFigure`).
+function uirevision_range_per_axis(
+    configuration: ScattersGraphConfiguration,
+    scaled_xs_range: Range,
+    scaled_ys_range: Range,
+): Map<string, Range> {
+    const [xs_range, ys_range] = unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range);
+    return new Map([
+        ["xaxis", xs_range],
+        ["yaxis", ys_range],
+    ]);
+}
+
+// The (scaled) ranges which the x and y axes of a scatter graph show in a plot area of the `plot_size`: the unpadded
+// ranges (see `unpadded_ranges`), with each end padded by the `marker_radius` (the largest radius of the markers, or 0
+// without markers), in pixels. So every marker is inside the plot, where Plotly hovers it, and the margins hold none of
+// it. With the `same_scale`, both axes are padded at the same pixels per unit, which Plotly then keeps.
+function shown_ranges(
+    configuration: ScattersGraphConfiguration,
+    scaled_xs_range: Range,
+    scaled_ys_range: Range,
+    plot_size: Size,
+    marker_radius: number,
+): readonly [Range, Range] {
+    const [xs_range, ys_range] = unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range);
+    let xs_pixels_per_unit = padded_pixels_per_unit(xs_range, plot_size.width, marker_radius);
+    let ys_pixels_per_unit = padded_pixels_per_unit(ys_range, plot_size.height, marker_radius);
+    if (configuration.same_scale && xs_pixels_per_unit !== null && ys_pixels_per_unit !== null) {
+        xs_pixels_per_unit = ys_pixels_per_unit = Math.min(xs_pixels_per_unit, ys_pixels_per_unit);
+    }
+    return [
+        padded_range(xs_range, marker_radius, xs_pixels_per_unit),
+        padded_range(ys_range, marker_radius, ys_pixels_per_unit),
+    ];
+}
+
+// The largest of the `radii` of some markers, or 0 if there are none.
+function largest_radius(radii: readonly number[]): number {
+    let largest = 0;
+    for (const radius of radii) {
+        largest = Math.max(largest, radius);
+    }
+    count_work(radii.length);
+    return largest;
+}
+
+// The pixels per unit of a (scaled) `range` which spans a `pixel_length` less a `radius` at each end, or `null` if the
+// range is empty or the radius leaves no room for it.
+function padded_pixels_per_unit(range: Range, pixel_length: number, radius: number): number | null {
+    const span = Math.abs(range.maximum - range.minimum);
+    const inner_pixel_length = pixel_length - 2 * radius;
+    return span > 0 && inner_pixel_length > 0 ? inner_pixel_length / span : null;
+}
+
+// The (scaled) `range`, padded outward at each end by a `radius` in pixels, at the `pixels_per_unit`. A range without
+// pixels per unit isn't padded. A reversed range (see `PointLabels`) is padded outward too.
+function padded_range(range: Range, radius: number, pixels_per_unit: number | null): Range {
+    if (pixels_per_unit === null) {
+        return range;
+    }
+    const padding = (Math.sign(range.maximum - range.minimum) * radius) / pixels_per_unit;
+    return { minimum: range.minimum - padding, maximum: range.maximum + padding };
 }
 
 /**

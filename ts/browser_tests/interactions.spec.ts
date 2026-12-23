@@ -33,6 +33,7 @@ import {
     page_message,
     plot_area_box,
     plotly_calls,
+    type PlotlyTraceGroup,
     resize_element,
     scaled_range,
     show_again,
@@ -665,6 +666,57 @@ async function expect_hover(page: Page, graph_case: GraphCase): Promise<void> {
     await wait_label(page, false);
 }
 
+// A drawn point at an end of an axis: the (0-based) index of its trace, its number in its trace, and where the mouse
+// hovers the outer half of its marker (half its radius from its center, away from the middle of the plot).
+interface EndPoint {
+    readonly trace_index: number;
+    readonly point_number: PlotlyPointNumber;
+    readonly x: number;
+    readonly y: number;
+}
+
+// The drawn points of the graph of the page at the ends of its axes: the leftmost, the rightmost, the highest and the
+// lowest.
+async function end_points(page: Page): Promise<EndPoint[]> {
+    return page.evaluate(() => {
+        const element = (window as unknown as TestWindow).test_state.element;
+        const centers: { trace_index: number; point_number: number; x: number; y: number; radius: number }[] = [];
+        for (const group of element.querySelectorAll("g.trace")) {
+            const trace_index = (group as unknown as PlotlyTraceGroup).__data__[0]?.trace.index;
+            if (trace_index === undefined) {
+                continue;
+            }
+            for (const drawn_point of group.querySelectorAll(".point")) {
+                const box = drawn_point.getBoundingClientRect();
+                // eslint-disable-next-line @typescript-eslint/naming-convention -- d3's name.
+                const point_number = (drawn_point as unknown as { readonly __data__: { readonly i: number } }).__data__
+                    .i;
+                const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+                centers.push({ trace_index, point_number, x, y, radius: box.width / 2 });
+            }
+        }
+        // Each end: which coordinate is extreme there, and the direction away from the middle of the plot.
+        const ends = [
+            ["x", -1, 0],
+            ["x", 1, 0],
+            ["y", 0, -1],
+            ["y", 0, 1],
+        ] as const;
+        return ends.map(([coordinate, x_direction, y_direction]) => {
+            const sign = coordinate === "x" ? x_direction : y_direction;
+            const end = centers.reduce((best, center) =>
+                center[coordinate] * sign > best[coordinate] * sign ? center : best,
+            );
+            return {
+                trace_index: end.trace_index,
+                point_number: end.point_number,
+                x: end.x + (x_direction * end.radius) / 2,
+                y: end.y + (y_direction * end.radius) / 2,
+            };
+        });
+    });
+}
+
 // The titles of the buttons of the Plotly toolbar, in their order, with the title of Plotly's logo last.
 async function plotly_toolbar_titles(page: Page): Promise<string[]> {
     return page.evaluate((element_id) => {
@@ -707,26 +759,17 @@ async function drag_box_bounds(
     return box;
 }
 
-// Drag a drag box of the main subplot (see `drag_box_bounds`) from its center by some pixels.
-async function drag_at_drag_box(page: Page, drag_box: string, dx: number, dy: number): Promise<void> {
-    const box = await drag_box_bounds(page, drag_box);
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x + dx, y + dy, { steps: 10 });
-    await page.mouse.up();
-}
-
-// Drag a drag box of the main subplot (see `drag_at_drag_box`) of an axis with a fixed range, and expect the figure to
-// show the same ranges, without a draw.
-async function expect_inert_drag_box(page: Page, drag_box: string, dx: number, dy: number): Promise<void> {
-    const ranges = await shown_ranges(page);
-    const before = await draw_counts(page);
-    await drag_at_drag_box(page, drag_box, dx, dy);
-    await expect_settled(page, before, 0);
-    expect(await draw_counts(page)).toEqual(before);
-    expect(await shown_ranges(page)).toEqual(ranges);
+// The bounds of the drag boxes of the main subplot (`xy`) which Plotly draws beside its plot area: those of the middles
+// and the ends of its axes, and of its corners.
+async function axis_drag_boxes_bounds(page: Page): Promise<{ x: number; y: number; width: number; height: number }[]> {
+    return page.evaluate(
+        (element_id) =>
+            [...document.querySelectorAll(`#${element_id} .draglayer .xy .drag:not(.nsewdrag)`)].map((node) => {
+                const { x, y, width, height } = node.getBoundingClientRect();
+                return { x, y, width, height };
+            }),
+        TEST_ELEMENT_ID,
+    );
 }
 
 // Turn the mouse wheel over the middle of the plot area, away from the user, which zooms out.
@@ -1014,71 +1057,33 @@ async function zoom_by_wheel(page: Page, graph_case: GraphCase): Promise<void> {
     await reset_view(page, graph_case, initial);
 }
 
-// Pan each axis alone by a drag of its middle, then reset the view.
-async function drag_axes_middles(page: Page, graph_case: GraphCase): Promise<void> {
-    const initial = await shown_ranges(page);
-    let before = await draw_counts(page);
-    await drag_at_drag_box(page, "ewdrag", -60, 0);
-    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
-    await expect_settled(page, before, most_calls(graph_case));
-    const x_panned = await shown_ranges(page);
-    expect(span(x_panned["xaxis"] ?? [0, 0])).toBeCloseTo(span(initial["xaxis"] ?? [0, 0]), 6);
-    expect(x_panned["yaxis"]).toEqual(initial["yaxis"]);
-    await expect_labels_follow(page, graph_case);
-    if (graph_case.is_y_axis_fixed) {
-        await expect_inert_drag_box(page, "nsdrag", 0, 40);
-        await reset_view(page, graph_case, initial);
-        return;
+// Drag each drag box of an axis or a corner of the main subplot (see `axis_drag_boxes_bounds`) from its center, where
+// it is outside the plot area, and expect the figure to show the same ranges, without a draw. Each drag moves away
+// from the middle of the plot, so it ends on nothing which takes a click (e.g. the legend).
+async function drag_axes(page: Page): Promise<void> {
+    const plot = await plot_area_box(page);
+    const drag_boxes = await axis_drag_boxes_bounds(page);
+    const ranges = await shown_ranges(page);
+    const before = await draw_counts(page);
+    let n_drags = 0;
+    for (const box of drag_boxes) {
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        const is_in_plot = plot.x < x && x < plot.x + plot.width && plot.y < y && y < plot.y + plot.height;
+        if (!is_in_plot) {
+            const dx = x < plot.x + plot.width / 2 ? -30 : 30;
+            const dy = y < plot.y + plot.height / 2 ? -30 : 30;
+            await page.mouse.move(x, y);
+            await page.mouse.down();
+            await page.mouse.move(x + dx, y + dy, { steps: 10 });
+            await page.mouse.up();
+            n_drags += 1;
+        }
     }
-
-    before = await draw_counts(page);
-    await drag_at_drag_box(page, "nsdrag", 0, 40);
-    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial["yaxis"]);
-    await expect_settled(page, before, most_calls(graph_case));
-    const y_panned = await shown_ranges(page);
-    expect(span(y_panned["yaxis"] ?? [0, 0])).toBeCloseTo(span(initial["yaxis"] ?? [0, 0]), 6);
-    expect(y_panned["xaxis"]).toEqual(x_panned["xaxis"]);
-    await expect_labels_follow(page, graph_case);
-    await reset_view(page, graph_case, initial);
-}
-
-// Stretch each end of each axis alone by a drag of the end, then reset the view.
-async function drag_axes_ends(page: Page, graph_case: GraphCase): Promise<void> {
-    const initial = await shown_ranges(page);
-    const initial_x = initial["xaxis"] ?? [0, 0];
-    const initial_y = initial["yaxis"] ?? [0, 0];
-    let before = await draw_counts(page);
-    await drag_at_drag_box(page, "edrag", -40, 0);
-    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial_x);
-    await expect_settled(page, before, most_calls(graph_case));
-    // With the same scale, Plotly lengthens the range of the other axis to keep the scale.
-    const is_same_scale = graph_case.labels === "same_scale";
-    const x_stretched = await shown_ranges(page);
-    expect(x_stretched["xaxis"]?.[0]).toBe(initial_x[0]);
-    expect(x_stretched["xaxis"]?.[1]).not.toBe(initial_x[1]);
-    if (!is_same_scale) {
-        expect(x_stretched["yaxis"]).toEqual(initial_y);
-    }
-    await expect_labels_follow(page, graph_case);
-    if (graph_case.is_y_axis_fixed) {
-        await expect_inert_drag_box(page, "ndrag", 0, 30);
-        await reset_view(page, graph_case, initial);
-        return;
-    }
-
-    const stretched_y = x_stretched["yaxis"] ?? [Number.NaN, Number.NaN];
-    before = await draw_counts(page);
-    await drag_at_drag_box(page, "ndrag", 0, 30);
-    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(stretched_y);
-    await expect_settled(page, before, most_calls(graph_case));
-    const y_stretched = await shown_ranges(page);
-    expect(y_stretched["yaxis"]?.[1]).not.toBe(stretched_y[1]);
-    if (!is_same_scale) {
-        expect(y_stretched["yaxis"]?.[0]).toBe(stretched_y[0]);
-        expect(y_stretched["xaxis"]).toEqual(x_stretched["xaxis"]);
-    }
-    await expect_labels_follow(page, graph_case);
-    await reset_view(page, graph_case, initial);
+    expect(n_drags).toBeGreaterThan(0);
+    await expect_settled(page, before, 0);
+    expect(await draw_counts(page)).toEqual(before);
+    expect(await shown_ranges(page)).toEqual(ranges);
 }
 
 // Download the figure as a PNG by the Plotly toolbar's download menu. The file is named by the graph kind's default
@@ -1272,13 +1277,8 @@ const INTERACTIONS: readonly Interaction[] = [
         is_selection: false,
     },
     {
-        title: (description) => `dragging the middles of the axes of ${description} pans each axis alone`,
-        step: drag_axes_middles,
-        is_selection: false,
-    },
-    {
-        title: (description) => `dragging the ends of the axes of ${description} stretches each end alone`,
-        step: drag_axes_ends,
+        title: (description) => `dragging the axes and the corners of ${description} changes nothing`,
+        step: drag_axes,
         is_selection: false,
     },
     {
@@ -1381,9 +1381,9 @@ for (const graph_case of GATE_CASES) {
         ]);
     });
 
-    test(`@gate ${description} follows the drags of the axes and a resize of the window`, async ({ page }) => {
+    test(`@gate ${description} takes no drags of its axes, and follows a resize of the window`, async ({ page }) => {
         test.setTimeout(GATE_TIMEOUT);
-        await do_steps(page, graph_case, [drag_axes_middles, drag_axes_ends, resize_window]);
+        await do_steps(page, graph_case, [drag_axes, resize_window]);
     });
 
     test(`@gate ${description} keeps its view and its hover when shown again and resized`, async ({ page }) => {
@@ -1620,6 +1620,41 @@ test("@gate a points graph with labels shows its hover after a click on the lege
     await expect_hover(page, graph_case);
     await expect_labels_follow(page, graph_case);
 });
+
+// The axes pad their ranges by the radius of the largest marker, so every marker is inside the plot, where Plotly
+// hovers it. The Plotly toolbar covers the top right corner of the plot, so it takes the mouse over a point under it.
+for (const graph_case of GRAPH_CASES.slice(0, 2)) {
+    test(`@gate ${graph_case.description} hovers the outer half of the markers at the ends of its axes`, async ({
+        page,
+    }) => {
+        await show_case(page, graph_case);
+        const plotly_toolbar = await page.locator(`#${TEST_ELEMENT_ID} .modebar`).boundingBox();
+        if (plotly_toolbar === null) {
+            throw new Error("no Plotly toolbar");
+        }
+        const shown_end_points = (await end_points(page)).filter(
+            ({ x, y }) =>
+                x < plotly_toolbar.x ||
+                x > plotly_toolbar.x + plotly_toolbar.width ||
+                y < plotly_toolbar.y ||
+                y > plotly_toolbar.y + plotly_toolbar.height,
+        );
+        expect(shown_end_points.length).toBeGreaterThan(0);
+        for (const end_point of shown_end_points) {
+            await page.mouse.move(0, 0);
+            await wait_label(page, false);
+            await page.evaluate(() => {
+                const events = (window as unknown as EventsWindow).plotly_events;
+                if (events !== undefined) {
+                    events.hovered = null;
+                }
+            });
+            await page.mouse.move(end_point.x, end_point.y);
+            await wait_label(page, true);
+            expect((await plotly_events(page)).hovered).toEqual([end_point.trace_index, end_point.point_number]);
+        }
+    });
+}
 
 // The Plotly toolbar has no button which uploads the figure's data to Plotly Cloud (see `PLOTLY_CONFIG`).
 test("the Plotly toolbar has no button which shares a graph", async ({ page }) => {
@@ -1914,22 +1949,23 @@ test("@gate a heatmap with gaps keeps the zoom on a resize", async ({ page }) =>
     expect(await shown_ranges(page)).toEqual(resized);
 });
 
-// Panning the x axis alone keeps the y axis as the figure gives it, so a resize shows its range for the new size.
-test("@gate a heatmap with gaps keeps a panned axis on a resize, and resizes the other one", async ({ page }) => {
+// A level drag in the plot zooms the x axis alone. This keeps the y axis as the figure gives it, so a resize shows its
+// range for the new size.
+test("@gate a heatmap with gaps keeps a zoomed axis on a resize, and resizes the other one", async ({ page }) => {
     await show_case(page, GAPS_CASE);
     const initial = await shown_ranges(page);
     const new_ranges = await figure_ranges(page, RESIZED_SIZE);
     expect(new_ranges["yaxis"]).not.toEqual(initial["yaxis"]);
-    await drag_at_drag_box(page, "ewdrag", -60, 0);
+    await drag_plot(page, [0.3, 0.5], [0.7, 0.5]);
     await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial["xaxis"]);
     await expect_settled(page, await draw_counts(page), 0);
-    const panned = await shown_ranges(page);
-    expect(panned["yaxis"]).toEqual(initial["yaxis"]);
+    const zoomed = await shown_ranges(page);
+    expect(zoomed["yaxis"]).toEqual(initial["yaxis"]);
     await resize_element(page, RESIZED_SIZE);
     await expect.poll(async () => (await plotly_calls(page)).length).toBe(2);
     await expect_settled(page, await draw_counts(page), 1);
     const resized = await shown_ranges(page);
-    expect([resized["xaxis"], resized["yaxis"]]).toEqual([panned["xaxis"], new_ranges["yaxis"]]);
+    expect([resized["xaxis"], resized["yaxis"]]).toEqual([zoomed["xaxis"], new_ranges["yaxis"]]);
 });
 
 // A double click returns to the ranges of the size the graph was shown at (see "Showing a graph" in the usage page).
@@ -2010,19 +2046,16 @@ async function drag_boxes_pointer_events(page: Page): Promise<Record<string, str
     }, TEST_ELEMENT_ID);
 }
 
-test("@gate the drag boxes of an axis inside the plot take no drags, also after a zoom and when shown again", async ({
-    page,
-}) => {
+test("@gate the drag boxes of the axes take no drags, also after a zoom and when shown again", async ({ page }) => {
     // The drag boxes of the x axis are inside the plot. Those of the y axis are beside it.
-    const expected = { ewdrag: "none", wdrag: "none", edrag: "none", nsdrag: "", sdrag: "", ndrag: "" };
+    const expected = { ewdrag: "none", wdrag: "none", edrag: "none", nsdrag: "none", sdrag: "none", ndrag: "none" };
     await show_case(page, INTERIOR_AXIS_CASE);
     expect(await drag_boxes_pointer_events(page)).toEqual(expected);
-    // Zooming in keeps the 0 of the y axis in view, and the 0 of the x axis (where the y axis is) out of view, so the
-    // y axis stays at the edge of the plot.
     const before = await draw_counts(page);
     await click_plotly_toolbar(page, BUTTONS.zoom_in);
     await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBeGreaterThan(before.n_relayouts);
-    await expect_settled(page, before, 0);
+    // Zooming in hides the 0 of the x axis, where the line of the y axis is, so one draw moves the line to the edge.
+    await expect_settled(page, before, 1);
     expect(await drag_boxes_pointer_events(page)).toEqual(expected);
     await show_case_again(page, INTERIOR_AXIS_CASE, edit_background);
     await expect_settled(page, await draw_counts(page), 0);
@@ -2030,10 +2063,6 @@ test("@gate the drag boxes of an axis inside the plot take no drags, also after 
     await show_case_again(page, INTERIOR_AXIS_CASE, data_edit());
     await expect_settled(page, await draw_counts(page), 0);
     expect(await drag_boxes_pointer_events(page)).toEqual(expected);
-    // The y axis is at the edge of the plot, so it can still be stretched from its end.
-    const initial_y = await axis_range(page, "yaxis");
-    await drag_at_drag_box(page, "ndrag", 0, 30);
-    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial_y);
 });
 
 // A drag box which drags only axes with a fixed range (the middle or an end of one, or a corner of a subplot whose axes
@@ -2139,16 +2168,13 @@ interface PageBox {
     readonly bottom: number;
 }
 
-// A drag box which drags the axes of a subplot: the name of its subplot (e.g. `xy2`), its class (e.g. `swdrag`), its
-// box, whether it takes events of the mouse, whether Plotly disabled it (it has no handler of a press of the mouse,
-// since its axes have a fixed range), and the names of the axes it drags.
+// A drag box of a subplot: the name of its subplot (e.g. `xy2`), its class (e.g. `swdrag`), its box, and whether it
+// takes events of the mouse.
 interface SubplotDragBox {
     readonly subplot: string;
     readonly drag_box: string;
     readonly box: PageBox;
     readonly is_active: boolean;
-    readonly is_disabled_by_plotly: boolean;
-    readonly axes: readonly string[];
 }
 
 // The drag boxes of the subplots of the shown figure (see `SubplotDragBox`). This uses the classes of the parts which
@@ -2158,21 +2184,14 @@ async function subplot_drag_boxes(page: Page): Promise<SubplotDragBox[]> {
         const drag_boxes: SubplotDragBox[] = [];
         for (const subplot of document.querySelectorAll(`#${element_id} .draglayer > g`)) {
             const subplot_name = subplot.getAttribute("class") ?? "";
-            const [, x_index, y_index] = /^x(\d*)y(\d*)$/.exec(subplot_name) ?? [];
             for (const node of subplot.querySelectorAll<SVGElement>(".drag")) {
                 const drag_box = [...node.classList].find((name) => /^[nsew]+drag$/.test(name)) ?? "";
-                const directions = drag_box.replace(/drag$/, "");
                 const { left, top, right, bottom } = node.getBoundingClientRect();
                 drag_boxes.push({
                     subplot: subplot_name,
                     drag_box,
                     box: { left, top, right, bottom },
                     is_active: getComputedStyle(node).pointerEvents !== "none",
-                    is_disabled_by_plotly: node.onmousedown === null,
-                    axes: [
-                        ...(/[ew]/.test(directions) ? [`xaxis${x_index ?? ""}`] : []),
-                        ...(/[ns]/.test(directions) ? [`yaxis${y_index ?? ""}`] : []),
-                    ],
                 });
             }
         }
@@ -2192,24 +2211,6 @@ function drag_boxes_overlap(drag_box: SubplotDragBox, other_drag_box: SubplotDra
     const right = Math.min(drag_box.box.right, other_drag_box.box.right);
     const bottom = Math.min(drag_box.box.bottom, other_drag_box.box.bottom);
     return right - left > 1 && bottom - top > 1 ? { left, top, right, bottom } : null;
-}
-
-// The name of the drag box which the mouse at a point of the page would press (see `drag_box_name`), or the tag and
-// the classes of the part which it would press, if it isn't a drag box.
-async function pressed_drag_box(page: Page, x: number, y: number): Promise<string> {
-    return page.evaluate(
-        ({ x, y }) => {
-            const node = document.elementFromPoint(x, y);
-            if (node === null) {
-                return "nothing";
-            }
-            const drag_box = [...node.classList].find((name) => /^[nsew]+drag$/.test(name));
-            return drag_box === undefined
-                ? `not a drag box: ${node.tagName} ${node.getAttribute("class") ?? ""}`
-                : `${node.parentElement?.getAttribute("class") ?? ""} ${drag_box}`;
-        },
-        { x, y },
-    );
 }
 
 // A distribution whose values have a log scale. Its log axis (`yaxis2`) is a twin axis, drawn over a hidden linear axis
@@ -2233,7 +2234,7 @@ async function expect_twin_follows_gesture(page: Page, gesture: () => Promise<vo
     await expect_twin_follows(page);
 }
 
-test("the log axis of a distribution follows a zoom, a pan, and drags of the linear axis", async ({ page }) => {
+test("the log axis of a distribution follows a zoom and a pan", async ({ page }) => {
     await show_fixture(page, TWIN_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
     await expect_twin_follows(page);
@@ -2244,98 +2245,36 @@ test("the log axis of a distribution follows a zoom, a pan, and drags of the lin
     await expect_twin_follows_gesture(page, async () => {
         await drag_plot(page, [0.5, 0.5], [0.4, 0.3]);
     });
-    await click_plotly_toolbar(page, BUTTONS.zoom);
-    // The drag boxes of the twin axis lie over those of the linear axis, and take no drags.
-    await expect_twin_follows_gesture(page, async () => {
-        await drag_at_drag_box(page, "ndrag", 0, 30);
-    });
-    await expect_twin_follows_gesture(page, async () => {
-        await drag_at_drag_box(page, "nsdrag", 0, 40);
-    });
 });
 
-// The graphs whose subplots have drag boxes which may overlap: the graphs of the tests of each interaction, a heatmap
-// with annotations and dendrograms, series bars in stacked subplots, and a distribution with a twin axis.
-const OVERLAP_FIXTURES = [
+// The graphs with several subplots or with axes inside the plot: the graphs of the tests of each interaction, heatmaps
+// with names, annotations and dendrograms, series bars in stacked subplots, distributions in separate subplots, and a
+// distribution with a twin axis.
+const DRAG_BOXES_FIXTURES = [
     ...new Set([
         ...GRAPH_CASES.map((graph_case) => graph_case.fixture),
+        INTERIOR_AXIS_CASE.fixture,
+        "heatmap.names.alternate.dendogram",
         "heatmap.annotations.dendogram",
         "series_bars.vertical.both",
+        "distributions.hovers",
         TWIN_FIXTURE,
     ]),
 ];
 
-for (const fixture of OVERLAP_FIXTURES) {
-    test(`no active drag boxes of different subplots of ${fixture} overlap`, async ({ page }) => {
+for (const fixture of DRAG_BOXES_FIXTURES) {
+    test(`only the plot areas of ${fixture} take drags, and no two of them overlap`, async ({ page }) => {
         await show_fixture(page, fixture, ELEMENT_SIZE);
         const active_drag_boxes = (await subplot_drag_boxes(page)).filter((drag_box) => drag_box.is_active);
+        expect(active_drag_boxes.length).toBeGreaterThan(0);
+        expect(active_drag_boxes.filter((drag_box) => drag_box.drag_box !== "nsewdrag").map(drag_box_name)).toEqual([]);
         const overlaps = active_drag_boxes.flatMap((drag_box, index) =>
             active_drag_boxes
                 .slice(index + 1)
-                .filter((other) => other.subplot !== drag_box.subplot && drag_boxes_overlap(drag_box, other) !== null)
+                .filter((other) => drag_boxes_overlap(drag_box, other) !== null)
                 .map((other) => `${drag_box_name(drag_box)} / ${drag_box_name(other)}`),
         );
         expect(overlaps).toEqual([]);
-    });
-}
-
-// The graphs whose subplots share axes, where a corner of a subplot lies over a drag box of another subplot.
-const SHARED_AXES_FIXTURES = [
-    "heatmap.names.alternate.dendogram",
-    "heatmap.annotations.dendogram",
-    "series_bars.vertical.both",
-    "distributions.hovers",
-];
-
-// The pixels of each drag of a drag box, in each direction.
-const DRAG_BOX_DRAG = 20;
-
-for (const fixture of SHARED_AXES_FIXTURES) {
-    test(`a drag where a drag box of ${fixture} lies over an active one drags the axes of the active one`, async ({
-        page,
-    }) => {
-        await show_fixture(page, fixture, ELEMENT_SIZE);
-        await listen_to_plotly(page);
-        const drag_boxes = await subplot_drag_boxes(page);
-        // The drag boxes which take no events of the mouse, unless Plotly disabled them, over active drag boxes.
-        const covered = drag_boxes.flatMap((freed) =>
-            freed.is_active || freed.is_disabled_by_plotly
-                ? []
-                : drag_boxes.flatMap((active) => {
-                      const box =
-                          active.is_active && active.subplot !== freed.subplot
-                              ? drag_boxes_overlap(freed, active)
-                              : null;
-                      return box === null ? [] : [{ freed, active, box }];
-                  }),
-        );
-        expect(covered.length).toBeGreaterThan(0);
-        for (const { freed, active, box } of covered) {
-            const description = `${drag_box_name(freed)} over ${drag_box_name(active)}`;
-            const x = (box.left + box.right) / 2;
-            const y = (box.top + box.bottom) / 2;
-            expect(await pressed_drag_box(page, x, y), description).toBe(drag_box_name(active));
-            // The drag moves toward the middle of the active drag box, so it stays on its axes.
-            const dx = (active.box.left + active.box.right) / 2 < x ? -DRAG_BOX_DRAG : DRAG_BOX_DRAG;
-            const dy = (active.box.top + active.box.bottom) / 2 < y ? -DRAG_BOX_DRAG : DRAG_BOX_DRAG;
-            const ranges = await shown_ranges(page);
-            const before = await draw_counts(page);
-            await page.mouse.move(x, y);
-            await page.mouse.down();
-            await page.mouse.move(x + dx, y + dy, { steps: 10 });
-            await page.mouse.up();
-            await expect
-                .poll(async () => {
-                    const moved = await shown_ranges(page);
-                    return active.axes.filter((axis) => String(moved[axis]) !== String(ranges[axis]));
-                }, description)
-                .not.toEqual([]);
-            await expect_settled(page, before, 0);
-            const moved = await shown_ranges(page);
-            for (const axis of freed.axes.filter((axis) => !active.axes.includes(axis))) {
-                expect(moved[axis], `${description}: ${axis}`).toEqual(ranges[axis]);
-            }
-        }
     });
 }
 
@@ -2395,26 +2334,27 @@ async function expect_x_axis_line_at_zero(page: Page): Promise<void> {
 test("@gate the line of an axis inside the plot follows its value through a zoom and a pan", async ({ page }) => {
     await show_case(page, INTERIOR_AXIS_CASE);
     await expect_x_axis_line_at_zero(page);
+    await click_plotly_toolbar(page, BUTTONS.pan);
     const initial_y = await axis_range(page, "yaxis");
     let before = await draw_counts(page);
-    // Stretching the top of the y axis keeps its 0 in view, and moves it.
-    await drag_at_drag_box(page, "ndrag", 0, 60);
+    // A short pan down keeps the 0 of the y axis in view, and moves it.
+    await drag_plot(page, [0.5, 0.5], [0.5, 0.6]);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(initial_y);
     await expect_settled(page, before, 1);
     expect((await x_axis_line_pixels(page)).zero).not.toBeNull();
     await expect_x_axis_line_at_zero(page);
-    // Panning the y axis up puts its 0 below the plot.
-    const stretched_y = await axis_range(page, "yaxis");
+    // A long pan down puts the 0 below the plot.
+    const short_panned_y = await axis_range(page, "yaxis");
     before = await draw_counts(page);
-    await drag_at_drag_box(page, "nsdrag", 0, 300);
-    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(stretched_y);
+    await drag_plot(page, [0.5, 0.02], [0.5, 0.98]);
+    await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(short_panned_y);
     await expect_settled(page, before, 1);
     expect((await x_axis_line_pixels(page)).zero).toBeNull();
     await expect_x_axis_line_at_zero(page);
     // Panning back shows the 0 again.
     const panned_y = await axis_range(page, "yaxis");
     before = await draw_counts(page);
-    await drag_at_drag_box(page, "nsdrag", 0, -300);
+    await drag_plot(page, [0.5, 0.98], [0.5, 0.02]);
     await expect.poll(async () => axis_range(page, "yaxis")).not.toEqual(panned_y);
     await expect_settled(page, before, 1);
     expect((await x_axis_line_pixels(page)).zero).not.toBeNull();
@@ -2442,17 +2382,6 @@ test("a click on an end of an axis opens no box to type the end in", async ({ pa
         await page.waitForTimeout(DOUBLE_CLICK_WAIT);
         await expect(page.locator(".plugin-editable")).toHaveCount(0);
     }
-});
-
-// Without tick labels, the margin below the plot is too small for the drag box of the x axis. Most of the drag box is
-// outside the figure, where Plotly gets no events of the mouse.
-test("a drag of the middle of the x axis of a graph without tick labels pans it", async ({ page }) => {
-    test.fail(true, "the drag box of the x axis is mostly outside a figure without tick labels");
-    await show_fixture(page, "distribution.box.horizontal.!ticks", ELEMENT_SIZE);
-    await listen_to_plotly(page);
-    const initial = await axis_range(page, "xaxis");
-    await drag_at_drag_box(page, "ewdrag", -60, 0);
-    await expect.poll(async () => axis_range(page, "xaxis")).not.toEqual(initial);
 });
 
 // The number of selections which the `on_selection` of the shown graph got so far.

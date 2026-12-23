@@ -42,8 +42,8 @@
         "margin": {
             "l": 36,
             "r": 10,
-            "t": 17,
-            "b": 29,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
@@ -58,7 +58,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.018207282913165267,
             "showline": true,
             "autorange": true,
             "autorangeoptions": {
@@ -84,9 +84,9 @@
             "showline": true,
             "autorange": true,
             "autorangeoptions": {
-                "include": [0, 100],
-                "clipmin": 0,
-                "clipmax": 100
+                "include": [-1.8895348837209303, 101.88953488372093],
+                "clipmin": -1.8895348837209303,
+                "clipmax": 101.88953488372093
             },
             "constrain": "range",
             "scaleanchor": "x",
@@ -109,8 +109,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 47,
-                "ay": -7,
+                "ax": 24,
+                "ay": -1,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -135,8 +135,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 21,
-                "ay": 3,
+                "ax": 23,
+                "ay": -1,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -214,7 +214,7 @@
                 "showarrow": true,
                 "arrowhead": 0,
                 "ax": -24,
-                "ay": 7,
+                "ay": 1,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -228,8 +228,8 @@
             "data": {},
             "layout": {}
         },
-        "uirevision": "796992907efe0524",
-        "datarevision": "80a2d5b1a315ae29"
+        "uirevision": "b97d34ad9a3dab1b",
+        "datarevision": "d0c2f10007801710"
     },
     "config": {
         "doubleClick": "reset",

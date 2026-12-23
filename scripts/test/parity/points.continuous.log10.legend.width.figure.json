@@ -45,13 +45,13 @@
         "margin": {
             "l": 36,
             "r": 66,
-            "t": 17,
-            "b": 29,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-0.8280254777070064, 100.828025477707],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -62,12 +62,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.01597051597051597,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.649746192893401, 101.6497461928934],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -78,7 +78,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.008145363408521305,
             "showline": true
         },
         "coloraxis": {
@@ -132,7 +132,7 @@
             "layout": {}
         },
         "uirevision": "f4bd9eca9acf1f89",
-        "datarevision": "64ef0de380bf44c6"
+        "datarevision": "1e2479bf6a9dde8e"
     },
     "config": {
         "doubleClick": "reset",

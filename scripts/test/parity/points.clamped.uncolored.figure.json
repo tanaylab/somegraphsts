@@ -60,15 +60,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 29,
-            "r": 17,
-            "t": 16,
-            "b": 29,
+            "l": 28,
+            "r": 16,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [20, 80],
+            "range": [19.393468118195955, 80.60653188180405],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -79,12 +79,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.01597051597051597,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 60],
+            "range": [-0.9898477157360407, 60.98984771573604],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -95,7 +95,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.009908536585365882,
             "showline": true
         },
         "template": {
@@ -103,7 +103,7 @@
             "layout": {}
         },
         "uirevision": "888c9b3b2445270b",
-        "datarevision": "697aac398222d54e"
+        "datarevision": "9b5bb2ad5821d206"
     },
     "config": {
         "doubleClick": "reset",

@@ -432,10 +432,10 @@ export interface PlotlyMargins {
 }
 
 /**
- * How far the content beyond the plot's area reaches on each side, in pixels. This is the tick labels, the titles of
- * the axes and of the figure, and the markers which extend past the plot's border. A graph makes one of these for each
- * pass of its layout. Each part of the layout grows each side to the farthest it reaches. Each margin is then the
- * content of its side plus the configured margin (see {@link set_layout_margins}).
+ * How far the content beyond the plot's area reaches on each side, in pixels. This is the tick labels, and the titles
+ * of the axes and of the figure. A graph makes one of these for each pass of its layout. Each part of the layout grows
+ * each side to the farthest it reaches. Each margin is then the content of its side plus the configured margin (see
+ * {@link set_layout_margins}).
  *
  * The `plot_size` is the size of the plot's area in pixels which the layout pass is for. The figure's title (whose band
  * is the `title_band`) is beyond the `top_names`, so these add to each other rather than overlap.
@@ -2103,43 +2103,6 @@ export function add_labels(
         sides_content.right = Math.max(sides_content.right, after);
     }
     return labels_depth;
-}
-
-/**
- * Grow the sides of the `sides_content` to hold markers which extend past the plot's border. A marker of a radius (in
- * pixels) at a fraction (from 0 to 1) of the plot along each axis reaches past a side by its radius less its distance
- * from that side, in the least plot. Without `y_fractions` (e.g., when Plotly stacks the values), the markers may be
- * anywhere along the y axis.
- *
- * @param sides_content The content of the sides of the plot.
- * @param options The fraction of each marker along each axis (if known along the y axis), and its radius in pixels.
- */
-export function add_markers(
-    sides_content: SidesContent,
-    options: {
-        readonly x_fractions: readonly number[];
-        readonly y_fractions: readonly number[] | null;
-        readonly radii: readonly number[];
-    },
-): void {
-    const { x_fractions, y_fractions, radii } = options;
-    const least_width = sides_content.least_plot_size.width;
-    const least_height = sides_content.least_plot_size.height;
-    radii.forEach((radius, index) => {
-        const x_fraction = x_fractions[index] as number;
-        sides_content.left = Math.max(sides_content.left, radius - x_fraction * least_width);
-        sides_content.right = Math.max(sides_content.right, radius - (1 - x_fraction) * least_width);
-        const y_fraction = y_fractions === null ? null : (y_fractions[index] as number);
-        sides_content.bottom = Math.max(
-            sides_content.bottom,
-            y_fraction === null ? radius : radius - y_fraction * least_height,
-        );
-        sides_content.top = Math.max(
-            sides_content.top,
-            y_fraction === null ? radius : radius - (1 - y_fraction) * least_height,
-        );
-    });
-    count_work(radii.length);
 }
 
 /** The default order in a column of the side panel of a categorical legend (see {@link LegendConfiguration}). */
@@ -4465,39 +4428,43 @@ export function zero_forced_range(range: Range, scale: ScaleConfiguration): Rang
 }
 
 /**
- * Where the line of an axis is drawn across the other axis, or `null` for an `EdgePosition`. The other axis spans the
- * (scaled) `other_range` (which includes the 0 of a `ZeroPosition` if it can, see {@link zero_forced_range}), and is at
- * least `other_least_pixel_length` pixels long.
+ * Where the line of an axis is drawn across the other axis, or `null` for an `EdgePosition`. The other axis' values
+ * span the (scaled) `other_values_range` (which includes the 0 of a `ZeroPosition` if it can, see
+ * {@link zero_forced_range}). The other axis shows the (scaled) `other_shown_range`, which may pad it (see
+ * {@link AxisConfiguration}). The padding doesn't move the line. The other axis is at least `other_least_pixel_length`
+ * pixels long.
  *
  * @param axis_configuration The configuration of the axis.
- * @param options The field of the axis in the graph's configuration, the configuration of the other axis, its (scaled)
- * range, and its least length in pixels.
+ * @param options The field of the axis in the graph's configuration, the configuration of the other axis, the (scaled)
+ * range of its values, the (scaled) range it shows, and its least length in pixels.
  * @returns Where the line is, if it is drawn across the plot.
- * @throws {InvalidGraphError} If a `ValuePosition` is outside the range of the other axis.
+ * @throws {InvalidGraphError} If a `ValuePosition` is outside the range of the other axis' values.
  */
 export function axis_line_place(
     axis_configuration: AxisConfiguration,
     options: {
         readonly field: "x_axis" | "y_axis";
         readonly other_axis_configuration: AxisConfiguration;
-        readonly other_range: Range;
+        readonly other_values_range: Range;
+        readonly other_shown_range: Range;
         readonly other_least_pixel_length: number;
     },
 ): AxisLinePlace | null {
-    const { field, other_axis_configuration, other_range, other_least_pixel_length } = options;
+    const { field, other_axis_configuration, other_values_range, other_shown_range, other_least_pixel_length } =
+        options;
     let value: number;
     switch (axis_configuration.position) {
         case "EdgePosition":
             return null;
         case "MinimumPosition":
-            value = other_range.minimum;
+            value = other_values_range.minimum;
             break;
         case "ZeroPosition": {
             const zero = scaled_zero(other_axis_configuration.scale);
             value =
-                zero !== null && other_range.minimum <= zero && zero <= other_range.maximum
+                zero !== null && other_values_range.minimum <= zero && zero <= other_values_range.maximum
                     ? zero
-                    : other_range.minimum;
+                    : other_values_range.minimum;
             break;
         }
         case "ValuePosition": {
@@ -4510,9 +4477,9 @@ export function axis_line_place(
         }
     }
 
-    const span = other_range.maximum - other_range.minimum;
-    const fraction = span > 0 ? (value - other_range.minimum) / span : 0;
-    if (!(0 <= fraction && fraction <= 1)) {
+    const values_span = other_values_range.maximum - other_values_range.minimum;
+    const values_fraction = values_span > 0 ? (value - other_values_range.minimum) / values_span : 0;
+    if (!(0 <= values_fraction && values_fraction <= 1)) {
         // Only a `ValuePosition` can be outside the range.
         const where = ["configuration", field, "position_value"];
         const position_value = number_text(axis_configuration.position_value ?? Number.NaN, "float32");
@@ -4521,6 +4488,8 @@ export function axis_line_place(
             `invalid ${location(where)}: ${position_value}\nis outside the range of the other axis`,
         );
     }
+    const shown_span = other_shown_range.maximum - other_shown_range.minimum;
+    const fraction = shown_span > 0 ? (value - other_shown_range.minimum) / shown_span : 0;
     return { fraction, least_offset: fraction * other_least_pixel_length, value };
 }
 

@@ -184,7 +184,7 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.16831683168316833
+            "maxheight": 0.16707616707616707
         },
         "hoverlabel": {
             "font": {
@@ -198,15 +198,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
+            "l": 35,
             "r": 86,
-            "t": 17,
-            "b": 29,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.1484098939929328, 101.14840989399293],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -217,12 +217,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.01597051597051597,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.649746192893401, 101.6497461928934],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -233,7 +233,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.011226252158894645,
             "showline": true
         },
         "template": {
@@ -241,7 +241,7 @@
             "layout": {}
         },
         "uirevision": "3ab15ca6bddb2d49",
-        "datarevision": "679e4732bc9137a5"
+        "datarevision": "26064a434aa24234"
     },
     "config": {
         "doubleClick": "reset",

@@ -11,7 +11,6 @@ import {
 } from "../src/render/common.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import {
-    add_markers,
     axis_data_value,
     axis_line_place,
     axis_screen_ticks_angle,
@@ -2157,15 +2156,18 @@ describe("shared_values_title", () => {
 });
 
 describe("axis_line_place", () => {
-    // Where the line of an X axis is, across a Y axis.
+    // Where the line of an X axis is, across a Y axis whose values span the `ys_range`, and which shows the
+    // `shown_ys_range`.
     function line_place(
         options: ConstructorParameters<typeof AxisConfiguration>[0],
-        y_range = { minimum: -10, maximum: 10 },
+        ys_range = { minimum: -10, maximum: 10 },
+        shown_ys_range = ys_range,
     ): ReturnType<typeof axis_line_place> {
         return axis_line_place(new AxisConfiguration(options), {
             field: "x_axis",
             other_axis_configuration: new AxisConfiguration(),
-            other_range: y_range,
+            other_values_range: ys_range,
+            other_shown_range: shown_ys_range,
             other_least_pixel_length: 100,
         });
     }
@@ -2194,12 +2196,28 @@ describe("axis_line_place", () => {
         });
     });
 
-    it("requires a value in the range of the other axis", () => {
-        assert_invalid(
-            () => line_place({ position: "ValuePosition", position_value: 11 }),
-            "graph.configuration.x_axis.position_value",
-            "invalid graph.configuration.x_axis.position_value: 11.0\nis outside the range of the other axis",
-        );
+    it("stays at its value when the other axis pads its range", () => {
+        const shown_ys_range = { minimum: -12.5, maximum: 12.5 };
+        assert.deepEqual(line_place({ position: "MinimumPosition" }, undefined, shown_ys_range), {
+            fraction: 0.1,
+            least_offset: 10,
+            value: -10,
+        });
+        assert.deepEqual(line_place({ position: "ZeroPosition" }, undefined, shown_ys_range), {
+            fraction: 0.5,
+            least_offset: 50,
+            value: 0,
+        });
+    });
+
+    it("requires a value in the range of the other axis' values", () => {
+        for (const shown_ys_range of [undefined, { minimum: -12.5, maximum: 12.5 }]) {
+            assert_invalid(
+                () => line_place({ position: "ValuePosition", position_value: 11 }, undefined, shown_ys_range),
+                "graph.configuration.x_axis.position_value",
+                "invalid graph.configuration.x_axis.position_value: 11.0\nis outside the range of the other axis",
+            );
+        }
     });
 });
 
@@ -2438,26 +2456,6 @@ describe("far_range", () => {
     });
 });
 
-describe("add_markers", () => {
-    it("grows the sides to hold the markers", () => {
-        const sides_content = new SidesContent({ width: 100, height: 200 }, { width: 400, height: 400 });
-        add_markers(sides_content, { x_fractions: [0, 1], y_fractions: [0.5, 1], radii: [5, 30] });
-        assert.deepEqual(
-            [sides_content.left, sides_content.right, sides_content.bottom, sides_content.top],
-            [5, 30, 0, 30],
-        );
-    });
-
-    it("grows both the bottom and the top to hold markers anywhere along the y axis", () => {
-        const sides_content = new SidesContent({ width: 100, height: 200 }, { width: 400, height: 400 });
-        add_markers(sides_content, { x_fractions: [0.5], y_fractions: null, radii: [5] });
-        assert.deepEqual(
-            [sides_content.left, sides_content.right, sides_content.bottom, sides_content.top],
-            [0, 0, 5, 5],
-        );
-    });
-});
-
 describe("the hovers of entities", () => {
     // The hover of each of 2 entities, if any.
     function entities_hovers(entities: VectorEntitiesData, names_title: string | null): string[] | null {
@@ -2601,19 +2599,12 @@ describe("the work on many values", () => {
     // The number of values of each test, more than the units of work between 2 attempts to beat.
     const N_VALUES = 20_000;
 
-    it("beats while it scales, masks and purges the values, and adds the markers", async () => {
+    it("beats while it scales, masks and purges the values", async () => {
         const values = new Array<number>(N_VALUES).fill(0.5);
         const log_scale = new ScaleConfiguration({ log_base: "Log10Base" });
         assert.ok((await work_beats(() => scale_axis_values(log_scale, values))) >= 1);
         assert.ok((await work_beats(() => masked_values(values, null, null))) >= 1);
         const margin = { l: 1, r: 2, t: 3, b: 4, autoexpand: false } as const;
         assert.ok((await work_beats(() => plotly_figure([{ x: values }], { margin }))) >= 1);
-        const sides_content = new SidesContent({ width: 100, height: 100 }, { width: 400, height: 400 });
-        const markers = { x_fractions: values, y_fractions: values, radii: new Array<number>(N_VALUES).fill(1) };
-        assert.ok(
-            (await work_beats(() => {
-                add_markers(sides_content, markers);
-            })) >= 1,
-        );
     });
 });

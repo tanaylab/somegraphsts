@@ -41,14 +41,14 @@
         "paper_bgcolor": "white",
         "margin": {
             "l": 36,
-            "r": 21,
+            "r": 20,
             "t": 16,
             "b": 29,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-0.4702194357366771, 100.47021943573668],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -59,12 +59,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.007407407407407407,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-0.7518796992481203, 100.75187969924812],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -75,7 +75,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.004658385093167702,
             "showline": true
         },
         "template": {
@@ -83,7 +83,7 @@
             "layout": {}
         },
         "uirevision": "7abfa62ced122856",
-        "datarevision": "93c81a9145855706"
+        "datarevision": "bee45704d952b7ee"
     },
     "config": {
         "doubleClick": "reset",

@@ -498,6 +498,6 @@
     ],
     "test": "points/same_scale/minimal/~sized",
     "thrown_by": "graph_to_figure",
-    "message": "too low graph.configuration.figure.size.width: 900\nmargins: 50\nleave a net data width of: 850\nwhich is less than: 1000",
+    "message": "too low graph.configuration.figure.size.width: 900\nmargins: 37\nleave a net data width of: 863\nwhich is less than: 1000",
     "path": "graph.configuration.figure.size.width"
 }

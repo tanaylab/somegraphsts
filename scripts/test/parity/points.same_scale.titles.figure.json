@@ -39,10 +39,10 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 60,
-            "r": 21,
-            "t": 17,
-            "b": 53,
+            "l": 59,
+            "r": 19,
+            "t": 15,
+            "b": 52,
             "autoexpand": false
         },
         "annotations": [
@@ -54,11 +54,11 @@
                     "weight": "bold",
                     "style": "normal"
                 },
-                "x": 0.231990231990232,
+                "x": 0.2329683698296837,
                 "y": 0,
                 "xanchor": "center",
                 "yanchor": "top",
-                "yshift": -29,
+                "yshift": -27.302872062663184,
                 "xref": "paper",
                 "yref": "paper",
                 "showarrow": false
@@ -76,7 +76,7 @@
                 "y": 0.5,
                 "xanchor": "right",
                 "yanchor": "middle",
-                "xshift": -35.879999999999995,
+                "xshift": -34.182872062663186,
                 "xref": "paper",
                 "yref": "paper",
                 "showarrow": false
@@ -84,7 +84,7 @@
         ],
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.7567567567567566, 101.75675675675676],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -94,16 +94,16 @@
                 "style": "normal"
             },
             "zeroline": false,
-            "domain": [0, 0.463980463980464],
+            "domain": [0, 0.4659367396593674],
             "anchor": "free",
-            "position": 0,
+            "position": 0.016971279373368144,
             "showline": true,
             "constrain": "domain",
             "constraintoward": "right"
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.7567567567567566, 101.75675675675676],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -115,7 +115,7 @@
             "zeroline": false,
             "domain": [0, 1],
             "anchor": "free",
-            "position": 0,
+            "position": 0.007907542579075425,
             "showline": true,
             "constrain": "domain",
             "constraintoward": "top",
@@ -127,7 +127,7 @@
             "layout": {}
         },
         "uirevision": "36f3260b54cf77ec",
-        "datarevision": "95f6822ff842dee8"
+        "datarevision": "6a46c4ad60e1592a"
     },
     "config": {
         "doubleClick": "reset",

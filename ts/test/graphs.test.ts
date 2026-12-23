@@ -837,26 +837,36 @@ describe("the datarevision of a figure", () => {
 
     it("changes with the values of the data, but not with its scalars, which aren't arrays", () => {
         const graph = positive_points_graph();
-        const datarevision = datarevision_of(graph, "points");
+        // Another title of the same height keeps the plot's size, and so the padding of its ranges.
         graph.data.figure_title = "A title";
+        const datarevision = datarevision_of(graph, "points");
+        graph.data.figure_title = "Another title";
         assert.equal(datarevision_of(graph, "points"), datarevision);
         graph.data.x.vector = [1, 20, 100];
         assert.notEqual(datarevision_of(graph, "points"), datarevision);
     });
 
-    it("changes with the contents of each array of the figure", () => {
+    it("changes with the contents of each array of the figure, but not with the range of an axis", () => {
         for (const name of ["points.labels", "points.edges", "heatmap.annotations.dendogram", "bars.vertical"]) {
             const graph = wire_case_value(read_graph_input(name)) as DrawnGraph;
             const figure = fixture_figure(graph, name);
             const datarevision = figure_datarevision(figure);
             const places = array_places({ data: figure.data, layout: figure.layout });
             assert.ok(places.length > 0, name);
+            const axis_layouts: readonly unknown[] = Object.values(figure.layout);
+            let n_ranges = 0;
             for (const { container, key } of places) {
                 const array = container[key];
                 container[key] = changed_array(array);
-                assert.notEqual(figure_datarevision(figure), datarevision, `${name} ${String(key)}`);
+                if (key === "range" && axis_layouts.includes(container)) {
+                    n_ranges += 1;
+                    assert.equal(figure_datarevision(figure), datarevision, `${name} ${key}`);
+                } else {
+                    assert.notEqual(figure_datarevision(figure), datarevision, `${name} ${String(key)}`);
+                }
                 container[key] = array;
             }
+            assert.ok(n_ranges > 0, name);
             assert.equal(figure_datarevision(figure), datarevision, name);
         }
     });

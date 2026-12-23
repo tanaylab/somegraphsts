@@ -179,7 +179,7 @@
             "itemsizing": "trace",
             "x": 1,
             "xanchor": "left",
-            "y": 0.475,
+            "y": 0.47555012224938875,
             "yanchor": "top",
             "indentation": 65.92,
             "bgcolor": "rgba(0,0,0,0)",
@@ -188,7 +188,7 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.36
+            "maxheight": 0.35207823960880197
         },
         "hoverlabel": {
             "font": {
@@ -202,15 +202,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
+            "l": 34,
             "r": 136,
-            "t": 21,
-            "b": 29,
+            "t": 14,
+            "b": 27,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-2.06286836935167, 102.06286836935168],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -221,12 +221,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.02567237163814181,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-2.7061855670103094, 102.70618556701031],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -237,7 +237,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.01981132075471698,
             "showline": true
         },
         "coloraxis": {
@@ -323,7 +323,7 @@
                 "xref": "paper",
                 "xanchor": "left",
                 "xshift": 65.92,
-                "y": 0.475,
+                "y": 0.47555012224938875,
                 "yref": "paper",
                 "yanchor": "top",
                 "yshift": -5,
@@ -340,7 +340,7 @@
             "layout": {}
         },
         "uirevision": "fc3abd7576d64e5b",
-        "datarevision": "9777ce805a27f716"
+        "datarevision": "1fd9e7e6d1d3390d"
     },
     "config": {
         "doubleClick": "reset",

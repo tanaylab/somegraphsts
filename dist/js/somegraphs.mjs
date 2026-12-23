@@ -82637,26 +82637,6 @@ function add_labels(sides_content, options) {
   }
   return labels_depth;
 }
-function add_markers(sides_content, options) {
-  const { x_fractions, y_fractions, radii } = options;
-  const least_width = sides_content.least_plot_size.width;
-  const least_height = sides_content.least_plot_size.height;
-  radii.forEach((radius, index) => {
-    const x_fraction = x_fractions[index];
-    sides_content.left = Math.max(sides_content.left, radius - x_fraction * least_width);
-    sides_content.right = Math.max(sides_content.right, radius - (1 - x_fraction) * least_width);
-    const y_fraction = y_fractions === null ? null : y_fractions[index];
-    sides_content.bottom = Math.max(
-      sides_content.bottom,
-      y_fraction === null ? radius : radius - y_fraction * least_height
-    );
-    sides_content.top = Math.max(
-      sides_content.top,
-      y_fraction === null ? radius : radius - (1 - y_fraction) * least_height
-    );
-  });
-  count_work(radii.length);
-}
 var CATEGORICAL_LEGEND_ORDER = 1;
 var COLORS_SCALE_ORDER = 2;
 var SIZES_LEGEND_ORDER = 3;
@@ -83892,17 +83872,17 @@ function zero_forced_range(range, scale) {
   };
 }
 function axis_line_place(axis_configuration, options) {
-  const { field, other_axis_configuration, other_range, other_least_pixel_length } = options;
+  const { field, other_axis_configuration, other_values_range, other_shown_range, other_least_pixel_length } = options;
   let value;
   switch (axis_configuration.position) {
     case "EdgePosition":
       return null;
     case "MinimumPosition":
-      value = other_range.minimum;
+      value = other_values_range.minimum;
       break;
     case "ZeroPosition": {
       const zero = scaled_zero(other_axis_configuration.scale);
-      value = zero !== null && other_range.minimum <= zero && zero <= other_range.maximum ? zero : other_range.minimum;
+      value = zero !== null && other_values_range.minimum <= zero && zero <= other_values_range.maximum ? zero : other_values_range.minimum;
       break;
     }
     case "ValuePosition": {
@@ -83914,9 +83894,9 @@ function axis_line_place(axis_configuration, options) {
       break;
     }
   }
-  const span = other_range.maximum - other_range.minimum;
-  const fraction = span > 0 ? (value - other_range.minimum) / span : 0;
-  if (!(0 <= fraction && fraction <= 1)) {
+  const values_span = other_values_range.maximum - other_values_range.minimum;
+  const values_fraction = values_span > 0 ? (value - other_values_range.minimum) / values_span : 0;
+  if (!(0 <= values_fraction && values_fraction <= 1)) {
     const where = ["configuration", field, "position_value"];
     const position_value = number_text2(axis_configuration.position_value ?? Number.NaN, "float32");
     throw new InvalidGraphError(
@@ -83925,6 +83905,8 @@ function axis_line_place(axis_configuration, options) {
 is outside the range of the other axis`
     );
   }
+  const shown_span = other_shown_range.maximum - other_shown_range.minimum;
+  const fraction = shown_span > 0 ? (value - other_shown_range.minimum) / shown_span : 0;
   return { fraction, least_offset: fraction * other_least_pixel_length, value };
 }
 function shared_values_title(where, role, values_datas) {
@@ -89255,6 +89237,7 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_
     configured_points,
     configured_borders
   });
+  const marker_radius = largest_radius(markers.radii);
   const sizes_legends_traces = [];
   const final_plot_size = { value: null };
   const sizing = scatters_data_sizing(configuration);
@@ -89269,7 +89252,7 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_
       has_legend: n_legends > 0,
       has_hovers: point_hover !== null,
       sides_content,
-      markers,
+      marker_radius,
       axis_lines
     });
     set_layout_selection(layout2, graph);
@@ -89347,10 +89330,13 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_
     return layout2;
   });
   if (color_per_point !== null) {
+    const plot_size = final_plot_size.value;
     const [figure_xs_range, figure_ys_range] = shown_ranges(
       configuration,
       scaled_points_xs.range,
-      scaled_points_ys.range
+      scaled_points_ys.range,
+      plot_size,
+      marker_radius
     );
     const shown_xs_range = labels?.shown_ranges[0] ?? figure_xs_range;
     const shown_ys_range = labels?.shown_ranges[1] ?? figure_ys_range;
@@ -89363,8 +89349,7 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_
       configured_borders,
       markers,
       layout,
-      // The layout is built at least once.
-      plot_size: final_plot_size.value
+      plot_size
     });
     const placed = placed_point_labels(placement_inputs, {
       xs_range: shown_xs_range,
@@ -89394,7 +89379,15 @@ function points_graph_to_figure(graph, free_size, labels, hover_per_trace, axis_
     });
   }
   set_used_data(sizes, layout);
-  return { figure: plotly_figure([...traces, ...sizes_legends_traces], layout), sizes };
+  return {
+    figure: plotly_figure([...traces, ...sizes_legends_traces], layout),
+    sizes,
+    uirevision_range_per_axis: uirevision_range_per_axis(
+      configuration,
+      scaled_points_xs.range,
+      scaled_points_ys.range
+    )
+  };
 }
 var SIZES_LEGEND_COLOR = "grey";
 var PLOTLY_LEGEND_LARGEST_SYMBOL = 16;
@@ -89650,14 +89643,8 @@ function point_marker_radius(configured_points, configured_borders, index) {
   return Math.max(radius, border_radius);
 }
 var PLOTLY_MARKER_SIZE = 6;
-function line_markers(options) {
-  const { shown_points_xs, shown_points_ys, points_size, is_stacked } = options;
-  const radius = (points_size ?? PLOTLY_MARKER_SIZE) / 2;
-  return {
-    xs: shown_points_xs,
-    ys: is_stacked ? null : shown_points_ys,
-    radii: shown_points_xs.map(() => radius)
-  };
+function line_marker_radius(n_shown_points, points_size) {
+  return n_shown_points > 0 ? (points_size ?? PLOTLY_MARKER_SIZE) / 2 : 0;
 }
 function pinned_trace_color(color, position, is_pinned) {
   if (color === null && is_pinned) {
@@ -89781,7 +89768,7 @@ function push_points_trace(traces, options) {
       name,
       hoverinfo: "none",
       mode: "markers",
-      // Markers at the plot's border extend past it, into the margins which hold them.
+      // The plot's border doesn't clip the markers.
       cliponaxis: false
     };
   };
@@ -89909,12 +89896,7 @@ function line_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
     data.diagonal_bands,
     configuration.diagonal_bands
   );
-  const markers = configuration.show_points ? line_markers({
-    shown_points_xs: shown_points_xs.values,
-    shown_points_ys: shown_points_ys.values,
-    points_size: configuration.points_size,
-    is_stacked: false
-  }) : null;
+  const marker_radius = configuration.show_points ? line_marker_radius(shown_points_xs.values.length, configuration.points_size) : 0;
   const sizing = scatters_data_sizing(configuration);
   const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
     const sides_content = new SidesContent(least_plot_pixel_size(sizing), plot_size);
@@ -89926,7 +89908,7 @@ function line_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
       has_legend: false,
       has_hovers: hover !== null,
       sides_content,
-      markers,
+      marker_radius,
       axis_lines
     });
     set_layout_margins(layout2, configuration.figure, sides_content);
@@ -89934,7 +89916,15 @@ function line_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
     return layout2;
   });
   set_used_data(sizes, layout);
-  return { figure: plotly_figure(traces, layout), sizes };
+  return {
+    figure: plotly_figure(traces, layout),
+    sizes,
+    uirevision_range_per_axis: uirevision_range_per_axis(
+      configuration,
+      scaled_points_xs.range,
+      scaled_points_ys.range
+    )
+  };
 }
 var STACK_GROUP = "stacked";
 function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
@@ -89999,7 +89989,7 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
       break;
   }
   const traces = [];
-  const lines_markers = [];
+  let marker_radius = 0;
   let has_hovers = false;
   lines_indices.forEach((line_index, line_position) => {
     const line = lines[line_index];
@@ -90015,14 +90005,7 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
     };
     const points_size = line.points_size ?? configuration.points_size;
     if (configuration.show_points) {
-      lines_markers.push(
-        line_markers({
-          shown_points_xs: line_points_xs.values,
-          shown_points_ys: line_points_ys.values,
-          points_size,
-          is_stacked: stacking !== null
-        })
-      );
+      marker_radius = Math.max(marker_radius, line_marker_radius(line_points_xs.values.length, points_size));
     }
     let fill;
     if (!configuration.line.is_filled) {
@@ -90087,12 +90070,6 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
     data.diagonal_bands,
     configuration.diagonal_bands
   );
-  const markers = configuration.show_points ? {
-    xs: lines_markers.flatMap((line_marks) => line_marks.xs),
-    // The markers of lines which aren't stacked have their ys.
-    ys: stacking === null ? lines_markers.flatMap((line_marks) => line_marks.ys) : null,
-    radii: lines_markers.flatMap((line_marks) => line_marks.radii)
-  } : null;
   const legend_labels = lines.flatMap((line) => line.is_shown && line.name !== null ? [line.name] : []);
   const sizing = scatters_data_sizing(configuration);
   const [layout, sizes] = finalize_layout(configuration.figure, sizing, free_size, (size, plot_size) => {
@@ -90105,7 +90082,7 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
       has_legend: configuration.legend.show,
       has_hovers,
       sides_content,
-      markers,
+      marker_radius,
       axis_lines
     });
     if (configuration.legend.show) {
@@ -90126,7 +90103,11 @@ function lines_graph_to_figure(graph, free_size, hover_per_trace, axis_lines) {
     return layout2;
   });
   set_used_data(sizes, layout);
-  return { figure: plotly_figure(traces, layout), sizes };
+  return {
+    figure: plotly_figure(traces, layout),
+    sizes,
+    uirevision_range_per_axis: uirevision_range_per_axis(configuration, scaled_xs_range, scaled_ys_range)
+  };
 }
 function unify_lines_points(lines_points_xs, lines_points_ys) {
   let stacked_minimum = 0;
@@ -90259,7 +90240,7 @@ function push_line_trace(traces, options) {
     fill: options.fill,
     stackgroup: options.stack_group ?? null,
     groupnorm: options.group_norm ?? null,
-    // Markers at the plot's border extend past it, into the margins which hold them.
+    // The plot's border doesn't clip the markers.
     cliponaxis: false
   });
 }
@@ -90282,7 +90263,7 @@ function data_axes_titles(graph) {
   return [graph.data.x.title, graph.data.y.title];
 }
 function scatters_layout(graph, options) {
-  const { size, scaled_xs_range, scaled_ys_range, shapes, has_legend, has_hovers, sides_content, markers } = options;
+  const { size, scaled_xs_range, scaled_ys_range, shapes, has_legend, has_hovers, sides_content, marker_radius } = options;
   const configuration = graph.configuration;
   const layout = plotly_layout(configuration.figure, {
     size,
@@ -90295,24 +90276,26 @@ function scatters_layout(graph, options) {
   const [x_axis_title, y_axis_title] = data_axes_titles(graph);
   const x_axis = configuration.x_axis;
   const y_axis = configuration.y_axis;
-  const [shown_xs_range, shown_ys_range] = shown_ranges(configuration, scaled_xs_range, scaled_ys_range);
-  if (markers !== null) {
-    add_markers(sides_content, {
-      x_fractions: range_fractions(markers.xs, shown_xs_range),
-      y_fractions: markers.ys === null ? null : range_fractions(markers.ys, shown_ys_range),
-      radii: markers.radii
-    });
-  }
+  const [shown_xs_range, shown_ys_range] = shown_ranges(
+    configuration,
+    scaled_xs_range,
+    scaled_ys_range,
+    sides_content.plot_size,
+    marker_radius
+  );
+  const [values_xs_range, values_ys_range] = unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range);
   const x_line_place = axis_line_place(x_axis, {
     field: "x_axis",
     other_axis_configuration: y_axis,
-    other_range: shown_ys_range,
+    other_values_range: values_ys_range,
+    other_shown_range: shown_ys_range,
     other_least_pixel_length: sides_content.least_plot_size.height
   });
   const y_line_place = axis_line_place(y_axis, {
     field: "y_axis",
     other_axis_configuration: x_axis,
-    other_range: shown_xs_range,
+    other_values_range: values_xs_range,
+    other_shown_range: shown_xs_range,
     other_least_pixel_length: sides_content.least_plot_size.width
   });
   const axis_lines = options.axis_lines;
@@ -90350,13 +90333,52 @@ function range_fractions(values, range) {
   count_work(values.length);
   return fractions;
 }
-function shown_ranges(configuration, scaled_xs_range, scaled_ys_range) {
+function unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range) {
   const x_axis = configuration.x_axis;
   const y_axis = configuration.y_axis;
   return [
     y_axis.position === "ZeroPosition" ? zero_forced_range(scaled_xs_range, x_axis.scale) : scaled_xs_range,
     x_axis.position === "ZeroPosition" ? zero_forced_range(scaled_ys_range, y_axis.scale) : scaled_ys_range
   ];
+}
+function uirevision_range_per_axis(configuration, scaled_xs_range, scaled_ys_range) {
+  const [xs_range, ys_range] = unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range);
+  return /* @__PURE__ */ new Map([
+    ["xaxis", xs_range],
+    ["yaxis", ys_range]
+  ]);
+}
+function shown_ranges(configuration, scaled_xs_range, scaled_ys_range, plot_size, marker_radius) {
+  const [xs_range, ys_range] = unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range);
+  let xs_pixels_per_unit = padded_pixels_per_unit(xs_range, plot_size.width, marker_radius);
+  let ys_pixels_per_unit = padded_pixels_per_unit(ys_range, plot_size.height, marker_radius);
+  if (configuration.same_scale && xs_pixels_per_unit !== null && ys_pixels_per_unit !== null) {
+    xs_pixels_per_unit = ys_pixels_per_unit = Math.min(xs_pixels_per_unit, ys_pixels_per_unit);
+  }
+  return [
+    padded_range(xs_range, marker_radius, xs_pixels_per_unit),
+    padded_range(ys_range, marker_radius, ys_pixels_per_unit)
+  ];
+}
+function largest_radius(radii) {
+  let largest = 0;
+  for (const radius of radii) {
+    largest = Math.max(largest, radius);
+  }
+  count_work(radii.length);
+  return largest;
+}
+function padded_pixels_per_unit(range, pixel_length, radius) {
+  const span = Math.abs(range.maximum - range.minimum);
+  const inner_pixel_length = pixel_length - 2 * radius;
+  return span > 0 && inner_pixel_length > 0 ? inner_pixel_length / span : null;
+}
+function padded_range(range, radius, pixels_per_unit) {
+  if (pixels_per_unit === null) {
+    return range;
+  }
+  const padding = Math.sign(range.maximum - range.minimum) * radius / pixels_per_unit;
+  return { minimum: range.minimum - padding, maximum: range.maximum + padding };
 }
 function same_scale_shown_ranges(configuration, shown_xs_range, shown_ys_range, plot_size) {
   const xs_span = Math.abs(shown_xs_range.maximum - shown_xs_range.minimum);
@@ -90786,7 +90808,7 @@ function refuse_any_size(size, call, reason) {
 function graph_to_labeled_figure(graph, options, labels, hover_per_trace, axis_lines = null) {
   const graph_figure = kind_figure(graph, options, labels, hover_per_trace, axis_lines);
   const figure = graph_figure.figure;
-  figure.layout["uirevision"] = figure_uirevision(graph, figure.layout);
+  figure.layout["uirevision"] = figure_uirevision(graph, figure.layout, graph_figure.uirevision_range_per_axis);
   figure.layout["datarevision"] = figure_datarevision(figure);
   return graph_figure;
 }
@@ -90815,7 +90837,7 @@ function kind_figure(graph, options, labels, hover_per_trace, axis_lines) {
   throw not_drawn_graph_error();
 }
 var PLOTLY_AXIS_KEY = /^[xy]axis\d*$/;
-function figure_uirevision(graph, layout) {
+function figure_uirevision(graph, layout, range_per_axis) {
   let axes;
   let values_orientation = null;
   if (graph instanceof PointsGraph || graph instanceof LineGraph || graph instanceof LinesGraph) {
@@ -90843,7 +90865,8 @@ function figure_uirevision(graph, layout) {
   builder.list(axes_keys.length);
   for (const axis_key of axes_keys) {
     const axis_layout = layout[axis_key];
-    const range = axis_layout["range"] ?? null;
+    const given_range = range_per_axis?.get(axis_key);
+    const range = given_range === void 0 ? axis_layout["range"] ?? null : [given_range.minimum, given_range.maximum];
     builder.string(axis_key);
     builder.list(range === null ? null : range.length);
     for (const end of range ?? []) {
@@ -90856,7 +90879,10 @@ function figure_uirevision(graph, layout) {
 function figure_datarevision(figure) {
   const builder = new KeyBuilder();
   write_figure_arrays(builder, "data", figure.data);
-  write_figure_arrays(builder, "layout", figure.layout);
+  for (const [key, value] of Object.entries(figure.layout)) {
+    const kept_value = PLOTLY_AXIS_KEY.test(key) ? { ...value, range: void 0 } : value;
+    write_figure_arrays(builder, `layout.${key}`, kept_value);
+  }
   return builder.hex();
 }
 function write_figure_arrays(builder, path, value) {
@@ -91671,7 +91697,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   ];
   const free_gestures = () => {
     if (!is_closed) {
-      disable_overlapping_drag_boxes(element);
+      disable_axis_drag_boxes(element);
     }
   };
   handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
@@ -91773,7 +91799,6 @@ async function show_graph_placing_labels(element, graph, options, place) {
       const resized_figure = resized.figure;
       resized_figure.layout["uirevision"] = uirevision;
       keep_user_ranges(resized_figure.layout, shown_figure.layout, plotly_element.layout);
-      resized_figure.layout["datarevision"] = figure_datarevision(resized_figure);
       shown_figure = resized_figure;
       shown_sizes = resized.sizes;
       void draw_again();
@@ -92099,40 +92124,19 @@ function are_same_offsets(annotations, other_annotations, label_annotations) {
   }
   return true;
 }
-var AXIS_DRAG_BOXES_SELECTOR = ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag";
-var SUBPLOT_CORNERS_SELECTOR = ".nwdrag, .nedrag, .swdrag, .sedrag";
-function disable_overlapping_drag_boxes(element) {
+function disable_axis_drag_boxes(element) {
   const subplots = plotly_subplots(element);
-  const main_subplots = [...subplots.values()].filter((subplot) => subplot.mainplot === void 0);
   for (const subplot_drag_boxes of element.querySelectorAll(".draglayer > g")) {
     const name = subplot_drag_boxes.getAttribute("class") ?? "";
     const subplot = subplots.get(name);
     if (subplot === void 0) {
       throw new Error(`no Plotly subplot of the drag boxes of: ${name}`);
     }
-    if (subplot.mainplot !== void 0 && (is_twin_axis(subplot.xaxis) || is_twin_axis(subplot.yaxis))) {
-      for (const drag_box of subplot_drag_boxes.querySelectorAll(".drag")) {
-        if (drag_box.onmousedown !== null) {
-          drag_box.style.pointerEvents = "none";
-        }
-      }
-      continue;
-    }
-    const plot_area = subplot_drag_boxes.querySelector(".nsewdrag")?.getBoundingClientRect();
-    for (const axis_drag_box of subplot_drag_boxes.querySelectorAll(AXIS_DRAG_BOXES_SELECTOR)) {
-      if (axis_drag_box.onmousedown === null) {
-        continue;
-      }
-      const box = axis_drag_box.getBoundingClientRect();
-      const is_inside = plot_area !== void 0 && Math.min(box.right, plot_area.right) - Math.max(box.left, plot_area.left) > 1 && Math.min(box.bottom, plot_area.bottom) - Math.max(box.top, plot_area.top) > 1;
-      axis_drag_box.style.pointerEvents = is_inside ? "none" : "";
-    }
-    const is_sharing_axis = main_subplots.some(
-      (other) => other !== subplot && (other.xaxis === subplot.xaxis || other.yaxis === subplot.yaxis)
-    );
-    for (const corner of subplot_drag_boxes.querySelectorAll(SUBPLOT_CORNERS_SELECTOR)) {
-      if (corner.onmousedown !== null) {
-        corner.style.pointerEvents = is_sharing_axis ? "none" : "";
+    const is_twin = subplot.mainplot !== void 0 && (is_twin_axis(subplot.xaxis) || is_twin_axis(subplot.yaxis));
+    const selector = is_twin ? ".drag" : ".drag:not(.nsewdrag)";
+    for (const drag_box of subplot_drag_boxes.querySelectorAll(selector)) {
+      if (drag_box.onmousedown !== null) {
+        drag_box.style.pointerEvents = "none";
       }
     }
   }

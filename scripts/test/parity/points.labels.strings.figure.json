@@ -53,15 +53,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
-            "r": 21,
-            "t": 17,
-            "b": 29,
+            "l": 35,
+            "r": 19,
+            "t": 15,
+            "b": 28,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.5011547344110854, 101.50115473441109],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -72,12 +72,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.018207282913165267,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.8895348837209303, 101.88953488372093],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -88,7 +88,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.014573991031390133,
             "showline": true
         },
         "annotations": [
@@ -108,8 +108,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 6,
-                "ay": -23,
+                "ax": 2,
+                "ay": -25,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -134,8 +134,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 23,
-                "ay": 7,
+                "ax": 18,
+                "ay": 13,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -212,8 +212,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": -22,
-                "ay": 7,
+                "ax": -2,
+                "ay": 25,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -228,7 +228,7 @@
             "layout": {}
         },
         "uirevision": "74bd9bd4b8602646",
-        "datarevision": "06cc3b02ae2cc06c"
+        "datarevision": "89ac33177d2687d6"
     },
     "config": {
         "doubleClick": "reset",

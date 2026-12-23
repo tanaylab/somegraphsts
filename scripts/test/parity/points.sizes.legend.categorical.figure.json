@@ -209,7 +209,7 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.2169576059850374
+            "maxheight": 0.21271393643031786
         },
         "hoverlabel": {
             "font": {
@@ -223,15 +223,15 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
+            "l": 35,
             "r": 86,
-            "t": 20,
-            "b": 29,
+            "t": 14,
+            "b": 27,
             "autoexpand": false
         },
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.6964285714285716, 101.69642857142857],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -242,12 +242,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.023227383863080688,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-2.435897435897436, 102.43589743589743],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -258,7 +258,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.016407599309153715,
             "showline": true
         },
         "legend2": {
@@ -278,7 +278,7 @@
             "itemsizing": "trace",
             "x": 1,
             "xanchor": "left",
-            "y": 0.7581047381546134,
+            "y": 0.7628361858190709,
             "yanchor": "top",
             "indentation": 10,
             "bgcolor": "rgba(0,0,0,0)",
@@ -287,7 +287,7 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.35910224438902744
+            "maxheight": 0.35207823960880197
         },
         "annotations": [
             {
@@ -315,7 +315,7 @@
                 "xref": "paper",
                 "xanchor": "left",
                 "xshift": 10,
-                "y": 0.7581047381546134,
+                "y": 0.7628361858190709,
                 "yref": "paper",
                 "yanchor": "top",
                 "yshift": -5,
@@ -332,7 +332,7 @@
             "layout": {}
         },
         "uirevision": "ff6f700fca2b7223",
-        "datarevision": "55893d1843ded087"
+        "datarevision": "c45f1a38cede7a5b"
     },
     "config": {
         "doubleClick": "reset",

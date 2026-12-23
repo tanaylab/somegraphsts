@@ -326,7 +326,7 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.24166666666666667
+            "maxheight": 0.24033149171270718
         },
         "hoverlabel": {
             "font": {
@@ -340,10 +340,10 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 60,
+            "l": 59,
             "r": 99,
             "t": 37,
-            "b": 53,
+            "b": 51,
             "autoexpand": false
         },
         "annotations": [
@@ -359,7 +359,7 @@
                 "y": 0,
                 "xanchor": "center",
                 "yanchor": "top",
-                "yshift": -29,
+                "yshift": -26.92817679558011,
                 "xref": "paper",
                 "yref": "paper",
                 "showarrow": false
@@ -377,7 +377,7 @@
                 "y": 0.5,
                 "xanchor": "right",
                 "yanchor": "middle",
-                "xshift": -35.879999999999995,
+                "xshift": -34.496236162361626,
                 "xref": "paper",
                 "yref": "paper",
                 "showarrow": false
@@ -407,7 +407,7 @@
                 "xref": "paper",
                 "xanchor": "left",
                 "xshift": 10,
-                "y": 0.7305555555555555,
+                "y": 0.7320441988950276,
                 "yref": "paper",
                 "yanchor": "top",
                 "yshift": -5,
@@ -425,7 +425,7 @@
                 "xref": "paper",
                 "xanchor": "left",
                 "xshift": 10,
-                "y": 0.461111111111111,
+                "y": 0.46408839779005523,
                 "yref": "paper",
                 "yanchor": "top",
                 "yshift": -5,
@@ -439,7 +439,7 @@
         ],
         "xaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-1.4231499051233398, 101.42314990512334],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -450,12 +450,12 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.020718232044198894,
             "showline": true
         },
         "yaxis": {
             "automargin": true,
-            "range": [0, 100],
+            "range": [-2.1613832853025934, 102.16138328530259],
             "showgrid": true,
             "gridcolor": "lightgrey",
             "showticklabels": true,
@@ -466,7 +466,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.013837638376383765,
             "showline": true
         },
         "legend2": {
@@ -483,7 +483,7 @@
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
-            "y": 0.7305555555555555,
+            "y": 0.7320441988950276,
             "yanchor": "top",
             "indentation": 10,
             "bgcolor": "rgba(0,0,0,0)",
@@ -492,7 +492,7 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.24166666666666667
+            "maxheight": 0.24033149171270718
         },
         "legend3": {
             "title": {
@@ -508,7 +508,7 @@
             "tracegroupgap": 0,
             "x": 1,
             "xanchor": "left",
-            "y": 0.461111111111111,
+            "y": 0.46408839779005523,
             "yanchor": "top",
             "indentation": 10,
             "bgcolor": "rgba(0,0,0,0)",
@@ -517,14 +517,14 @@
                 "weight": "normal",
                 "style": "normal"
             },
-            "maxheight": 0.24166666666666667
+            "maxheight": 0.24033149171270718
         },
         "template": {
             "data": {},
             "layout": {}
         },
         "uirevision": "3059bd3ee88a8f2b",
-        "datarevision": "784be0b9225d5642"
+        "datarevision": "efadddd0a3c59e16"
     },
     "config": {
         "doubleClick": "reset",

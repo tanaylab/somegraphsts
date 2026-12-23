@@ -153,29 +153,11 @@ function stub_plotly(calls: PlotlyCall[]): PlotlyLibrary {
 // The handler of a Plotly event.
 type Handler = (event: unknown) => void;
 
-// A box of a stub part of a figure, as `getBoundingClientRect` gives it.
-interface StubBox {
-    readonly left: number;
-    readonly top: number;
-    readonly right: number;
-    readonly bottom: number;
-}
-
-// A stub part of a figure which Plotly drew: its box in the page, its inline style, and its handler of a press of the
-// mouse (`null` for a part which Plotly disabled).
+// A stub part of a figure which Plotly drew: its inline style, and its handler of a press of the mouse (`null` for a
+// part which Plotly disabled).
 class StubPart {
-    box: StubBox;
     readonly style = { pointerEvents: "" };
     onmousedown: (() => void) | null = () => undefined;
-
-    constructor(box: StubBox) {
-        this.box = box;
-    }
-
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
-    getBoundingClientRect(): StubBox {
-        return this.box;
-    }
 }
 
 // A subplot which Plotly computed (internal to Plotly): its axes, and the name of the subplot it is drawn over, if it
@@ -190,27 +172,19 @@ interface StubPlot {
 const LONE_PLOT: StubPlot = { xaxis: {}, yaxis: {}, mainplot: undefined };
 
 // A stub subplot of a figure which Plotly drew: its name, the subplot which Plotly computed, and its drag boxes (in
-// a `.draglayer > g` whose class is the name): those of its plot area (its `.nsewdrag`, if any), of its axes, and of
-// its corners.
+// a `.draglayer > g` whose class is the name): that of its plot area (its `.nsewdrag`, if any), and the others (of its
+// axes and its corners).
 class StubSubplot {
     readonly name: string;
     readonly plot: StubPlot;
     readonly plot_area: StubPart | null;
-    readonly axis_drag_boxes: readonly StubPart[];
-    readonly corners: readonly StubPart[];
+    readonly other_drag_boxes: readonly StubPart[];
 
-    constructor(
-        name: string,
-        plot: StubPlot,
-        plot_area: StubPart | null,
-        axis_drag_boxes: readonly StubPart[],
-        corners: readonly StubPart[] = [],
-    ) {
+    constructor(name: string, plot: StubPlot, plot_area: StubPart | null, other_drag_boxes: readonly StubPart[]) {
         this.name = name;
         this.plot = plot;
         this.plot_area = plot_area;
-        this.axis_drag_boxes = axis_drag_boxes;
-        this.corners = corners;
+        this.other_drag_boxes = other_drag_boxes;
     }
 
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
@@ -219,19 +193,12 @@ class StubSubplot {
     }
 
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
-    querySelector(selector: string): StubPart | null {
-        return selector === ".nsewdrag" ? this.plot_area : null;
-    }
-
-    // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
     querySelectorAll(selector: string): readonly StubPart[] {
         switch (selector) {
-            case ".nsdrag, .ndrag, .sdrag, .ewdrag, .wdrag, .edrag":
-                return this.axis_drag_boxes;
-            case ".nwdrag, .nedrag, .swdrag, .sedrag":
-                return this.corners;
+            case ".drag:not(.nsewdrag)":
+                return this.other_drag_boxes;
             case ".drag":
-                return [...(this.plot_area === null ? [] : [this.plot_area]), ...this.axis_drag_boxes, ...this.corners];
+                return [...(this.plot_area === null ? [] : [this.plot_area]), ...this.other_drag_boxes];
             default:
                 throw new Error(`no drag boxes of the stub subplot by: ${selector}`);
         }
@@ -478,95 +445,58 @@ describe("show_graph", () => {
         assert.equal(the_observer().observed, element);
     });
 
-    it("frees the drags in the plot area from the drag boxes there, except those which Plotly disabled", async () => {
+    it("leaves the drags to the plot areas, after every draw, except where Plotly disabled them", async () => {
         const element = new StubElement(640, 480);
-        const inside = new StubPart({ left: 10, top: 40, right: 90, bottom: 60 });
-        const beside = new StubPart({ left: -20, top: 10, right: 1, bottom: 90 });
-        beside.style.pointerEvents = "none";
-        const disabled = new StubPart({ left: 10, top: 100, right: 90, bottom: 120 });
-        disabled.style.pointerEvents = "none";
-        disabled.onmousedown = null;
-        const plot_area = new StubPart({ left: 0, top: 0, right: 100, bottom: 100 });
-        show_subplots(element, [new StubSubplot("xy", LONE_PLOT, plot_area, [inside, beside, disabled])]);
-        await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
-        assert.deepEqual(
-            [inside.style.pointerEvents, beside.style.pointerEvents, disabled.style.pointerEvents],
-            ["none", "", "none"],
-        );
-        inside.box = { left: 10, top: 100, right: 90, bottom: 120 };
-        element.emit("plotly_relayout", { "xaxis.range": [0, 1] });
-        assert.deepEqual([inside.style.pointerEvents, disabled.style.pointerEvents], ["", "none"]);
-    });
-
-    it("frees the drag boxes of other subplots from the corners of each subplot which shares an axis", async () => {
-        const element = new StubElement(640, 480);
-        const shared_axis = {};
+        // A lone subplot, which an axis of names on its far side overlays (and matches).
         const lone_axes = { xaxis: {}, yaxis: {} };
-        // A dendrogram over its heatmap, which share the x axis, and a lone subplot beside them, which an axis of names
-        // on its far side overlays (and matches).
-        const heatmap_corner = new StubPart({ left: -20, top: -20, right: 0, bottom: 0 });
-        const dendrogram_corner = new StubPart({ left: -20, top: -60, right: 0, bottom: -40 });
-        const lone_corner = new StubPart({ left: 200, top: -20, right: 220, bottom: 0 });
-        lone_corner.style.pointerEvents = "none";
-        const disabled_corner = new StubPart({ left: 300, top: -20, right: 320, bottom: 0 });
-        disabled_corner.style.pointerEvents = "none";
-        disabled_corner.onmousedown = null;
-        const far_drag_box = new StubPart({ left: 300, top: 0, right: 320, bottom: 100 });
-        const plot_area = (left: number): StubPart => new StubPart({ left, top: 0, right: left + 100, bottom: 100 });
+        const plot_area = new StubPart();
+        const axis_drag_box = new StubPart();
+        const corner = new StubPart();
+        const disabled = new StubPart();
+        disabled.style.pointerEvents = "all";
+        disabled.onmousedown = null;
+        const names_plot_area = new StubPart();
+        const names_drag_box = new StubPart();
         show_subplots(element, [
-            new StubSubplot(
-                "xy",
-                { xaxis: shared_axis, yaxis: {}, mainplot: undefined },
-                plot_area(0),
-                [],
-                [heatmap_corner],
-            ),
+            new StubSubplot("xy", { ...lone_axes, mainplot: undefined }, plot_area, [axis_drag_box, corner, disabled]),
             new StubSubplot(
                 "xy2",
-                { xaxis: shared_axis, yaxis: {}, mainplot: undefined },
-                plot_area(0),
-                [],
-                [dendrogram_corner],
-            ),
-            new StubSubplot(
-                "x3y3",
-                { ...lone_axes, mainplot: undefined },
-                plot_area(200),
-                [],
-                [lone_corner, disabled_corner],
-            ),
-            new StubSubplot(
-                "x3y4",
-                { xaxis: lone_axes.xaxis, yaxis: { overlaying: "y3", matches: "y3" }, mainplot: "x3y3" },
-                null,
-                [far_drag_box],
+                { xaxis: lone_axes.xaxis, yaxis: { overlaying: "y", matches: "y" }, mainplot: "xy" },
+                names_plot_area,
+                [names_drag_box],
             ),
         ]);
         await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
-        assert.deepEqual(
-            [heatmap_corner, dendrogram_corner, lone_corner, disabled_corner, far_drag_box].map(
+        const pointer_events = (): string[] =>
+            [plot_area, axis_drag_box, corner, disabled, names_plot_area, names_drag_box].map(
                 (drag_box) => drag_box.style.pointerEvents,
-            ),
-            ["none", "none", "", "none", ""],
-        );
+            );
+        assert.deepEqual(pointer_events(), ["", "none", "none", "all", "", "none"]);
+        axis_drag_box.style.pointerEvents = "";
+        element.emit("plotly_relayout", { "xaxis.range": [0, 1] });
+        assert.deepEqual(pointer_events(), ["", "none", "none", "all", "", "none"]);
     });
 
-    it("frees the drag boxes of an axis from those of its twin, except those which Plotly disabled", async () => {
+    it("leaves the drags of a twin axis to the axis it overlays, except where Plotly disabled them", async () => {
         const element = new StubElement(640, 480);
         const x_axis = {};
-        const twin_drag_box = new StubPart({ left: -20, top: 10, right: 0, bottom: 90 });
-        const disabled_drag_box = new StubPart({ left: -20, top: 0, right: 0, bottom: 10 });
+        const twin_plot_area = new StubPart();
+        const twin_drag_box = new StubPart();
+        const disabled_drag_box = new StubPart();
         disabled_drag_box.style.pointerEvents = "all";
         disabled_drag_box.onmousedown = null;
         show_subplots(element, [
             new StubSubplot("xy", { xaxis: x_axis, yaxis: {}, mainplot: undefined }, null, []),
-            new StubSubplot("xy2", { xaxis: x_axis, yaxis: { overlaying: "y" }, mainplot: "xy" }, null, [
+            new StubSubplot("xy2", { xaxis: x_axis, yaxis: { overlaying: "y" }, mainplot: "xy" }, twin_plot_area, [
                 twin_drag_box,
                 disabled_drag_box,
             ]),
         ]);
         await show_graph(element.element, fixture_graph("points"), { plotly: stub_plotly([]) });
-        assert.deepEqual([twin_drag_box.style.pointerEvents, disabled_drag_box.style.pointerEvents], ["none", "all"]);
+        assert.deepEqual(
+            [twin_plot_area, twin_drag_box, disabled_drag_box].map((drag_box) => drag_box.style.pointerEvents),
+            ["none", "none", "all"],
+        );
     });
 
     it("fails on drag boxes of a subplot which Plotly didn't compute", async () => {
@@ -896,9 +826,10 @@ describe("show_graph", () => {
         run_frames();
         await settled();
         const figures = calls.map(([, figure]) => figure as PlotlyFigure);
+        // The resized figure places the line of the y axis for the whole x range, so it is moved again for the zoom.
         assert.deepEqual(
             calls.map(([name]) => name),
-            ["newPlot", "react", "react"],
+            ["newPlot", "react", "react", "react"],
         );
         const [, labeled] = figures as [PlotlyFigure, PlotlyFigure];
         assert.notDeepEqual(labeled.layout["annotations"], drawn.layout["annotations"]);
@@ -1928,6 +1859,29 @@ describe("show_graph", () => {
             return [scaled_range(xs), scaled_range(ys)];
         }
 
+        // A `figure` whose lines of some axes are moved to their `position_per_axis`, as Plotly shows them once a zoom
+        // or a pan changes the range of the other axis. A line is at the edge of the plot (0 or 1) while its value of
+        // the other axis is outside the range shown.
+        function with_line_positions(figure: PlotlyFigure, position_per_axis: Record<string, number>): PlotlyFigure {
+            const layout = { ...figure.layout };
+            for (const [axis, position] of Object.entries(position_per_axis)) {
+                layout[axis] = { ...(layout[axis] as PlotlyObject), position };
+            }
+            return { ...figure, layout };
+        }
+
+        // A `resized` figure whose zoomed `axes` keep their ranges in the `shown` figure, as a resize draws it. So
+        // Plotly keeps the user's ranges.
+        function with_kept_ranges(resized: PlotlyFigure, shown: PlotlyFigure, axes: readonly string[]): PlotlyFigure {
+            const layout = { ...resized.layout };
+            for (const axis of axes) {
+                layout[axis] = { ...(layout[axis] as PlotlyObject), range: [...figure_range(shown, axis)] };
+            }
+            const kept = { ...resized, layout };
+            layout["datarevision"] = figure_datarevision(kept);
+            return kept;
+        }
+
         // The annotations of a `shown` figure of a graph, with its labels placed afresh for a size of its figure and
         // the (scaled) ranges which its axes show (`null` for those of the figure).
         function fresh_annotations(
@@ -2002,8 +1956,10 @@ describe("show_graph", () => {
                     zoom_middle(element, figure),
                 );
                 assert.equal(n_zoomed_placements, 1);
+                // The zoom hides the minimums of both axes, so both lines move to the edges of the plot.
+                const edged = with_line_positions(figure, { xaxis: 0, yaxis: 0 });
                 const zoomed_annotations = fresh_annotations(graph, size, [xs_range, ys_range], figure);
-                assert_annotations_react(calls.slice(1), figure, zoomed_annotations);
+                assert_annotations_react(calls.slice(1), edged, zoomed_annotations);
                 assert.deepEqual(changed_fields(figure, zoomed_annotations), fields);
 
                 await settled();
@@ -2016,7 +1972,7 @@ describe("show_graph", () => {
                 assert.equal(n_panned_placements, 1);
                 assert_annotations_react(
                     calls.slice(2),
-                    figure,
+                    edged,
                     fresh_annotations(graph, size, [scaled_range(panned_xs), ys_range], zoomed),
                 );
             }
@@ -2121,22 +2077,25 @@ describe("show_graph", () => {
             the_observer().trigger();
             const [, n_placements] = counting_placements(run_frames);
             assert.equal(n_placements, 1);
-            const resized_figure = graph_to_labeled_figure(
+            const built_figure = graph_to_labeled_figure(
                 graph,
                 { size: new PixelSize(other_size) },
                 { shown_ranges: [scaled_range(xs), null], placed: null, trace_per_label_annotation: new Map() },
                 new Map(),
             ).figure;
+            const resized_figure = with_kept_ranges(built_figure, figure, ["xaxis"]);
             assert.deepEqual(calls.slice(2), [["react", resized_figure]]);
             assert.deepEqual((element.layout["xaxis"] as PlotlyObject)["range"], xs);
+            // The resized figure places the line of the y axis for the whole x range, so it is moved again for the
+            // zoom, which hides the minimum of the x axis.
             await settled();
-            assert.equal(calls.length, 3);
+            assert.deepEqual(calls.slice(3), [["react", with_line_positions(resized_figure, { yaxis: 0 })]]);
 
             const ys = middle_half(figure_range(resized_figure, "yaxis"));
             relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
             assert_annotations_react(
-                calls.slice(3),
-                resized_figure,
+                calls.slice(4),
+                with_line_positions(resized_figure, { xaxis: 0, yaxis: 0 }),
                 fresh_annotations(graph, other_size, [scaled_range(xs), scaled_range(ys)], resized_figure),
             );
         });
@@ -2180,15 +2139,22 @@ describe("show_graph", () => {
             const graph = points_graph("points");
             const element = new StubElement(size.width, size.height);
             await show_graph(element.element, graph, { plotly: stub_plotly(calls) });
-            const ys = middle_half(figure_range(element_figure(graph, size), "yaxis"));
+            const figure = element_figure(graph, size);
+            const ys = middle_half(figure_range(figure, "yaxis"));
             relayout_ranges(element, { yaxis: ys }, { "yaxis.range[0]": ys[0], "yaxis.range[1]": ys[1] });
-            assert.equal(calls.length, 1);
+            // The zoom hides the minimum of the y axis, so the line of the x axis moves to the edge of the plot.
+            assert.deepEqual(calls.slice(1), [["react", with_line_positions(figure, { xaxis: 0 })]]);
+            await settled();
             element.client_width = other_size.width;
             the_observer().trigger();
             run_frames();
             await settled();
-            const resized_figure = element_figure(graph, { width: other_size.width, height: size.height });
-            assert.deepEqual(calls.slice(1), [["react", resized_figure]]);
+            const built_figure = element_figure(graph, { width: other_size.width, height: size.height });
+            const resized_figure = with_kept_ranges(built_figure, figure, ["yaxis"]);
+            assert.deepEqual(calls.slice(2), [
+                ["react", resized_figure],
+                ["react", with_line_positions(resized_figure, { xaxis: 0 })],
+            ]);
             assert.deepEqual((element.layout["yaxis"] as PlotlyObject)["range"], ys);
         });
 
@@ -2210,9 +2176,10 @@ describe("show_graph", () => {
                 ["newPlot", "react", "react", "react"],
             );
             assert.deepEqual(calls[2], ["react", next_figure]);
+            // The zoom hides the minimums of both axes, so both lines move to the edges of the plot.
             assert_annotations_react(
                 calls.slice(3),
-                next_figure,
+                with_line_positions(next_figure, { xaxis: 0, yaxis: 0 }),
                 fresh_annotations(next_graph, size, zoomed_ranges, next_figure),
             );
 
@@ -2359,9 +2326,14 @@ describe("show_graph", () => {
                 const react_layout = (calls[n_calls] as PlotlyCall)[1] as PlotlyFigure;
                 assert.equal((react_layout.layout["xaxis"] as PlotlyObject)["position"], position);
             }
+            // A zoom of the x axis keeps the line of the x axis. It hides the 0 of the x axis, so the line of the y
+            // axis moves to the edge of the plot.
             relayout_ranges(element, { xaxis: [20, 30] }, { "xaxis.range": [20, 30] });
             await settled();
-            assert.equal(calls.length, 5);
+            assert.equal(calls.length, 6);
+            const zoomed_layout = ((calls[5] as PlotlyCall)[1] as PlotlyFigure).layout;
+            assert.equal((zoomed_layout["xaxis"] as PlotlyObject)["position"], x_axis["position"]);
+            assert.equal((zoomed_layout["yaxis"] as PlotlyObject)["position"], 0);
         });
 
         it("places the line of an axis along the domain which Plotly computed for the other axis", async () => {
@@ -2405,7 +2377,8 @@ describe("show_graph", () => {
             assert.equal(calls.length, 3);
             const ys = middle_half(figure_range(figure, "yaxis"));
             const latest_annotations = fresh_annotations(graph, size, [scaled_range(xs), scaled_range(ys)], figure);
-            assert_annotations_react(calls.slice(2), figure, latest_annotations);
+            const edged = with_line_positions(figure, { xaxis: 0, yaxis: 0 });
+            assert_annotations_react(calls.slice(2), edged, latest_annotations);
             assert.deepEqual(overlaps, []);
         });
 
@@ -2418,9 +2391,14 @@ describe("show_graph", () => {
             const reversed_xs = [...figure_range(figure, "xaxis")].reverse() as [number, number];
             relayout_ranges(element, { xaxis: reversed_xs }, { "xaxis.range": [...reversed_xs] });
             const reversed_annotations = fresh_annotations(graph, size, [scaled_range(reversed_xs), null], figure);
-            // The line of the y axis is at the minimum of the x axis, which is now at the right edge of the plot.
-            const y_axis = { ...(figure.layout["yaxis"] as PlotlyObject), position: 1 };
-            const reversed_figure = { ...figure, layout: { ...figure.layout, yaxis: y_axis } };
+            // The line of the y axis is at the minimum of the x axis, which is now near the right edge of the plot, at
+            // the mirror of its place in the figure.
+            const reversed_layout = ((calls[1] as PlotlyCall)[1] as PlotlyFigure).layout;
+            const position = (reversed_layout["yaxis"] as PlotlyObject)["position"] as number;
+            const shown_position = (figure.layout["yaxis"] as PlotlyObject)["position"] as number;
+            assert.ok(shown_position > 0);
+            assert.ok(Math.abs(position - (1 - shown_position)) < 1e-12);
+            const reversed_figure = with_line_positions(figure, { yaxis: position });
             assert_annotations_react(calls.slice(1), reversed_figure, reversed_annotations);
             await settled();
             assert.equal(calls.length, 2);
