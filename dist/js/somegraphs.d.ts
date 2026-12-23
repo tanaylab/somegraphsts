@@ -7028,6 +7028,11 @@ export interface PlotlyFigure {
 	/** The frames of an animation (none). */
 	readonly frames: PlotlyObject[];
 }
+/**
+ * The format of a value of a hover when no `hover_format` is given, for a floating point value: 3 significant digits.
+ * An integer value is shown in full.
+ */
+export declare const DEFAULT_HOVER_FORMAT: NumberFormat;
 /** A graph of a kind which is drawn. */
 export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
 /**
@@ -7596,6 +7601,109 @@ export declare function svg_to_pdf(svg: string, size: {
  * @throws {Error} If the memory of WebAssembly can't grow to what the placement needs.
  */
 export declare function place_heatmap(graph: HeatmapGraph): Promise<HeatmapGraphPlacement>;
+/** How a number is written as text: with a fixed number of `digits`, or of significant `sigdigits`. */
+export interface NumberTextOptions {
+	/** The number of digits after the decimal point, if fixed. */
+	readonly digits?: number | null;
+	/** The number of significant digits, if not fixed. */
+	readonly sigdigits?: number | null;
+	/** Whether to group the digits by 3. */
+	readonly separated?: boolean;
+}
+/**
+ * A value as text. Exactly one of `digits` and `sigdigits` must be given.
+ *
+ * With `digits`, the text has a fixed number of digits after the decimal point (e.g. `0.01` for `0.012345` with 2
+ * digits).
+ *
+ * With `sigdigits`, the text has that many significant digits (e.g. `0.0123` for `0.012345` with 3 digits). It has as
+ * many digits after the decimal point as these need, so trailing zeros are kept (e.g. `25.0` for `25` with 3 digits).
+ * It never uses scientific notation (e.g. `1230` for `1234` with 3 digits).
+ *
+ * If `separated` (the default), the digits are grouped by 3, with a narrow no-break space, on both sides of the decimal
+ * point (e.g. `12 345.678 9`, or `0.000 123`). This is a no-op for short numbers.
+ *
+ * @param value The value.
+ * @param options The `digits` or the `sigdigits`, and whether the digits are `separated`.
+ * @returns The text.
+ * @throws {InvalidGraphError} If not exactly one of `digits` and `sigdigits` is given, or if it is too low.
+ */
+export declare function number_text(value: number, options: NumberTextOptions): string;
+/**
+ * A value (a fraction) as a percent: the {@link number_text} of the percent (100 times the value), with the same
+ * options, followed by `%` (e.g. `25.0%` for `0.25` with 1 digit, or `0.123%` for `0.00123` with 3 significant digits).
+ * A value which isn't finite has no `%`.
+ *
+ * @param value The value.
+ * @param options The `digits` or the `sigdigits`, and whether the digits are `separated`.
+ * @returns The text.
+ * @throws {InvalidGraphError} If not exactly one of `digits` and `sigdigits` is given, or if it is too low.
+ */
+export declare function percent_text(value: number, options: NumberTextOptions): string;
+/** How a number is written as text in scientific notation: with a fixed number of `digits` after the decimal point. */
+export interface ScientificTextOptions {
+	/** The number of digits after the decimal point. */
+	readonly digits: number;
+	/** Whether to group the digits of the mantissa by 3. */
+	readonly separated?: boolean;
+}
+/**
+ * A value in scientific notation, with `digits` digits after the decimal point, and an exponent of at least 2 digits
+ * (e.g. `1.23e-02` for `0.012345` with 2 digits). The digits of the mantissa are `separated` (by default) as in
+ * {@link number_text}. Those of the exponent never are.
+ *
+ * @param value The value.
+ * @param options The `digits`, and whether the digits are `separated`.
+ * @returns The text.
+ * @throws {InvalidGraphError} If the `digits` isn't an integer of at least 0.
+ */
+export declare function scientific_text(value: number, options: ScientificTextOptions): string;
+/**
+ * A {@link HoverFormat} showing each value as its {@link number_text} with these options. A fixed number of `digits`
+ * suits a linear scale, and `sigdigits` suits a log scale.
+ *
+ * @param options The `digits` or the `sigdigits`, and whether the digits are `separated`.
+ * @returns The hover format.
+ * @throws {InvalidGraphError} If not exactly one of `digits` and `sigdigits` is given, or if it is too low.
+ */
+export declare function number_format(options: NumberTextOptions): NumberFormat;
+/**
+ * A {@link HoverFormat} showing each value (a fraction) as its {@link percent_text} with these options. This matches
+ * an axis whose `scale.percent` is set.
+ *
+ * @param options The `digits` or the `sigdigits`, and whether the digits are `separated`.
+ * @returns The hover format.
+ * @throws {InvalidGraphError} If not exactly one of `digits` and `sigdigits` is given, or if it is too low.
+ */
+export declare function percent_format(options: NumberTextOptions): PercentFormat;
+/**
+ * A {@link HoverFormat} showing each value as its {@link scientific_text} with these options.
+ *
+ * @param options The `digits`, and whether the digits are `separated`.
+ * @returns The hover format.
+ * @throws {InvalidGraphError} If the `digits` isn't an integer of at least 0.
+ */
+export declare function scientific_format(options: ScientificTextOptions): ScientificFormat;
+/** The options of {@link log_hover_format}. */
+export interface LogHoverFormatOptions {
+	/** The base of the exponent, or `null` for none. */
+	readonly log_base: LogBase | null;
+	/** Whether the exponent is of the percent (100 times the value). By default, it isn't. */
+	readonly percent?: boolean;
+}
+/**
+ * A {@link HoverFormat} showing each value by the `hover_format`, followed by its exponent in the `log_base`, marked as
+ * the ticks of a `Log2Base` axis are (e.g. `4.00 (<sub>2</sub>2.00)` for 4, with a `Log2Base`). This matches an axis
+ * or a color scale with this `log_base`. If `percent`, the exponent is of the percent, as for an axis whose
+ * `scale.percent` is set. The exponent has 2 digits after the decimal point. A value which isn't positive has no
+ * exponent. Without a `log_base`, this is just the `hover_format`, so it may wrap any hover format.
+ *
+ * @param hover_format How to show the value itself.
+ * @param options The base of the exponent, and whether it is of the percent.
+ * @returns The hover format.
+ * @throws {InvalidGraphError} If the `hover_format` has an exponent already, and there is a `log_base`.
+ */
+export declare function log_hover_format(hover_format: HoverFormat, options: LogHoverFormatOptions): HoverFormat;
 /**
  * The text of a message of a page: `{"message": <wire JSON>, "buffers": [<base64>, ...]}`, holding the JSON of a
  * value's wire form as is, and its binary buffers in base64. Each `<` is written as its JSON escape (a backslash, then

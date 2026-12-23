@@ -3,7 +3,16 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
-import { number_text, percent_text, scientific_text } from "../src/render/number_texts.ts";
+import {
+    log_hover_format,
+    number_format,
+    number_text,
+    percent_format,
+    percent_text,
+    scientific_format,
+    scientific_text,
+} from "../src/render/number_texts.ts";
+import { type HoverFormat, LogFormat } from "../src/schema/types.ts";
 
 // A call of the number texts of SomeGraphs.jl's test, with its keywords.
 interface NumberTextsCall {
@@ -69,6 +78,102 @@ describe("scientific_text", () => {
         assert.equal(scientific_text(0, { digits: 2 }), "0.00e+00");
         assert.equal(scientific_text(1.23456e123, { digits: 3 }), "1.235e+123");
         assert.equal(scientific_text(NaN, { digits: 2 }), "NaN");
+    });
+});
+
+describe("the number texts' digits", () => {
+    it("are exactly one of digits and sigdigits", () => {
+        for (const options of [{}, { digits: 1, sigdigits: 2 }, { digits: null, sigdigits: null }]) {
+            assert.throws(() => number_text(1, options), {
+                name: "InvalidGraphError",
+                message: "number_text: not exactly one of digits and sigdigits",
+            });
+        }
+        assert.throws(() => percent_text(NaN, { digits: 1, sigdigits: 2 }), {
+            name: "InvalidGraphError",
+            message: "percent_text: not exactly one of digits and sigdigits",
+        });
+    });
+
+    it("are integers of at least 0 digits or 1 significant digit", () => {
+        assert.throws(() => number_text(1, { digits: -1 }), {
+            name: "InvalidGraphError",
+            message: "number_text.digits: expected an integer of at least 0, got number: -1",
+        });
+        assert.throws(() => percent_text(1, { sigdigits: 0 }), {
+            name: "InvalidGraphError",
+            message: "percent_text.sigdigits: expected an integer of at least 1, got number: 0",
+        });
+        assert.throws(() => number_text(1, { digits: 1.5 }), {
+            name: "InvalidGraphError",
+            message: "number_text.digits: expected an integer, got number: 1.5",
+        });
+        assert.throws(() => scientific_text(1, { digits: -1 }), {
+            name: "InvalidGraphError",
+            message: "scientific_text.digits: expected an integer of at least 0, got number: -1",
+        });
+    });
+});
+
+// The fields of a hover format, which `deepEqual` would skip, since they are private.
+function format_fields(hover_format: HoverFormat): unknown {
+    switch (hover_format.kind) {
+        case "NumberFormat":
+        case "PercentFormat":
+            return [hover_format.kind, hover_format.digits, hover_format.sigdigits, hover_format.separated];
+        case "ScientificFormat":
+            return [hover_format.kind, hover_format.digits, hover_format.separated];
+        case "LogFormat":
+            return [hover_format.kind, format_fields(hover_format.format), hover_format.log_base, hover_format.percent];
+    }
+}
+
+describe("the hover formats", () => {
+    it("show each value by its number text", () => {
+        assert.deepEqual(format_fields(number_format({ digits: 2 })), ["NumberFormat", 2, null, true]);
+        assert.deepEqual(format_fields(number_format({ sigdigits: 3, separated: false })), [
+            "NumberFormat",
+            null,
+            3,
+            false,
+        ]);
+        assert.deepEqual(format_fields(percent_format({ sigdigits: 3 })), ["PercentFormat", null, 3, true]);
+        assert.deepEqual(format_fields(scientific_format({ digits: 1 })), ["ScientificFormat", 1, true]);
+    });
+
+    it("check their digits as the number texts do", () => {
+        assert.throws(() => number_format({}), {
+            name: "InvalidGraphError",
+            message: "number_format: not exactly one of digits and sigdigits",
+        });
+        assert.throws(() => percent_format({ sigdigits: 0 }), {
+            name: "InvalidGraphError",
+            message: "percent_format.sigdigits: expected an integer of at least 1, got number: 0",
+        });
+        assert.throws(() => scientific_format({ digits: -1 }), {
+            name: "InvalidGraphError",
+            message: "scientific_format.digits: expected an integer of at least 0, got number: -1",
+        });
+    });
+
+    it("add an exponent in a log base, and only in one", () => {
+        const hover_format = number_format({ sigdigits: 3 });
+        const number_fields = format_fields(hover_format);
+        assert.equal(log_hover_format(hover_format, { log_base: null }), hover_format);
+        assert.deepEqual(format_fields(log_hover_format(hover_format, { log_base: "Log2Base" })), [
+            "LogFormat",
+            number_fields,
+            "Log2Base",
+            false,
+        ]);
+        const log_format = log_hover_format(hover_format, { log_base: "Log10Base", percent: true });
+        assert.ok(log_format instanceof LogFormat);
+        assert.deepEqual(format_fields(log_format), ["LogFormat", number_fields, "Log10Base", true]);
+        assert.equal(log_hover_format(log_format, { log_base: null }), log_format);
+        assert.throws(() => log_hover_format(log_format, { log_base: "Log2Base" }), {
+            name: "InvalidGraphError",
+            message: "log_hover_format.hover_format: has an exponent already",
+        });
     });
 });
 

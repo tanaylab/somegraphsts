@@ -78884,16 +78884,18 @@ var import_color2 = __toESM(require_color(), 1);
 // src/render/number_texts.ts
 var DIGITS_SEPARATOR = "\u202F";
 function number_text(value, options) {
+  return checked_number_text("number_text", value, options);
+}
+function checked_number_text(name, value, options) {
+  const { digits = null, sigdigits = null, separated = true } = options;
+  check_number_digits(name, digits, sigdigits);
   const special = special_text(value);
   if (special !== null) {
     return special;
   }
-  const { digits = null, sigdigits = null, separated = true } = options;
   let text;
   if (digits !== null) {
     text = place_point(round_scaled(value, digits), digits);
-  } else if (sigdigits === null) {
-    throw new Error("internal error: a number text without digits or sigdigits");
   } else if (value === 0) {
     text = place_point(0n, sigdigits - 1);
   } else {
@@ -78902,16 +78904,29 @@ function number_text(value, options) {
   }
   return separated ? separate_digits(text) : text;
 }
+function check_number_digits(name, digits, sigdigits) {
+  if (digits === null === (sigdigits === null)) {
+    throw new InvalidGraphError(null, `${name}: not exactly one of digits and sigdigits`);
+  }
+  check_at_least(`${name}.digits`, digits, 0);
+  check_at_least(`${name}.sigdigits`, sigdigits, 1);
+}
+function check_at_least(path, value, minimum) {
+  if (value !== null && check_integer(value, path) < minimum) {
+    throw range_error(path, `an integer of at least ${String(minimum)}`, value);
+  }
+}
 function percent_text(value, options) {
-  const special = special_text(value);
-  return special ?? `${number_text(100 * value, options)}%`;
+  const text = checked_number_text("percent_text", 100 * value, options);
+  return Number.isFinite(value) ? `${text}%` : text;
 }
 function scientific_text(value, options) {
+  const { digits, separated = true } = options;
+  check_at_least("scientific_text.digits", digits, 0);
   const special = special_text(value);
   if (special !== null) {
     return special;
   }
-  const { digits, separated = true } = options;
   let scaled = 0n;
   let power = 0;
   if (value !== 0) {
@@ -78922,6 +78937,31 @@ function scientific_text(value, options) {
   const mantissa = place_point(scaled, digits);
   const exponent = `${power < 0 ? "-" : "+"}${String(Math.abs(power)).padStart(2, "0")}`;
   return `${separated ? separate_digits(mantissa) : mantissa}e${exponent}`;
+}
+function number_format(options) {
+  const { digits = null, sigdigits = null, separated = true } = options;
+  check_number_digits("number_format", digits, sigdigits);
+  return new NumberFormat({ digits, sigdigits, separated });
+}
+function percent_format(options) {
+  const { digits = null, sigdigits = null, separated = true } = options;
+  check_number_digits("percent_format", digits, sigdigits);
+  return new PercentFormat({ digits, sigdigits, separated });
+}
+function scientific_format(options) {
+  const { digits, separated = true } = options;
+  check_at_least("scientific_format.digits", digits, 0);
+  return new ScientificFormat({ digits, separated });
+}
+function log_hover_format(hover_format, options) {
+  const { log_base, percent = false } = options;
+  if (log_base === null) {
+    return hover_format;
+  }
+  if (hover_format.kind === "LogFormat") {
+    throw new InvalidGraphError(null, "log_hover_format.hover_format: has an exponent already");
+  }
+  return new LogFormat({ format: hover_format, log_base, percent });
 }
 function special_text(value) {
   if (Number.isNaN(value)) {
@@ -93501,6 +93541,7 @@ export {
   ColorsConfiguration,
   ContinuousPalette,
   DEFAULT_BASE_PATHS,
+  DEFAULT_HOVER_FORMAT,
   DistributionConfiguration,
   DistributionData,
   DistributionGraph,
@@ -93601,8 +93642,13 @@ export {
   is_relevant_field,
   is_specified_field,
   load_fonts,
+  log_hover_format,
+  number_format,
+  number_text,
   page_message,
   page_message_wire,
+  percent_format,
+  percent_text,
   place_heatmap,
   put_arrangement_data,
   put_entities_data,
@@ -93614,6 +93660,8 @@ export {
   put_vector_names_data,
   put_vector_order_data,
   put_vector_tree_data,
+  scientific_format,
+  scientific_text,
   set_figure_defaults,
   set_text_measurer,
   show_error,

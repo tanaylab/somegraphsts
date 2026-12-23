@@ -38,6 +38,7 @@ export { fetched_font, figure_fonts, FontLoadError, load_fonts, used_fonts } fro
 export {
     categorical_palette,
     type ComputedCategoricalPaletteOptions,
+    DEFAULT_HOVER_FORMAT,
     EMPTY_CATEGORY_COLOR,
     is_specified_field,
     type PathOptions,
@@ -47,6 +48,18 @@ export {
 export { svg_to_pdf, svg_to_png, svg_with_fonts } from "./render/drawings.ts";
 export { type DrawnGraph, is_relevant_field } from "./render/graphs.ts";
 export { place_heatmap } from "./render/heatmap_placement.ts";
+export {
+    log_hover_format,
+    type LogHoverFormatOptions,
+    number_format,
+    number_text,
+    type NumberTextOptions,
+    percent_format,
+    percent_text,
+    scientific_format,
+    scientific_text,
+    type ScientificTextOptions,
+} from "./render/number_texts.ts";
 export { base64, base64_bytes, page_message, page_message_wire } from "./render/pages.ts";
 export {
     type PlotlyToolbarIcon,
