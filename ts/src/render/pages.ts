@@ -51,7 +51,8 @@ export const BASE_PATH_ELEMENT_ID = "somegraphs-base-path";
 
 /**
  * The names of the placeholders of the page templates, each in a comment `<!--SOMEGRAPHS_<name>-->`. The standalone
- * template holds them all. The small template holds only `TITLE`, `BASE_PATH`, `GRAPH` and `PLACEMENT`.
+ * template holds them all. The small template holds only `TITLE`, `NOTEBOOK_PART`, `BASE_PATH`, `GRAPH` and
+ * `PLACEMENT`.
  */
 export const PLACEHOLDER_NAMES = [
     "TITLE",
@@ -59,6 +60,7 @@ export const PLACEHOLDER_NAMES = [
     "BUNDLE",
     "PDF",
     "SUBSET",
+    "NOTEBOOK_PART",
     "FONTS",
     "BASE_PATH",
     "GRAPH",
@@ -160,6 +162,11 @@ export interface GraphToHtmlOptions {
      * the graph kind's default base path.
      */
     base_path?: string;
+    /**
+     * The text of `somegraphs.notebook_part.html`, for the page of a notebook output (see "The notebook templates" in
+     * the usage page). By default, the page is for a file, and holds no such part.
+     */
+    notebook_part?: string;
 }
 
 /**
@@ -189,8 +196,8 @@ export interface GraphToHtmlOptions {
  *
  * @param graph The graph.
  * @param assets The files of the page. A small page needs only the template.
- * @param options The options: the placement of a heatmap graph, whether the page is standalone, its title, and the
- * base path of its downloads.
+ * @param options The options: the placement of a heatmap graph, whether the page is standalone, its title, the base
+ * path of its downloads, and the part of the page of a notebook output.
  * @returns The page's HTML, to be written as UTF-8.
  * @throws {InvalidGraphError} If a font of a standalone page is invalid, or a heatmap graph to place can't be drawn.
  * @throws {FontLoadError} If a font of a standalone page can't be fetched, or its fetched bytes aren't of its
@@ -210,6 +217,7 @@ export async function graph_to_html(
     const is_standalone = options.is_standalone ?? true;
     const values: Partial<Record<PlaceholderName, string>> = {
         TITLE: options.title === undefined ? "" : escaped_html(options.title),
+        NOTEBOOK_PART: options.notebook_part ?? "",
         BASE_PATH: JSON.stringify(options.base_path ?? null).replaceAll("<", "\\u003c"),
         GRAPH: page_message(to_wire(graph, { name: "graph" })),
         PLACEMENT: placement === undefined ? "null" : page_message(to_wire(placement, { name: "placement" })),

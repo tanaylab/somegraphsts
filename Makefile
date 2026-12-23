@@ -65,6 +65,11 @@ STANDALONE_TEMPLATE = dist/js/somegraphs.standalone.html
 SMALL_TEMPLATE_SOURCE = ts/src/render/small_page.html
 SMALL_TEMPLATE = dist/js/somegraphs.small.html
 PAGE_TEMPLATE_SOURCES = $(STANDALONE_TEMPLATE_SOURCE) $(SMALL_TEMPLATE_SOURCE)
+# The templates of the notebook outputs, which every language fills (see ts/usage.md): of an HTML drawing, of a PNG or
+# an SVG drawing, and of a PDF drawing; and the part which the page of an HTML drawing's output holds.
+NOTEBOOK_TEMPLATE_NAMES = notebook_page notebook_image notebook_pdf notebook_part
+NOTEBOOK_TEMPLATE_SOURCES = $(NOTEBOOK_TEMPLATE_NAMES:%=ts/src/render/%.html)
+NOTEBOOK_TEMPLATES = $(NOTEBOOK_TEMPLATE_NAMES:%=dist/js/somegraphs.%.html)
 PLOTLY_PACKAGE = ts/node_modules/plotly.js-dist-min
 # The pinned plotly.js, which the export page loads from beside it, and a standalone page inlines. It isn't tracked:
 # each wrapper fetches the pinned file, and checks it against its integrity in the small page's template.
@@ -90,9 +95,9 @@ SUBSET_ENTRY = dist/js/somegraphs.subset.js
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
 R_SCHEMA = dist/r/somegraphs_schema.R
-DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) $(PLOTLY) \
-    $(EXPORT_PAGE) $(EXPORT_ENTRY) $(EXPORT_TEST_PAGE) $(EXPORT_TEST_ENTRY) $(EXPORT_TEST_FONT) $(PDF_ENTRY) \
-    $(SUBSET_ENTRY) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
+DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) \
+    $(NOTEBOOK_TEMPLATES) $(PLOTLY) $(EXPORT_PAGE) $(EXPORT_ENTRY) $(EXPORT_TEST_PAGE) $(EXPORT_TEST_ENTRY) \
+    $(EXPORT_TEST_FONT) $(PDF_ENTRY) $(SUBSET_ENTRY) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
 # julia/ is SomeGraphsSchemaHarness, the Julia package of the real schema's module, with the Julia packages' toolchain
 # in julia/deps. Its source includes the module (`src/schema.jl`, a link to the module in dist/), re-exports it, and
 # runs the module's workload, as a package which uses the module does. The golden module of the fixture schema is
@@ -162,8 +167,8 @@ pc: ci staged
 
 format: build/.did.format-ts build/.did.format-c build/.did.format-python build/.did.format-julia
 
-build/.did.format-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(TS_DOCS) $(SCRIPTS) $(TS_CONFIGS) $(GENERATED_TS) \
-    | build
+build/.did.format-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(NOTEBOOK_TEMPLATE_SOURCES) $(TS_DOCS) $(SCRIPTS) \
+    $(TS_CONFIGS) $(GENERATED_TS) | build
 	$(NPX) prettier --check .
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --check scripts
 	@touch $@
@@ -204,7 +209,8 @@ reformat: $(JULIA_FORMAT_ENV)
 
 text: build/.did.text
 
-build/.did.text: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(TS_DOCS) $(SCRIPTS) $(SCHEMAS) $(SCHEMA_TS) $(C_ALL) | build
+build/.did.text: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(NOTEBOOK_TEMPLATE_SOURCES) $(TS_DOCS) $(SCRIPTS) $(SCHEMAS) \
+    $(SCHEMA_TS) $(C_ALL) | build
 	scripts/check_text.sh
 	@touch $@
 
@@ -372,6 +378,9 @@ $(PLOTLY): $(PLOTLY_PACKAGE)/plotly.min.js ts/package-lock.json
 	cp $< $@
 
 $(EXPORT_PAGE): $(EXPORT_PAGE_SOURCE)
+	cp $< $@
+
+$(NOTEBOOK_TEMPLATES): dist/js/somegraphs.%.html: ts/src/render/%.html
 	cp $< $@
 
 # The export entry imports only the types of the bundle and of the subsetter code, so it holds only its own code. It
@@ -735,10 +744,10 @@ pack: build/.did.pack build/.did.pack-consumer build/.did.pdf-size build/.did.su
 
 # The npm package is dist/js: the module, its declarations, the minified bundle and the classic script (each with the
 # WebAssembly module embedded), the PDF code, the subsetter code, the templates of the standalone and the small pages,
-# and its package.json.
+# the templates of the notebook outputs, and its package.json.
 PACKED = build/pack/somegraphsts.tgz
 $(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(PDF_ENTRY) $(SUBSET_ENTRY) $(STANDALONE_TEMPLATE) \
-    $(SMALL_TEMPLATE) dist/js/package.json | build
+    $(SMALL_TEMPLATE) $(NOTEBOOK_TEMPLATES) dist/js/package.json | build
 	rm -rf $(dir $@)
 	mkdir -p $(dir $@)
 	cd dist/js && npm pack --quiet --pack-destination ../../$(dir $@) > /dev/null
@@ -746,8 +755,9 @@ $(PACKED): $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(PDF_ENTRY) $(SUBSET_ENT
 
 build/.did.pack: $(PACKED)
 	tar -tzf $(PACKED) | sort | diff - <(printf 'package/%s\n' package.json somegraphs.d.ts somegraphs.iife.js \
-	    somegraphs.js somegraphs.mjs somegraphs.pdf.js somegraphs.small.html somegraphs.standalone.html \
-	    somegraphs.subset.js)
+	    somegraphs.js somegraphs.mjs somegraphs.notebook_image.html somegraphs.notebook_page.html \
+	    somegraphs.notebook_part.html somegraphs.notebook_pdf.html somegraphs.pdf.js somegraphs.small.html \
+	    somegraphs.standalone.html somegraphs.subset.js)
 	@touch $@
 
 # A page which makes a PDF downloads the PDF code, which must stay within 176 KB gzipped.

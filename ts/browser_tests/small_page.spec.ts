@@ -25,6 +25,7 @@ import {
 } from "../test/wrapper_shape_cases.ts";
 import { expect, save_coverage, start_coverage, test } from "./coverage.ts";
 import {
+    CDN_FILES,
     choose_download_entry,
     downloaded_text,
     drawn_size,
@@ -35,8 +36,13 @@ import {
     invalid_graph,
     invalid_graph_lines,
     lato_graph,
+    open_page,
+    type OpenedPage,
     recorded_alerts,
     ROOT,
+    SCRIPT_TYPE,
+    served_file,
+    type ServedFile,
     shown_error_box,
     window_size,
 } from "./page_tools.ts";
@@ -50,37 +56,12 @@ const STANDALONE_TEMPLATE = readFileSync(join(ROOT, "dist", "js", "somegraphs.st
 // The message which a page shows without a file of the CDN.
 const OFFLINE_MESSAGE = "This graph needs an internet connection; use the standalone HTML export instead.";
 
-// The content type of a script, as jsDelivr serves it.
-const SCRIPT_TYPE = "application/javascript; charset=utf-8";
-
 // A fixture of a few kinds of graph, by their kinds.
 const KIND_FIXTURES: readonly (readonly [string, string])[] = [
     ["points", "points"],
     ["bars", "bars.vertical"],
     ["heatmap", "heatmap.names"],
 ];
-
-/** A file which a page loads from jsDelivr, which the tests serve from its local copy. */
-interface ServedFile {
-    /** The file's URL on jsDelivr. */
-    readonly url: string;
-    /** The bytes of the file. */
-    readonly body: Buffer;
-    /** The file's content type, as jsDelivr serves it. */
-    readonly content_type: string;
-}
-
-// The local copy of a file of an npm package, served at its jsDelivr URL.
-function served_file(package_directory: string, path: string, content_type: string): ServedFile {
-    const url = cdn_file(package_directory, path).url;
-    return { url, body: readFileSync(join(package_directory, path)), content_type };
-}
-
-// The files which a page loads, by their names.
-const CDN_FILES: ReadonlyMap<string, ServedFile> = new Map([
-    ["plotly", served_file(join(ROOT, "ts", "node_modules", "plotly.js-dist-min"), "plotly.min.js", SCRIPT_TYPE)],
-    ["somegraphs", served_file(join(ROOT, "dist", "js"), "somegraphs.iife.js", SCRIPT_TYPE)],
-]);
 
 // The PDF code and the subsetter code, beside the bundle, which only the downloads need. A page fetches them once it
 // drew its graph.
@@ -94,16 +75,6 @@ const LATO_FILE: ServedFile = {
     body: readFileSync(LATO_WOFF2_PATHS.regular),
     content_type: "font/woff2",
 };
-
-/** What a page did after it was opened, as it does it. */
-interface OpenedPage {
-    /** The URLs which the page requested, but its own. */
-    readonly requests: string[];
-    /** The errors which the page threw. */
-    readonly errors: Error[];
-    /** The texts of the errors which the page logged. */
-    readonly logged_errors: string[];
-}
 
 // The directory of the pages which the tests write.
 let pages_directory = "";
@@ -121,41 +92,6 @@ async function write_page(name: string, graph: DrawnGraph, options: GraphToHtmlO
     const path = join(pages_directory, `${name}.html`);
     writeFileSync(path, await graph_to_html(graph, { template: TEMPLATE }, { ...options, is_standalone: false }));
     return pathToFileURL(path).href;
-}
-
-// Open a page from its URL. Serve the files of the CDN which are given, with the CORS header of jsDelivr, which makes
-// the browser check their integrity. Abort any other request.
-async function open_page(page: Page, url: string, files: readonly ServedFile[]): Promise<OpenedPage> {
-    const opened: OpenedPage = { requests: [], errors: [], logged_errors: [] };
-    page.on("request", (request) => {
-        if (request.url() !== url) {
-            opened.requests.push(request.url());
-        }
-    });
-    page.on("pageerror", (error) => {
-        opened.errors.push(error);
-    });
-    page.on("console", (message) => {
-        if (message.type() === "error") {
-            opened.logged_errors.push(message.text());
-        }
-    });
-    await page.route("**/*", (route) => {
-        const request_url = route.request().url();
-        if (request_url === url) {
-            return route.continue();
-        }
-        const file = files.find((served) => served.url === request_url);
-        return file === undefined
-            ? route.abort()
-            : route.fulfill({
-                  body: file.body,
-                  contentType: file.content_type,
-                  headers: { "Access-Control-Allow-Origin": "*" },
-              });
-    });
-    await page.goto(url);
-    return opened;
 }
 
 // The file of the CDN of a name.

@@ -457,20 +457,21 @@ order. (In JavaScript, `replace` and `replaceAll` treat `$` in a replacement str
 instead.)
 
 The standalone template holds all the placeholders below. The small template holds only `<!--SOMEGRAPHS_TITLE-->`,
-`<!--SOMEGRAPHS_BASE_PATH-->`, `<!--SOMEGRAPHS_GRAPH-->` and `<!--SOMEGRAPHS_PLACEMENT-->`, whose values are the same
-in both.
+`<!--SOMEGRAPHS_NOTEBOOK_PART-->`, `<!--SOMEGRAPHS_BASE_PATH-->`, `<!--SOMEGRAPHS_GRAPH-->` and
+`<!--SOMEGRAPHS_PLACEMENT-->`, whose values are the same in both.
 
-| Placeholder                   | Value                                                                               |
-| ----------------------------- | ----------------------------------------------------------------------------------- |
-| `<!--SOMEGRAPHS_TITLE-->`     | The title as plain text, with `&`, `<`, `>` as `&amp;`, `&lt;`, `&gt;`; or nothing. |
-| `<!--SOMEGRAPHS_PLOTLY-->`    | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.        |
-| `<!--SOMEGRAPHS_BUNDLE-->`    | The text of `somegraphs.iife.js`, as is.                                            |
-| `<!--SOMEGRAPHS_PDF-->`       | The text of `somegraphs.pdf.js`, as is.                                             |
-| `<!--SOMEGRAPHS_SUBSET-->`    | The text of `somegraphs.subset.js`, as is.                                          |
-| `<!--SOMEGRAPHS_FONTS-->`     | The fonts text of the figure's bundled fonts.                                       |
-| `<!--SOMEGRAPHS_BASE_PATH-->` | The base path of the page's downloads as a JSON string, or `null`.                  |
-| `<!--SOMEGRAPHS_GRAPH-->`     | The page message of the graph.                                                      |
-| `<!--SOMEGRAPHS_PLACEMENT-->` | The page message of a heatmap graph's placement, or `null`.                         |
+| Placeholder                       | Value                                                                            |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| `<!--SOMEGRAPHS_TITLE-->`         | The plain text title, with `&`, `<`, `>` as `&amp;`, `&lt;`, `&gt;`; or nothing. |
+| `<!--SOMEGRAPHS_PLOTLY-->`        | The text of a plotly.js 4.x bundle which defines the global `Plotly`, as is.     |
+| `<!--SOMEGRAPHS_BUNDLE-->`        | The text of `somegraphs.iife.js`, as is.                                         |
+| `<!--SOMEGRAPHS_PDF-->`           | The text of `somegraphs.pdf.js`, as is.                                          |
+| `<!--SOMEGRAPHS_SUBSET-->`        | The text of `somegraphs.subset.js`, as is.                                       |
+| `<!--SOMEGRAPHS_NOTEBOOK_PART-->` | Nothing, or the text of `somegraphs.notebook_part.html` in a notebook output.    |
+| `<!--SOMEGRAPHS_FONTS-->`         | The fonts text of the figure's bundled fonts.                                    |
+| `<!--SOMEGRAPHS_BASE_PATH-->`     | The base path of the page's downloads as a JSON string, or `null`.               |
+| `<!--SOMEGRAPHS_GRAPH-->`         | The page message of the graph.                                                   |
+| `<!--SOMEGRAPHS_PLACEMENT-->`     | The page message of a heatmap graph's placement, or `null`.                      |
 
 The base path names the files which the page's download button writes: each file's name is the base path's last
 part, plus the format's extension. A host's save gives its own base path, so the downloads of a saved page have the
@@ -521,6 +522,35 @@ A script is in a standalone page as is, inside a `<script>` element. So it must 
 and `plotly.min.js` of the pinned version hold neither. So a host inlines them as they are, without checking them. A
 page is written as UTF-8.
 
+### The notebook templates
+
+A notebook shows a drawing as one `text/html` output. A host writes it from a notebook template, beside the bundles,
+as it writes a page from a page template. A notebook template may hold a placeholder more than once, so a host
+replaces every one.
+
+| Template                         | The output of                                        |
+| -------------------------------- | ---------------------------------------------------- |
+| `somegraphs.notebook_page.html`  | An HTML drawing: its PNG, and its page in an iframe. |
+| `somegraphs.notebook_image.html` | A PNG or an SVG drawing, as an image.                |
+| `somegraphs.notebook_pdf.html`   | A PDF drawing, as an iframe of the PDF.              |
+
+| Placeholder                | Value                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------- |
+| `<!--SOMEGRAPHS_ID-->`     | An id of ASCII letters and digits, which no other output of the notebook has.          |
+| `<!--SOMEGRAPHS_IMAGE-->`  | The image's bytes as a base64 data URI, of the type `image/png` or `image/svg+xml`.    |
+| `<!--SOMEGRAPHS_WIDTH-->`  | The figure's width in pixels, rounded up to an integer.                                |
+| `<!--SOMEGRAPHS_HEIGHT-->` | The figure's height in pixels, rounded up to an integer.                               |
+| `<!--SOMEGRAPHS_PAGE-->`   | The page, with `&`, `<`, `>`, `"`, `'` as `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#x27;`. |
+| `<!--SOMEGRAPHS_BASE64-->` | The base64 of the PDF's bytes.                                                         |
+
+The output of an HTML drawing holds the drawing's PNG, which the host renders for it, and the drawing's page. The page
+is the drawing's standalone or small page, with the text of `somegraphs.notebook_part.html` as its
+`<!--SOMEGRAPHS_NOTEBOOK_PART-->`. The output shows the PNG until the page shows the graph or an error box. A notebook
+which drops the iframe, such as an untrusted one, shows only the PNG.
+
+A `Drawings` shows as one output: the output of each of its drawings, in order. A single PDF drawing shows as the PDF
+itself (`application/pdf`), not in HTML. A notebook which drops scripts shows nothing of a PDF in HTML.
+
 ### The page fixture
 
 Every language's page writer passes the page fixture. Its cases are the JSON files in `scripts/test/pages/` of this
@@ -534,6 +564,8 @@ package's repository, one file per case. A case has its `inputs` and its `expect
 - `placement`: the wire form of a heatmap graph's placement in the same way, or `null` for a graph of another kind.
 - `fonts`: the bytes of each font which the figure bundles, in base64, by its URL. It is `{}` for a small page.
 - `plotly`, `bundle`, `pdf` and `subset`: short stand-ins for the texts of the scripts, or `null` for a small page.
+- `notebook_part`: the text of `somegraphs.notebook_part.html` for the page of a notebook output, or `null` for the
+  page of a file.
 
 From these inputs, a page writer writes exactly the `expected` text. It writes the graph's `json` as it is, since the
 wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it

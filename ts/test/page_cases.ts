@@ -57,6 +57,8 @@ export interface PageFixtureInputs {
     readonly pdf: string | null;
     /** The text of the subsetter code, or null for a small page. */
     readonly subset: string | null;
+    /** The part of the page of a notebook output, or null for the page of a file. */
+    readonly notebook_part: string | null;
 }
 
 // The page templates, as the sources hold them. The filling doesn't depend on their URLs and integrities.
@@ -65,6 +67,9 @@ const STANDALONE_TEMPLATE = readFileSync(
     "utf8",
 );
 const SMALL_TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "small_page.html"), "utf8");
+
+// The part of the page of a notebook output, as its source holds it.
+const NOTEBOOK_PART = readFileSync(join(import.meta.dirname, "..", "src", "render", "notebook_part.html"), "utf8");
 
 // Stand-ins for the scripts of a standalone page. Each holds the patterns which a JavaScript replacement string
 // expands, so a filling which expands them fails.
@@ -146,6 +151,12 @@ export function page_cases(): PageCase[] {
             options: { is_standalone: false },
         },
         {
+            name: "small.notebook",
+            graph: parity_graph("points"),
+            assets: SMALL_ASSETS,
+            options: { is_standalone: false, notebook_part: NOTEBOOK_PART },
+        },
+        {
             name: "small.escapes",
             graph: titled_graph(),
             assets: SMALL_ASSETS,
@@ -209,6 +220,7 @@ export function page_fixture_inputs(page_case: PageCase): PageFixtureInputs {
         bundle: is_standalone ? (page_case.assets.somegraphs ?? null) : null,
         pdf: is_standalone ? (page_case.assets.pdf ?? null) : null,
         subset: is_standalone ? (page_case.assets.subset ?? null) : null,
+        notebook_part: page_case.options.notebook_part ?? null,
     };
 }
 
@@ -234,6 +246,9 @@ export function page_case_of_inputs(name: string, inputs: PageFixtureInputs): Pa
     }
     if (inputs.base_path !== null) {
         options.base_path = inputs.base_path;
+    }
+    if (inputs.notebook_part !== null) {
+        options.notebook_part = inputs.notebook_part;
     }
     const assets: PageAssets = {
         template: inputs.template,

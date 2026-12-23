@@ -387,8 +387,8 @@ HTML comment, which the template holds once. No value can hold a placeholder, so
 order. (In JavaScript, <code>replace</code> and <code>replaceAll</code> treat <code>$</code> in a replacement string as special, so give them a function
 instead.)</p>
 <p>The standalone template holds all the placeholders below. The small template holds only <code>&lt;!--SOMEGRAPHS_TITLE--&gt;</code>,
-<code>&lt;!--SOMEGRAPHS_BASE_PATH--&gt;</code>, <code>&lt;!--SOMEGRAPHS_GRAPH--&gt;</code> and <code>&lt;!--SOMEGRAPHS_PLACEMENT--&gt;</code>, whose values are the same
-in both.</p>
+<code>&lt;!--SOMEGRAPHS_NOTEBOOK_PART--&gt;</code>, <code>&lt;!--SOMEGRAPHS_BASE_PATH--&gt;</code>, <code>&lt;!--SOMEGRAPHS_GRAPH--&gt;</code> and
+<code>&lt;!--SOMEGRAPHS_PLACEMENT--&gt;</code>, whose values are the same in both.</p>
 <table>
 <thead>
 <tr>
@@ -399,7 +399,7 @@ in both.</p>
 <tbody>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_TITLE--&gt;</code></td>
-<td>The title as plain text, with <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code> as <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>; or nothing.</td>
+<td>The plain text title, with <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code> as <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>; or nothing.</td>
 </tr>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_PLOTLY--&gt;</code></td>
@@ -416,6 +416,10 @@ in both.</p>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_SUBSET--&gt;</code></td>
 <td>The text of <code>somegraphs.subset.js</code>, as is.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_NOTEBOOK_PART--&gt;</code></td>
+<td>Nothing, or the text of <code>somegraphs.notebook_part.html</code> in a notebook output.</td>
 </tr>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_FONTS--&gt;</code></td>
@@ -474,6 +478,72 @@ including <code>/</code> and the characters outside ASCII. Then every <code>&lt;
 <code>&lt;!--</code> followed by <code>&lt;script</code>. The build checks that <code>somegraphs.iife.js</code>, <code>somegraphs.pdf.js</code>, <code>somegraphs.subset.js</code>
 and <code>plotly.min.js</code> of the pinned version hold neither. So a host inlines them as they are, without checking them. A
 page is written as UTF-8.</p>
+<h3 id="the-notebook-templates" class="tsd-anchor-link">The notebook templates<a href="#the-notebook-templates" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>A notebook shows a drawing as one <code>text/html</code> output. A host writes it from a notebook template, beside the bundles,
+as it writes a page from a page template. A notebook template may hold a placeholder more than once, so a host
+replaces every one.</p>
+<table>
+<thead>
+<tr>
+<th>Template</th>
+<th>The output of</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>somegraphs.notebook_page.html</code></td>
+<td>An HTML drawing: its PNG, and its page in an iframe.</td>
+</tr>
+<tr>
+<td><code>somegraphs.notebook_image.html</code></td>
+<td>A PNG or an SVG drawing, as an image.</td>
+</tr>
+<tr>
+<td><code>somegraphs.notebook_pdf.html</code></td>
+<td>A PDF drawing, as an iframe of the PDF.</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Placeholder</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_ID--&gt;</code></td>
+<td>An id of ASCII letters and digits, which no other output of the notebook has.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_IMAGE--&gt;</code></td>
+<td>The image's bytes as a base64 data URI, of the type <code>image/png</code> or <code>image/svg+xml</code>.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_WIDTH--&gt;</code></td>
+<td>The figure's width in pixels, rounded up to an integer.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_HEIGHT--&gt;</code></td>
+<td>The figure's height in pixels, rounded up to an integer.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_PAGE--&gt;</code></td>
+<td>The page, with <code>&amp;</code>, <code>&lt;</code>, <code>&gt;</code>, <code>&quot;</code>, <code>'</code> as <code>&amp;amp;</code>, <code>&amp;lt;</code>, <code>&amp;gt;</code>, <code>&amp;quot;</code>, <code>&amp;#x27;</code>.</td>
+</tr>
+<tr>
+<td><code>&lt;!--SOMEGRAPHS_BASE64--&gt;</code></td>
+<td>The base64 of the PDF's bytes.</td>
+</tr>
+</tbody>
+</table>
+<p>The output of an HTML drawing holds the drawing's PNG, which the host renders for it, and the drawing's page. The page
+is the drawing's standalone or small page, with the text of <code>somegraphs.notebook_part.html</code> as its
+<code>&lt;!--SOMEGRAPHS_NOTEBOOK_PART--&gt;</code>. The output shows the PNG until the page shows the graph or an error box. A notebook
+which drops the iframe, such as an untrusted one, shows only the PNG.</p>
+<p>A <code>Drawings</code> shows as one output: the output of each of its drawings, in order. A single PDF drawing shows as the PDF
+itself (<code>application/pdf</code>), not in HTML. A notebook which drops scripts shows nothing of a PDF in HTML.</p>
 <h3 id="the-page-fixture" class="tsd-anchor-link">The page fixture<a href="#the-page-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Every language's page writer passes the page fixture. Its cases are the JSON files in <code>scripts/test/pages/</code> of this
 package's repository, one file per case. A case has its <code>inputs</code> and its <code>expected</code> page text. The inputs are:</p>
@@ -486,6 +556,8 @@ package's repository, one file per case. A case has its <code>inputs</code> and 
 <li><code>placement</code>: the wire form of a heatmap graph's placement in the same way, or <code>null</code> for a graph of another kind.</li>
 <li><code>fonts</code>: the bytes of each font which the figure bundles, in base64, by its URL. It is <code>{}</code> for a small page.</li>
 <li><code>plotly</code>, <code>bundle</code>, <code>pdf</code> and <code>subset</code>: short stand-ins for the texts of the scripts, or <code>null</code> for a small page.</li>
+<li><code>notebook_part</code>: the text of <code>somegraphs.notebook_part.html</code> for the page of a notebook output, or <code>null</code> for the
+page of a file.</li>
 </ul>
 <p>From these inputs, a page writer writes exactly the <code>expected</code> text. It writes the graph's <code>json</code> as it is, since the
 wire JSON of each language is tested on its own. It reads the graph to pick the fonts which the figure uses, as it
@@ -773,6 +845,7 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <ul>
 <li><a href="#errors"><span>Errors</span></a></li>
 <li><a href="#the-page-templates"><span>The page templates</span></a></li>
+<li><a href="#the-notebook-templates"><span>The notebook templates</span></a></li>
 <li><a href="#the-page-fixture"><span>The page fixture</span></a></li></ul></li>
 <li><a href="#templates-of-names-and-titles"><span>Templates of names and titles</span></a></li>
 <li>

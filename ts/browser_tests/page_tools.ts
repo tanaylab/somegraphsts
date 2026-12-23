@@ -1,5 +1,6 @@
 // The code which the browser tests share. The tests of the standalone and the small pages share their fixtures, what a
-// page drew, and the error box it shows (which the tests of a graph's `show` also read). The tests of `show` share
+// page drew, and the error box it shows (which the tests of a graph's `show` also read). The tests of the small pages
+// and of the notebook outputs share how a test serves the files of the CDN. The tests of `show` share
 // how a test page shows a graph, and how the mouse acts on the figure, as the user does. The tests of the export page
 // share the local server of their fonts.
 import { createHash } from "node:crypto";
@@ -10,6 +11,7 @@ import { join } from "node:path";
 
 import { expect, type Page } from "@playwright/test";
 
+import { cdn_file } from "../../scripts/small_page.ts";
 import type * as somegraphs_module from "../src/index.ts";
 import type { PlotlyObject, Range, Size } from "../src/render/common.ts";
 import { type DrawnGraph, point_labels_annotations, validate_graph } from "../src/render/graphs.ts";
@@ -27,6 +29,90 @@ import {
 
 /** The root of the repository. */
 export const ROOT = join(import.meta.dirname, "..", "..");
+
+/** The content type of a script, as jsDelivr serves it. */
+export const SCRIPT_TYPE = "application/javascript; charset=utf-8";
+
+/** A file which a page loads from jsDelivr, which the tests serve from its local copy. */
+export interface ServedFile {
+    /** The file's URL on jsDelivr. */
+    readonly url: string;
+    /** The bytes of the file. */
+    readonly body: Buffer;
+    /** The file's content type, as jsDelivr serves it. */
+    readonly content_type: string;
+}
+
+/**
+ * The local copy of a file of an npm package, served at its jsDelivr URL.
+ *
+ * @param package_directory The directory of the package, with its package.json.
+ * @param path The path of the file in the package.
+ * @param content_type The file's content type.
+ * @returns The served file.
+ */
+export function served_file(package_directory: string, path: string, content_type: string): ServedFile {
+    const url = cdn_file(package_directory, path).url;
+    return { url, body: readFileSync(join(package_directory, path)), content_type };
+}
+
+/** The files which a small page loads, by their names. */
+export const CDN_FILES: ReadonlyMap<string, ServedFile> = new Map([
+    ["plotly", served_file(join(ROOT, "ts", "node_modules", "plotly.js-dist-min"), "plotly.min.js", SCRIPT_TYPE)],
+    ["somegraphs", served_file(join(ROOT, "dist", "js"), "somegraphs.iife.js", SCRIPT_TYPE)],
+]);
+
+/** What a page did after it was opened, as it does it. */
+export interface OpenedPage {
+    /** The URLs which the page requested, but its own. */
+    readonly requests: string[];
+    /** The errors which the page threw. */
+    readonly errors: Error[];
+    /** The texts of the errors which the page logged. */
+    readonly logged_errors: string[];
+}
+
+/**
+ * Open a page from its URL. Serve the files of the CDN which are given, with the CORS header of jsDelivr, which makes
+ * the browser check their integrity. Abort any other request.
+ *
+ * @param page The page.
+ * @param url The URL of the page.
+ * @param files The files of the CDN to serve.
+ * @returns What the page does, as it does it.
+ */
+export async function open_page(page: Page, url: string, files: readonly ServedFile[]): Promise<OpenedPage> {
+    const opened: OpenedPage = { requests: [], errors: [], logged_errors: [] };
+    page.on("request", (request) => {
+        if (request.url() !== url) {
+            opened.requests.push(request.url());
+        }
+    });
+    page.on("pageerror", (error) => {
+        opened.errors.push(error);
+    });
+    page.on("console", (message) => {
+        if (message.type() === "error") {
+            opened.logged_errors.push(message.text());
+        }
+    });
+    await page.route("**/*", (route) => {
+        const request_url = route.request().url();
+        if (request_url === url) {
+            return route.continue();
+        }
+        const file = files.find((served) => served.url === request_url);
+        return file === undefined
+            ? route.abort()
+            : route.fulfill({
+                  body: file.body,
+                  contentType: file.content_type,
+                  headers: { "Access-Control-Allow-Origin": "*" },
+              });
+    });
+    await page.goto(url);
+    return opened;
+}
 
 /** A fixture of each kind of graph, by its kind. */
 export const KIND_FIXTURES: readonly (readonly [string, string])[] = [

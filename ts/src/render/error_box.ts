@@ -7,7 +7,8 @@
  * path of the problem (if any), and the message. The message is in a monospace block, which keeps its line breaks,
  * scrolls, and can be selected. The box is plain DOM with inline styles, so it needs neither Plotly nor the page's
  * styles. It is at most the size of its element, and scrolls inside it. Its colors are the system colors of the
- * user's color scheme, light or dark, with a red edge which shows in both.
+ * user's color scheme, light or dark, with a red edge which shows in both. Its class is `somegraphs-error`, so the
+ * page of a notebook output stops showing its PNG over it (see `somegraphs.notebook_part.html`).
  *
  * @param kind The kind of the error, as a sentence.
  * @param path Where the problem is in the graph (e.g. `graph.data.points.xs`), or `null`.
@@ -17,6 +18,7 @@
 export function error_box(kind: string, path: string | null, message: string): HTMLElement {
     const monospace = "ui-monospace, Menlo, Consolas, monospace";
     const box = document.createElement("div");
+    box.className = "somegraphs-error";
     box.setAttribute(
         "style",
         "box-sizing: border-box; max-width: 100%; max-height: 100%; overflow: auto; padding: 12px 16px; " +

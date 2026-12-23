@@ -49,7 +49,10 @@ const TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "
 const SMALL_TEMPLATE = readFileSync(join(import.meta.dirname, "..", "src", "render", "small_page.html"), "utf8");
 
 // The placeholders of the small template.
-const SMALL_PLACEHOLDER_NAMES: readonly string[] = ["TITLE", "BASE_PATH", "GRAPH", "PLACEMENT"];
+const SMALL_PLACEHOLDER_NAMES: readonly string[] = ["TITLE", "NOTEBOOK_PART", "BASE_PATH", "GRAPH", "PLACEMENT"];
+
+// The part of the page of a notebook output.
+const NOTEBOOK_PART = readFileSync(join(import.meta.dirname, "..", "src", "render", "notebook_part.html"), "utf8");
 
 // Assets with the real template, and small stand-ins for the scripts.
 const ASSETS = {
@@ -131,6 +134,18 @@ describe("graph_to_html", () => {
         assert.ok(!page.includes("@font-face"));
         assert.equal(element_text(page, FONTS_ELEMENT_ID), "{}");
         assert.equal(page_title(page), "");
+    });
+
+    it("holds the part of a notebook output only in the page of one", async () => {
+        const graph = fixture_graph("points");
+        const file_page = await graph_to_html(graph, ASSETS);
+        const notebook_page = await graph_to_html(graph, ASSETS, { notebook_part: NOTEBOOK_PART });
+        assert.ok(!file_page.includes("somegraphs-notebook-image"));
+        assert.equal(notebook_page.split(NOTEBOOK_PART).length, 2);
+        assert.equal(
+            notebook_page.replace(NOTEBOOK_PART, () => ""),
+            file_page,
+        );
     });
 
     it("holds the messages of the graph and its placement", async () => {
