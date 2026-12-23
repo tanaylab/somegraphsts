@@ -637,8 +637,9 @@ async function shown_hover_text(page: Page): Promise<string | null> {
     return page.evaluate(() => {
         const element = (window as unknown as TestWindow).test_state.element;
         return (
-            element.querySelector("g.hoverlayer g.hovertext [data-unformatted]")?.getAttribute("data-unformatted") ??
-            null
+            element
+                .querySelector("g.somegraphs-hoverlayer g.hovertext [data-unformatted]")
+                ?.getAttribute("data-unformatted") ?? null
         );
     });
 }

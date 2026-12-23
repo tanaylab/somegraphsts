@@ -1345,9 +1345,23 @@ function event_selection(event: PlotlySelectedEvent | undefined, graph: PointsGr
     return new SelectionData({ polygon: xs.map((x, index) => new Point({ x, y: ys[index] as number })) });
 }
 
-// The layer of the hover labels of the figure Plotly drew in an element.
+// The class of the layer of the hover labels which `show_hover_label` draws.
+const HOVER_LAYER_CLASS = "somegraphs-hoverlayer";
+
+// The layer of the hover labels which `show_hover_label` draws in the figure Plotly drew in an element. It follows
+// Plotly's own `g.hoverlayer`, and is added the first time after each fresh draw. At each move of the mouse, Plotly
+// removes from its own layer every label but its own (`createHoverText` in its `hover.js`), and it emits `plotly_hover`
+// only when the hovered points change. So a label in Plotly's layer would vanish while the mouse moves on its point.
 function hover_layer(element: HTMLElement): Element {
-    return plotly_part(element, "g.hoverlayer");
+    const plotly_layer = plotly_part(element, "g.hoverlayer");
+    const next_layer = plotly_layer.nextElementSibling;
+    if (next_layer !== null && next_layer.classList.contains(HOVER_LAYER_CLASS)) {
+        return next_layer;
+    }
+    const layer = plotly_layer.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "g");
+    layer.classList.add(HOVER_LAYER_CLASS);
+    plotly_layer.after(layer);
+    return layer;
 }
 
 // A part of the figure Plotly drew in an element, by its CSS selector.

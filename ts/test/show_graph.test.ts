@@ -246,6 +246,42 @@ function show_subplots(element: StubElement, subplots: readonly StubSubplot[]): 
     });
 }
 
+// A stub of an SVG element which a shown graph adds to the figure Plotly drew: its namespace, its tag and its classes.
+class StubAddedElement {
+    readonly namespace: string;
+    readonly tag: string;
+    readonly classes: string[] = [];
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
+    readonly classList = {
+        add: (name: string): void => {
+            this.classes.push(name);
+        },
+        contains: (name: string): boolean => this.classes.includes(name),
+    };
+
+    constructor(namespace: string, tag: string) {
+        this.namespace = namespace;
+        this.tag = tag;
+    }
+}
+
+// A stub of Plotly's layer of the hover labels: the element after it (the layer of a shown graph's labels, once added),
+// and its document, which creates that element.
+class StubHoverLayer {
+    readonly selector = "g.hoverlayer";
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
+    nextElementSibling: StubAddedElement | null = null;
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
+    readonly ownerDocument = {
+        // eslint-disable-next-line @typescript-eslint/naming-convention -- the DOM's name.
+        createElementNS: (namespace: string, tag: string): StubAddedElement => new StubAddedElement(namespace, tag),
+    };
+
+    after(element: StubAddedElement): void {
+        this.nextElementSibling = element;
+    }
+}
+
 // A stub element of a page: its client size and position, the parts of the figure Plotly drew in it (each named by its
 // selector), its subplots, the traces and the layout Plotly shows in it, the user's view (the range of each axis which
 // the user changed, and the visibility of each trace which the user changed, by its `uid`), and the handlers of
@@ -261,8 +297,9 @@ class StubElement extends StubNode {
     readonly user_ranges = new Map<string, readonly [number, number]>();
     readonly user_visibles = new Map<string, unknown>();
     readonly handlers = new Map<string, Handler[]>();
+    readonly hover_layer = new StubHoverLayer();
     readonly parts = new Map<string, { readonly selector: string }>([
-        ["g.hoverlayer", { selector: "g.hoverlayer" }],
+        ["g.hoverlayer", this.hover_layer],
         ["svg.main-svg", { selector: "svg.main-svg" }],
     ]);
 
@@ -2511,9 +2548,14 @@ describe("show_graph", () => {
             return hover_event(0, [row_index, column_index]);
         }
 
-        // The call which draws Plotly's label of the hovered point of a `hover_event`, of a text and a color.
+        // The call which draws Plotly's label of the hovered point of a `hover_event`, of a text and a color, in the
+        // layer of the shown graph's labels after Plotly's own.
         function lone_hover_call(element: StubElement, text: string, color: string | undefined): PlotlyCall {
-            const hover_layer = element.parts.get("g.hoverlayer");
+            const hover_layer = element.hover_layer.nextElementSibling;
+            assert.deepEqual(
+                [hover_layer?.namespace, hover_layer?.tag, hover_layer?.classes],
+                ["http://www.w3.org/2000/svg", "g", ["somegraphs-hoverlayer"]],
+            );
             return [
                 "loneHover",
                 {

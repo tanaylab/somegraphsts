@@ -53,6 +53,7 @@ import {
     plot_area_box,
     plotly_calls,
     type PlotlyTraceGroup,
+    point_place,
     record_image_sources,
     recorded_alerts,
     resize_element,
@@ -165,11 +166,11 @@ async function drawn_size(page: Page): Promise<readonly [number, number]> {
     });
 }
 
-// The hover label which the figure shows.
+// The hover label which the figure shows: in a shown graph's own layer, or in Plotly's (see `wait_label`).
 async function shown_label(page: Page): Promise<HoverLabel> {
     return page.evaluate(() => {
         const element = (window as unknown as TestWindow).test_state.element;
-        const label = element.querySelector("g.hoverlayer g.hovertext");
+        const label = element.querySelector("g.somegraphs-hoverlayer g.hovertext, g.hoverlayer g.hovertext");
         if (label === null) {
             throw new Error("no hover label");
         }
@@ -596,6 +597,28 @@ test("show shows no label for a gap between a heatmap's groups", async ({ page }
 
 test("show shows the hover of a point in a label like Plotly's own", async ({ page }) => {
     await expect_point_label_like_plotly(page, "points.hovers", 0, 1);
+});
+
+// Plotly handles each move of the mouse, even one which hovers the same point, by replacing the graph's `_hoverdata`.
+test("show keeps the hover label of a point while the mouse moves on the point", async ({ page }) => {
+    await show_fixture(page, "points.hovers", { width: 640, height: 480 });
+    const place = await point_place(page, 0, 1);
+    await page.mouse.move(place.x, place.y);
+    await wait_label(page, true);
+    for (const offset of [-2, 2, 0]) {
+        const hover_data = await page.evaluateHandle(
+            () =>
+                ((window as unknown as TestWindow).test_state.element as unknown as { _hoverdata: unknown })._hoverdata,
+        );
+        await page.mouse.move(place.x + offset, place.y + 1);
+        await page.waitForFunction(
+            (previous) =>
+                ((window as unknown as TestWindow).test_state.element as unknown as { _hoverdata: unknown })
+                    ._hoverdata !== previous,
+            hover_data,
+        );
+        expect(await page.locator("g.somegraphs-hoverlayer g.hovertext, g.hoverlayer g.hovertext").count()).toBe(1);
+    }
 });
 
 test("show shows the hover of a point of a color scale in a label like Plotly's own", async ({ page }) => {

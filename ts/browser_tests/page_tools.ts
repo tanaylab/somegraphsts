@@ -877,14 +877,16 @@ export async function hover_cell(page: Page, row_index: number, column_index: nu
 export async function wait_label(page: Page, is_shown: boolean): Promise<void> {
     await page.waitForFunction((is_label_shown) => {
         const element = (window as unknown as TestWindow).test_state.element;
-        return (element.querySelector("g.hoverlayer g.hovertext") !== null) === is_label_shown;
+        // A shown graph draws its labels in a layer of its own (see `hover_layer` in show_graph.ts). Plotly draws its
+        // own in its `g.hoverlayer`.
+        const label = element.querySelector("g.somegraphs-hoverlayer g.hovertext, g.hoverlayer g.hovertext");
+        return (label !== null) === is_label_shown;
     }, is_shown);
 }
 
 /**
- * Move the mouse to the center of a (0-based) point of a trace (of a 0-based index), as Plotly draws it. This uses
- * Plotly's internals: the group of each trace holds the trace's calculated points, whose first one has the trace, and
- * each drawn point holds its calculated point.
+ * Move the mouse to the center of a (0-based) point of a trace (of a 0-based index), as Plotly draws it (see
+ * {@link point_place}).
  *
  * @param page The page.
  * @param trace_index The index of the trace.
@@ -892,7 +894,27 @@ export async function wait_label(page: Page, is_shown: boolean): Promise<void> {
  * @returns The point's number in its trace.
  */
 export async function hover_point(page: Page, trace_index: number, point_index: number): Promise<number> {
-    const place = await page.evaluate(
+    const place = await point_place(page, trace_index, point_index);
+    await page.mouse.move(place.x, place.y);
+    return place.point_number;
+}
+
+/**
+ * The center of a (0-based) point of a trace (of a 0-based index), as Plotly draws it, and the point's number in its
+ * trace. This uses Plotly's internals: the group of each trace holds the trace's calculated points, whose first one has
+ * the trace, and each drawn point holds its calculated point.
+ *
+ * @param page The page.
+ * @param trace_index The index of the trace.
+ * @param point_index The index of the drawn point.
+ * @returns The center in the page's pixels, and the point's number.
+ */
+export async function point_place(
+    page: Page,
+    trace_index: number,
+    point_index: number,
+): Promise<{ readonly x: number; readonly y: number; readonly point_number: number }> {
+    return await page.evaluate(
         ([trace, point]) => {
             const element = (window as unknown as TestWindow).test_state.element;
             const trace_group = [...element.querySelectorAll("g.trace")].find(
@@ -908,8 +930,6 @@ export async function hover_point(page: Page, trace_index: number, point_index: 
         },
         [trace_index, point_index] as const,
     );
-    await page.mouse.move(place.x, place.y);
-    return place.point_number;
 }
 
 /**

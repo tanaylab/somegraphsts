@@ -92166,8 +92166,17 @@ function event_selection(event, graph) {
   }
   return new SelectionData({ polygon: xs.map((x, index) => new Point({ x, y: ys[index] })) });
 }
+var HOVER_LAYER_CLASS = "somegraphs-hoverlayer";
 function hover_layer(element) {
-  return plotly_part(element, "g.hoverlayer");
+  const plotly_layer = plotly_part(element, "g.hoverlayer");
+  const next_layer = plotly_layer.nextElementSibling;
+  if (next_layer !== null && next_layer.classList.contains(HOVER_LAYER_CLASS)) {
+    return next_layer;
+  }
+  const layer = plotly_layer.ownerDocument.createElementNS("http://www.w3.org/2000/svg", "g");
+  layer.classList.add(HOVER_LAYER_CLASS);
+  plotly_layer.after(layer);
+  return layer;
 }
 function plotly_part(element, selector) {
   const part = element.querySelector(selector);
