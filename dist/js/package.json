@@ -1,6 +1,6 @@
 {
     "name": "somegraphsts",
-    "version": "0.1.0",
+    "version": "0.1.0-dev",
     "description": "Language-agnostic graphs: a single schema, a TypeScript renderer, and WebAssembly numerics.",
     "type": "module",
     "main": "somegraphs.mjs",

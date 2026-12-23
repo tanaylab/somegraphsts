@@ -1,11 +1,11 @@
 # The C API documentation site. Paths are relative to the repository root (the Makefile runs doxygen from there). Every
 # warning (including an undocumented exported function) fails the gate.
 PROJECT_NAME           = "somegraphsts C"
-PROJECT_NUMBER         = 0.1.0
+PROJECT_NUMBER         = 0.1.0-dev
 INPUT                  = c/src
 FILE_PATTERNS          = *.h
 RECURSIVE              = NO
-OUTPUT_DIRECTORY       = docs/v0.1.0
+OUTPUT_DIRECTORY       = docs/v0.1.0-dev
 HTML_OUTPUT            = c
 GENERATE_HTML          = YES
 GENERATE_LATEX         = NO

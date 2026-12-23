@@ -162,7 +162,7 @@ export {
 export { type Wire, type WireOptions } from "./wire.ts";
 
 /** The version of the somegraphsts package. */
-export const VERSION = "0.1.0";
+export const VERSION = "0.1.0-dev";
 
 // The graph objects call the graph operations through the graph operations module.
 set_graph_operations({

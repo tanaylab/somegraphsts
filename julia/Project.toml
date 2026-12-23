@@ -1,6 +1,6 @@
 name = "SomeGraphsSchemaHarness"
 uuid = "3e9395c5-0c0f-47da-855e-4de951ba0155"
-version = "0.1.0"
+version = "0.1.0-dev"
 authors = ["Oren Ben-Kiki <oren@ben-kiki.org>"]
 
 [workspace]

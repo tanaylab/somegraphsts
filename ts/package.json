@@ -1,6 +1,6 @@
 {
     "name": "somegraphs-development",
-    "version": "0.1.0",
+    "version": "0.1.0-dev",
     "private": true,
     "description": "The development environment of somegraphsts. The published package is built into ../dist.",
     "type": "module",

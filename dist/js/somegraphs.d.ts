@@ -8174,6 +8174,6 @@ export interface FillTemplateOptions {
  */
 export declare function fill_template(template: string, options: FillTemplateOptions): string;
 /** The version of the somegraphsts package. */
-export declare const VERSION = "0.1.0";
+export declare const VERSION = "0.1.0-dev";
 
 export {};

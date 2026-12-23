@@ -1,6 +1,6 @@
 {
     "entryPoints": ["src/index.ts"],
-    "out": "../docs/v0.1.0/ts",
+    "out": "../docs/v0.1.0-dev/ts",
     "name": "somegraphsts",
     "treatWarningsAsErrors": true,
     "validation": {
