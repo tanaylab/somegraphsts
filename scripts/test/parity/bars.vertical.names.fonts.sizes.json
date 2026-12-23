@@ -1,12 +1,36 @@
 {
     "type": "GraphSizes",
     "value": {
-        "figure": { "height": 450, "width": 700 },
-        "net_data": { "height": 358, "width": 639 },
-        "plot": { "left": 39, "height": 358, "top": 16, "width": 647 },
-        "data": { "left": 39, "height": 358, "top": 16, "width": 647 },
-        "used_data": { "left": 39, "height": 358, "top": 16, "width": 647 },
-        "minimal": { "height": 192, "width": 161 }
+        "figure": {
+            "width": 700,
+            "height": 450
+        },
+        "plot": {
+            "left": 39,
+            "top": 16,
+            "width": 647,
+            "height": 358
+        },
+        "data": {
+            "left": 39,
+            "top": 16,
+            "width": 647,
+            "height": 358
+        },
+        "used_data": {
+            "left": 39,
+            "top": 16,
+            "width": 647,
+            "height": 358
+        },
+        "net_data": {
+            "width": 639,
+            "height": 358
+        },
+        "minimal": {
+            "width": 161,
+            "height": 192
+        }
     },
     "buffers": []
 }

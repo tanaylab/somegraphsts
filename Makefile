@@ -122,12 +122,11 @@ REFERENCE = scripts/test/reference
 REFERENCE_ENV = build/.did.reference-env
 READ_JULIA = julia --project=scripts/reference scripts/reference/read_julia.jl
 READ_PYTHON = PYTHONDONTWRITEBYTECODE=1 python scripts/reference/read_python.py
-# The parity fixtures: each graph of the tests of SomeGraphs.jl, with its figure (see `make capture`).
+# The parity fixtures: each graph of the tests of SomeGraphs.jl, with its figure (see `make parity_fixture`).
 PARITY = scripts/test/parity
-# The placement fixtures: each heatmap of scripts/parity/placement_cases.jl, with its placement (see
-# `make capture_placements`).
+# The placement fixtures: heatmaps with placement options and sizes the parity fixtures lack, with their placements
+# (see `make parity_fixture`).
 PLACEMENT_PARITY = scripts/test/placement_parity
-CAPTURE_COMMIT ?= HEAD
 # The expected offsets of the random cases of the placement of point labels (see `make label_placement_fixture`).
 LABEL_PLACEMENT_FIXTURE = ts/test/label_placement.json
 # The page fixture, which every language's page writer passes (see `make page_fixture`).
@@ -152,7 +151,7 @@ TODO = todo
 TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
-    clean reference capture capture_placements label_placement_fixture page_fixture template_filler_fixture \
+    clean reference parity_fixture label_placement_fixture page_fixture template_filler_fixture \
     puts_and_copies_fixture flips_fixture wrapper_shape_fixture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
@@ -181,7 +180,7 @@ build/.did.format-python: $(SCRIPTS) | build
 # The generated Julia code is formatted by the generator, and the tests and scripts by `make reformat`. This checks all.
 build/.did.format-julia: $(JULIA_SCHEMA) $(SCRIPTS) $(wildcard julia/test/*) $(JULIA_FORMAT_ENV) | build
 	scripts/check_julia_format.sh $(dir $(JULIA_SCHEMA)) julia/test $(JULIA_TESTS) $(dir $(JULIA_GOLDEN)) \
-	    scripts/reference scripts/parity
+	    scripts/reference
 	@touch $@
 
 # The environment of JuliaFormatter is a project of the package's workspace. The workspace is resolved once, so the
@@ -200,7 +199,6 @@ reformat: $(JULIA_FORMAT_ENV)
 	scripts/format_julia.sh julia/test
 	scripts/format_julia.sh $(JULIA_TESTS)
 	scripts/format_julia.sh scripts/reference
-	scripts/format_julia.sh scripts/parity
 
 # Plain text checks of every tracked source file.
 
@@ -643,18 +641,12 @@ reference: $(REFERENCE_ENV)
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --write $(REFERENCE)/somegraphs_jl.json \
 	    $(REFERENCE)/somegraphspy.json
 
-# Capture the parity fixtures from the tests of SomeGraphs.jl at a commit (`make capture CAPTURE_COMMIT=<commit>`, by
-# default its HEAD), in a detached worktree of it (see scripts/parity/capture.sh). The schema module the capture loads
-# takes its dependencies from the resolved environment of the harness package. The gate never runs this.
-capture: $(JULIA_SCHEMA) $(JULIA_FORMAT_ENV)
-	scripts/parity/capture.sh $(SOMEGRAPHS_JL) $(CAPTURE_COMMIT) $(PARITY)
-	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PARITY)
-
-# Capture the placement fixtures from SomeGraphs.jl at a commit (`make capture_placements CAPTURE_COMMIT=<commit>`, by
-# default its HEAD), in a detached worktree of it (see scripts/parity/capture_placements.sh). The gate never runs this.
-capture_placements: $(JULIA_SCHEMA) $(JULIA_FORMAT_ENV)
-	scripts/parity/capture_placements.sh $(SOMEGRAPHS_JL) $(CAPTURE_COMMIT) $(PLACEMENT_PARITY)
-	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PLACEMENT_PARITY)
+# Record the parity fixtures and the placement fixtures from what the current renderer gives for their inputs (see
+# ts/test/parity_drawings.ts): each graph's figure, sizes and hover texts, each heatmap's placement, and each invalid
+# graph's error. Their tests expect exactly these. The gate never runs this.
+parity_fixture: $(GENERATED_TS)
+	$(NODE) scripts/record_parity_fixture.ts
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(PARITY) $(PLACEMENT_PARITY)
 
 # Record the offsets which the current placement of point labels gives the labels of its random cases (see
 # ts/test/label_placement_cases.ts), which its tests expect. The gate never runs this.

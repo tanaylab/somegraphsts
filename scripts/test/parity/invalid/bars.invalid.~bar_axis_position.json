@@ -4,50 +4,96 @@
         "kind": "BarsGraph",
         "data": {
             "kind": "BarsGraphData",
-            "values": { "vector": { "$buffer": 0 }, "title": null },
+            "values": {
+                "vector": {
+                    "$buffer": 0
+                },
+                "title": null
+            },
             "annotations": [],
             "figure_title": null,
-            "colors": { "vector": null, "title": null },
-            "bars": { "names": null, "mask": null, "order": null, "hover_lines": [] },
-            "value_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "colors": {
+                "vector": null,
+                "title": null
+            },
+            "bars": {
+                "names": null,
+                "mask": null,
+                "order": null,
+                "hover_lines": []
+            },
+            "value_bands": {
+                "middle_offset": null,
+                "high_offset": null,
+                "low_offset": null
+            },
             "annotations_order": null
         },
         "configuration": {
             "figure": {
                 "paper_color": "white",
-                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
-                "minimal_net_data_size": { "height": 100, "width": 100 },
+                "margins": {
+                    "left": 10,
+                    "bottom": 10,
+                    "right": 10,
+                    "top": 10
+                },
+                "minimal_net_data_size": {
+                    "height": 100,
+                    "width": 100
+                },
                 "background_color": "white",
                 "fonts": [],
-                "data_size": { "height": null, "width": null },
-                "title_font": { "is_bold": true, "size": 17, "is_italic": false },
+                "data_size": {
+                    "height": null,
+                    "width": null
+                },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 17,
+                    "is_italic": false
+                },
                 "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
-                "size": { "height": null, "width": null },
+                "size": {
+                    "height": null,
+                    "width": null
+                },
                 "legends_gap": 10
             },
             "kind": "BarsGraphConfiguration",
             "values_orientation": "VerticalValues",
             "bar_axis": {
                 "grid_color": "lightgrey",
-                "position_value": 1.0,
+                "position_value": 1,
                 "show_ticks": true,
-                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 14,
+                    "is_italic": false
+                },
                 "position": "ValuePosition",
-                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "ticks_font": {
+                    "is_bold": false,
+                    "size": 12,
+                    "is_italic": false
+                },
                 "title": null,
                 "scale": {
                     "minimum": null,
                     "include_hidden": true,
                     "percent": false,
                     "ticks_digits": null,
-                    "log_regularization": 0.0,
+                    "log_regularization": 0,
                     "maximum": null,
                     "log_base": null
                 },
                 "ticks_angle": null,
                 "show_grid": true
             },
-            "annotations": { "gap": 2, "size": 16 },
+            "annotations": {
+                "gap": 2,
+                "size": 16
+            },
             "colors": {
                 "fixed": null,
                 "title": null,
@@ -56,7 +102,7 @@
                     "include_hidden": true,
                     "percent": false,
                     "ticks_digits": null,
-                    "log_regularization": 0.0,
+                    "log_regularization": 0,
                     "maximum": null,
                     "log_base": null
                 },
@@ -66,41 +112,78 @@
                     "column": null,
                     "show": false,
                     "order": null,
-                    "title_font": { "is_bold": true, "size": 14, "is_italic": false },
-                    "font": { "is_bold": false, "size": 12, "is_italic": false },
+                    "title_font": {
+                        "is_bold": true,
+                        "size": 14,
+                        "is_italic": false
+                    },
+                    "font": {
+                        "is_bold": false,
+                        "size": 12,
+                        "is_italic": false
+                    },
                     "width": null
                 }
             },
             "value_bands": {
                 "high": {
-                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DashLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "middle": {
-                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "SolidLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "low": {
-                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DotLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 }
             },
-            "bars": { "gap": 2 },
-            "annotations_font": { "is_bold": true, "size": 12, "is_italic": false },
+            "bars": {
+                "gap": 2
+            },
+            "annotations_font": {
+                "is_bold": true,
+                "size": 12,
+                "is_italic": false
+            },
             "value_axis": {
                 "grid_color": "lightgrey",
                 "position_value": null,
                 "show_ticks": true,
-                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 14,
+                    "is_italic": false
+                },
                 "position": "EdgePosition",
-                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "ticks_font": {
+                    "is_bold": false,
+                    "size": 12,
+                    "is_italic": false
+                },
                 "title": null,
                 "scale": {
                     "minimum": null,
                     "include_hidden": true,
                     "percent": false,
                     "ticks_digits": null,
-                    "log_regularization": 0.0,
+                    "log_regularization": 0,
                     "maximum": null,
                     "log_base": null
                 },
@@ -109,8 +192,14 @@
             }
         }
     },
-    "buffers": [{ "dtype": "int32", "values": [-1, 0, 1, 2] }],
+    "buffers": [
+        {
+            "dtype": "int32",
+            "values": [-1, 0, 1, 2]
+        }
+    ],
     "test": "bars/invalid/~bar_axis_position",
     "thrown_by": "validate",
-    "message": "ArgumentError: unsupported graph.configuration.bar_axis.position: ValuePosition"
+    "message": "unsupported graph.configuration.bar_axis.position: ValuePosition",
+    "path": "graph.configuration.bar_axis.position"
 }

@@ -2,17 +2,20 @@
     "type": "HeatmapGraphPlacement",
     "value": {
         "rows": {
+            "order": [0, 1, 2, 3],
             "hclust": {
                 "lefts": [0, 2, 4],
                 "rights": [1, 3, 5],
-                "heights": [1.4142135381698608, 1.4142135381698608, 4.0],
+                "heights": [1.4142135381698608, 1.4142135381698608, 4],
+                "sizes": [2, 2, 4],
                 "order": [0, 1, 2, 3],
-                "linkage": "ward",
-                "sizes": [2, 2, 4]
-            },
-            "order": [0, 1, 2, 3]
+                "linkage": "ward"
+            }
         },
-        "columns": { "hclust": null, "order": [0, 1, 2] }
+        "columns": {
+            "order": [0, 1, 2],
+            "hclust": null
+        }
     },
     "buffers": []
 }

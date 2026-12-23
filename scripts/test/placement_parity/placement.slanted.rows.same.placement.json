@@ -1,8 +1,14 @@
 {
     "type": "HeatmapGraphPlacement",
     "value": {
-        "rows": { "hclust": null, "order": [0, 10, 6, 9, 12, 15, 7, 1, 5, 4, 11, 3, 2, 14, 8, 13] },
-        "columns": { "hclust": null, "order": [0, 10, 6, 9, 12, 15, 7, 1, 5, 4, 11, 3, 2, 14, 8, 13] }
+        "rows": {
+            "order": [0, 10, 6, 9, 12, 15, 7, 1, 5, 4, 11, 3, 2, 14, 8, 13],
+            "hclust": null
+        },
+        "columns": {
+            "order": [0, 10, 6, 9, 12, 15, 7, 1, 5, 4, 11, 3, 2, 14, 8, 13],
+            "hclust": null
+        }
     },
     "buffers": []
 }

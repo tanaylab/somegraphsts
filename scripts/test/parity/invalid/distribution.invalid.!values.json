@@ -4,50 +4,104 @@
         "kind": "DistributionGraph",
         "data": {
             "kind": "DistributionGraphData",
-            "cumulative_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "cumulative_bands": {
+                "middle_offset": null,
+                "high_offset": null,
+                "low_offset": null
+            },
             "figure_title": null,
             "distribution": {
                 "kind": "DistributionData",
-                "points": { "names": null, "mask": null, "order": null, "hover_lines": [] },
+                "points": {
+                    "names": null,
+                    "mask": null,
+                    "order": null,
+                    "hover_lines": []
+                },
                 "name": null,
                 "hover": null,
-                "values": { "vector": null, "title": null },
+                "values": {
+                    "vector": null,
+                    "title": null
+                },
                 "is_shown": true,
                 "color": null
             },
-            "value_bands": { "middle_offset": null, "high_offset": null, "low_offset": null }
+            "value_bands": {
+                "middle_offset": null,
+                "high_offset": null,
+                "low_offset": null
+            }
         },
         "configuration": {
             "figure": {
                 "paper_color": "white",
-                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
-                "minimal_net_data_size": { "height": 100, "width": 100 },
+                "margins": {
+                    "left": 10,
+                    "bottom": 10,
+                    "right": 10,
+                    "top": 10
+                },
+                "minimal_net_data_size": {
+                    "height": 100,
+                    "width": 100
+                },
                 "background_color": "white",
                 "fonts": [],
-                "data_size": { "height": null, "width": null },
-                "title_font": { "is_bold": true, "size": 17, "is_italic": false },
+                "data_size": {
+                    "height": null,
+                    "width": null
+                },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 17,
+                    "is_italic": false
+                },
                 "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
-                "size": { "height": null, "width": null },
+                "size": {
+                    "height": null,
+                    "width": null
+                },
                 "legends_gap": 10
             },
             "kind": "DistributionGraphConfiguration",
             "cumulative_bands": {
                 "high": {
-                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DashLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "middle": {
-                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "SolidLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "low": {
-                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DotLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 }
             },
             "distribution": {
                 "values_orientation": "HorizontalValues",
-                "line": { "style": "SolidLine", "is_filled": true, "color": null, "width": null },
+                "line": {
+                    "style": "SolidLine",
+                    "is_filled": true,
+                    "color": null,
+                    "width": null
+                },
                 "points_title": null,
                 "normalize": false,
                 "cumulative_descending": false,
@@ -55,15 +109,30 @@
             },
             "value_bands": {
                 "high": {
-                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DashLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "middle": {
-                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "SolidLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "low": {
-                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DotLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 }
             },
@@ -71,16 +140,24 @@
                 "grid_color": "lightgrey",
                 "position_value": null,
                 "show_ticks": true,
-                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 14,
+                    "is_italic": false
+                },
                 "position": "EdgePosition",
-                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "ticks_font": {
+                    "is_bold": false,
+                    "size": 12,
+                    "is_italic": false
+                },
                 "title": null,
                 "scale": {
                     "minimum": null,
                     "include_hidden": true,
                     "percent": false,
                     "ticks_digits": null,
-                    "log_regularization": 0.0,
+                    "log_regularization": 0,
                     "maximum": null,
                     "log_base": null
                 },
@@ -91,16 +168,24 @@
                 "grid_color": "lightgrey",
                 "position_value": null,
                 "show_ticks": true,
-                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 14,
+                    "is_italic": false
+                },
                 "position": "EdgePosition",
-                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "ticks_font": {
+                    "is_bold": false,
+                    "size": 12,
+                    "is_italic": false
+                },
                 "title": null,
                 "scale": {
                     "minimum": null,
                     "include_hidden": true,
                     "percent": false,
                     "ticks_digits": null,
-                    "log_regularization": 0.0,
+                    "log_regularization": 0,
                     "maximum": null,
                     "log_base": null
                 },
@@ -112,5 +197,6 @@
     "buffers": [],
     "test": "distribution/invalid/!values",
     "thrown_by": "validate",
-    "message": "ArgumentError: must specify graph.data.distribution.values.vector"
+    "message": "must specify graph.data.distribution.values.vector",
+    "path": "graph.data.distribution.values.vector"
 }

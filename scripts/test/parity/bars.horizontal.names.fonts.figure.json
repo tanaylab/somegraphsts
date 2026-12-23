@@ -1,4 +1,79 @@
 {
+    "data": [
+        {
+            "type": "bar",
+            "uid": "e26aa0e45a11c8f1",
+            "x": [-1, 0, 1, 2],
+            "y": ["Foo", "Bar", "Baz", "Vaz"],
+            "orientation": "h",
+            "hoverinfo": "none",
+            "showlegend": false
+        }
+    ],
+    "layout": {
+        "showlegend": false,
+        "legend": {
+            "tracegroupgap": 0
+        },
+        "hoverlabel": {
+            "align": "left",
+            "font": {
+                "family": "Lato, sans-serif"
+            }
+        },
+        "hovermode": "closest",
+        "font": {
+            "family": "Lato, sans-serif"
+        },
+        "plot_bgcolor": "white",
+        "paper_bgcolor": "white",
+        "margin": {
+            "l": 83,
+            "r": 14,
+            "t": 10,
+            "b": 29,
+            "autoexpand": false
+        },
+        "bargap": 0.019464720194647202,
+        "xaxis": {
+            "automargin": true,
+            "range": [-1, 2],
+            "showgrid": true,
+            "gridcolor": "lightgrey",
+            "showticklabels": true,
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "zeroline": true
+        },
+        "yaxis": {
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": {
+                "size": 20,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "title": {
+                "text": "Bars",
+                "standoff": 10,
+                "font": {
+                    "size": 24,
+                    "weight": "bold",
+                    "style": "normal"
+                }
+            },
+            "automargin": true
+        },
+        "template": {
+            "data": {},
+            "layout": {}
+        },
+        "uirevision": "26f77fa2d89a3de5",
+        "datarevision": "3600dcd99f361992"
+    },
     "config": {
         "doubleClick": "reset",
         "editable": false,
@@ -9,44 +84,5 @@
         "showSendToCloud": false,
         "staticPlot": false
     },
-    "data": [
-        {
-            "customdata": ["Bars: Foo", "Bars: Bar", "Bars: Baz", "Bars: Vaz"],
-            "hovertemplate": "%{customdata}<extra></extra>",
-            "orientation": "h",
-            "showlegend": false,
-            "type": "bar",
-            "uid": "51bef3aeb9129388",
-            "x": [-1.0, 0.0, 1.0, 2.0],
-            "y": ["Foo", "Bar", "Baz", "Vaz"]
-        }
-    ],
-    "frames": [],
-    "layout": {
-        "bargap": 0.01946472004055977,
-        "font": { "family": "Lato, sans-serif" },
-        "hoverlabel": { "align": "left" },
-        "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 83, "r": 14, "t": 10 },
-        "paper_bgcolor": "white",
-        "plot_bgcolor": "white",
-        "showlegend": false,
-        "template": { "data": {}, "layout": {} },
-        "xaxis": {
-            "automargin": true,
-            "gridcolor": "lightgrey",
-            "range": [-1.0, 2.0],
-            "showgrid": true,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
-            "zeroline": true
-        },
-        "yaxis": {
-            "automargin": true,
-            "showgrid": false,
-            "showticklabels": true,
-            "tickfont": { "size": 20, "style": "normal", "weight": "normal" },
-            "title": { "font": { "size": 24, "style": "normal", "weight": "bold" }, "standoff": 10, "text": "Bars" }
-        }
-    }
+    "frames": []
 }

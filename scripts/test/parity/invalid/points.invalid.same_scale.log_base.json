@@ -4,31 +4,84 @@
         "kind": "PointsGraph",
         "data": {
             "points": {
-                "colors": { "vector": null, "title": null },
-                "entities": { "names": null, "mask": null, "order": null, "hover_lines": [] },
-                "sizes": { "vector": null, "title": null },
+                "colors": {
+                    "vector": null,
+                    "title": null
+                },
+                "entities": {
+                    "names": null,
+                    "mask": null,
+                    "order": null,
+                    "hover_lines": []
+                },
+                "sizes": {
+                    "vector": null,
+                    "title": null
+                },
                 "label_directions": null
             },
-            "diagonal_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "diagonal_bands": {
+                "middle_offset": null,
+                "high_offset": null,
+                "low_offset": null
+            },
             "borders": {
                 "mask": null,
-                "colors": { "vector": null, "title": null },
-                "sizes": { "vector": null, "title": null }
+                "colors": {
+                    "vector": null,
+                    "title": null
+                },
+                "sizes": {
+                    "vector": null,
+                    "title": null
+                }
             },
-            "selection": { "box": null, "polygon": null },
+            "selection": {
+                "box": null,
+                "polygon": null
+            },
             "figure_title": null,
-            "x": { "vector": { "$buffer": 0 }, "title": null },
-            "horizontal_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "x": {
+                "vector": {
+                    "$buffer": 0
+                },
+                "title": null
+            },
+            "horizontal_bands": {
+                "middle_offset": null,
+                "high_offset": null,
+                "low_offset": null
+            },
             "kind": "PointsGraphData",
-            "vertical_bands": { "middle_offset": null, "high_offset": null, "low_offset": null },
+            "vertical_bands": {
+                "middle_offset": null,
+                "high_offset": null,
+                "low_offset": null
+            },
             "edges": {
                 "points": null,
                 "styles": null,
-                "colors": { "vector": null, "title": null },
-                "entities": { "names": null, "mask": null, "order": null, "hover_lines": [] },
-                "sizes": { "vector": null, "title": null }
+                "colors": {
+                    "vector": null,
+                    "title": null
+                },
+                "entities": {
+                    "names": null,
+                    "mask": null,
+                    "order": null,
+                    "hover_lines": []
+                },
+                "sizes": {
+                    "vector": null,
+                    "title": null
+                }
             },
-            "y": { "vector": { "$buffer": 1 }, "title": null }
+            "y": {
+                "vector": {
+                    "$buffer": 1
+                },
+                "title": null
+            }
         },
         "configuration": {
             "points": {
@@ -41,7 +94,7 @@
                         "include_hidden": true,
                         "percent": false,
                         "ticks_digits": null,
-                        "log_regularization": 0.0,
+                        "log_regularization": 0,
                         "maximum": null,
                         "log_base": null
                     },
@@ -51,22 +104,30 @@
                         "column": null,
                         "show": false,
                         "order": null,
-                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
-                        "font": { "is_bold": false, "size": 12, "is_italic": false },
+                        "title_font": {
+                            "is_bold": true,
+                            "size": 14,
+                            "is_italic": false
+                        },
+                        "font": {
+                            "is_bold": false,
+                            "size": 12,
+                            "is_italic": false
+                        },
                         "width": null
                     }
                 },
                 "sizes": {
-                    "smallest": 6.0,
+                    "smallest": 6,
                     "fixed": null,
-                    "span": 12.0,
+                    "span": 12,
                     "title": null,
                     "scale": {
                         "minimum": null,
                         "include_hidden": true,
                         "percent": false,
                         "ticks_digits": null,
-                        "log_regularization": 0.0,
+                        "log_regularization": 0,
                         "maximum": null,
                         "log_base": null
                     },
@@ -75,12 +136,20 @@
                         "column": null,
                         "show": false,
                         "order": null,
-                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
-                        "font": { "is_bold": false, "size": 12, "is_italic": false },
+                        "title_font": {
+                            "is_bold": true,
+                            "size": 14,
+                            "is_italic": false
+                        },
+                        "font": {
+                            "is_bold": false,
+                            "size": 12,
+                            "is_italic": false
+                        },
                         "width": null
                     }
                 },
-                "outline_width": 1.0
+                "outline_width": 1
             },
             "edges_over_points": true,
             "borders": {
@@ -93,7 +162,7 @@
                         "include_hidden": true,
                         "percent": false,
                         "ticks_digits": null,
-                        "log_regularization": 0.0,
+                        "log_regularization": 0,
                         "maximum": null,
                         "log_base": null
                     },
@@ -103,22 +172,30 @@
                         "column": null,
                         "show": false,
                         "order": null,
-                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
-                        "font": { "is_bold": false, "size": 12, "is_italic": false },
+                        "title_font": {
+                            "is_bold": true,
+                            "size": 14,
+                            "is_italic": false
+                        },
+                        "font": {
+                            "is_bold": false,
+                            "size": 12,
+                            "is_italic": false
+                        },
                         "width": null
                     }
                 },
                 "sizes": {
-                    "smallest": 2.0,
+                    "smallest": 2,
                     "fixed": null,
-                    "span": 8.0,
+                    "span": 8,
                     "title": null,
                     "scale": {
                         "minimum": null,
                         "include_hidden": true,
                         "percent": false,
                         "ticks_digits": null,
-                        "log_regularization": 0.0,
+                        "log_regularization": 0,
                         "maximum": null,
                         "log_base": null
                     },
@@ -127,24 +204,47 @@
                         "column": null,
                         "show": false,
                         "order": null,
-                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
-                        "font": { "is_bold": false, "size": 12, "is_italic": false },
+                        "title_font": {
+                            "is_bold": true,
+                            "size": 14,
+                            "is_italic": false
+                        },
+                        "font": {
+                            "is_bold": false,
+                            "size": 12,
+                            "is_italic": false
+                        },
                         "width": null
                     }
                 },
-                "outline_width": 1.0
+                "outline_width": 1
             },
             "diagonal_bands": {
                 "high": {
-                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DashLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "middle": {
-                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "SolidLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "low": {
-                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DotLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 }
             },
@@ -152,16 +252,24 @@
                 "grid_color": "lightgrey",
                 "position_value": null,
                 "show_ticks": true,
-                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 14,
+                    "is_italic": false
+                },
                 "position": "MinimumPosition",
-                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "ticks_font": {
+                    "is_bold": false,
+                    "size": 12,
+                    "is_italic": false
+                },
                 "title": null,
                 "scale": {
                     "minimum": null,
                     "include_hidden": true,
                     "percent": false,
                     "ticks_digits": null,
-                    "log_regularization": 0.0,
+                    "log_regularization": 0,
                     "maximum": null,
                     "log_base": null
                 },
@@ -170,38 +278,85 @@
             },
             "horizontal_bands": {
                 "high": {
-                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DashLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "middle": {
-                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "SolidLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "low": {
-                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DotLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 }
             },
             "same_scale": true,
             "figure": {
                 "paper_color": "white",
-                "margins": { "left": 10, "bottom": 10, "right": 10, "top": 10 },
-                "minimal_net_data_size": { "height": 100, "width": 100 },
+                "margins": {
+                    "left": 10,
+                    "bottom": 10,
+                    "right": 10,
+                    "top": 10
+                },
+                "minimal_net_data_size": {
+                    "height": 100,
+                    "width": 100
+                },
                 "background_color": "white",
                 "fonts": [],
-                "data_size": { "height": null, "width": null },
-                "title_font": { "is_bold": true, "size": 17, "is_italic": false },
+                "data_size": {
+                    "height": null,
+                    "width": null
+                },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 17,
+                    "is_italic": false
+                },
                 "font_family": "Arial, \"Liberation Sans\", Arimo, Helvetica, \"Nimbus Sans\", sans-serif",
-                "size": { "height": null, "width": null },
+                "size": {
+                    "height": null,
+                    "width": null
+                },
                 "legends_gap": 10
             },
             "kind": "PointsGraphConfiguration",
             "points_title": null,
             "labels": {
-                "line": { "style": "SolidLine", "is_filled": false, "color": "grey", "width": 1.0 },
-                "border": { "style": null, "is_filled": false, "color": null, "width": null },
+                "line": {
+                    "style": "SolidLine",
+                    "is_filled": false,
+                    "color": "grey",
+                    "width": 1
+                },
+                "border": {
+                    "style": null,
+                    "is_filled": false,
+                    "color": null,
+                    "width": null
+                },
                 "background_color": null,
-                "font": { "is_bold": true, "size": 12, "is_italic": false },
+                "font": {
+                    "is_bold": true,
+                    "size": 12,
+                    "is_italic": false
+                },
                 "color": "black"
             },
             "edges_style": "SolidLine",
@@ -209,16 +364,24 @@
                 "grid_color": "lightgrey",
                 "position_value": null,
                 "show_ticks": true,
-                "title_font": { "is_bold": true, "size": 14, "is_italic": false },
+                "title_font": {
+                    "is_bold": true,
+                    "size": 14,
+                    "is_italic": false
+                },
                 "position": "MinimumPosition",
-                "ticks_font": { "is_bold": false, "size": 12, "is_italic": false },
+                "ticks_font": {
+                    "is_bold": false,
+                    "size": 12,
+                    "is_italic": false
+                },
                 "title": null,
                 "scale": {
                     "minimum": null,
                     "include_hidden": true,
                     "percent": false,
                     "ticks_digits": null,
-                    "log_regularization": 0.0,
+                    "log_regularization": 0,
                     "maximum": null,
                     "log_base": "Log10Base"
                 },
@@ -227,15 +390,30 @@
             },
             "vertical_bands": {
                 "high": {
-                    "line": { "style": "DashLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DashLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "middle": {
-                    "line": { "style": "SolidLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "SolidLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 },
                 "low": {
-                    "line": { "style": "DotLine", "is_filled": false, "color": null, "width": null },
+                    "line": {
+                        "style": "DotLine",
+                        "is_filled": false,
+                        "color": null,
+                        "width": null
+                    },
                     "offset": null
                 }
             },
@@ -249,7 +427,7 @@
                         "include_hidden": true,
                         "percent": false,
                         "ticks_digits": null,
-                        "log_regularization": 0.0,
+                        "log_regularization": 0,
                         "maximum": null,
                         "log_base": null
                     },
@@ -259,22 +437,30 @@
                         "column": null,
                         "show": false,
                         "order": null,
-                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
-                        "font": { "is_bold": false, "size": 12, "is_italic": false },
+                        "title_font": {
+                            "is_bold": true,
+                            "size": 14,
+                            "is_italic": false
+                        },
+                        "font": {
+                            "is_bold": false,
+                            "size": 12,
+                            "is_italic": false
+                        },
                         "width": null
                     }
                 },
                 "sizes": {
-                    "smallest": 2.0,
+                    "smallest": 2,
                     "fixed": null,
-                    "span": 8.0,
+                    "span": 8,
                     "title": null,
                     "scale": {
                         "minimum": null,
                         "include_hidden": true,
                         "percent": false,
                         "ticks_digits": null,
-                        "log_regularization": 0.0,
+                        "log_regularization": 0,
                         "maximum": null,
                         "log_base": null
                     },
@@ -283,20 +469,35 @@
                         "column": null,
                         "show": false,
                         "order": null,
-                        "title_font": { "is_bold": true, "size": 14, "is_italic": false },
-                        "font": { "is_bold": false, "size": 12, "is_italic": false },
+                        "title_font": {
+                            "is_bold": true,
+                            "size": 14,
+                            "is_italic": false
+                        },
+                        "font": {
+                            "is_bold": false,
+                            "size": 12,
+                            "is_italic": false
+                        },
                         "width": null
                     }
                 },
-                "outline_width": 1.0
+                "outline_width": 1
             }
         }
     },
     "buffers": [
-        { "dtype": "int32", "values": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100] },
-        { "dtype": "int32", "values": [0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100] }
+        {
+            "dtype": "int32",
+            "values": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100]
+        },
+        {
+            "dtype": "int32",
+            "values": [0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100]
+        }
     ],
     "test": "points/invalid/same_scale/log_base",
     "thrown_by": "validate",
-    "message": "ArgumentError: same_scale requires graph.configuration.(x_axis.scale.log_base == y_axis.scale.log_base)"
+    "message": "same_scale requires graph.configuration.(x_axis.scale.log_base == y_axis.scale.log_base)",
+    "path": "graph.configuration.x_axis.scale.log_base"
 }

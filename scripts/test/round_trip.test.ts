@@ -12,8 +12,8 @@ const ROUND_TRIP = join(import.meta.dirname, "round_trip");
 // The canonical wire cases of the real schema.
 const REAL_ROUND_TRIP = join(import.meta.dirname, "real_round_trip");
 
-// The parity fixtures, captured from the tests of SomeGraphs.jl (see `make capture`). Each graph's input, and each
-// heatmap's placement, is a canonical wire case of the real schema.
+// The parity fixtures, whose graphs were captured from the tests of SomeGraphs.jl (see `make parity_fixture`). Each
+// graph's input, and each heatmap's placement, is a canonical wire case of the real schema.
 const PARITY = join(import.meta.dirname, "parity");
 
 // The wire functions of a generated module, for a type given by its name in a case.

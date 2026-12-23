@@ -1,4 +1,149 @@
 {
+    "data": [
+        {
+            "type": "bar",
+            "uid": "e26aa0e45a11c8f1",
+            "x": ["1", "2", "3", "4"],
+            "y": [999999, 1000001.5849625007, 1000005.3219280948, 1000009.4512111119],
+            "base": -1000000,
+            "orientation": "v",
+            "hoverinfo": "none",
+            "showlegend": false
+        }
+    ],
+    "layout": {
+        "showlegend": false,
+        "legend": {
+            "tracegroupgap": 0
+        },
+        "hoverlabel": {
+            "font": {
+                "family": "Lato, sans-serif"
+            }
+        },
+        "hovermode": "closest",
+        "shapes": [
+            {
+                "type": "line",
+                "line": {
+                    "color": "green",
+                    "dash": "dot"
+                },
+                "y0": 1,
+                "y1": 1,
+                "yref": "y",
+                "x0": 0,
+                "x1": 1,
+                "xref": "x domain"
+            },
+            {
+                "type": "line",
+                "line": {
+                    "color": "red"
+                },
+                "y0": 4.321928094887363,
+                "y1": 4.321928094887363,
+                "yref": "y",
+                "x0": 0,
+                "x1": 1,
+                "xref": "x domain"
+            },
+            {
+                "type": "line",
+                "line": {
+                    "color": "blue",
+                    "dash": "dash"
+                },
+                "y0": 7.643856189774724,
+                "y1": 7.643856189774724,
+                "yref": "y",
+                "x0": 0,
+                "x1": 1,
+                "xref": "x domain"
+            },
+            {
+                "type": "rect",
+                "layer": "below",
+                "fillcolor": "#00800080",
+                "line": {
+                    "width": 0
+                },
+                "y0": -10452.211111832328,
+                "y1": 1,
+                "yref": "y",
+                "x0": 0,
+                "x1": 1,
+                "xref": "x domain"
+            },
+            {
+                "type": "rect",
+                "layer": "below",
+                "fillcolor": "#FF000080",
+                "line": {
+                    "width": 0
+                },
+                "y0": 1,
+                "y1": 7.643856189774724,
+                "yref": "y",
+                "x0": 0,
+                "x1": 1,
+                "xref": "x domain"
+            },
+            {
+                "type": "rect",
+                "layer": "below",
+                "fillcolor": "#0000FF80",
+                "line": {
+                    "width": 0
+                },
+                "y0": 7.643856189774724,
+                "y1": 10460.662322944161,
+                "yref": "y",
+                "x0": 0,
+                "x1": 1,
+                "xref": "x domain"
+            }
+        ],
+        "font": {
+            "family": "Lato, sans-serif"
+        },
+        "plot_bgcolor": "white",
+        "paper_bgcolor": "white",
+        "margin": {
+            "l": 29,
+            "r": 10,
+            "t": 10,
+            "b": 10,
+            "autoexpand": false
+        },
+        "bargap": 0.012102874432677761,
+        "yaxis": {
+            "automargin": true,
+            "range": [-1, 9.451211111832329],
+            "showgrid": true,
+            "gridcolor": "lightgrey",
+            "showticklabels": true,
+            "tickprefix": "<sub>2</sub>",
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "zeroline": false
+        },
+        "xaxis": {
+            "showgrid": false,
+            "showticklabels": false,
+            "automargin": true,
+            "showline": true
+        },
+        "template": {
+            "data": {},
+            "layout": {}
+        },
+        "uirevision": "8f013be522f752a8",
+        "datarevision": "b1d8f8496a587b45"
+    },
     "config": {
         "doubleClick": "reset",
         "editable": false,
@@ -9,106 +154,5 @@
         "showSendToCloud": false,
         "staticPlot": false
     },
-    "data": [
-        {
-            "base": -1.0e6,
-            "hoverinfo": "none",
-            "orientation": "v",
-            "showlegend": false,
-            "type": "bar",
-            "uid": "51bef3aeb9129388",
-            "x": ["1", "2", "3", "4"],
-            "y": [999999.0, 1.0000015849624872e6, 1.0000053219280243e6, 1.0000094512109756e6]
-        }
-    ],
-    "frames": [],
-    "layout": {
-        "bargap": 0.012102873995900154,
-        "font": { "family": "Lato, sans-serif" },
-        "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 10, "l": 29, "r": 10, "t": 10 },
-        "paper_bgcolor": "white",
-        "plot_bgcolor": "white",
-        "shapes": [
-            {
-                "line": { "color": "green", "dash": "dot" },
-                "type": "line",
-                "x0": 0,
-                "x1": 1,
-                "xref": "x domain",
-                "y0": 1.0,
-                "y1": 1.0,
-                "yref": "y"
-            },
-            {
-                "line": { "color": "red" },
-                "type": "line",
-                "x0": 0,
-                "x1": 1,
-                "xref": "x domain",
-                "y0": 4.321928094887363,
-                "y1": 4.321928094887363,
-                "yref": "y"
-            },
-            {
-                "line": { "color": "blue", "dash": "dash" },
-                "type": "line",
-                "x0": 0,
-                "x1": 1,
-                "xref": "x domain",
-                "y0": 7.643856189774724,
-                "y1": 7.643856189774724,
-                "yref": "y"
-            },
-            {
-                "fillcolor": "#00800080",
-                "layer": "below",
-                "line": { "width": 0 },
-                "type": "rect",
-                "x0": 0,
-                "x1": 1,
-                "xref": "x domain",
-                "y0": -10452.2109375,
-                "y1": 1.0,
-                "yref": "y"
-            },
-            {
-                "fillcolor": "#FF000080",
-                "layer": "below",
-                "line": { "width": 0 },
-                "type": "rect",
-                "x0": 0,
-                "x1": 1,
-                "xref": "x domain",
-                "y0": 1.0,
-                "y1": 7.643856189774724,
-                "yref": "y"
-            },
-            {
-                "fillcolor": "#0000FF80",
-                "layer": "below",
-                "line": { "width": 0 },
-                "type": "rect",
-                "x0": 0,
-                "x1": 1,
-                "xref": "x domain",
-                "y0": 7.643856189774724,
-                "y1": 10460.662109375,
-                "yref": "y"
-            }
-        ],
-        "showlegend": false,
-        "template": { "data": {}, "layout": {} },
-        "xaxis": { "automargin": true, "showgrid": false, "showline": true, "showticklabels": false },
-        "yaxis": {
-            "automargin": true,
-            "gridcolor": "lightgrey",
-            "range": [-1.0, 9.451210975646973],
-            "showgrid": true,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
-            "tickprefix": "<sub>2</sub>",
-            "zeroline": false
-        }
-    }
+    "frames": []
 }

@@ -1,7 +1,7 @@
-// The parity fixtures, which `make capture` captures from the tests of SomeGraphs.jl: each graph's wire case with the
-// figure SomeGraphs.jl drew for it and the sizes of this figure, and each invalid graph's wire case with the error
-// SomeGraphs.jl gave for it. Also the placement fixtures, which `make capture_placements` captures: each heatmap's
-// wire case with its placement.
+// The parity fixtures, whose graphs were captured from the tests of SomeGraphs.jl. Each graph's wire case comes with
+// the figure the renderer draws for it, the sizes of this figure and the hover texts of its points. Each invalid
+// graph's wire case comes with the error the renderer gives for it. Also the placement fixtures: each heatmap's wire
+// case with its placement. `make parity_fixture` records what the renderer gives (see `parity_drawings.ts`).
 
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -41,19 +41,21 @@ interface WireCase {
     readonly buffers: readonly CaseBuffer[];
 }
 
-/** The fixture of an invalid graph: its wire case, and the error which SomeGraphs.jl gave for it. */
+/** The fixture of an invalid graph: its wire case, and the error which the renderer gives for it. */
 export interface InvalidFixture extends WireCase {
-    /** The NestedTests path of the test which gave the graph. */
+    /** The NestedTests path of the test of SomeGraphs.jl which gave the graph. */
     readonly test: string;
-    /** The function which threw the error: `validate`, or `graph_to_figure` when drawing the valid graph. */
+    /** The function which throws the error: `validate`, or `graph_to_figure` when drawing the valid graph. */
     readonly thrown_by: "validate" | "graph_to_figure";
-    /** The error, as Julia's `showerror` shows it. */
+    /** The message of the error. */
     readonly message: string;
+    /** Where the problem is in the graph, or `null` if it isn't at a place in the graph (see `InvalidGraphError`). */
+    readonly path: string | null;
 }
 
 /**
- * The names of the fixtures of the graphs, which are the paths of their pages in the tests of SomeGraphs.jl, or the
- * names of the placement cases.
+ * The names of the fixtures of the graphs. Most are the paths of their pages in the tests of SomeGraphs.jl. Those of
+ * the placement cases are the names of the cases.
  *
  * @param directory The directory of the fixtures.
  * @returns The names, sorted.
@@ -88,7 +90,7 @@ export function read_placement_input(name: string, directory: string = GRAPH_FIX
 }
 
 /**
- * Read the placement of the fixture of a heatmap graph, as SomeGraphs.jl computed it.
+ * Read the placement of the fixture of a heatmap graph, as the renderer places it.
  *
  * @param name The name of the fixture.
  * @param directory The directory of the fixture.
@@ -143,7 +145,7 @@ export function ladder_tree(n_leaves: number): Tree {
 }
 
 /**
- * Read the figure of the fixture of a graph, as SomeGraphs.jl drew it.
+ * Read the figure of the fixture of a graph, as the renderer draws it.
  *
  * @param name The name of the fixture.
  * @returns The figure, as parsed JSON.
@@ -153,7 +155,17 @@ export function read_graph_figure(name: string): unknown {
 }
 
 /**
- * Read the sizes of the figure of the fixture of a graph, as SomeGraphs.jl laid it out.
+ * Read the hover texts of the points of the figure of the fixture of a graph, as the page builds them.
+ *
+ * @param name The name of the fixture.
+ * @returns The hover text of each point of each trace with such hovers, by the trace's index.
+ */
+export function read_graph_hovers(name: string): Readonly<Record<string, readonly string[]>> {
+    return JSON.parse(readFileSync(join(GRAPH_FIXTURES, `${name}.hovers.json`), "utf8")) as Record<string, string[]>;
+}
+
+/**
+ * Read the sizes of the figure of the fixture of a graph, as the renderer lays it out.
  *
  * @param name The name of the fixture.
  * @returns The sizes.

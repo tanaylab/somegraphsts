@@ -24,28 +24,10 @@ import {
     PLACEMENT_FIXTURES,
     read_graph_input,
     read_graph_placement,
+    read_placement_input,
     wire_case_value,
 } from "./parity_fixtures.ts";
-
-// The most the height of a merge may differ from SomeGraphs.jl's, relative to it. SomeGraphs.jl's distances are up to
-// about 6e-5 off, since they are computed in the form |a|^2 + |b|^2 - 2 a.b.
-const HEIGHT_TOLERANCE = 1e-4;
-
-// The sides of the heatmap graphs whose placement differs from the one SomeGraphs.jl placed (see `ExpectedDifference`).
-const EXPECTED_DIFFERENCES_OF_GRAPHS: Readonly<Record<string, readonly ExpectedDifference[]>> = {
-    "heatmap.subgroups.gaps": [
-        {
-            side: "columns",
-            cause: "exact tie",
-            evidence:
-                "In the group numbered 1, the Ward distances of S4 to S5 and of S5 to S6 tie exactly (0.0009999275, " +
-                "squared, from either implementation's distances). Our tie rule merges the subgroups whose lowest " +
-                "leaf is lowest (S4 with S5). Slanter's nearest-neighbour chain starts from the first slot of the " +
-                "group, which holds S6, and keeps the first of equally near trees by slot, so it merges S5 with S6 " +
-                "(JULIA_BUGS 15, won't fix).",
-        },
-    ],
-};
+import { inline_wire_value } from "./puts_and_copies_cases.ts";
 
 // The clusters of a tree: the leaves under each merge (sorted, as text), with the merge's height.
 function tree_clusters(tree: Tree): Map<string, number> {
@@ -63,157 +45,62 @@ function tree_clusters(tree: Tree): Map<string, number> {
     return clusters;
 }
 
-// The first difference between the placement of a side and the captured one, or `null` if they are the same: the
-// orders, and the trees as clusters with heights within the tolerance, and their linkages.
-function side_difference(side: string, placed: SidePlacement, captured: SidePlacement): string | null {
-    return order_difference(side, placed, captured) ?? tree_difference(side, placed, captured);
+// The first difference between the placement of a side and the recorded one, or `null` if they are the same: the
+// orders, and the trees as clusters with their heights, and their linkages.
+function side_difference(side: string, placed: SidePlacement, recorded: SidePlacement): string | null {
+    return order_difference(side, placed, recorded) ?? tree_difference(side, placed, recorded);
 }
 
-// The difference between the order of a side and the captured one, or `null` if they are the same.
-function order_difference(side: string, placed: SidePlacement, captured: SidePlacement): string | null {
-    if (Array.from(placed.order).join(",") === Array.from(captured.order).join(",")) {
+// The difference between the order of a side and the recorded one, or `null` if they are the same.
+function order_difference(side: string, placed: SidePlacement, recorded: SidePlacement): string | null {
+    if (Array.from(placed.order).join(",") === Array.from(recorded.order).join(",")) {
         return null;
     }
-    return `the ${side}' order ${Array.from(placed.order).join(",")} isn't ${Array.from(captured.order).join(",")}`;
+    return `the ${side}' order ${Array.from(placed.order).join(",")} isn't ${Array.from(recorded.order).join(",")}`;
 }
 
-// The first difference between the tree of a side and the captured one, or `null` if they are the same: as clusters
-// with heights within the tolerance, and their linkages. The orders of the trees aren't compared.
-function tree_difference(side: string, placed: SidePlacement, captured: SidePlacement): string | null {
-    if (placed.hclust === null || captured.hclust === null) {
-        return placed.hclust === captured.hclust ? null : `the ${side} have a tree in only one placement`;
+// The first difference between the tree of a side and the recorded one, or `null` if they are the same: as clusters
+// with their heights, and their linkages. The orders of the trees aren't compared.
+function tree_difference(side: string, placed: SidePlacement, recorded: SidePlacement): string | null {
+    if (placed.hclust === null || recorded.hclust === null) {
+        return placed.hclust === recorded.hclust ? null : `the ${side} have a tree in only one placement`;
     }
-    if (placed.hclust.linkage !== captured.hclust.linkage) {
-        return `the ${side}' linkage ${placed.hclust.linkage} isn't ${captured.hclust.linkage}`;
+    if (placed.hclust.linkage !== recorded.hclust.linkage) {
+        return `the ${side}' linkage ${placed.hclust.linkage} isn't ${recorded.hclust.linkage}`;
     }
     const placed_clusters = tree_clusters(placed.hclust);
-    for (const [cluster, height] of tree_clusters(captured.hclust)) {
+    for (const [cluster, height] of tree_clusters(recorded.hclust)) {
         const placed_height = placed_clusters.get(cluster);
         if (placed_height === undefined) {
             return `the ${side}' tree has no cluster of ${cluster}`;
         }
-        if (Math.abs(placed_height - height) > HEIGHT_TOLERANCE * Math.abs(height)) {
+        if (placed_height !== height) {
             return `the ${side}' cluster of ${cluster} is at ${String(placed_height)}, not ${String(height)}`;
         }
     }
     return null;
 }
 
-describe("place_heatmap of the heatmap graphs of SomeGraphs.jl", () => {
+// Check that a placement is the recorded one of a fixture.
+function assert_recorded_placement(placed: HeatmapGraphPlacement, name: string, directory?: string): void {
+    assert.deepEqual(inline_wire_value(placed), read_placement_input(name, directory).value);
+}
+
+describe("place_heatmap of the heatmap graphs of the parity fixtures", () => {
     const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
 
-    it("has all the captured placements", () => {
-        assert.equal(names.length, 93);
+    it("has all the recorded placements", () => {
+        assert.equal(names.length, 94);
     });
 
     for (const name of names) {
-        it(`places ${name} as SomeGraphs.jl did, unless listed`, async () => {
+        it(`places ${name} as recorded`, async () => {
             const graph = wire_case_value(read_graph_input(name));
             assert.ok(graph instanceof HeatmapGraph);
-            const placed = await place_heatmap(graph);
-            assert_same_placement(placed, read_graph_placement(name), EXPECTED_DIFFERENCES_OF_GRAPHS[name] ?? []);
+            assert_recorded_placement(await place_heatmap(graph), name);
         });
     }
-
-    it("lists only the fixtures", () => {
-        for (const name of Object.keys(EXPECTED_DIFFERENCES_OF_GRAPHS)) {
-            assert.ok(names.includes(name), name);
-        }
-    });
 });
-
-// The merges of a tree, by their clusters (as `tree_clusters` names them): each merge's height, and the clusters (or
-// leaves) it joins.
-function tree_merges(tree: Tree): Map<string, { readonly height: number; readonly children: readonly string[] }> {
-    const n_leaves = tree.order.length;
-    const cluster_per_merge: string[] = [];
-    const merges = new Map<string, { readonly height: number; readonly children: readonly string[] }>();
-    for (let merge = 0; merge < tree.lefts.length; merge += 1) {
-        const children = [tree.lefts[merge] as number, tree.rights[merge] as number].map((node) =>
-            node < n_leaves ? String(node) : (cluster_per_merge[node - n_leaves] as string),
-        );
-        const leaves = children.flatMap((child) => child.split(",").map(Number));
-        leaves.sort((left, right) => left - right);
-        const cluster = leaves.join(",");
-        cluster_per_merge.push(cluster);
-        merges.set(cluster, { height: tree.heights[merge] as number, children });
-    }
-    return merges;
-}
-
-// How a tree differs from the captured one. A tie is where the trees merged different clusters at the same heights:
-// exactly the same Float32 heights, or heights within the tolerance. A merge which joins such clusters may then be at
-// another height. Above it, the clusters and their heights are the same again, since each linkage's distance depends
-// only on the members of the clusters.
-type TreeDifference = "none" | "exact tie" | "near tie" | "other";
-
-// How the tree of a placed side differs from the captured one (see `TreeDifference`).
-function compared_trees(placed: Tree, captured: Tree): TreeDifference {
-    const placed_merges = tree_merges(placed);
-    const captured_merges = tree_merges(captured);
-    const missing = Array.from(captured_merges).filter(([cluster]) => !placed_merges.has(cluster));
-    const extra = Array.from(placed_merges).filter(([cluster]) => !captured_merges.has(cluster));
-    const differing = new Set([...missing, ...extra].map(([cluster]) => cluster));
-    for (const [cluster, { height, children }] of captured_merges) {
-        const placed_merge = placed_merges.get(cluster);
-        if (
-            placed_merge !== undefined &&
-            ![...children, ...placed_merge.children].some((child) => differing.has(child)) &&
-            Math.abs(placed_merge.height - height) > HEIGHT_TOLERANCE * Math.abs(height)
-        ) {
-            return "other";
-        }
-    }
-    if (missing.length === 0) {
-        return "none";
-    }
-    const missing_heights = missing.map(([, merge]) => Math.fround(merge.height)).sort((left, right) => left - right);
-    const extra_heights = extra.map(([, merge]) => Math.fround(merge.height)).sort((left, right) => left - right);
-    if (missing_heights.every((height, index) => height === extra_heights[index])) {
-        return "exact tie";
-    }
-    const is_near = missing_heights.every(
-        (height, index) => Math.abs((extra_heights[index] as number) - height) <= HEIGHT_TOLERANCE * Math.abs(height),
-    );
-    return is_near ? "near tie" : "other";
-}
-
-// A side whose placement differs from the one SomeGraphs.jl placed, with the cause, and how the cause was verified.
-// The only accepted causes are ties, which the two implementations break by different rules, exactly or within the
-// precision of the floating point (see `TreeDifference`; a tie of a branch order shows only in the order).
-interface ExpectedDifference {
-    readonly side: "rows" | "columns";
-    readonly cause: "exact tie" | "near tie";
-    readonly evidence: string;
-}
-
-// The sides of the placement cases which differ from those SomeGraphs.jl placed.
-const EXPECTED_DIFFERENCES_OF_CASES: Readonly<Record<string, readonly ExpectedDifference[]>> = {};
-
-// Check that a placement is the one SomeGraphs.jl placed: each side's order and tree, its tree's heights within the
-// tolerance, and its linkage. A side with an expected difference may have a tree which differs by its cause, or the
-// same tree in another order (a tie of a branch order).
-function assert_same_placement(
-    placed: HeatmapGraphPlacement,
-    captured: HeatmapGraphPlacement,
-    expected_differences: readonly ExpectedDifference[],
-): void {
-    for (const side of ["rows", "columns"] as const) {
-        const placed_tree = placed[side].hclust;
-        const captured_tree = captured[side].hclust;
-        assert.equal(placed_tree === null, captured_tree === null, side);
-        assert.equal(placed_tree?.linkage, captured_tree?.linkage, side);
-        const trees_difference =
-            placed_tree === null || captured_tree === null ? "none" : compared_trees(placed_tree, captured_tree);
-        const is_order_different = order_difference(side, placed[side], captured[side]) !== null;
-        const expected = expected_differences.find((difference) => difference.side === side);
-        if (expected === undefined) {
-            assert.deepEqual([trees_difference, is_order_different], ["none", false], side);
-        } else {
-            assert.ok(trees_difference === expected.cause || (trees_difference === "none" && is_order_different), side);
-        }
-    }
-}
 
 // A tree with each merge's children swapped, so its order is reversed.
 function flipped_tree(tree: Tree): Tree {
@@ -227,71 +114,33 @@ function flipped_tree(tree: Tree): Tree {
     });
 }
 
-describe("place_heatmap of the placement cases of SomeGraphs.jl", () => {
+describe("place_heatmap of the placement cases", () => {
     const names = graph_fixture_names(PLACEMENT_FIXTURES);
 
-    it("has all the captured placements", () => {
+    it("has all the recorded placements", () => {
         assert.equal(names.length, 52);
     });
 
     for (const name of names) {
-        it(`places ${name} as SomeGraphs.jl did, unless listed`, async () => {
+        it(`places ${name} as recorded`, async () => {
             const graph = wire_case_value(read_graph_input(name, PLACEMENT_FIXTURES));
             assert.ok(graph instanceof HeatmapGraph);
-            const placed = await place_heatmap(graph);
-            assert_same_placement(
-                placed,
-                read_graph_placement(name, PLACEMENT_FIXTURES),
-                EXPECTED_DIFFERENCES_OF_CASES[name] ?? [],
-            );
+            assert_recorded_placement(await place_heatmap(graph), name, PLACEMENT_FIXTURES);
         });
     }
-
-    it("lists only the cases", () => {
-        for (const name of Object.keys(EXPECTED_DIFFERENCES_OF_CASES)) {
-            assert.ok(names.includes(name), name);
-        }
-    });
-
-    it("tells ties from other differences of trees", () => {
-        // The captured tree joins the leaves 1 and 2 first, then 0, then 3.
-        const captured = new Tree({
-            lefts: [1, 0, 5],
-            rights: [2, 4, 3],
-            heights: [1, 2, 5],
-            sizes: [2, 3, 4],
-            order: [0, 1, 2, 3],
-            linkage: "ward",
-        });
-        // A placed tree joins the leaves 0 and 1 first, at the given height, then 2, then 3 at the given root height.
-        const placed = (first_height: number, root_height: number): Tree =>
-            new Tree({
-                lefts: [0, 4, 5],
-                rights: [1, 2, 3],
-                heights: [first_height, 2.5, root_height],
-                sizes: [2, 3, 4],
-                order: [0, 1, 2, 3],
-                linkage: "ward",
-            });
-        assert.equal(compared_trees(captured, captured), "none");
-        assert.equal(compared_trees(placed(1, 5), captured), "exact tie");
-        assert.equal(compared_trees(placed(1.00001, 5), captured), "near tie");
-        assert.equal(compared_trees(placed(1.5, 5), captured), "other");
-        assert.equal(compared_trees(placed(1, 6), captured), "other");
-    });
 
     for (const name of names.filter((name) => name.startsWith("placement.linkage."))) {
         it(`orders a given tree of ${name} as R does, whatever its orientation`, async () => {
             const graph = wire_case_value(read_graph_input(name, PLACEMENT_FIXTURES));
             assert.ok(graph instanceof HeatmapGraph);
-            const captured = read_graph_placement(name, PLACEMENT_FIXTURES);
-            assert.ok(captured.rows.hclust !== null);
-            graph.data.rows.arrangement.hclust = flipped_tree(captured.rows.hclust);
+            const recorded = read_graph_placement(name, PLACEMENT_FIXTURES);
+            assert.ok(recorded.rows.hclust !== null);
+            graph.data.rows.arrangement.hclust = flipped_tree(recorded.rows.hclust);
             graph.configuration.rows.tree_source = null;
             graph.configuration.rows.linkage = null;
             graph.configuration.rows.metric = null;
             const placed = await place_heatmap(graph);
-            assert.equal(side_difference("rows", placed.rows, captured.rows), null);
+            assert.equal(side_difference("rows", placed.rows, recorded.rows), null);
         });
     }
 });

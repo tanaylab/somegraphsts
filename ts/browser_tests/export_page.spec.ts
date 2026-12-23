@@ -261,12 +261,12 @@ test.describe("the export page", () => {
             ),
         );
         const figure = JSON.parse(reply.figure) as { data: HeatmapTrace[] };
-        const expected = read_graph_figure("heatmap.names") as { data: HeatmapTrace[] };
+        const expected = read_graph_figure("heatmap.names") as { data: { readonly z?: readonly number[][] }[] };
         expect(figure.data.length).toBe(expected.data.length);
         const heatmap_index = expected.data.findIndex((trace) => trace.z !== undefined);
         const trace = figure.data[heatmap_index] as HeatmapTrace;
         expect(trace.transpose).toBeUndefined();
-        expect(z_rows(trace)).toEqual(z_rows(expected.data[heatmap_index] as HeatmapTrace));
+        expect(z_rows(trace)).toEqual(expected.data[heatmap_index]?.z);
         const sizes = reply_sizes(reply.sizes);
         expect([sizes.figure.width, sizes.figure.height]).toEqual([SIZE.width, SIZE.height]);
     });

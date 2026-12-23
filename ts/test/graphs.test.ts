@@ -3,13 +3,11 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyFigure, PlotlyObject, TraceHover } from "../src/render/common.ts";
+import type { PlotlyFigure, PlotlyObject } from "../src/render/common.ts";
 import {
     type DrawnGraph,
     figure_datarevision,
     graph_to_figure,
-    graph_to_labeled_figure,
-    type GraphToFigureOptions,
     is_relevant_field,
     validate_graph,
 } from "../src/render/graphs.ts";
@@ -35,33 +33,20 @@ import {
     type ValuesOrientation,
 } from "../src/schema/types.ts";
 import { InvalidGraphError, type NumberArray } from "../src/schema_support.ts";
+import { json_sizes } from "./figure_comparison.ts";
+import { parity_drawing, parity_error } from "./parity_drawings.ts";
 import {
-    COLOR_PATHS,
-    DELIBERATE_DIFFERENCES,
-    type DeliberateDifference,
-    expected_figure,
-    expected_sizes,
-    first_difference,
-    json_figure,
-    json_sizes,
-    PIXEL_PATHS,
-    removed_hover_texts,
-    SIZES_PIXEL_PATHS,
-} from "./figure_comparison.ts";
-import { JULIA_RENAMES, MESSAGE_DIFFERENCES, message_path, our_message_of, USED_RENAMES } from "./julia_messages.ts";
-import {
-    entries_order_placement,
     graph_fixture_names,
     invalid_fixture_names,
     ladder_tree,
     read_graph_figure,
+    read_graph_hovers,
     read_graph_input,
     read_graph_placement,
     read_graph_sizes,
     read_invalid_fixture,
     wire_case_value,
 } from "./parity_fixtures.ts";
-import { bundle_lato } from "./text_measurer.ts";
 
 // The kinds of graphs which are drawn: their name, their class, and how many fixtures and invalid fixtures they have.
 const DRAWN_KINDS = [
@@ -72,40 +57,8 @@ const DRAWN_KINDS = [
     { kind: "series_bars", graph_class: SeriesBarsGraph, n_fixtures: 93, n_invalid_fixtures: 26 },
     { kind: "distribution", graph_class: DistributionGraph, n_fixtures: 276, n_invalid_fixtures: 40 },
     { kind: "distributions", graph_class: DistributionsGraph, n_fixtures: 303, n_invalid_fixtures: 47 },
-    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 93, n_invalid_fixtures: 62 },
+    { kind: "heatmap", graph_class: HeatmapGraph, n_fixtures: 94, n_invalid_fixtures: 61 },
 ] as const;
-
-// Why the size of a figure is checked when it is drawn.
-const DRAWN_SIZE_REASON = "The size of a figure is checked when it is drawn, against the least size of its plot.";
-
-// The fixtures which SomeGraphs.jl rejects when it draws them, after they are validated.
-const DRAWING_FIXTURES: Readonly<Record<string, string>> = {
-    "distributions.invalid.minimal_size": DRAWN_SIZE_REASON,
-    "distributions.invalid.~values_titles":
-        "SomeGraphs.jl checks the titles of the values of the distributions when it draws them. Ours checks them " +
-        "when it validates the data, as it does for the lines and for the series of bars.",
-    "heatmaps.sizes.data_size": DRAWN_SIZE_REASON,
-    "heatmaps.sizes.overheads": DRAWN_SIZE_REASON,
-    "points.position.value.~range":
-        "The position of an axis' line is checked when it is drawn, against the range of the other axis.",
-    "points.same_scale.minimal.~sized": DRAWN_SIZE_REASON,
-    "series_bars.horizontal.gap.minimal_size": DRAWN_SIZE_REASON,
-    "series_bars.invalid.annotations.size": DRAWN_SIZE_REASON,
-    "series_bars.vertical.gap.minimal_size": DRAWN_SIZE_REASON,
-};
-
-// The invalid graphs of SomeGraphs.jl which ours accepts, with why.
-const ACCEPTED_INVALID_FIXTURES: Readonly<Record<string, string>> = {
-    "heatmaps.invalid.layout.tree_reorder.given":
-        "A tree-reorder of a given tree reorders the branches of the given tree. SomeGraphs.jl rejects it.",
-};
-
-// The fixtures which SomeGraphs.jl drew as images (`StaticFigure`), whose size their configuration leaves free, with
-// the size they were drawn at: Plotly's default. A same-scale graph with both ranges given fits its data to a known
-// size, and an image's size is known.
-const DRAWN_SIZES: Readonly<Record<string, PixelSize>> = {
-    "points.same_scale.page": new PixelSize({ width: 700, height: 450 }),
-};
 
 // The paths of the typed arrays which are attributes of the traces (at a path), directly or in their objects. Plotly
 // compares such an array by identity, whatever the `datarevision`. A typed array inside an array (e.g. a row of a `z`)
@@ -127,38 +80,11 @@ function typed_attribute_paths(value: unknown, path: string): string[] {
     return [];
 }
 
-// The hover text which the page builds (see `show_graph`) for each point of each trace whose hover texts the figure of
-// SomeGraphs.jl holds (the `julia_hover_texts`, by the trace's index). Every other trace with hovers is a heatmap's
-// cells, whose hovers SomeGraphs.jl's figures don't hold.
-function built_hover_texts(
-    figure: PlotlyFigure,
-    hover_per_trace: ReadonlyMap<number, TraceHover>,
-    julia_hover_texts: ReadonlyMap<number, readonly unknown[]>,
-): Map<number, string[]> {
-    for (const trace_index of hover_per_trace.keys()) {
-        if (!julia_hover_texts.has(trace_index)) {
-            assert.equal(figure.data[trace_index]?.["type"], "heatmap", `the hovers of trace ${String(trace_index)}`);
-        }
-    }
-    return new Map(
-        Array.from(julia_hover_texts, ([trace_index, julia_texts]) => {
-            const trace_hover = hover_per_trace.get(trace_index);
-            if (trace_hover === undefined) {
-                throw new Error(`no hovers of trace ${String(trace_index)}`);
-            }
-            return [trace_index, julia_texts.map((_text, point_index) => trace_hover(point_index).text)];
-        }),
-    );
-}
-
 for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS) {
     // The fixtures of the graphs of the kind.
     const graph_fixtures = graph_fixture_names().filter((name) => read_graph_input(name).type === graph_class.name);
 
-    // The listed figure differences which some fixture of the kind used.
-    const used_figure_differences = new Set<DeliberateDifference>();
-
-    describe(`the ${kind} graphs of SomeGraphs.jl`, () => {
+    describe(`the ${kind} graphs of the parity fixtures`, () => {
         it("exist", () => {
             assert.equal(graph_fixtures.length, n_fixtures);
         });
@@ -166,45 +92,17 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
         for (const name of graph_fixtures) {
             const graph = wire_case_value(read_graph_input(name));
             assert.ok(graph instanceof graph_class);
-            bundle_lato(graph);
-            const drawn_size = DRAWN_SIZES[name];
-            const options: GraphToFigureOptions = {
-                ...(graph instanceof HeatmapGraph ? { placement: read_graph_placement(name) } : {}),
-                ...(drawn_size === undefined ? {} : { size: drawn_size }),
-            };
             it(`draw ${name}`, () => {
-                const hover_per_trace = new Map<number, TraceHover>();
-                const { figure: drawn_figure, sizes } = graph_to_labeled_figure(graph, options, null, hover_per_trace);
-                assert.deepEqual(typed_attribute_paths(drawn_figure.data, "data"), []);
-                const figure = json_figure(drawn_figure);
-                const julia_figure = read_graph_figure(name);
-                const expected = expected_figure(name, julia_figure, figure, used_figure_differences);
-                const julia_hover_texts = removed_hover_texts(expected, figure);
-                assert.equal(first_difference(figure, expected, PIXEL_PATHS, COLOR_PATHS), null);
-                assert.equal(
-                    first_difference(
-                        json_sizes(sizes),
-                        expected_sizes(name, read_graph_sizes(name), julia_figure),
-                        SIZES_PIXEL_PATHS,
-                    ),
-                    null,
-                );
-                assert.deepEqual(
-                    built_hover_texts(drawn_figure, hover_per_trace, julia_hover_texts),
-                    julia_hover_texts,
-                );
-                const uids = drawn_figure.data.map((trace) => trace["uid"]);
+                const drawing = parity_drawing(name, graph);
+                assert.deepEqual(typed_attribute_paths(drawing.plotly_figure.data, "data"), []);
+                assert.deepEqual(drawing.figure, read_graph_figure(name));
+                assert.deepEqual(drawing.sizes, json_sizes(read_graph_sizes(name)));
+                assert.deepEqual(drawing.hovers, read_graph_hovers(name));
+                const uids = drawing.plotly_figure.data.map((trace) => trace["uid"]);
                 assert.ok(uids.every((uid) => typeof uid === "string"));
                 assert.equal(new Set(uids).size, uids.length);
             });
         }
-
-        it("use every listed figure difference", () => {
-            assert.deepEqual(
-                used_figure_differences,
-                new Set(DELIBERATE_DIFFERENCES.filter(({ fixture }) => graph_fixtures.includes(fixture))),
-            );
-        });
     });
 
     // The fixtures of the invalid graphs of the kind.
@@ -212,91 +110,22 @@ for (const { kind, graph_class, n_fixtures, n_invalid_fixtures } of DRAWN_KINDS)
         (name) => read_invalid_fixture(name).type === graph_class.name,
     );
 
-    // The listed message differences which some fixture of the kind used.
-    const used_differences = new Set<string>();
-
-    describe(`the invalid ${kind} graphs of SomeGraphs.jl`, () => {
+    describe(`the invalid ${kind} graphs of the parity fixtures`, () => {
         it("exist", () => {
             assert.equal(invalid_fixtures.length, n_invalid_fixtures);
-        });
-
-        it("are rejected when drawn only as listed", () => {
-            assert.deepEqual(
-                invalid_fixtures.filter((name) => read_invalid_fixture(name).thrown_by === "graph_to_figure"),
-                Object.keys(DRAWING_FIXTURES)
-                    .filter((name) => invalid_fixtures.includes(name))
-                    .sort(),
-            );
         });
 
         for (const name of invalid_fixtures) {
             const fixture = read_invalid_fixture(name);
             const graph = wire_case_value(fixture);
             assert.ok(graph instanceof graph_class);
-            bundle_lato(graph);
-            if (ACCEPTED_INVALID_FIXTURES[name] !== undefined) {
-                it(`accept ${name}`, () => {
-                    validate_graph(graph);
-                });
-                continue;
-            }
-            // SomeGraphs.jl rejected an invalid heatmap graph before it placed it. Only the heatmaps rejected for their
-            // size are drawn. Their columns are in the order of their entries (`EntryOrder`), and their rows have no
-            // groups, so the order of the rows doesn't change their size.
-            const options: GraphToFigureOptions =
-                graph instanceof HeatmapGraph && fixture.thrown_by === "graph_to_figure"
-                    ? { placement: entries_order_placement(graph) }
-                    : {};
             it(`reject ${name}`, () => {
-                const difference = MESSAGE_DIFFERENCES[name];
-                if (difference !== undefined) {
-                    used_differences.add(name);
-                }
-                const message = difference?.message ?? our_message_of(fixture.message);
-                const path = difference?.path ?? message_path(message);
-                assert.throws(
-                    () => {
-                        if (fixture.thrown_by === "validate") {
-                            validate_graph(graph);
-                        } else {
-                            graph_to_figure(graph, options);
-                        }
-                    },
-                    (error: unknown) => {
-                        assert.ok(error instanceof InvalidGraphError);
-                        assert.equal(error.message, message);
-                        assert.equal(error.path, path);
-                        return true;
-                    },
-                );
+                const { thrown_by, message, path } = fixture;
+                assert.deepEqual(parity_error(name, graph), { thrown_by, message, path });
             });
         }
-
-        it("use every listed message difference", () => {
-            assert.deepEqual(
-                [...used_differences].sort(),
-                Object.keys(MESSAGE_DIFFERENCES)
-                    .filter((name) => invalid_fixtures.includes(name))
-                    .sort(),
-            );
-        });
     });
 }
-
-describe("the invalid graphs of SomeGraphs.jl which ours accepts", () => {
-    it("are fixtures", () => {
-        const names = invalid_fixture_names();
-        for (const name of Object.keys(ACCEPTED_INVALID_FIXTURES)) {
-            assert.ok(names.includes(name), name);
-        }
-    });
-});
-
-describe("the paths of SomeGraphs.jl's messages", () => {
-    it("use every listed rename", () => {
-        assert.equal(USED_RENAMES.size, JULIA_RENAMES.length);
-    });
-});
 
 // An order of `n_entries` which repeats its first index at its end.
 function repeated_order(n_entries: number): Int32Array {

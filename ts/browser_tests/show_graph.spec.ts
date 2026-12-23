@@ -2155,11 +2155,11 @@ test("svg_with_fonts fetches a font's file again after a failed fetch, and not a
     expect(n_requests).toBe(2);
 });
 
-test("place_heatmap places the heatmaps of SomeGraphs.jl in the browser as in Node", async ({ page }) => {
+test("place_heatmap places the heatmaps of the parity fixtures in the browser as in Node", async ({ page }) => {
     await page.goto("/ts/browser_tests/page.html");
     await page.waitForFunction(() => "somegraphs" in window);
     const names = graph_fixture_names().filter((name) => read_graph_input(name).type === "HeatmapGraph");
-    expect(names.length).toBe(93);
+    expect(names.length).toBe(94);
     for (const name of names) {
         const graph = wire_case_value(read_graph_input(name));
         if (!(graph instanceof HeatmapGraph)) {

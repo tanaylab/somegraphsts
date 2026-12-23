@@ -1,4 +1,70 @@
 {
+    "data": [
+        {
+            "type": "bar",
+            "uid": "e26aa0e45a11c8f1",
+            "x": ["Foo", "Bar", "Baz", "Vaz"],
+            "y": [-1, 0, 1, 2],
+            "orientation": "v",
+            "hoverinfo": "none",
+            "showlegend": false
+        }
+    ],
+    "layout": {
+        "showlegend": false,
+        "legend": {
+            "tracegroupgap": 0
+        },
+        "hoverlabel": {
+            "align": "left",
+            "font": {
+                "family": "Lato, sans-serif"
+            }
+        },
+        "hovermode": "closest",
+        "font": {
+            "family": "Lato, sans-serif"
+        },
+        "plot_bgcolor": "white",
+        "paper_bgcolor": "white",
+        "margin": {
+            "l": 39,
+            "r": 10,
+            "t": 16,
+            "b": 29,
+            "autoexpand": false
+        },
+        "bargap": 0.01228878648233487,
+        "yaxis": {
+            "automargin": true,
+            "range": [-1, 2],
+            "showgrid": true,
+            "gridcolor": "lightgrey",
+            "showticklabels": true,
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "zeroline": true
+        },
+        "xaxis": {
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "automargin": true
+        },
+        "template": {
+            "data": {},
+            "layout": {}
+        },
+        "uirevision": "606bf76a5338b156",
+        "datarevision": "f572ef5b88b0e90d"
+    },
     "config": {
         "doubleClick": "reset",
         "editable": false,
@@ -9,43 +75,5 @@
         "showSendToCloud": false,
         "staticPlot": false
     },
-    "data": [
-        {
-            "customdata": ["Foo<br>H: 1", "Bar<br>H: 2", "Baz<br>H: 3", "Vaz<br>H: 4"],
-            "hovertemplate": "%{customdata}<extra></extra>",
-            "orientation": "v",
-            "showlegend": false,
-            "type": "bar",
-            "uid": "51bef3aeb9129388",
-            "x": ["Foo", "Bar", "Baz", "Vaz"],
-            "y": [-1.0, 0.0, 1.0, 2.0]
-        }
-    ],
-    "frames": [],
-    "layout": {
-        "bargap": 0.012288786470890045,
-        "font": { "family": "Lato, sans-serif" },
-        "hoverlabel": { "align": "left" },
-        "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 39, "r": 10, "t": 16 },
-        "paper_bgcolor": "white",
-        "plot_bgcolor": "white",
-        "showlegend": false,
-        "template": { "data": {}, "layout": {} },
-        "xaxis": {
-            "automargin": true,
-            "showgrid": false,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" }
-        },
-        "yaxis": {
-            "automargin": true,
-            "gridcolor": "lightgrey",
-            "range": [-1.0, 2.0],
-            "showgrid": true,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
-            "zeroline": true
-        }
-    }
+    "frames": []
 }

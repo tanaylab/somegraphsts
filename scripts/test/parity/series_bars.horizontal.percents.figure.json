@@ -1,4 +1,81 @@
 {
+    "data": [
+        {
+            "type": "bar",
+            "uid": "5dbd6b3141e5a254",
+            "x": [
+                0, 83.33333333333334, 71.42857142857143, 62.5, 55.55555555555556, 50, 45.45454545454545,
+                41.66666666666667, 38.46153846153847, 35.714285714285715, 33.33333333333333
+            ],
+            "y": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+            "orientation": "h",
+            "hoverinfo": "none",
+            "showlegend": false
+        },
+        {
+            "type": "bar",
+            "uid": "b52321b7953b3a0d",
+            "x": [
+                0, 16.666666666666664, 28.57142857142857, 37.5, 44.44444444444444, 50, 54.54545454545454,
+                58.333333333333336, 61.53846153846154, 64.28571428571429, 66.66666666666666
+            ],
+            "y": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"],
+            "orientation": "h",
+            "hoverinfo": "none",
+            "showlegend": false
+        }
+    ],
+    "layout": {
+        "showlegend": false,
+        "legend": {
+            "tracegroupgap": 0
+        },
+        "hoverlabel": {
+            "font": {
+                "family": "Lato, sans-serif"
+            }
+        },
+        "hovermode": "closest",
+        "font": {
+            "family": "Lato, sans-serif"
+        },
+        "plot_bgcolor": "white",
+        "paper_bgcolor": "white",
+        "margin": {
+            "l": 19,
+            "r": 26,
+            "t": 10,
+            "b": 29,
+            "autoexpand": false
+        },
+        "barmode": "relative",
+        "bargap": 0.0535279805352798,
+        "xaxis": {
+            "automargin": true,
+            "range": [0, 100],
+            "showgrid": true,
+            "gridcolor": "lightgrey",
+            "showticklabels": true,
+            "ticksuffix": "<sub>%</sub>",
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "zeroline": true
+        },
+        "yaxis": {
+            "showgrid": false,
+            "showticklabels": false,
+            "automargin": true
+        },
+        "template": {
+            "data": {},
+            "layout": {}
+        },
+        "uirevision": "35133b068d6fd189",
+        "datarevision": "e348d1adbf3fb658"
+    },
     "config": {
         "doubleClick": "reset",
         "editable": false,
@@ -9,53 +86,5 @@
         "showSendToCloud": false,
         "staticPlot": false
     },
-    "data": [
-        {
-            "hoverinfo": "none",
-            "orientation": "h",
-            "showlegend": false,
-            "type": "bar",
-            "uid": "f6b7d49a5a6fdafc",
-            "x": [
-                0.0, 83.33332824707031, 71.42857360839844, 62.5, 55.55555725097656, 50.0, 45.45454788208008,
-                41.666664123535156, 38.46154022216797, 35.71428680419922, 33.333335876464844
-            ],
-            "y": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
-        },
-        {
-            "hoverinfo": "none",
-            "orientation": "h",
-            "showlegend": false,
-            "type": "bar",
-            "uid": "3d2bfde8f10fdae5",
-            "x": [
-                0.0, 16.666667938232422, 28.571430206298828, 37.5, 44.4444465637207, 50.0, 54.54545593261719,
-                58.33333206176758, 61.5384635925293, 64.28571319580078, 66.66667175292969
-            ],
-            "y": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"]
-        }
-    ],
-    "frames": [],
-    "layout": {
-        "bargap": 0.05352798104286194,
-        "barmode": "relative",
-        "font": { "family": "Lato, sans-serif" },
-        "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 19, "r": 26, "t": 10 },
-        "paper_bgcolor": "white",
-        "plot_bgcolor": "white",
-        "showlegend": false,
-        "template": { "data": {}, "layout": {} },
-        "xaxis": {
-            "automargin": true,
-            "gridcolor": "lightgrey",
-            "range": [0.0, 100.0],
-            "showgrid": true,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
-            "ticksuffix": "<sub>%</sub>",
-            "zeroline": true
-        },
-        "yaxis": { "automargin": true, "showgrid": false, "showticklabels": false }
-    }
+    "frames": []
 }

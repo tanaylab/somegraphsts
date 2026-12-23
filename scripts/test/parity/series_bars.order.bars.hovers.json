@@ -1,0 +1,5 @@
+{
+    "0": ["Foo-7", "Foo-6", "Foo-5", "Foo-4", "Foo-3", "Foo-2", "Foo-1", "Foo-0"],
+    "1": ["Foo-6", "Foo-5", "Foo-3", "Foo-2", "Foo-0"],
+    "2": ["Foo-7", "Foo-6", "Foo-5", "Foo-4", "Foo-3", "Foo-2", "Foo-1", "Foo-0"]
+}

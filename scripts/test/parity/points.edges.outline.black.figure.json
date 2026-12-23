@@ -1,4 +1,232 @@
 {
+    "data": [
+        {
+            "type": "scatter",
+            "uid": "05873cbeba1657f4",
+            "x": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+            "y": [0, 1, 4, 9, 16, 25, 36, 49, 64, 81, 100],
+            "customdata": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
+            "marker": {
+                "size": 12,
+                "line": {
+                    "width": 2,
+                    "color": "black"
+                },
+                "showscale": false
+            },
+            "showlegend": false,
+            "hoverinfo": "none",
+            "mode": "markers",
+            "cliponaxis": false
+        },
+        {
+            "type": "scatter",
+            "uid": "8f27cac062a739b4",
+            "x": [0, 60],
+            "y": [0, 36],
+            "line": {
+                "width": 6,
+                "color": "black"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "9fec7bfd2a4d3f39",
+            "x": [0, 60],
+            "y": [0, 36],
+            "line": {
+                "width": 2,
+                "color": "darkgrey",
+                "dash": "dash"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "883f435598f8d5b9",
+            "x": [10, 70],
+            "y": [1, 49],
+            "line": {
+                "width": 6,
+                "color": "black"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "5cf0e8b9aebfdaab",
+            "x": [10, 70],
+            "y": [1, 49],
+            "line": {
+                "width": 2,
+                "color": "darkgrey",
+                "dash": "dash"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "495997e2d52e442e",
+            "x": [20, 80],
+            "y": [4, 64],
+            "line": {
+                "width": 6,
+                "color": "black"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "63a5f8c8fcfd92a5",
+            "x": [20, 80],
+            "y": [4, 64],
+            "line": {
+                "width": 2,
+                "color": "darkgrey",
+                "dash": "dash"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "0e23c9e07910de7e",
+            "x": [30, 90],
+            "y": [9, 81],
+            "line": {
+                "width": 6,
+                "color": "black"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "ff2d35c2194cd22c",
+            "x": [30, 90],
+            "y": [9, 81],
+            "line": {
+                "width": 2,
+                "color": "darkgrey",
+                "dash": "dash"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "d1a6e710bce9672a",
+            "x": [40, 100],
+            "y": [16, 100],
+            "line": {
+                "width": 6,
+                "color": "black"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        },
+        {
+            "type": "scatter",
+            "uid": "1b9737f0a939f0a6",
+            "x": [40, 100],
+            "y": [16, 100],
+            "line": {
+                "width": 2,
+                "color": "darkgrey",
+                "dash": "dash"
+            },
+            "mode": "lines",
+            "legendgroup": "Edges",
+            "showlegend": false,
+            "hoverinfo": "skip"
+        }
+    ],
+    "layout": {
+        "showlegend": false,
+        "legend": {
+            "tracegroupgap": 0
+        },
+        "hoverlabel": {
+            "font": {
+                "family": "Lato, sans-serif"
+            }
+        },
+        "hovermode": "closest",
+        "font": {
+            "family": "Lato, sans-serif"
+        },
+        "plot_bgcolor": "white",
+        "paper_bgcolor": "white",
+        "margin": {
+            "l": 36,
+            "r": 21,
+            "t": 17,
+            "b": 29,
+            "autoexpand": false
+        },
+        "xaxis": {
+            "automargin": true,
+            "range": [0, 100],
+            "showgrid": true,
+            "gridcolor": "lightgrey",
+            "showticklabels": true,
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "zeroline": false,
+            "anchor": "free",
+            "position": 0,
+            "showline": true
+        },
+        "yaxis": {
+            "automargin": true,
+            "range": [0, 100],
+            "showgrid": true,
+            "gridcolor": "lightgrey",
+            "showticklabels": true,
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "zeroline": false,
+            "anchor": "free",
+            "position": 0,
+            "showline": true
+        },
+        "template": {
+            "data": {},
+            "layout": {}
+        },
+        "uirevision": "5716b35b5566dc6a",
+        "datarevision": "679e4732bc9137a5"
+    },
     "config": {
         "doubleClick": "reset",
         "editable": false,
@@ -9,162 +237,5 @@
         "showSendToCloud": false,
         "staticPlot": false
     },
-    "data": [
-        {
-            "cliponaxis": false,
-            "customdata": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-            "hoverinfo": "none",
-            "marker": { "line": { "color": "black", "width": 2.0 }, "showscale": false, "size": 12.0 },
-            "mode": "markers",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "21cd9bdcbb612e32",
-            "x": [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0, 90.0, 100.0],
-            "y": [0.0, 1.0, 4.0, 9.0, 16.0, 25.0, 36.0, 49.0, 64.0, 81.0, 100.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "black", "width": 6.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "b767c628b6f9ae8e",
-            "x": [0.0, 60.0],
-            "y": [0.0, 36.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "darkgrey", "dash": "dash", "width": 2.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "d3b1ae224da6ff6a",
-            "x": [0.0, 60.0],
-            "y": [0.0, 36.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "black", "width": 6.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "c8faef983a6274c4",
-            "x": [10.0, 70.0],
-            "y": [1.0, 49.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "darkgrey", "dash": "dash", "width": 2.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "91f7f2f44ab7d53a",
-            "x": [10.0, 70.0],
-            "y": [1.0, 49.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "black", "width": 6.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "eeb20b803d58358e",
-            "x": [20.0, 80.0],
-            "y": [4.0, 64.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "darkgrey", "dash": "dash", "width": 2.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "234ffd72339bce54",
-            "x": [20.0, 80.0],
-            "y": [4.0, 64.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "black", "width": 6.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "2217ccbed6dbbd18",
-            "x": [30.0, 90.0],
-            "y": [9.0, 81.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "darkgrey", "dash": "dash", "width": 2.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "85de2faad0b186a0",
-            "x": [30.0, 90.0],
-            "y": [9.0, 81.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "black", "width": 6.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "a547ef248d394942",
-            "x": [40.0, 100.0],
-            "y": [16.0, 100.0]
-        },
-        {
-            "hoverinfo": "skip",
-            "legendgroup": "Edges",
-            "line": { "color": "darkgrey", "dash": "dash", "width": 2.0 },
-            "mode": "lines",
-            "showlegend": false,
-            "type": "scatter",
-            "uid": "85891aa5336c8473",
-            "x": [40.0, 100.0],
-            "y": [16.0, 100.0]
-        }
-    ],
-    "frames": [],
-    "layout": {
-        "font": { "family": "Lato, sans-serif" },
-        "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 29, "l": 36, "r": 21, "t": 17 },
-        "paper_bgcolor": "white",
-        "plot_bgcolor": "white",
-        "showlegend": false,
-        "template": { "data": {}, "layout": {} },
-        "xaxis": {
-            "anchor": "free",
-            "automargin": true,
-            "gridcolor": "lightgrey",
-            "position": 0.0,
-            "range": [0.0, 100.0],
-            "showgrid": true,
-            "showline": true,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
-            "zeroline": false
-        },
-        "yaxis": {
-            "anchor": "free",
-            "automargin": true,
-            "gridcolor": "lightgrey",
-            "position": 0.0,
-            "range": [0.0, 100.0],
-            "showgrid": true,
-            "showline": true,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
-            "zeroline": false
-        }
-    }
+    "frames": []
 }

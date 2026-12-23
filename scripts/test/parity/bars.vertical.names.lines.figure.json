@@ -1,4 +1,88 @@
 {
+    "data": [
+        {
+            "type": "bar",
+            "uid": "e26aa0e45a11c8f1",
+            "x": ["Foo", "Bar", "Baz", "Vaz"],
+            "y": [-1, 0, 1, 2],
+            "orientation": "v",
+            "hoverinfo": "none",
+            "showlegend": false
+        }
+    ],
+    "layout": {
+        "showlegend": false,
+        "legend": {
+            "tracegroupgap": 0
+        },
+        "hoverlabel": {
+            "align": "left",
+            "font": {
+                "family": "Lato, sans-serif"
+            }
+        },
+        "hovermode": "closest",
+        "font": {
+            "family": "Lato, sans-serif"
+        },
+        "plot_bgcolor": "white",
+        "paper_bgcolor": "white",
+        "margin": {
+            "l": 81,
+            "r": 10,
+            "t": 16,
+            "b": 90,
+            "autoexpand": false
+        },
+        "bargap": 0.013136288998357963,
+        "yaxis": {
+            "title": {
+                "text": "Values<br>Title",
+                "standoff": 10,
+                "font": {
+                    "size": 14,
+                    "weight": "bold",
+                    "style": "normal"
+                }
+            },
+            "automargin": true,
+            "range": [-1, 2],
+            "showgrid": true,
+            "gridcolor": "lightgrey",
+            "showticklabels": true,
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "zeroline": true
+        },
+        "xaxis": {
+            "showgrid": false,
+            "showticklabels": true,
+            "tickfont": {
+                "size": 12,
+                "weight": "normal",
+                "style": "normal"
+            },
+            "title": {
+                "text": "Bars<br>Axis<br>Title",
+                "standoff": 10,
+                "font": {
+                    "size": 14,
+                    "weight": "bold",
+                    "style": "normal"
+                }
+            },
+            "automargin": true
+        },
+        "template": {
+            "data": {},
+            "layout": {}
+        },
+        "uirevision": "12a258d44c7e85f8",
+        "datarevision": "f572ef5b88b0e90d"
+    },
     "config": {
         "doubleClick": "reset",
         "editable": false,
@@ -9,58 +93,5 @@
         "showSendToCloud": false,
         "staticPlot": false
     },
-    "data": [
-        {
-            "customdata": [
-                "Bars<br>Axis<br>Title: Foo",
-                "Bars<br>Axis<br>Title: Bar",
-                "Bars<br>Axis<br>Title: Baz",
-                "Bars<br>Axis<br>Title: Vaz"
-            ],
-            "hovertemplate": "%{customdata}<extra></extra>",
-            "orientation": "v",
-            "showlegend": false,
-            "type": "bar",
-            "uid": "51bef3aeb9129388",
-            "x": ["Foo", "Bar", "Baz", "Vaz"],
-            "y": [-1.0, 0.0, 1.0, 2.0]
-        }
-    ],
-    "frames": [],
-    "layout": {
-        "bargap": 0.013136289082467556,
-        "font": { "family": "Lato, sans-serif" },
-        "hoverlabel": { "align": "left" },
-        "legend": { "tracegroupgap": 0 },
-        "margin": { "autoexpand": false, "b": 90, "l": 81, "r": 10, "t": 16 },
-        "paper_bgcolor": "white",
-        "plot_bgcolor": "white",
-        "showlegend": false,
-        "template": { "data": {}, "layout": {} },
-        "xaxis": {
-            "automargin": true,
-            "showgrid": false,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
-            "title": {
-                "font": { "size": 14, "style": "normal", "weight": "bold" },
-                "standoff": 10,
-                "text": "Bars<br>Axis<br>Title"
-            }
-        },
-        "yaxis": {
-            "automargin": true,
-            "gridcolor": "lightgrey",
-            "range": [-1.0, 2.0],
-            "showgrid": true,
-            "showticklabels": true,
-            "tickfont": { "size": 12, "style": "normal", "weight": "normal" },
-            "title": {
-                "font": { "size": 14, "style": "normal", "weight": "bold" },
-                "standoff": 10,
-                "text": "Values<br>Title"
-            },
-            "zeroline": true
-        }
-    }
+    "frames": []
 }
