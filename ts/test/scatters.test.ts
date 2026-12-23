@@ -980,6 +980,54 @@ describe("graph_to_figure of a points graph", () => {
         assert.deepEqual(placed_annotations, annotations);
     });
 
+    it("gives an axis of equal values a span around them, at the other axis' scale, with the same scale", () => {
+        // The ranges which a graph's axes autorange to, and the number of pixels per unit along each.
+        const ranges_and_scales = (graph: PointsGraph): [Range, Range, number, number] => {
+            const layout = graph_to_figure(graph).figure.layout;
+            const margin = layout.margin as Record<string, number>;
+            const [x_range, y_range] = [layout.xaxis, layout.yaxis].map((axis) => {
+                const [minimum, maximum] = (axis as { autorangeoptions: { include: [number, number] } })
+                    .autorangeoptions.include;
+                return { minimum, maximum };
+            }) as [Range, Range];
+            const width = (layout.width as number) - (margin.l as number) - (margin.r as number);
+            const height = (layout.height as number) - (margin.t as number) - (margin.b as number);
+            return [
+                x_range,
+                y_range,
+                width / (x_range.maximum - x_range.minimum),
+                height / (y_range.maximum - y_range.minimum),
+            ];
+        };
+        const graph = wire_case_value(read_graph_input("points"));
+        assert.ok(graph instanceof PointsGraph);
+        graph.configuration.same_scale = true;
+        const n_points = (graph.data.x.vector as ArrayLike<number>).length;
+
+        graph.data.y.vector = new Float32Array(n_points).fill(5);
+        const [x_range, y_range, x_scale, y_scale] = ranges_and_scales(graph);
+        assert.ok(y_range.minimum < 5 && y_range.maximum > 5);
+        assert_close([[(y_range.minimum + y_range.maximum) / 2, y_scale]], [[5, x_scale]]);
+        assert.ok(x_range.minimum < x_range.maximum);
+
+        graph.data.x.vector = new Float32Array(n_points).fill(3);
+        const [both_x_range, both_y_range, both_x_scale, both_y_scale] = ranges_and_scales(graph);
+        assert_close(
+            [[(both_x_range.minimum + both_x_range.maximum) / 2, (both_y_range.minimum + both_y_range.maximum) / 2]],
+            [[3, 5]],
+        );
+        assert_close([[both_y_scale]], [[both_x_scale]]);
+    });
+
+    it("keeps the range of an axis of equal values unpadded, without the same scale", () => {
+        const graph = wire_case_value(read_graph_input("points"));
+        assert.ok(graph instanceof PointsGraph);
+        graph.configuration.same_scale = false;
+        graph.data.y.vector = new Float32Array((graph.data.x.vector as ArrayLike<number>).length).fill(5);
+        const layout = graph_to_figure(graph).figure.layout;
+        assert.deepEqual((layout.yaxis as { range: number[] }).range, [5, 5]);
+    });
+
     it("lays out a graph with the same scale and explicit ranges for a free size, as for a configured size", () => {
         const graph = wire_case_value(read_graph_input("points.labels"));
         assert.ok(graph instanceof PointsGraph);

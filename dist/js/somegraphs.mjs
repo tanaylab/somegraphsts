@@ -90350,11 +90350,31 @@ function uirevision_range_per_axis(configuration, scaled_xs_range, scaled_ys_ran
   ]);
 }
 function shown_ranges(configuration, scaled_xs_range, scaled_ys_range, plot_size, marker_radius) {
-  const [xs_range, ys_range] = unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range);
+  let [xs_range, ys_range] = unpadded_ranges(configuration, scaled_xs_range, scaled_ys_range);
+  if (configuration.same_scale && xs_range.minimum === xs_range.maximum && ys_range.minimum === ys_range.maximum) {
+    xs_range = same_scale_shown_range(configuration.x_axis.scale, xs_range, 2);
+    ys_range = same_scale_shown_range(configuration.y_axis.scale, ys_range, 2);
+  }
   let xs_pixels_per_unit = padded_pixels_per_unit(xs_range, plot_size.width, marker_radius);
   let ys_pixels_per_unit = padded_pixels_per_unit(ys_range, plot_size.height, marker_radius);
-  if (configuration.same_scale && xs_pixels_per_unit !== null && ys_pixels_per_unit !== null) {
-    xs_pixels_per_unit = ys_pixels_per_unit = Math.min(xs_pixels_per_unit, ys_pixels_per_unit);
+  if (configuration.same_scale) {
+    if (xs_pixels_per_unit !== null && ys_pixels_per_unit !== null) {
+      xs_pixels_per_unit = ys_pixels_per_unit = Math.min(xs_pixels_per_unit, ys_pixels_per_unit);
+    } else if (xs_pixels_per_unit !== null && ys_range.minimum === ys_range.maximum) {
+      ys_pixels_per_unit = xs_pixels_per_unit;
+      ys_range = same_scale_shown_range(
+        configuration.y_axis.scale,
+        ys_range,
+        Math.max(plot_size.height - 2 * marker_radius, 0) / ys_pixels_per_unit
+      );
+    } else if (ys_pixels_per_unit !== null && xs_range.minimum === xs_range.maximum) {
+      xs_pixels_per_unit = ys_pixels_per_unit;
+      xs_range = same_scale_shown_range(
+        configuration.x_axis.scale,
+        xs_range,
+        Math.max(plot_size.width - 2 * marker_radius, 0) / xs_pixels_per_unit
+      );
+    }
   }
   return [
     padded_range(xs_range, marker_radius, xs_pixels_per_unit),

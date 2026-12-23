@@ -40,7 +40,7 @@
         "plot_bgcolor": "white",
         "paper_bgcolor": "white",
         "margin": {
-            "l": 36,
+            "l": 10,
             "r": 10,
             "t": 15,
             "b": 28,
@@ -62,9 +62,9 @@
             "showline": true,
             "autorange": true,
             "autorangeoptions": {
-                "include": [50, 50],
-                "clipmin": 50,
-                "clipmax": 50
+                "include": [-19.767441860465116, 119.76744186046511],
+                "clipmin": -19.767441860465116,
+                "clipmax": 119.76744186046511
             },
             "constrain": "range"
         },
@@ -80,7 +80,7 @@
             },
             "zeroline": false,
             "anchor": "free",
-            "position": 0,
+            "position": 0.5,
             "showline": true,
             "autorange": true,
             "autorangeoptions": {
@@ -109,8 +109,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 24,
-                "ay": -1,
+                "ax": 33,
+                "ay": -3,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -135,8 +135,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": 23,
-                "ay": -1,
+                "ax": 21,
+                "ay": 3,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -213,8 +213,8 @@
                 "borderwidth": 0,
                 "showarrow": true,
                 "arrowhead": 0,
-                "ax": -24,
-                "ay": 1,
+                "ax": -22,
+                "ay": 3,
                 "standoff": 6.5,
                 "arrowwidth": 1,
                 "arrowcolor": "grey",
@@ -229,7 +229,7 @@
             "layout": {}
         },
         "uirevision": "b97d34ad9a3dab1b",
-        "datarevision": "d0c2f10007801710"
+        "datarevision": "e0b50a13716fe213"
     },
     "config": {
         "doubleClick": "reset",

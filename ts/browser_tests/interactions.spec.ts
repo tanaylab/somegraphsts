@@ -172,6 +172,36 @@ const GRAPH_CASES: readonly GraphCase[] = [
     },
 ];
 
+// A same_scale points graph with log axes whose points all have the same y, so its y axis takes its span from the x
+// axis' scale.
+const SAME_YS_CASE: GraphCase = {
+    description: "a same_scale log points graph of equal ys",
+    fixture: "points.labels.same_scale.flat",
+    edit: edit_log_equal_ys,
+    hover: { kind: "point", trace: 0, point: 0 },
+    is_selectable: true,
+    labels: "same_scale",
+    has_axis_lines: true,
+    is_y_axis_fixed: false,
+};
+
+// Edit the wire case of the points.labels.same_scale.flat fixture: both axes are log axes, the xs of its points are 10
+// to 110, so no 2 of their markers overlap, and their ys are all 50.
+function edit_log_equal_ys(input: ReturnType<typeof read_graph_input>): void {
+    const xs = input.buffers[0] as unknown as { values: number[] };
+    const ys = input.buffers[1] as unknown as { values: number[] };
+    ys.values = [...xs.values];
+    xs.values = xs.values.map((_value, index) => (index + 1) * 10);
+    const value = input.value as {
+        readonly configuration: {
+            readonly x_axis: { readonly scale: { log_base: string | null } };
+            readonly y_axis: { readonly scale: { log_base: string | null } };
+        };
+    };
+    value.configuration.x_axis.scale.log_base = "Log10Base";
+    value.configuration.y_axis.scale.log_base = "Log10Base";
+}
+
 // The size of the element which shows the graph.
 const ELEMENT_SIZE = { width: 640, height: 480 } as const;
 
@@ -1623,7 +1653,7 @@ test("@gate a points graph with labels shows its hover after a click on the lege
 
 // The axes pad their ranges by the radius of the largest marker, so every marker is inside the plot, where Plotly
 // hovers it. The Plotly toolbar covers the top right corner of the plot, so it takes the mouse over a point under it.
-for (const graph_case of GRAPH_CASES.slice(0, 2)) {
+for (const graph_case of [...GRAPH_CASES.slice(0, 2), SAME_YS_CASE]) {
     test(`@gate ${graph_case.description} hovers the outer half of the markers at the ends of its axes`, async ({
         page,
     }) => {
