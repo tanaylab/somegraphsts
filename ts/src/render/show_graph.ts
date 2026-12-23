@@ -2,10 +2,11 @@
 // an element, drawing it again whenever the element is resized, showing the hover of the hovered point, hiding the
 // labels of the points of a hidden trace, and placing the labels of the points again for the ranges which a zoom or a
 // pan shows. Plotly keeps the user's zoom and hidden traces when it draws the figure again. Only the plot area takes
-// drags, also over an axis inside it. The axes and the corners beside it take none. A twin log axis follows the axis
-// it is drawn over. Reporting the sizes of the drawn figure, and the selections which the user makes in a points
-// graph. Downloading the graph as a file, from a button which replaces Plotly's own. The host's own buttons in the
-// Plotly toolbar. Also showing why a graph can't be drawn, in a box in the element.
+// drags, also over an axis inside it. The axes and the corners beside it take none. Gestures inside a drawn selection
+// act on the plot, as outside it. A twin log axis follows the axis it is drawn over. Reporting the sizes of the drawn
+// figure, and the selections which the user makes in a points graph. Downloading the graph as a file, from a button
+// which replaces Plotly's own. The host's own buttons in the Plotly toolbar. Also showing why a graph can't be drawn,
+// in a box in the element.
 
 import { announce_draw } from "../heartbeats.ts";
 import {
@@ -656,10 +657,12 @@ export async function show_graph_placing_labels(
         ["plotly_hover", show_hover],
         ["plotly_unhover", hide_hover],
     ];
-    // Leave the drags to the plot areas (see `disable_axis_drag_boxes`), unless the graph is closed.
+    // Leave the drags to the plot areas (see `disable_axis_drag_boxes`), and free the gestures inside a drawn selection
+    // from the selection (see `disable_selection_paths`), unless the graph is closed.
     const free_gestures = (): void => {
         if (!is_closed) {
             disable_axis_drag_boxes(element);
+            disable_selection_paths(element);
         }
     };
     handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
@@ -1262,6 +1265,17 @@ function disable_axis_drag_boxes(element: HTMLElement): void {
                 drag_box.style.pointerEvents = "none";
             }
         }
+    }
+}
+
+// Every path of a drawn selection takes no events of the mouse, so a hover, a drag, the wheel and a double click inside
+// a selection act on the plot, as outside it. Plotly gives the back path of each selection the events, whatever its
+// `editSelection` says (`drawOne` in its `selections/draw.js`), so its plot ignores every gesture inside a selection
+// (https://github.com/plotly/plotly.js/issues/8242). With `editSelection: false` (see `PLOTLY_CONFIG`), no selection is
+// active, so none is moved or deleted.
+function disable_selection_paths(element: HTMLElement): void {
+    for (const path of element.querySelectorAll<SVGElement>(".selectionlayer path")) {
+        path.style.pointerEvents = "none";
     }
 }
 

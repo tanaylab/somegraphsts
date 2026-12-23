@@ -307,11 +307,10 @@ The log axis of a distribution is a twin axis. It is drawn over a hidden linear 
 always shows its range. A drag of the middle or an end of the axis drags the linear axis, and a zoom or a pan moves
 both. The log axis follows the linear axis in the same draw as the labels of the points and the lines of the axes.
 
-Inside a drawn selection (one the graph gives, see {@link SelectionData}, or one the user draws), Plotly takes the
-mouse for the selection, in every drag mode. There, a drag, the wheel or a double click changes no axis, and the points
-show no hover. A click on the selection makes it the active one. So does a drag which starts and ends inside it. A drag
-inside the active selection moves it, also in the zoom or the pan mode. A selection the user just drew is the active
-one.
+Inside a drawn selection (one the graph gives, see {@link SelectionData}, or one the user draws), every gesture acts on
+the plot, as outside it. A drag zooms, pans or selects. The wheel zooms. A double click resets the axes in the zoom or
+the pan mode, and clears the selection in the box or the lasso mode. The points show their hovers. A box or a lasso
+drawn there replaces the selection. The mouse can't move, resize or delete a selection.
 
 `show` gives each selection which the user makes in a points graph to its `on_selection` option. A selection is a box
 (Plotly's box select) or a polygon (its lasso select). It is a {@link SelectionData} in the units of the graph's `x`

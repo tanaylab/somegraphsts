@@ -113,6 +113,7 @@
     "config": {
         "doubleClick": "reset",
         "editable": false,
+        "editSelection": false,
         "responsive": true,
         "scrollZoom": true,
         "showAxisRangeEntryBoxes": false,

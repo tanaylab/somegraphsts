@@ -1786,9 +1786,9 @@ test("a double click deselects the user's selection, not the one a points graph 
     expect((await shown_selections(page)).selections).toEqual([]);
 });
 
-// The tests of the gestures inside a drawn selection pin Plotly's behavior there, as the usage page documents it.
-// Plotly gives the selection the mouse in every drag mode (https://github.com/plotly/plotly.js/issues/8242). The
-// expectations of these tests change when that issue is fixed.
+// The tests of the gestures inside a drawn selection check that they act on the plot, as outside it, as the usage page
+// documents it (see `disable_selection_paths` in `show_graph.ts`). No selection is ever active, so a drag never moves
+// one (https://github.com/plotly/plotly.js/issues/8242).
 
 // A point inside the first selection which the figure draws, at fractions of the width and the height of its box, as
 // fractions of the width and the height of the plot area.
@@ -1815,86 +1815,92 @@ async function active_selection(page: Page): Promise<number | null> {
     });
 }
 
-// Make a gesture, and expect it to change no range of the axes, and to draw nothing.
-async function expect_no_view_change(page: Page, gesture: () => Promise<void>): Promise<void> {
+// Make a gesture, and expect it to change the ranges of the axes.
+async function expect_view_change(page: Page, gesture: () => Promise<void>): Promise<void> {
     const ranges = await shown_ranges(page);
-    const before = await draw_counts(page);
     await gesture();
-    await expect_settled(page, before, 0);
-    expect(await shown_ranges(page)).toEqual(ranges);
+    await expect.poll(async () => shown_ranges(page)).not.toEqual(ranges);
 }
 
-test("the wheel and a zoom inside the selection which a points graph gives change no axis", async ({ page }) => {
+test("the wheel and a zoom inside the selection which a points graph gives zoom the axes", async ({ page }) => {
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
     const given = await shown_selections(page);
     const plot = await plot_area_box(page);
     const [x, y] = await in_selection(page, [0.5, 0.5]);
-    await expect_no_view_change(page, async () => {
+    await expect_view_change(page, async () => {
         await wheel_at(page, { x: plot.x + x * plot.width, y: plot.y + y * plot.height }, 3);
     });
-    expect(await active_selection(page)).toBeNull();
-    await expect_no_view_change(page, async () => {
+    await expect_view_change(page, async () => {
         await drag_plot(page, await in_selection(page, [0.2, 0.2]), await in_selection(page, [0.8, 0.8]));
     });
+    expect(await active_selection(page)).toBeNull();
     expect(await shown_selections(page)).toEqual(given);
 });
 
-test("a double click inside the selection which a points graph gives doesn't reset the axes", async ({ page }) => {
+test("a double click inside the selection which a points graph gives resets the axes", async ({ page }) => {
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
+    const initial = await shown_ranges(page);
     // The zoom of the Plotly toolbar's button keeps the middle of the plot, so the top of the selection stays in view.
-    const before = await draw_counts(page);
-    await click_plotly_toolbar(page, BUTTONS.zoom_in);
-    await expect.poll(async () => (await draw_counts(page)).n_relayouts).toBeGreaterThan(before.n_relayouts);
-    await expect_settled(page, before, 1);
-    expect(await active_selection(page)).toBeNull();
-    await expect_no_view_change(page, async () => {
-        await page.waitForTimeout(DOUBLE_CLICK_WAIT);
-        const plot = await plot_area_box(page);
-        const [x, y] = await in_selection(page, [0.5, 0.2]);
-        await page.mouse.dblclick(plot.x + x * plot.width, plot.y + y * plot.height);
+    await expect_view_change(page, async () => {
+        await click_plotly_toolbar(page, BUTTONS.zoom_in);
     });
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    const plot = await plot_area_box(page);
+    const [x, y] = await in_selection(page, [0.5, 0.2]);
+    await page.mouse.dblclick(plot.x + x * plot.width, plot.y + y * plot.height);
+    await expect.poll(async () => shown_ranges(page)).toEqual(initial);
+    expect(await active_selection(page)).toBeNull();
 });
 
-test("a pan inside the selection which a points graph gives changes no axis", async ({ page }) => {
+test("a pan inside the selection which a points graph gives pans the axes", async ({ page }) => {
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
     const given = await shown_selections(page);
     await click_plotly_toolbar(page, BUTTONS.pan);
-    await expect_no_view_change(page, async () => {
+    await expect_view_change(page, async () => {
         await drag_plot(page, await in_selection(page, [0.7, 0.5]), await in_selection(page, [0.3, 0.5]));
     });
+    expect(await active_selection(page)).toBeNull();
     expect(await shown_selections(page)).toEqual(given);
 });
 
 // The points of this graph have no hover texts, so Plotly's hover events tell which point is hovered.
-test("the points inside the selection which a points graph gives are not hovered", async ({ page }) => {
+test("the points inside the selection which a points graph gives are hovered", async ({ page }) => {
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
-    // The point (50, 25) is inside the selection, and the point (90, 81) is outside it.
-    await hover_point(page, 0, 5);
-    await page.waitForTimeout(SETTLE_WAIT);
-    expect((await plotly_events(page)).hovered).toBeNull();
-    const point_number = await hover_point(page, 0, 9);
+    // The point (50, 25) is inside the selection.
+    const point_number = await hover_point(page, 0, 5);
     await expect.poll(async () => (await plotly_events(page)).hovered).toEqual([0, point_number]);
 });
 
-test("a click activates the selection which a points graph gives, then a zoom drag inside it moves it", async ({
+test("a click activates no selection, and a box selection inside the one a points graph gives replaces it", async ({
     page,
 }) => {
     await show_fixture(page, SELECTION_FIXTURE, ELEMENT_SIZE);
     await listen_to_plotly(page);
     const given = await shown_selections(page);
-    const ranges = await shown_ranges(page);
     const plot = await plot_area_box(page);
     const [x, y] = await in_selection(page, [0.5, 0.5]);
     await page.mouse.click(plot.x + x * plot.width, plot.y + y * plot.height);
-    await expect.poll(async () => active_selection(page)).toBe(0);
-    await drag_plot(page, await in_selection(page, [0.5, 0.5]), await in_selection(page, [0.3, 0.3]));
-    await expect.poll(async () => (await shown_selections(page)).selections).not.toEqual(given.selections);
-    expect((await shown_selections(page)).selections).toHaveLength(1);
-    expect(await shown_ranges(page)).toEqual(ranges);
+    await page.waitForTimeout(SETTLE_WAIT);
+    expect(await active_selection(page)).toBeNull();
+    await click_plotly_toolbar(page, BUTTONS.box_select);
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    const n_selections = (await plotly_events(page)).selections.length;
+    await drag_plot(page, await in_selection(page, [0.2, 0.2]), await in_selection(page, [0.8, 0.8]));
+    await expect.poll(async () => (await plotly_events(page)).selections.length).toBe(n_selections + 1);
+    const { selections } = await shown_selections(page);
+    expect(selections).toHaveLength(1);
+    expect(selections).not.toEqual(given.selections);
+    expect(await active_selection(page)).toBeNull();
+    const n_deselections = (await plotly_events(page)).n_deselections;
+    await page.waitForTimeout(DOUBLE_CLICK_WAIT);
+    const [inside_x, inside_y] = await in_selection(page, [0.5, 0.5]);
+    await page.mouse.dblclick(plot.x + inside_x * plot.width, plot.y + inside_y * plot.height);
+    await expect.poll(async () => (await plotly_events(page)).n_deselections).toBe(n_deselections + 1);
+    expect((await shown_selections(page)).selections).toEqual([]);
 });
 
 // The heatmap whose rows and columns have groups with gaps between them. The ranges of its axes depend on the plot's

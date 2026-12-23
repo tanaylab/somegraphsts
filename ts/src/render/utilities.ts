@@ -2799,10 +2799,12 @@ function too_small_error(
 // toolbar which uploads the figure to Plotly Cloud. A double click resets the axes, as the Plotly toolbar's button
 // does, rather than alternate with fitting them to the data. A click on an end of an axis opens no box to type the end
 // in. The graph's configuration sets an axis' range. In a notebook, the box's Enter also moves the focus into the
-// cell's code.
+// cell's code. No drawn selection is ever active, so none is moved or deleted, and a drag inside one draws a new one
+// (see `disable_selection_paths` in `show_graph.ts`).
 const PLOTLY_CONFIG = {
     doubleClick: "reset",
     editable: false,
+    editSelection: false,
     responsive: true,
     scrollZoom: true,
     showAxisRangeEntryBoxes: false,

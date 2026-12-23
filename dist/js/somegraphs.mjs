@@ -83035,6 +83035,7 @@ function too_small_error(where, options) {
 var PLOTLY_CONFIG = {
   doubleClick: "reset",
   editable: false,
+  editSelection: false,
   responsive: true,
   scrollZoom: true,
   showAxisRangeEntryBoxes: false,
@@ -91698,6 +91699,7 @@ async function show_graph_placing_labels(element, graph, options, place) {
   const free_gestures = () => {
     if (!is_closed) {
       disable_axis_drag_boxes(element);
+      disable_selection_paths(element);
     }
   };
   handlers.push(["plotly_relayout", free_gestures], ["plotly_afterplot", free_gestures]);
@@ -92139,6 +92141,11 @@ function disable_axis_drag_boxes(element) {
         drag_box.style.pointerEvents = "none";
       }
     }
+  }
+}
+function disable_selection_paths(element) {
+  for (const path of element.querySelectorAll(".selectionlayer path")) {
+    path.style.pointerEvents = "none";
   }
 }
 function plotly_subplots(element) {
