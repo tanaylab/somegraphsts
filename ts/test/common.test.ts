@@ -996,6 +996,43 @@ describe("validate_colors_configuration", () => {
         );
     });
 
+    it("accepts colors by density only where they can be", () => {
+        validate_colors_configuration(WHERE, new ColorsConfiguration({ by_density: true }), true);
+        validate_colors_configuration(
+            WHERE,
+            new ColorsConfiguration({ by_density: true, palette: new NamedPalette({ name: "Viridis" }) }),
+            true,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ by_density: true });
+            },
+            ".by_density",
+            `can't specify ${PART}.by_density`,
+        );
+    });
+
+    it("rejects a fixed color or a categorical palette with colors by density", () => {
+        assert_invalid(
+            () => {
+                validate_colors_configuration(WHERE, new ColorsConfiguration({ by_density: true, fixed: "red" }), true);
+            },
+            ".by_density",
+            `can't specify both ${PART}.by_density\nand ${PART}.fixed`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors_configuration(
+                    WHERE,
+                    new ColorsConfiguration({ by_density: true, palette: new AutomaticColors() }),
+                    true,
+                );
+            },
+            ".palette",
+            `can't specify both categorical ${PART}.palette\nand ${PART}.by_density`,
+        );
+    });
+
     it("requires a valid empty color of automatic colors, if any", () => {
         validate_colors({ palette: new AutomaticColors({ empty_color: null }) });
         assert_invalid(

@@ -716,6 +716,32 @@ void somegraphs_place_point_labels(unsigned n_labels, const double *x_per_label,
                                    double plot_height, void *workspace, int32_t *ax_per_label, int32_t *ay_per_label);
 
 /**
+ * @brief The size of the workspace of `somegraphs_points_density_f32`, given the same count.
+ *
+ * @param n_points The number of points.
+ * @return The size of the workspace, in bytes.
+ */
+uint64_t somegraphs_points_density_workspace_size(unsigned n_points);
+
+/**
+ * @brief The density of the points around each point, divided by the largest, so the densest point has 1.
+ *
+ * It is a kernel density estimate. Each axis has a Gaussian kernel, with Silverman's rule of thumb for its bandwidth,
+ * as in KernelDensity.jl's `kde` with its defaults. The points are binned linearly into a grid of 256 by 256
+ * bins, which reaches 4 bandwidths past the extreme points. The grid is blurred by the kernels, one axis at a time, and
+ * each point reads its density from the grid bilinearly. The math is the module's own, so the densities are the same
+ * on every platform.
+ *
+ * @param xs The X of each point, which must be finite.
+ * @param ys The Y of each point, which must be finite.
+ * @param n_points The number of points.
+ * @param workspace Room for `somegraphs_points_density_workspace_size` bytes, aligned to 8 bytes.
+ * @param densities The density of each point, to fill.
+ */
+void somegraphs_points_density_f32(const float *xs, const float *ys, unsigned n_points, void *workspace,
+                                   float *densities);
+
+/**
  * @brief Hash bytes by xxHash64, with the seed 0.
  *
  * This is the XXH64 of the xxHash library. It reads multi-byte values in the platform's byte order. xxHash's order is

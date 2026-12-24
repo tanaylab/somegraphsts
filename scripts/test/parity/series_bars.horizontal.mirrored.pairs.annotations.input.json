@@ -10,6 +10,7 @@
                     "values": { "vector": { "$buffer": 5 }, "title": "score" },
                     "colors": {
                         "fixed": null,
+                        "by_density": false,
                         "title": null,
                         "scale": {
                             "minimum": null,

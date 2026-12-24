@@ -4,6 +4,7 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { points_density } from "../src/numerics.ts";
 import {
     EMPTY_CATEGORY_COLOR,
     type PlotlyFigure,
@@ -1739,6 +1740,80 @@ describe("same_scale_shown_ranges", () => {
             { minimum: 5, maximum: 5 },
         ];
         assert.deepEqual(same_scale_ranges(TALL_PLOT, FREE_BOUNDS, FREE_BOUNDS, flat_ys_ranges), flat_ys_ranges);
+    });
+});
+
+describe("points colored by density", () => {
+    // The valid points graph, with a log Y axis, and a mask which hides the points at the indices divisible by 4.
+    function masked_log_graph(): PointsGraph {
+        const graph = points_graph();
+        graph.configuration.y_axis.scale.log_base = "Log10Base";
+        graph.configuration.y_axis.scale.log_regularization = 1;
+        graph.data.points.entities.mask = Array.from({ length: 11 }, (_value, index) => index % 4 !== 0);
+        return graph;
+    }
+
+    it("colors the points as by the densities of the drawn positions of the shown ones", () => {
+        const density_graph = masked_log_graph();
+        density_graph.configuration.points.colors.by_density = true;
+        density_graph.configuration.points.colors.legend.show = true;
+
+        const shown_points = [1, 2, 3, 5, 6, 7, 9, 10];
+        const shown_densities = points_density(
+            shown_points.map((point) => point * 10),
+            shown_points.map((point) => Math.log10(point ** 2 + 1)),
+        );
+        assert.equal(Math.max(...shown_densities), 1);
+        const densities: number[] = Array.from({ length: 11 }, () => 1);
+        shown_points.forEach((point, index) => {
+            densities[point] = shown_densities[index] as number;
+        });
+        const data_graph = masked_log_graph();
+        data_graph.data.points.colors.vector = densities;
+        data_graph.configuration.points.colors.legend.show = true;
+
+        assert.deepEqual(
+            without_revisions(graph_to_figure(density_graph).figure),
+            without_revisions(graph_to_figure(data_graph).figure),
+        );
+    });
+
+    it("colors all the points by density without a mask", () => {
+        const density_graph = points_graph();
+        density_graph.configuration.points.colors.by_density = true;
+        const data_graph = points_graph();
+        const points = Array.from({ length: 11 }, (_value, index) => index);
+        data_graph.data.points.colors.vector = Array.from(
+            points_density(
+                points.map((point) => point * 10),
+                points.map((point) => point ** 2),
+            ),
+        );
+        assert.deepEqual(
+            without_revisions(graph_to_figure(density_graph).figure),
+            without_revisions(graph_to_figure(data_graph).figure),
+        );
+    });
+
+    it("requires no colors data", () => {
+        assert_invalid(
+            (graph) => {
+                graph.configuration.points.colors.by_density = true;
+                graph.data.points.colors.vector = Array.from({ length: 11 }, (_value, index) => index);
+            },
+            "graph.data.points.colors.vector",
+            "can't specify graph.data.points.colors.vector\nfor graph.configuration.points.colors.by_density",
+        );
+    });
+
+    it("colors only the points by density", () => {
+        assert_invalid(
+            (graph) => {
+                graph.configuration.borders.colors.by_density = true;
+            },
+            "graph.configuration.borders.colors.by_density",
+            "can't specify graph.configuration.borders.colors.by_density",
+        );
     });
 });
 

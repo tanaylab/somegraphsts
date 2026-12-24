@@ -215,6 +215,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:a4588f80a9c6311edb531a81ed13e50af"><td class="mdescLeft">&#160;</td><td class="mdescRight">The size of the workspace of <span class="tt"><a class="el" href="#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4" title="Place the labels of points: choose a place for each label, next to its point, so the labels hide each...">somegraphs_place_point_labels</a></span>, given the same counts.  <br /></td></tr>
 <tr class="memitem:a3eb6aca2a6cfbc0190edc5e8c3e9b3e4" id="r_a3eb6aca2a6cfbc0190edc5e8c3e9b3e4"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4">somegraphs_place_point_labels</a> (unsigned n_labels, const double *x_per_label, const double *y_per_label, const double *standoff_per_label, const unsigned *shape_per_label, unsigned n_shapes, unsigned n_places, const int32_t *ax_per_place, const int32_t *ay_per_place, const double *cost_per_place, const double *half_width_per_shape, const double *half_height_per_shape, unsigned n_markers, const double *x_per_marker, const double *y_per_marker, const double *radius_per_marker, double plot_width, double plot_height, void *workspace, int32_t *ax_per_label, int32_t *ay_per_label)</td></tr>
 <tr class="memdesc:a3eb6aca2a6cfbc0190edc5e8c3e9b3e4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Place the labels of points: choose a place for each label, next to its point, so the labels hide each other and the markers as little as possible.  <br /></td></tr>
+<tr class="memitem:a801f8eaac7a1a834e7633237c1429cdf" id="r_a801f8eaac7a1a834e7633237c1429cdf"><td class="memItemLeft">uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a801f8eaac7a1a834e7633237c1429cdf">somegraphs_points_density_workspace_size</a> (unsigned n_points)</td></tr>
+<tr class="memdesc:a801f8eaac7a1a834e7633237c1429cdf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The size of the workspace of <span class="tt"><a class="el" href="#ab3b72bf89a00c09871bc89b3cd3bd7d5" title="The density of the points around each point, divided by the largest, so the densest point has 1.">somegraphs_points_density_f32</a></span>, given the same count.  <br /></td></tr>
+<tr class="memitem:ab3b72bf89a00c09871bc89b3cd3bd7d5" id="r_ab3b72bf89a00c09871bc89b3cd3bd7d5"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ab3b72bf89a00c09871bc89b3cd3bd7d5">somegraphs_points_density_f32</a> (const float *xs, const float *ys, unsigned n_points, void *workspace, float *densities)</td></tr>
+<tr class="memdesc:ab3b72bf89a00c09871bc89b3cd3bd7d5"><td class="mdescLeft">&#160;</td><td class="mdescRight">The density of the points around each point, divided by the largest, so the densest point has 1.  <br /></td></tr>
 <tr class="memitem:aaa46c49abd23a24dc4d711f495bb4f0e" id="r_aaa46c49abd23a24dc4d711f495bb4f0e"><td class="memItemLeft">uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#aaa46c49abd23a24dc4d711f495bb4f0e">somegraphs_hash64</a> (const void *bytes, unsigned n_bytes)</td></tr>
 <tr class="memdesc:aaa46c49abd23a24dc4d711f495bb4f0e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Hash bytes by xxHash64, with the seed 0.  <br /></td></tr>
 <tr class="memitem:a738ac548c164250bd0c37b892b8f1926" id="r_a738ac548c164250bd0c37b892b8f1926"><td class="memItemLeft">unsigned&#160;</td><td class="memItemRight"><a class="el" href="#a738ac548c164250bd0c37b892b8f1926">somegraphs_sha2</a> (const void *bytes, unsigned n_bytes, unsigned n_digest_bits, uint8_t *digest)</td></tr>
@@ -1296,6 +1300,81 @@ Functions</h2></td></tr>
     <tr><td class="paramname">n_labels</td><td>The number of labels. </td></tr>
     <tr><td class="paramname">n_places</td><td>The number of candidate places of each label. </td></tr>
     <tr><td class="paramname">n_markers</td><td>The number of markers. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The size of the workspace, in bytes. </dd></dl>
+
+</div>
+</div>
+<a id="ab3b72bf89a00c09871bc89b3cd3bd7d5" name="ab3b72bf89a00c09871bc89b3cd3bd7d5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab3b72bf89a00c09871bc89b3cd3bd7d5">&#9670;&#160;</a></span>somegraphs_points_density_f32()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void somegraphs_points_density_f32 </td>
+          <td>(</td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>xs</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const float *</td>          <td class="paramname"><span class="paramname"><em>ys</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_points</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">void *</td>          <td class="paramname"><span class="paramname"><em>workspace</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float *</td>          <td class="paramname"><span class="paramname"><em>densities</em></span>&#160;)</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The density of the points around each point, divided by the largest, so the densest point has 1. </p>
+<p>It is a kernel density estimate. Each axis has a Gaussian kernel, with Silverman's rule of thumb for its bandwidth, as in KernelDensity.jl's <span class="tt">kde</span> with its defaults. The points are binned linearly into a grid of 256 by 256 bins, which reaches 4 bandwidths past the extreme points. The grid is blurred by the kernels, one axis at a time, and each point reads its density from the grid bilinearly. The math is the module's own, so the densities are the same on every platform.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">xs</td><td>The X of each point, which must be finite. </td></tr>
+    <tr><td class="paramname">ys</td><td>The Y of each point, which must be finite. </td></tr>
+    <tr><td class="paramname">n_points</td><td>The number of points. </td></tr>
+    <tr><td class="paramname">workspace</td><td>Room for <span class="tt"><a class="el" href="#a801f8eaac7a1a834e7633237c1429cdf" title="The size of the workspace of somegraphs_points_density_f32, given the same count.">somegraphs_points_density_workspace_size</a></span> bytes, aligned to 8 bytes. </td></tr>
+    <tr><td class="paramname">densities</td><td>The density of each point, to fill. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+</div>
+</div>
+<a id="a801f8eaac7a1a834e7633237c1429cdf" name="a801f8eaac7a1a834e7633237c1429cdf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a801f8eaac7a1a834e7633237c1429cdf">&#9670;&#160;</a></span>somegraphs_points_density_workspace_size()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">uint64_t somegraphs_points_density_workspace_size </td>
+          <td>(</td>
+          <td class="paramtype">unsigned</td>          <td class="paramname"><span class="paramname"><em>n_points</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The size of the workspace of <span class="tt"><a class="el" href="#ab3b72bf89a00c09871bc89b3cd3bd7d5" title="The density of the points around each point, divided by the largest, so the densest point has 1.">somegraphs_points_density_f32</a></span>, given the same count. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">n_points</td><td>The number of points. </td></tr>
   </table>
   </dd>
 </dl>

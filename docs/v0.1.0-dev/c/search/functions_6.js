@@ -12,9 +12,11 @@ var searchData=
   ['somegraphs_5fplace_5fheatmap_5fside_5ff32_9',['somegraphs_place_heatmap_side_f32',['../somegraphs_8h.html#ac59ad9e7a969860d2fc1e37eea822bdf',1,'somegraphs.h']]],
   ['somegraphs_5fplace_5fpoint_5flabels_10',['somegraphs_place_point_labels',['../somegraphs_8h.html#a3eb6aca2a6cfbc0190edc5e8c3e9b3e4',1,'somegraphs.h']]],
   ['somegraphs_5fpoint_5flabels_5fworkspace_5fsize_11',['somegraphs_point_labels_workspace_size',['../somegraphs_8h.html#a4588f80a9c6311edb531a81ed13e50af',1,'somegraphs.h']]],
-  ['somegraphs_5fpositions_5forder_12',['somegraphs_positions_order',['../somegraphs_8h.html#a5f5bfb77ef9ff9b31fd651edd87f6e78',1,'somegraphs.h']]],
-  ['somegraphs_5fr_5fcompatible_5forder_5ff32_13',['somegraphs_r_compatible_order_f32',['../somegraphs_8h.html#a752b82806a81a209ece5d8b090b8ac16',1,'somegraphs.h']]],
-  ['somegraphs_5fsha2_14',['somegraphs_sha2',['../somegraphs_8h.html#a738ac548c164250bd0c37b892b8f1926',1,'somegraphs.h']]],
-  ['somegraphs_5fslant_5ff32_15',['somegraphs_slant_f32',['../somegraphs_8h.html#a938f53c78ffc5a6e0ffb98624f6a6677',1,'somegraphs.h']]],
-  ['somegraphs_5fsum_5ff32_16',['somegraphs_sum_f32',['../somegraphs_8h.html#a1bdade8a91f6b4aa2f936f09766d4673',1,'somegraphs.h']]]
+  ['somegraphs_5fpoints_5fdensity_5ff32_12',['somegraphs_points_density_f32',['../somegraphs_8h.html#ab3b72bf89a00c09871bc89b3cd3bd7d5',1,'somegraphs.h']]],
+  ['somegraphs_5fpoints_5fdensity_5fworkspace_5fsize_13',['somegraphs_points_density_workspace_size',['../somegraphs_8h.html#a801f8eaac7a1a834e7633237c1429cdf',1,'somegraphs.h']]],
+  ['somegraphs_5fpositions_5forder_14',['somegraphs_positions_order',['../somegraphs_8h.html#a5f5bfb77ef9ff9b31fd651edd87f6e78',1,'somegraphs.h']]],
+  ['somegraphs_5fr_5fcompatible_5forder_5ff32_15',['somegraphs_r_compatible_order_f32',['../somegraphs_8h.html#a752b82806a81a209ece5d8b090b8ac16',1,'somegraphs.h']]],
+  ['somegraphs_5fsha2_16',['somegraphs_sha2',['../somegraphs_8h.html#a738ac548c164250bd0c37b892b8f1926',1,'somegraphs.h']]],
+  ['somegraphs_5fslant_5ff32_17',['somegraphs_slant_f32',['../somegraphs_8h.html#a938f53c78ffc5a6e0ffb98624f6a6677',1,'somegraphs.h']]],
+  ['somegraphs_5fsum_5ff32_18',['somegraphs_sum_f32',['../somegraphs_8h.html#a1bdade8a91f6b4aa2f936f09766d4673',1,'somegraphs.h']]]
 ];

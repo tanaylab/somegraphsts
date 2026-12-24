@@ -129,7 +129,8 @@ export function validate_graph_bands(
 /**
  * Validate that colors data (if any) is valid and consistent with its configuration. Color names must be colors, and
  * the keys of a categorical palette must be in it. A value of automatic colors without an `empty_color` can't be
- * empty. A palette and a numeric scale require the kind of data they apply to. Entries which the mask (if any) hides
+ * empty. A palette and a numeric scale require the kind of data they apply to. Colors by density have no data, since
+ * the renderer computes it. Entries which the mask (if any) hides
  * aren't validated, except that along a log scale every value at least the scale's `minimum` must have a log.
  *
  * @param data_where Where the colors data is.
@@ -153,6 +154,12 @@ export function validate_colors(
                 data_where,
                 `can't specify ${data_text}\nfor ${configuration_text}.fixed: ${colors.fixed}`,
             );
+        }
+        return;
+    }
+    if (colors.by_density) {
+        if (colors_data !== null) {
+            throw new InvalidGraphError(data_where, `can't specify ${data_text}\nfor ${configuration_text}.by_density`);
         }
         return;
     }

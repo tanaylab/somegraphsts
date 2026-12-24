@@ -48,6 +48,7 @@
                                 "colors": { "$buffer": 12 }
                             },
                             "fixed": null,
+                            "by_density": false,
                             "scale": {
                                 "minimum": null,
                                 "maximum": null,
@@ -79,6 +80,7 @@
                                 "colors": { "$buffer": 14 }
                             },
                             "fixed": null,
+                            "by_density": false,
                             "scale": {
                                 "minimum": null,
                                 "maximum": null,
@@ -143,6 +145,7 @@
                 "colors": {
                     "palette": { "kind": "NamedPalette", "name": "Blues" },
                     "fixed": null,
+                    "by_density": false,
                     "scale": {
                         "minimum": null,
                         "maximum": null,

@@ -1454,11 +1454,14 @@ export interface SizesConfigurationOptions {
  * | `null` | {@link ContinuousPalette} | num[] | Any | Any | Manual scale (6) |
  * | `null` | {@link CategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
  * | `null` | {@link AutomaticColors} | str[] | Restricted(S) | Any | Automatic (8) |
+ * | `null` | Numeric(P) | `by_density` | Any | Any | By density (9) |
  *
  * Any other combination of configuration is not allowed.
  *
  * **Restricted Scale:** The `scale` can't specify `log_base`, `percent`, `minimum`, `maximum` as they make no sense in
  * this case.
+ *
+ * **Numeric Palette:** The `palette` is `null`, a {@link NamedPalette} or a {@link ContinuousPalette}.
  *
  * **Named fixed (1):** All the data entities will be given the same `fixed` color.
  *
@@ -1485,6 +1488,11 @@ export interface SizesConfigurationOptions {
  * is `grey` by default. The empty value takes none of the automatic colors. The legend has no entry for it. A `null`
  * `empty_color` rejects an empty value of a shown entity.
  *
+ * **By density (9):** The `by_density` is `true`, and no colors data is given. The colors data is the density of the
+ * shown points around each of them, as drawn (so along a log axis, of the logs). It is divided by the largest density,
+ * so it is in (0, 1], and the densest point has 1. It is shown as numeric colors data. Only the points colors of a
+ * {@link PointsGraph} can be by density.
+ *
  * If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
  * be shown in a color scale. Either takes its place in the side panel (see {@link FigureConfiguration}). A color scale
  * is half the plot's height by default.
@@ -1500,6 +1508,8 @@ export declare class ColorsConfiguration {
 	#private;
 	/** Give all the entities this same color. */
 	fixed: string | null;
+	/** Color the points by their density, instead of by colors data. */
+	by_density: boolean;
 	/** The title to use when showing the legend. */
 	title: string | null;
 	/**
@@ -1531,6 +1541,8 @@ export interface ColorsConfigurationOptions {
 	palette?: PaletteInput | null;
 	/** Give all the entities this same color. */
 	fixed?: string | null;
+	/** Color the points by their density, instead of by colors data. */
+	by_density?: boolean;
 	/** How to scale the (numeric) colors data. */
 	scale?: ScaleConfigurationInput;
 	/** The legend (or color scale) of the colors. */
@@ -6301,6 +6313,7 @@ export type SizesConfigurationInput = SizesConfiguration | readonly [
 export type ColorsConfigurationInput = ColorsConfiguration | readonly [
 	palette: PaletteInput | null,
 	fixed: string | null,
+	by_density: boolean,
 	scale: ScaleConfigurationInput,
 	legend: LegendConfigurationInput,
 	title: string | null

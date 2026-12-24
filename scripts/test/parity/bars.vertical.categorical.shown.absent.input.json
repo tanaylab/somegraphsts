@@ -11,6 +11,7 @@
                     "values": { "vector": { "$buffer": 1 }, "title": "is" },
                     "colors": {
                         "fixed": null,
+                        "by_density": false,
                         "title": null,
                         "scale": {
                             "minimum": null,
@@ -82,6 +83,7 @@
             "annotations": { "gap": 2, "size": 16 },
             "colors": {
                 "fixed": null,
+                "by_density": false,
                 "title": null,
                 "scale": {
                     "minimum": null,

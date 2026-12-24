@@ -9,6 +9,7 @@ import {
     left_first_order,
     type OrderedTree,
     pairwise_distances,
+    points_density,
     positions_order,
     r_compatible_order,
     slant,
@@ -66,6 +67,24 @@ test("pairwise_distances gives the same distances in the browser as in Node", as
         );
         expect(browser_distances).toEqual(Array.from(await pairwise_distances(values, 9, 37, metric)));
     }
+});
+
+// The type of `points_density`, which the page calls.
+type PointsDensity = (xs: Float32Array, ys: Float32Array) => Float32Array;
+
+test("points_density gives the same densities in the browser as in Node", async ({ page }) => {
+    await load_numerics(page);
+    const values = determinism_inputs(2 * 500);
+    const xs = values.subarray(0, 500);
+    const ys = values.subarray(500);
+    const browser_densities = await page.evaluate(
+        ([xs_array, ys_array]) => {
+            const { points_density } = (window as unknown as { numerics: { points_density: PointsDensity } }).numerics;
+            return Array.from(points_density(new Float32Array(xs_array), new Float32Array(ys_array)));
+        },
+        [Array.from(xs), Array.from(ys)] as const,
+    );
+    expect(browser_densities).toEqual(Array.from(points_density(xs, ys)));
 });
 
 // The type of `cluster`, which the page calls (with numbered groups, whose codes are given).

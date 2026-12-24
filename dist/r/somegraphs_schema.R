@@ -2517,11 +2517,14 @@ SizesConfiguration <- function(
 #' | \code{NULL} | \link{ContinuousPalette} | num[] | Any | Any | Manual scale (6) |
 #' | \code{NULL} | \link{CategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
 #' | \code{NULL} | \link{AutomaticColors} | str[] | Restricted(S) | Any | Automatic (8) |
+#' | \code{NULL} | Numeric(P) | `by_density` | Any | Any | By density (9) |
 #'
 #' Any other combination of configuration is not allowed.
 #'
 #' **Restricted Scale:** The `scale` can't specify `log_base`, `percent`, `minimum`, `maximum` as they make no sense in
 #' this case.
+#'
+#' **Numeric Palette:** The `palette` is \code{NULL}, a \link{NamedPalette} or a \link{ContinuousPalette}.
 #'
 #' **Named fixed (1):** All the data entities will be given the same `fixed` color.
 #'
@@ -2548,6 +2551,11 @@ SizesConfiguration <- function(
 #' which is `grey` by default. The empty value takes none of the automatic colors. The legend has no entry for it. A
 #' \code{NULL} `empty_color` rejects an empty value of a shown entity.
 #'
+#' **By density (9):** The `by_density` is \code{TRUE}, and no colors data is given. The colors data is the density of
+#' the shown points around each of them, as drawn (so along a log axis, of the logs). It is divided by the largest
+#' density, so it is in (0, 1], and the densest point has 1. It is shown as numeric colors data. Only the points colors
+#' of a \link{PointsGraph} can be by density.
+#'
 #' If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
 #' be shown in a color scale. Either takes its place in the side panel (see \link{FigureConfiguration}). A color scale
 #' is half the plot's height by default.
@@ -2561,6 +2569,7 @@ SizesConfiguration <- function(
 #'
 #' @param palette How to map the colors data to actual colors.
 #' @param fixed Give all the entities this same color.
+#' @param by_density Color the points by their density, instead of by colors data.
 #' @param scale How to scale the (numeric) colors data.
 #' @param legend The legend (or color scale) of the colors.
 #' @param title The title to use when showing the legend.
@@ -2569,13 +2578,14 @@ SizesConfiguration <- function(
 ColorsConfiguration <- function(
     palette = NULL,
     fixed = NULL,
+    by_density = FALSE,
     scale = ScaleConfiguration(),
     legend = LegendConfiguration(),
     title = NULL
 ) {
     .new_struct(
         c("ColorsConfiguration", "SchemaStruct"),
-        list(palette = palette, fixed = fixed, scale = scale, legend = legend, title = title)
+        list(palette = palette, fixed = fixed, by_density = by_density, scale = scale, legend = legend, title = title)
     )
 }
 
@@ -2589,6 +2599,7 @@ ColorsConfiguration <- function(
         )
     ),
     fixed = .check_maybe(.check_str),
+    by_density = .check_bool,
     scale = .to_struct("ScaleConfiguration"),
     legend = .to_struct("LegendConfiguration"),
     title = .check_maybe(.check_str)
@@ -2599,6 +2610,7 @@ ColorsConfiguration <- function(
     fields = list(
         palette = list(write = .write_maybe(.write_struct), read = .read_maybe(.read_union("Palette"))),
         fixed = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str)),
+        by_density = list(write = .write_value, read = .read_bool),
         scale = list(write = .write_struct, read = .read_struct("ScaleConfiguration")),
         legend = list(write = .write_struct, read = .read_struct("LegendConfiguration")),
         title = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))

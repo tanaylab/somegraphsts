@@ -1336,17 +1336,38 @@ export function numeric_scale_text(where: Where): string {
 
 /**
  * Validate the configuration of colors. A `fixed` color excludes a `palette`, a numeric scale and a shown `legend`. A
- * palette must be valid, and a categorical palette excludes a numeric scale.
+ * palette must be valid, and a categorical palette excludes a numeric scale. Only the points colors of a points graph
+ * can be `by_density`, which excludes a `fixed` color and a categorical palette.
  *
  * @param where Where the configuration is.
  * @param colors The configuration.
+ * @param can_be_by_density Whether these are the points colors of a points graph.
  */
-export function validate_colors_configuration(where: Where, colors: ColorsConfiguration): void {
+export function validate_colors_configuration(
+    where: Where,
+    colors: ColorsConfiguration,
+    can_be_by_density = false,
+): void {
     validate_scale_configuration([...where, "scale"], colors.scale);
     validate_legend_configuration([...where, "legend"], colors.legend);
 
     const palette_where = [...where, "palette"];
     const palette = colors.palette;
+    if (colors.by_density) {
+        const by_density_where = [...where, "by_density"];
+        if (!can_be_by_density) {
+            throw new InvalidGraphError(by_density_where, `can't specify ${location(by_density_where)}`);
+        }
+        if (colors.fixed !== null) {
+            throw both_specified(by_density_where, [...where, "fixed"]);
+        }
+        if (palette?.kind === "CategoricalPalette" || palette?.kind === "AutomaticColors") {
+            throw new InvalidGraphError(
+                palette_where,
+                `can't specify both categorical ${location(palette_where)}\nand ${location(by_density_where)}`,
+            );
+        }
+    }
     if (colors.fixed !== null) {
         const fixed_where = [...where, "fixed"];
         if (palette !== null) {

@@ -178,6 +178,11 @@ borders (or all the edges) are hidden, they aren't drawn at all: no traces, no l
 Categorical colors are a trace per category, which a categorical legend may show. Numeric colors are on a color axis,
 which a color bar may show. Sizes data may be shown in a legend of sizes.
 
+Points colored `by_density` are colored as by numeric colors data. Each point's value is the density of the shown
+points around it, at their drawn positions. So along a log axis, the density is of the logs. The density is a Gaussian
+kernel density on a grid of 256 by 256, with Silverman's bandwidth along each axis. It is divided by its largest value,
+so the densest point has 1. A hidden point has 1, so it never moves the range of the colors.
+
 A selection is a Plotly selection, which outlines it and highlights the points inside it.
 
 A shown point with a label direction has a label: its name in a box, which is an annotation of the layout. The labels

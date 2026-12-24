@@ -2,6 +2,7 @@
 // lines graph (maybe stacked). This validates them, then draws them as Plotly figures.
 
 import { count_work } from "../heartbeats.ts";
+import { points_density } from "../numerics.ts";
 import {
     type AxisConfiguration,
     type Edge,
@@ -171,9 +172,9 @@ export function validate_scatters_graph(graph: ScattersGraph): void {
 // The configuration of a scatter graph.
 type ScattersGraphConfiguration = PointsGraphConfiguration | LineGraphConfiguration | LinesGraphConfiguration;
 
-// Validate the configuration of the points, the borders or the edges.
-function validate_scatters_configuration(where: Where, scatters: ScattersConfiguration): void {
-    validate_colors_configuration([...where, "colors"], scatters.colors);
+// Validate the configuration of the points, the borders or the edges. Only the points' colors can be by density.
+function validate_scatters_configuration(where: Where, scatters: ScattersConfiguration, are_points = false): void {
+    validate_colors_configuration([...where, "colors"], scatters.colors, are_points);
     validate_sizes_configuration([...where, "sizes"], scatters.sizes);
     const outline_width_where = [...where, "outline_width"];
     validate_is_finite(outline_width_where, scatters.outline_width, "float32");
@@ -213,7 +214,7 @@ function validate_points_graph_configuration(where: Where, configuration: Points
     validate_axis_fields(where, configuration, "x_axis", SCATTERS_AXIS_FACTS);
     validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
     validate_axis_fields(where, configuration, "y_axis", SCATTERS_AXIS_FACTS);
-    validate_scatters_configuration([...where, "points"], configuration.points);
+    validate_scatters_configuration([...where, "points"], configuration.points, true);
     validate_labels_configuration([...where, "labels"], configuration.labels);
     validate_scatters_configuration([...where, "borders"], configuration.borders);
     validate_scatters_configuration([...where, "edges"], configuration.edges);
@@ -841,7 +842,9 @@ function points_graph_to_figure(
     const configured_points = configured_scatters(configuration.points, {
         legend_group: "Points",
         colors_title: points.colors.title ?? configuration.points.colors.title,
-        colors_values: points.colors.vector,
+        colors_values: configuration.points.colors.by_density
+            ? density_per_point(scaled_points_xs.values, scaled_points_ys.values, points.entities.mask)
+            : points.colors.vector,
         next_colors_scale_index,
         sizes_title: points.sizes.title ?? configuration.points.sizes.title,
         size_values: numeric_values(points.sizes),
@@ -1371,6 +1374,28 @@ interface ScaledData {
 // The scaled values of an axis, their range, and how each value was clamped.
 interface ClampedScaledData extends ScaledData {
     readonly clamping_per_value: readonly Clamping[];
+}
+
+// The density of the shown points around each of them, at their drawn (scaled) positions (see `points_density`). A
+// hidden point isn't drawn, so it gets 1, which any colors scale takes.
+function density_per_point(
+    scaled_xs: readonly number[],
+    scaled_ys: readonly number[],
+    mask: readonly boolean[] | null,
+): Float32Array {
+    if (mask === null) {
+        return points_density(scaled_xs, scaled_ys);
+    }
+    const shown_points = mask.flatMap((is_shown, point) => (is_shown ? [point] : []));
+    const shown_densities = points_density(
+        shown_points.map((point) => scaled_xs[point] as number),
+        shown_points.map((point) => scaled_ys[point] as number),
+    );
+    const densities = new Float32Array(scaled_xs.length).fill(1);
+    shown_points.forEach((point, index) => {
+        densities[point] = shown_densities[index] as number;
+    });
+    return densities;
 }
 
 // The scaled values of an axis, their range (which covers the hidden values too, unless the axis says otherwise), and

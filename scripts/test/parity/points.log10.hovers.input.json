@@ -40,6 +40,7 @@
                 "outline_color": "white",
                 "colors": {
                     "fixed": null,
+                    "by_density": false,
                     "title": null,
                     "scale": {
                         "minimum": null,
@@ -92,6 +93,7 @@
                 "outline_color": "white",
                 "colors": {
                     "fixed": null,
+                    "by_density": false,
                     "title": null,
                     "scale": {
                         "minimum": null,
@@ -248,6 +250,7 @@
                 "outline_color": "white",
                 "colors": {
                     "fixed": null,
+                    "by_density": false,
                     "title": null,
                     "scale": {
                         "minimum": null,

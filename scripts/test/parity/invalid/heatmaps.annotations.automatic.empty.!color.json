@@ -19,6 +19,7 @@
                         },
                         "colors": {
                             "fixed": null,
+                            "by_density": false,
                             "title": null,
                             "scale": {
                                 "minimum": null,
@@ -96,6 +97,7 @@
                         },
                         "colors": {
                             "fixed": null,
+                            "by_density": false,
                             "title": null,
                             "scale": {
                                 "minimum": null,
@@ -228,6 +230,7 @@
             "entries": {
                 "colors": {
                     "fixed": null,
+                    "by_density": false,
                     "title": null,
                     "scale": {
                         "minimum": null,

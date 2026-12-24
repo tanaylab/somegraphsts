@@ -2367,11 +2367,14 @@ export interface SizesConfigurationOptions {
  * | `null` | {@link ContinuousPalette} | num[] | Any | Any | Manual scale (6) |
  * | `null` | {@link CategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
  * | `null` | {@link AutomaticColors} | str[] | Restricted(S) | Any | Automatic (8) |
+ * | `null` | Numeric(P) | `by_density` | Any | Any | By density (9) |
  *
  * Any other combination of configuration is not allowed.
  *
  * **Restricted Scale:** The `scale` can't specify `log_base`, `percent`, `minimum`, `maximum` as they make no sense in
  * this case.
+ *
+ * **Numeric Palette:** The `palette` is `null`, a {@link NamedPalette} or a {@link ContinuousPalette}.
  *
  * **Named fixed (1):** All the data entities will be given the same `fixed` color.
  *
@@ -2398,6 +2401,11 @@ export interface SizesConfigurationOptions {
  * is `grey` by default. The empty value takes none of the automatic colors. The legend has no entry for it. A `null`
  * `empty_color` rejects an empty value of a shown entity.
  *
+ * **By density (9):** The `by_density` is `true`, and no colors data is given. The colors data is the density of the
+ * shown points around each of them, as drawn (so along a log axis, of the logs). It is divided by the largest density,
+ * so it is in (0, 1], and the densest point has 1. It is shown as numeric colors data. Only the points colors of a
+ * {@link PointsGraph} can be by density.
+ *
  * If the `legend` is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
  * be shown in a color scale. Either takes its place in the side panel (see {@link FigureConfiguration}). A color scale
  * is half the plot's height by default.
@@ -2415,6 +2423,9 @@ export class ColorsConfiguration {
     /** Give all the entities this same color. */
     fixed: string | null;
 
+    /** Color the points by their density, instead of by colors data. */
+    by_density: boolean;
+
     #scale: ScaleConfiguration;
 
     #legend: LegendConfiguration;
@@ -2428,7 +2439,7 @@ export class ColorsConfiguration {
      * @param options The fields. A field which isn't given has its default.
      */
     constructor(options: ColorsConfigurationOptions = {}) {
-        check_options(options, "ColorsConfiguration", ["palette", "fixed", "scale", "legend", "title"]);
+        check_options(options, "ColorsConfiguration", ["palette", "fixed", "by_density", "scale", "legend", "title"]);
         this.#palette = check_maybe(
             options.palette === undefined ? null : options.palette,
             "ColorsConfiguration.palette",
@@ -2438,6 +2449,10 @@ export class ColorsConfiguration {
             options.fixed === undefined ? null : options.fixed,
             "ColorsConfiguration.fixed",
             (value_1, path_1) => check_string(value_1, path_1),
+        );
+        this.by_density = check_boolean(
+            options.by_density === undefined ? false : options.by_density,
+            "ColorsConfiguration.by_density",
         );
         this.#scale = to_struct(
             options.scale === undefined ? new ScaleConfiguration({}) : options.scale,
@@ -2494,6 +2509,7 @@ export class ColorsConfiguration {
     check(path = "value"): void {
         check_maybe(this.#palette, `${path}.palette`, (value_1, path_1) => walk_member(value_1, path_1, PALETTE_UNION));
         check_maybe(this.fixed, `${path}.fixed`, (value_1, path_1) => check_string(value_1, path_1));
+        check_boolean(this.by_density, `${path}.by_density`);
         walk_struct(this.#scale, `${path}.scale`, SCALE_CONFIGURATION_STRUCT);
         walk_struct(this.#legend, `${path}.legend`, LEGEND_CONFIGURATION_STRUCT);
         check_maybe(this.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1));
@@ -2506,6 +2522,8 @@ export interface ColorsConfigurationOptions {
     palette?: PaletteInput | null;
     /** Give all the entities this same color. */
     fixed?: string | null;
+    /** Color the points by their density, instead of by colors data. */
+    by_density?: boolean;
     /** How to scale the (numeric) colors data. */
     scale?: ScaleConfigurationInput;
     /** The legend (or color scale) of the colors. */
@@ -11798,6 +11816,7 @@ export type ColorsConfigurationInput =
     | readonly [
           palette: PaletteInput | null,
           fixed: string | null,
+          by_density: boolean,
           scale: ScaleConfigurationInput,
           legend: LegendConfigurationInput,
           title: string | null,
@@ -12873,6 +12892,7 @@ function write_colors_configuration(value: ColorsConfiguration, writer: WireWrit
             write_value(check_member(value_1, path_1, PALETTE_UNION), writer, path_1),
         ),
         fixed: check_maybe(value.fixed, `${path}.fixed`, (value_1, path_1) => check_string(value_1, path_1)),
+        by_density: check_boolean(value.by_density, `${path}.by_density`),
         scale: write_scale_configuration(
             check_instance(value.scale, `${path}.scale`, ScaleConfiguration, "ScaleConfiguration"),
             writer,
@@ -12895,6 +12915,7 @@ function read_colors_configuration(json: unknown, reader: WireReader, path: stri
             read_palette(value_1, reader, path_1),
         ),
         fixed: check_maybe(fields.fixed, `${path}.fixed`, (value_1, path_1) => check_string(value_1, path_1)),
+        by_density: check_boolean(fields.by_density, `${path}.by_density`),
         scale: read_scale_configuration(fields.scale, reader, `${path}.scale`),
         legend: read_legend_configuration(fields.legend, reader, `${path}.legend`),
         title: check_maybe(fields.title, `${path}.title`, (value_1, path_1) => check_string(value_1, path_1)),
@@ -16235,6 +16256,7 @@ function clone_colors_configuration(value: ColorsConfiguration): ColorsConfigura
     return new ColorsConfiguration({
         palette: value.palette === null ? null : clone_palette(value.palette),
         fixed: value.fixed,
+        by_density: value.by_density,
         scale: clone_scale_configuration(value.scale),
         legend: clone_legend_configuration(value.legend),
         title: value.title,
@@ -17337,7 +17359,7 @@ const SIZES_CONFIGURATION_STRUCT: StructShape<SizesConfiguration> = {
 const COLORS_CONFIGURATION_STRUCT: StructShape<ColorsConfiguration> = {
     name: "ColorsConfiguration",
     type: ColorsConfiguration,
-    fields: ["palette", "fixed", "scale", "legend", "title"],
+    fields: ["palette", "fixed", "by_density", "scale", "legend", "title"],
     build: (fields) => new ColorsConfiguration(options_of(fields)),
 };
 

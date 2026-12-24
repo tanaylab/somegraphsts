@@ -19,6 +19,7 @@
                     "colors": {
                         "palette": { "kind": "NamedPalette", "name": "Viridis" },
                         "fixed": null,
+                        "by_density": false,
                         "scale": {
                             "minimum": null,
                             "maximum": null,
@@ -46,6 +47,7 @@
                     "colors": {
                         "palette": null,
                         "fixed": null,
+                        "by_density": false,
                         "scale": {
                             "minimum": null,
                             "maximum": null,
@@ -144,6 +146,7 @@
             "colors": {
                 "palette": { "kind": "NamedPalette", "name": "Reds" },
                 "fixed": null,
+                "by_density": false,
                 "scale": {
                     "minimum": null,
                     "maximum": null,

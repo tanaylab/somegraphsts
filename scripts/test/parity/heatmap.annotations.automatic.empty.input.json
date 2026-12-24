@@ -12,6 +12,7 @@
                         "values": { "vector": { "$buffer": 1 }, "title": "is" },
                         "colors": {
                             "fixed": null,
+                            "by_density": false,
                             "title": null,
                             "scale": {
                                 "minimum": null,
@@ -54,6 +55,7 @@
                         "values": { "vector": { "$buffer": 2 }, "title": "score" },
                         "colors": {
                             "fixed": null,
+                            "by_density": false,
                             "title": null,
                             "scale": {
                                 "minimum": null,
@@ -126,6 +128,7 @@
             "entries": {
                 "colors": {
                     "fixed": null,
+                    "by_density": false,
                     "title": null,
                     "scale": {
                         "minimum": null,

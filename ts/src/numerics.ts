@@ -165,6 +165,8 @@ interface SomeGraphsExports {
         ax_per_label: number,
         ay_per_label: number,
     ): void;
+    somegraphs_points_density_workspace_size(n_points: number): bigint;
+    somegraphs_points_density_f32(xs: number, ys: number, n_points: number, workspace: number, densities: number): void;
     somegraphs_hash64(bytes: number, n_bytes: number): bigint;
     somegraphs_sha2(bytes: number, n_bytes: number, n_digest_bits: number, digest: number): number;
 }
@@ -1731,6 +1733,43 @@ export function place_point_labels_arrays(inputs: PointLabelsArrays): readonly [
         new Int32Array(buffer, offsets.ax_per_label, n_labels).slice(),
         new Int32Array(buffer, offsets.ay_per_label, n_labels).slice(),
     ];
+}
+
+/**
+ * Compute the density of the points around each point in the SomeGraphs WebAssembly module, divided by the largest, so
+ * the densest point has 1 (see `somegraphs_points_density_f32` in the C API). The module is compiled on its first use,
+ * so this needs no setup. The memory of the module grows only when it is too small.
+ *
+ * @param xs The X of each point, which must be finite.
+ * @param ys The Y of each point, which must be finite.
+ * @returns The density of each point.
+ * @throws If there aren't as many Ys as Xs. Also if the density needs more memory than the module can have, or the
+ *     memory can't grow.
+ */
+export function points_density(xs: ArrayLike<number>, ys: ArrayLike<number>): Float32Array {
+    const n_points = xs.length;
+    if (ys.length !== n_points) {
+        throw new Error(`internal error: ${String(ys.length)} Ys of ${String(n_points)} points`);
+    }
+    const module = compiled_module();
+    const per_point_bytes = Math.ceil((n_points * Float32Array.BYTES_PER_ELEMENT) / 8) * 8;
+    const xs_offset = module.scratch_offset;
+    const ys_offset = xs_offset + per_point_bytes;
+    const densities_offset = ys_offset + per_point_bytes;
+    const workspace_offset = densities_offset + per_point_bytes;
+    const n_bytes = workspace_offset + Number(module.exports.somegraphs_points_density_workspace_size(n_points));
+    if (n_bytes > MAX_MEMORY_BYTES) {
+        throw new Error(
+            `can't compute the density of ${String(n_points)} points: it needs ${String(n_bytes)} bytes of ` +
+                `WebAssembly memory, more than ${String(MAX_MEMORY_BYTES)}`,
+        );
+    }
+    grow_memory(module, n_bytes);
+    const buffer = module.exports.memory.buffer;
+    new Float32Array(buffer, xs_offset, n_points).set(xs);
+    new Float32Array(buffer, ys_offset, n_points).set(ys);
+    module.exports.somegraphs_points_density_f32(xs_offset, ys_offset, n_points, workspace_offset, densities_offset);
+    return new Float32Array(buffer, densities_offset, n_points).slice();
 }
 
 /**

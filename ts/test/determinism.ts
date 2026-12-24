@@ -14,6 +14,7 @@ import {
     pairwise_distances,
     place_heatmap_arrays,
     place_point_labels_arrays,
+    points_density,
     positions_order,
     r_compatible_order,
     sha2_digest,
@@ -539,6 +540,16 @@ function print_digests(): void {
     }
 }
 
+// Print the bit patterns of the densities of each number of points, as `test_density --print` does. The Xs are the
+// first half of the inputs, and the Ys are their second half.
+function print_densities(): void {
+    for (let n_points = 0; n_points <= DETERMINISM_MAX_VALUES; n_points += DETERMINISM_STEP) {
+        const values = determinism_inputs(2 * n_points);
+        const densities = points_density(values.subarray(0, n_points), values.subarray(n_points));
+        console.log([String(n_points), ...Array.from(densities, float32_bits_hex)].join(" "));
+    }
+}
+
 if (import.meta.main) {
     const [test_name, ...extra] = process.argv.slice(2);
     if (test_name === "test_sum" && extra.length === 0) {
@@ -559,11 +570,13 @@ if (import.meta.main) {
         print_hashes();
     } else if (test_name === "test_sha2" && extra.length === 0) {
         print_digests();
+    } else if (test_name === "test_density" && extra.length === 0) {
+        print_densities();
     } else {
         throw new Error(
             "usage: node ts/test/determinism.ts " +
                 "test_sum|test_distances|test_clustering|test_orders|test_slanting|test_placement|" +
-                "test_label_placement|test_hash|test_sha2",
+                "test_label_placement|test_hash|test_sha2|test_density",
         );
     }
 }

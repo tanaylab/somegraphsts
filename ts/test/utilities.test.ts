@@ -263,6 +263,16 @@ describe("validate_colors", () => {
         );
     });
 
+    it("rejects data for colors by density", () => {
+        check_colors(null, { by_density: true, legend: { show: true }, scale: { percent: true } });
+        assert_invalid_colors(
+            [1],
+            { by_density: true },
+            "graph.data.colors.vector",
+            "can't specify graph.data.colors.vector\nfor graph.configuration.colors.by_density",
+        );
+    });
+
     it("requires data for a shown legend", () => {
         check_colors([1], { legend: { show: true } });
         assert_invalid_colors(

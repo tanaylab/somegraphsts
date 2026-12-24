@@ -3169,11 +3169,12 @@ const schema33 = {
     properties: {
         palette: { oneOf: [{ $ref: "#/$defs/Palette" }, { type: "null" }] },
         fixed: { oneOf: [{ type: "string" }, { type: "null" }] },
+        by_density: { type: "boolean" },
         scale: { $ref: "#/$defs/ScaleConfiguration" },
         legend: { $ref: "#/$defs/LegendConfiguration" },
         title: { oneOf: [{ type: "string" }, { type: "null" }] },
     },
-    required: ["palette", "fixed", "scale", "legend", "title"],
+    required: ["palette", "fixed", "by_density", "scale", "legend", "title"],
 };
 const schema34 = {
     oneOf: [
@@ -5452,13 +5453,13 @@ function validate80(
             }
             errors++;
         }
-        if (data.scale === undefined) {
+        if (data.by_density === undefined) {
             const err2 = {
                 instancePath,
                 schemaPath: "#/required",
                 keyword: "required",
-                params: { missingProperty: "scale" },
-                message: "must have required property '" + "scale" + "'",
+                params: { missingProperty: "by_density" },
+                message: "must have required property '" + "by_density" + "'",
             };
             if (vErrors === null) {
                 vErrors = [err2];
@@ -5467,13 +5468,13 @@ function validate80(
             }
             errors++;
         }
-        if (data.legend === undefined) {
+        if (data.scale === undefined) {
             const err3 = {
                 instancePath,
                 schemaPath: "#/required",
                 keyword: "required",
-                params: { missingProperty: "legend" },
-                message: "must have required property '" + "legend" + "'",
+                params: { missingProperty: "scale" },
+                message: "must have required property '" + "scale" + "'",
             };
             if (vErrors === null) {
                 vErrors = [err3];
@@ -5482,13 +5483,13 @@ function validate80(
             }
             errors++;
         }
-        if (data.title === undefined) {
+        if (data.legend === undefined) {
             const err4 = {
                 instancePath,
                 schemaPath: "#/required",
                 keyword: "required",
-                params: { missingProperty: "title" },
-                message: "must have required property '" + "title" + "'",
+                params: { missingProperty: "legend" },
+                message: "must have required property '" + "legend" + "'",
             };
             if (vErrors === null) {
                 vErrors = [err4];
@@ -5497,15 +5498,31 @@ function validate80(
             }
             errors++;
         }
+        if (data.title === undefined) {
+            const err5 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "title" },
+                message: "must have required property '" + "title" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err5];
+            } else {
+                vErrors.push(err5);
+            }
+            errors++;
+        }
         for (const key0 in data) {
             if (!(
                 key0 === "palette" ||
                 key0 === "fixed" ||
+                key0 === "by_density" ||
                 key0 === "scale" ||
                 key0 === "legend" ||
                 key0 === "title"
             )) {
-                const err5 = {
+                const err6 = {
                     instancePath,
                     schemaPath: "#/additionalProperties",
                     keyword: "additionalProperties",
@@ -5513,9 +5530,9 @@ function validate80(
                     message: "must NOT have additional properties",
                 };
                 if (vErrors === null) {
-                    vErrors = [err5];
+                    vErrors = [err6];
                 } else {
-                    vErrors.push(err5);
+                    vErrors.push(err6);
                 }
                 errors++;
             }
@@ -5545,7 +5562,7 @@ function validate80(
             }
             const _errs5 = errors;
             if (data0 !== null) {
-                const err6 = {
+                const err7 = {
                     instancePath: instancePath + "/palette",
                     schemaPath: "#/properties/palette/oneOf/1/type",
                     keyword: "type",
@@ -5553,9 +5570,9 @@ function validate80(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err6];
+                    vErrors = [err7];
                 } else {
-                    vErrors.push(err6);
+                    vErrors.push(err7);
                 }
                 errors++;
             }
@@ -5570,7 +5587,7 @@ function validate80(
                 }
             }
             if (!valid1) {
-                const err7 = {
+                const err8 = {
                     instancePath: instancePath + "/palette",
                     schemaPath: "#/properties/palette/oneOf",
                     keyword: "oneOf",
@@ -5578,9 +5595,9 @@ function validate80(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err7];
+                    vErrors = [err8];
                 } else {
-                    vErrors.push(err7);
+                    vErrors.push(err8);
                 }
                 errors++;
             } else {
@@ -5601,7 +5618,7 @@ function validate80(
             let passing1 = null;
             const _errs9 = errors;
             if (typeof data1 !== "string") {
-                const err8 = {
+                const err9 = {
                     instancePath: instancePath + "/fixed",
                     schemaPath: "#/properties/fixed/oneOf/0/type",
                     keyword: "type",
@@ -5609,9 +5626,9 @@ function validate80(
                     message: "must be string",
                 };
                 if (vErrors === null) {
-                    vErrors = [err8];
+                    vErrors = [err9];
                 } else {
-                    vErrors.push(err8);
+                    vErrors.push(err9);
                 }
                 errors++;
             }
@@ -5622,7 +5639,7 @@ function validate80(
             }
             const _errs11 = errors;
             if (data1 !== null) {
-                const err9 = {
+                const err10 = {
                     instancePath: instancePath + "/fixed",
                     schemaPath: "#/properties/fixed/oneOf/1/type",
                     keyword: "type",
@@ -5630,9 +5647,9 @@ function validate80(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err9];
+                    vErrors = [err10];
                 } else {
-                    vErrors.push(err9);
+                    vErrors.push(err10);
                 }
                 errors++;
             }
@@ -5647,7 +5664,7 @@ function validate80(
                 }
             }
             if (!valid2) {
-                const err10 = {
+                const err11 = {
                     instancePath: instancePath + "/fixed",
                     schemaPath: "#/properties/fixed/oneOf",
                     keyword: "oneOf",
@@ -5655,9 +5672,9 @@ function validate80(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err10];
+                    vErrors = [err11];
                 } else {
-                    vErrors.push(err10);
+                    vErrors.push(err11);
                 }
                 errors++;
             } else {
@@ -5669,6 +5686,23 @@ function validate80(
                         vErrors = null;
                     }
                 }
+            }
+        }
+        if (data.by_density !== undefined) {
+            if (typeof data.by_density !== "boolean") {
+                const err12 = {
+                    instancePath: instancePath + "/by_density",
+                    schemaPath: "#/properties/by_density/type",
+                    keyword: "type",
+                    params: { type: "boolean" },
+                    message: "must be boolean",
+                };
+                if (vErrors === null) {
+                    vErrors = [err12];
+                } else {
+                    vErrors.push(err12);
+                }
+                errors++;
             }
         }
         if (data.scale !== undefined) {
@@ -5700,13 +5734,13 @@ function validate80(
             }
         }
         if (data.title !== undefined) {
-            let data4 = data.title;
-            const _errs16 = errors;
+            let data5 = data.title;
+            const _errs18 = errors;
             let valid3 = false;
             let passing2 = null;
-            const _errs17 = errors;
-            if (typeof data4 !== "string") {
-                const err11 = {
+            const _errs19 = errors;
+            if (typeof data5 !== "string") {
+                const err13 = {
                     instancePath: instancePath + "/title",
                     schemaPath: "#/properties/title/oneOf/0/type",
                     keyword: "type",
@@ -5714,20 +5748,20 @@ function validate80(
                     message: "must be string",
                 };
                 if (vErrors === null) {
-                    vErrors = [err11];
+                    vErrors = [err13];
                 } else {
-                    vErrors.push(err11);
+                    vErrors.push(err13);
                 }
                 errors++;
             }
-            var _valid2 = _errs17 === errors;
+            var _valid2 = _errs19 === errors;
             if (_valid2) {
                 valid3 = true;
                 passing2 = 0;
             }
-            const _errs19 = errors;
-            if (data4 !== null) {
-                const err12 = {
+            const _errs21 = errors;
+            if (data5 !== null) {
+                const err14 = {
                     instancePath: instancePath + "/title",
                     schemaPath: "#/properties/title/oneOf/1/type",
                     keyword: "type",
@@ -5735,13 +5769,13 @@ function validate80(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err12];
+                    vErrors = [err14];
                 } else {
-                    vErrors.push(err12);
+                    vErrors.push(err14);
                 }
                 errors++;
             }
-            var _valid2 = _errs19 === errors;
+            var _valid2 = _errs21 === errors;
             if (_valid2 && valid3) {
                 valid3 = false;
                 passing2 = [passing2, 1];
@@ -5752,7 +5786,7 @@ function validate80(
                 }
             }
             if (!valid3) {
-                const err13 = {
+                const err15 = {
                     instancePath: instancePath + "/title",
                     schemaPath: "#/properties/title/oneOf",
                     keyword: "oneOf",
@@ -5760,16 +5794,16 @@ function validate80(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err13];
+                    vErrors = [err15];
                 } else {
-                    vErrors.push(err13);
+                    vErrors.push(err15);
                 }
                 errors++;
             } else {
-                errors = _errs16;
+                errors = _errs18;
                 if (vErrors !== null) {
-                    if (_errs16) {
-                        vErrors.length = _errs16;
+                    if (_errs18) {
+                        vErrors.length = _errs18;
                     } else {
                         vErrors = null;
                     }
@@ -5777,7 +5811,7 @@ function validate80(
             }
         }
     } else {
-        const err14 = {
+        const err16 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -5785,9 +5819,9 @@ function validate80(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err14];
+            vErrors = [err16];
         } else {
-            vErrors.push(err14);
+            vErrors.push(err16);
         }
         errors++;
     }
@@ -38332,13 +38366,13 @@ function validate467(
             }
             errors++;
         }
-        if (data.scale === undefined) {
+        if (data.by_density === undefined) {
             const err2 = {
                 instancePath,
                 schemaPath: "#/required",
                 keyword: "required",
-                params: { missingProperty: "scale" },
-                message: "must have required property '" + "scale" + "'",
+                params: { missingProperty: "by_density" },
+                message: "must have required property '" + "by_density" + "'",
             };
             if (vErrors === null) {
                 vErrors = [err2];
@@ -38347,13 +38381,13 @@ function validate467(
             }
             errors++;
         }
-        if (data.legend === undefined) {
+        if (data.scale === undefined) {
             const err3 = {
                 instancePath,
                 schemaPath: "#/required",
                 keyword: "required",
-                params: { missingProperty: "legend" },
-                message: "must have required property '" + "legend" + "'",
+                params: { missingProperty: "scale" },
+                message: "must have required property '" + "scale" + "'",
             };
             if (vErrors === null) {
                 vErrors = [err3];
@@ -38362,13 +38396,13 @@ function validate467(
             }
             errors++;
         }
-        if (data.title === undefined) {
+        if (data.legend === undefined) {
             const err4 = {
                 instancePath,
                 schemaPath: "#/required",
                 keyword: "required",
-                params: { missingProperty: "title" },
-                message: "must have required property '" + "title" + "'",
+                params: { missingProperty: "legend" },
+                message: "must have required property '" + "legend" + "'",
             };
             if (vErrors === null) {
                 vErrors = [err4];
@@ -38377,15 +38411,31 @@ function validate467(
             }
             errors++;
         }
+        if (data.title === undefined) {
+            const err5 = {
+                instancePath,
+                schemaPath: "#/required",
+                keyword: "required",
+                params: { missingProperty: "title" },
+                message: "must have required property '" + "title" + "'",
+            };
+            if (vErrors === null) {
+                vErrors = [err5];
+            } else {
+                vErrors.push(err5);
+            }
+            errors++;
+        }
         for (const key0 in data) {
             if (!(
                 key0 === "palette" ||
                 key0 === "fixed" ||
+                key0 === "by_density" ||
                 key0 === "scale" ||
                 key0 === "legend" ||
                 key0 === "title"
             )) {
-                const err5 = {
+                const err6 = {
                     instancePath,
                     schemaPath: "#/additionalProperties",
                     keyword: "additionalProperties",
@@ -38393,9 +38443,9 @@ function validate467(
                     message: "must NOT have additional properties",
                 };
                 if (vErrors === null) {
-                    vErrors = [err5];
+                    vErrors = [err6];
                 } else {
-                    vErrors.push(err5);
+                    vErrors.push(err6);
                 }
                 errors++;
             }
@@ -38425,7 +38475,7 @@ function validate467(
             }
             const _errs5 = errors;
             if (data0 !== null) {
-                const err6 = {
+                const err7 = {
                     instancePath: instancePath + "/palette",
                     schemaPath: "#/properties/palette/oneOf/1/type",
                     keyword: "type",
@@ -38433,9 +38483,9 @@ function validate467(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err6];
+                    vErrors = [err7];
                 } else {
-                    vErrors.push(err6);
+                    vErrors.push(err7);
                 }
                 errors++;
             }
@@ -38450,7 +38500,7 @@ function validate467(
                 }
             }
             if (!valid1) {
-                const err7 = {
+                const err8 = {
                     instancePath: instancePath + "/palette",
                     schemaPath: "#/properties/palette/oneOf",
                     keyword: "oneOf",
@@ -38458,9 +38508,9 @@ function validate467(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err7];
+                    vErrors = [err8];
                 } else {
-                    vErrors.push(err7);
+                    vErrors.push(err8);
                 }
                 errors++;
             } else {
@@ -38481,7 +38531,7 @@ function validate467(
             let passing1 = null;
             const _errs9 = errors;
             if (typeof data1 !== "string") {
-                const err8 = {
+                const err9 = {
                     instancePath: instancePath + "/fixed",
                     schemaPath: "#/properties/fixed/oneOf/0/type",
                     keyword: "type",
@@ -38489,9 +38539,9 @@ function validate467(
                     message: "must be string",
                 };
                 if (vErrors === null) {
-                    vErrors = [err8];
+                    vErrors = [err9];
                 } else {
-                    vErrors.push(err8);
+                    vErrors.push(err9);
                 }
                 errors++;
             }
@@ -38502,7 +38552,7 @@ function validate467(
             }
             const _errs11 = errors;
             if (data1 !== null) {
-                const err9 = {
+                const err10 = {
                     instancePath: instancePath + "/fixed",
                     schemaPath: "#/properties/fixed/oneOf/1/type",
                     keyword: "type",
@@ -38510,9 +38560,9 @@ function validate467(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err9];
+                    vErrors = [err10];
                 } else {
-                    vErrors.push(err9);
+                    vErrors.push(err10);
                 }
                 errors++;
             }
@@ -38527,7 +38577,7 @@ function validate467(
                 }
             }
             if (!valid2) {
-                const err10 = {
+                const err11 = {
                     instancePath: instancePath + "/fixed",
                     schemaPath: "#/properties/fixed/oneOf",
                     keyword: "oneOf",
@@ -38535,9 +38585,9 @@ function validate467(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err10];
+                    vErrors = [err11];
                 } else {
-                    vErrors.push(err10);
+                    vErrors.push(err11);
                 }
                 errors++;
             } else {
@@ -38549,6 +38599,23 @@ function validate467(
                         vErrors = null;
                     }
                 }
+            }
+        }
+        if (data.by_density !== undefined) {
+            if (typeof data.by_density !== "boolean") {
+                const err12 = {
+                    instancePath: instancePath + "/by_density",
+                    schemaPath: "#/properties/by_density/type",
+                    keyword: "type",
+                    params: { type: "boolean" },
+                    message: "must be boolean",
+                };
+                if (vErrors === null) {
+                    vErrors = [err12];
+                } else {
+                    vErrors.push(err12);
+                }
+                errors++;
             }
         }
         if (data.scale !== undefined) {
@@ -38580,13 +38647,13 @@ function validate467(
             }
         }
         if (data.title !== undefined) {
-            let data4 = data.title;
-            const _errs16 = errors;
+            let data5 = data.title;
+            const _errs18 = errors;
             let valid3 = false;
             let passing2 = null;
-            const _errs17 = errors;
-            if (typeof data4 !== "string") {
-                const err11 = {
+            const _errs19 = errors;
+            if (typeof data5 !== "string") {
+                const err13 = {
                     instancePath: instancePath + "/title",
                     schemaPath: "#/properties/title/oneOf/0/type",
                     keyword: "type",
@@ -38594,20 +38661,20 @@ function validate467(
                     message: "must be string",
                 };
                 if (vErrors === null) {
-                    vErrors = [err11];
+                    vErrors = [err13];
                 } else {
-                    vErrors.push(err11);
+                    vErrors.push(err13);
                 }
                 errors++;
             }
-            var _valid2 = _errs17 === errors;
+            var _valid2 = _errs19 === errors;
             if (_valid2) {
                 valid3 = true;
                 passing2 = 0;
             }
-            const _errs19 = errors;
-            if (data4 !== null) {
-                const err12 = {
+            const _errs21 = errors;
+            if (data5 !== null) {
+                const err14 = {
                     instancePath: instancePath + "/title",
                     schemaPath: "#/properties/title/oneOf/1/type",
                     keyword: "type",
@@ -38615,13 +38682,13 @@ function validate467(
                     message: "must be null",
                 };
                 if (vErrors === null) {
-                    vErrors = [err12];
+                    vErrors = [err14];
                 } else {
-                    vErrors.push(err12);
+                    vErrors.push(err14);
                 }
                 errors++;
             }
-            var _valid2 = _errs19 === errors;
+            var _valid2 = _errs21 === errors;
             if (_valid2 && valid3) {
                 valid3 = false;
                 passing2 = [passing2, 1];
@@ -38632,7 +38699,7 @@ function validate467(
                 }
             }
             if (!valid3) {
-                const err13 = {
+                const err15 = {
                     instancePath: instancePath + "/title",
                     schemaPath: "#/properties/title/oneOf",
                     keyword: "oneOf",
@@ -38640,16 +38707,16 @@ function validate467(
                     message: "must match exactly one schema in oneOf",
                 };
                 if (vErrors === null) {
-                    vErrors = [err13];
+                    vErrors = [err15];
                 } else {
-                    vErrors.push(err13);
+                    vErrors.push(err15);
                 }
                 errors++;
             } else {
-                errors = _errs16;
+                errors = _errs18;
                 if (vErrors !== null) {
-                    if (_errs16) {
-                        vErrors.length = _errs16;
+                    if (_errs18) {
+                        vErrors.length = _errs18;
                     } else {
                         vErrors = null;
                     }
@@ -38657,7 +38724,7 @@ function validate467(
             }
         }
     } else {
-        const err14 = {
+        const err16 = {
             instancePath,
             schemaPath: "#/type",
             keyword: "type",
@@ -38665,9 +38732,9 @@ function validate467(
             message: "must be object",
         };
         if (vErrors === null) {
-            vErrors = [err14];
+            vErrors = [err16];
         } else {
-            vErrors.push(err14);
+            vErrors.push(err16);
         }
         errors++;
     }

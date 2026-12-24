@@ -55,6 +55,7 @@
             "annotations": { "gap": 2, "size": 16 },
             "colors": {
                 "fixed": null,
+                "by_density": false,
                 "title": null,
                 "scale": {
                     "minimum": null,

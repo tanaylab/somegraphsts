@@ -143,6 +143,7 @@
             "entries": {
                 "colors": {
                     "fixed": "black",
+                    "by_density": false,
                     "title": null,
                     "scale": {
                         "minimum": null,

@@ -20,6 +20,7 @@ import {
     place_heatmap_side_arrays,
     place_point_labels_arrays,
     type PointLabelsArrays,
+    points_density,
     positions_order,
     r_compatible_order,
     sha2_digest,
@@ -1055,6 +1056,27 @@ describe("place_point_labels_arrays", () => {
         // 80 crowded labels: more pairs of places weighed than the module counts between 2 beats.
         const inputs = label_placement_case_inputs({ seed: 7, n_labels: 80, layout: "crowd" });
         assert.ok((await work_beats(() => place_point_labels(inputs))) >= 1);
+    });
+});
+
+describe("points_density", () => {
+    it("gives the densest point 1", () => {
+        const densities = points_density([0, 0, 0, 5], [0, 0, 0, 5]);
+        assert.equal(densities[0], 1);
+        assert.ok((densities[3] as number) < 1);
+    });
+
+    it("requires as many Ys as Xs", () => {
+        assert.throws(() => points_density([1, 2], [1]), { message: "internal error: 1 Ys of 2 points" });
+    });
+
+    it("refuses points which need more memory than the module can have", () => {
+        // Only the length is read before the memory is checked.
+        const many_points: ArrayLike<number> = { length: 300_000_000 };
+        assert.throws(() => points_density(many_points, many_points), {
+            message:
+                /^can't compute the density of 300000000 points: it needs \d+ bytes of WebAssembly memory, more than /,
+        });
     });
 });
 

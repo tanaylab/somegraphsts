@@ -73,6 +73,13 @@
     },
     {
         "language": "julia",
+        "name": "ColorsConfiguration",
+        "field": "by_density",
+        "aspect": "extra field",
+        "reason": "A SomeGraphs.jl caller passes the results of points_density as colors data."
+    },
+    {
+        "language": "julia",
         "name": "AutomaticColors",
         "field": "empty_color",
         "aspect": "default",
@@ -662,6 +669,13 @@
         "field": "fonts",
         "aspect": "extra field",
         "reason": "somegraphspy bundles no fonts. The schema lets a figure bundle its fonts."
+    },
+    {
+        "language": "python",
+        "name": "ColorsConfiguration",
+        "field": "by_density",
+        "aspect": "extra field",
+        "reason": "A somegraphspy caller passes the results of points_density as colors data."
     },
     {
         "language": "python",

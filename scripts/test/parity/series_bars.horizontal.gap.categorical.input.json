@@ -10,6 +10,7 @@
                     "values": { "vector": { "$buffer": 2 }, "title": "is" },
                     "colors": {
                         "fixed": null,
+                        "by_density": false,
                         "title": null,
                         "scale": {
                             "minimum": null,

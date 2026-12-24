@@ -290,6 +290,7 @@ function write_colors_configuration_key(value: ColorsConfiguration, builder: Key
         write_key(value.palette, builder);
     }
     builder.string(value.fixed);
+    builder.boolean(value.by_density);
     write_scale_configuration_key(value.scale, builder);
     write_legend_configuration_key(value.legend, builder);
     builder.string(value.title);

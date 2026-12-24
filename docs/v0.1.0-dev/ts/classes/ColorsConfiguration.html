@@ -88,11 +88,20 @@
 <td style="text-align:left">Any</td>
 <td style="text-align:left">Automatic (8)</td>
 </tr>
+<tr>
+<td style="text-align:left"><code>null</code></td>
+<td style="text-align:left">Numeric(P)</td>
+<td style="text-align:left"><code>by_density</code></td>
+<td style="text-align:left">Any</td>
+<td style="text-align:left">Any</td>
+<td style="text-align:left">By density (9)</td>
+</tr>
 </tbody>
 </table>
 <p>Any other combination of configuration is not allowed.</p>
 <p><strong>Restricted Scale:</strong> The <code>scale</code> can't specify <code>log_base</code>, <code>percent</code>, <code>minimum</code>, <code>maximum</code> as they make no sense in
 this case.</p>
+<p><strong>Numeric Palette:</strong> The <code>palette</code> is <code>null</code>, a <a href="NamedPalette.html" class="tsd-kind-class">NamedPalette</a> or a <a href="ContinuousPalette.html" class="tsd-kind-class">ContinuousPalette</a>.</p>
 <p><strong>Named fixed (1):</strong> All the data entities will be given the same <code>fixed</code> color.</p>
 <p><strong>Auto fixed (2):</strong> All the data entities will be given the same color, chosen automatically by Plotly.</p>
 <p><strong>Named data (3):</strong> The colors data contains explicit color names. Each name of a shown entity must be a valid color,
@@ -109,6 +118,10 @@ no entry for the empty value.</p>
 <p><strong>Automatic (8):</strong> The colors data contains categorical keys, whose colors are picked automatically (see <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>). An entity whose value is empty is drawn in the <code>empty_color</code> of the <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>, which
 is <code>grey</code> by default. The empty value takes none of the automatic colors. The legend has no entry for it. A <code>null</code>
 <code>empty_color</code> rejects an empty value of a shown entity.</p>
+<p><strong>By density (9):</strong> The <code>by_density</code> is <code>true</code>, and no colors data is given. The colors data is the density of the
+shown points around each of them, as drawn (so along a log axis, of the logs). It is divided by the largest density,
+so it is in (0, 1], and the densest point has 1. It is shown as numeric colors data. Only the points colors of a
+<a href="PointsGraph.html" class="tsd-kind-class">PointsGraph</a> can be by density.</p>
 <p>If the <code>legend</code> is shown, categorical colors (cases 7 and 8 above) will be shown in a legend; numerical colors will
 be shown in a color scale. Either takes its place in the side panel (see <a href="FigureConfiguration.html" class="tsd-kind-class">FigureConfiguration</a>). A color scale
 is half the plot's height by default.</p>
@@ -129,7 +142,8 @@ title depends on the data set, so you can override this in the data.</p>
 </div></section>
 <section class="tsd-index-section">
 <h3 class="tsd-index-heading tsd-anchor-link" id="properties">Properties<a href="#properties" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
-<div class="tsd-index-list"><a href="#fixed" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>fixed</span></a>
+<div class="tsd-index-list"><a href="#by_density" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>by_<wbr/>density</span></a>
+<a href="#fixed" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>fixed</span></a>
 <a href="#title" class="tsd-index-link"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>title</span></a>
 </div></section>
 <section class="tsd-index-section">
@@ -163,6 +177,11 @@ title depends on the data set, so you can override this in the data.</p>
 <details class="tsd-panel-group tsd-member-group tsd-accordion" open><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>
 <h2 class="tsd-anchor-link" id="properties-1">Properties<a href="#properties-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2></summary>
 <section>
+<section class="tsd-panel tsd-member">
+<h3 class="tsd-anchor-link" id="by_density"><span>by_<wbr/>density</span><a href="#by_density" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<div class="tsd-signature"><span class="tsd-kind-property">by_density</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span></div>
+<div class="tsd-comment tsd-typography"><p>Color the points by their density, instead of by colors data.</p>
+</div></section>
 <section class="tsd-panel tsd-member">
 <h3 class="tsd-anchor-link" id="fixed"><span>fixed</span><a href="#fixed" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <div class="tsd-signature"><span class="tsd-kind-property">fixed</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">string</span> <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-type">null</span></div>
@@ -264,7 +283,7 @@ or in an array in place. It fails at the first wrong value, naming its path.</p>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Constructors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Constructors</summary>
 <div><a href="#constructor"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Constructor"><use href="../assets/icons.svg#icon-512"></use></svg><span>constructor</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Properties"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Properties</summary>
-<div><a href="#fixed"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>fixed</span></a><a href="#title"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>title</span></a></div></details>
+<div><a href="#by_density"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>by_<wbr/>density</span></a><a href="#fixed"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>fixed</span></a><a href="#title"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Property"><use href="../assets/icons.svg#icon-1024"></use></svg><span>title</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Accessors"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Accessors</summary>
 <div><a href="#legend"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>legend</span></a><a href="#palette"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>palette</span></a><a href="#scale"><svg class="tsd-kind-icon" viewBox="0 0 24 24" aria-label="Accessor"><use href="../assets/icons.svg#icon-262144"></use></svg><span>scale</span></a></div></details>
 <details open class="tsd-accordion tsd-page-navigation-section"><summary class="tsd-accordion-summary" data-key="section-Methods"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="../assets/icons.svg#icon-chevronDown"></use></svg>Methods</summary>
