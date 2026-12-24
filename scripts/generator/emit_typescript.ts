@@ -43,6 +43,7 @@ import { doc_text, wrapped_lines } from "./docs.ts";
 import type { SchemaFile } from "./load_schema.ts";
 import { part_fields_name, resolved_type, view_method_names } from "./load_views.ts";
 import {
+    builder_name,
     default_base_path,
     type Doc,
     type Dtype,
@@ -50,6 +51,7 @@ import {
     type Field,
     type FieldType,
     FILE_SUFFIXES,
+    type GraphKind,
     INDEX_NAME,
     type JsonValue,
     type Model,
@@ -329,6 +331,7 @@ export function typescript_types(
         ...input_types(context),
         ...wire_blocks(context),
         ...clone_blocks(context),
+        ...context.model.graphs.map(builder_text),
         ...constants(context),
         ...context.view_blocks,
     );
@@ -2084,6 +2087,35 @@ function clone_value_text(structs: readonly StructDefinition[], context: Context
     return (
         "// Clone a value of any struct of the schema.\n" +
         `function clone_value(value: unknown): unknown {\n${body_text(lines)}\n}`
+    );
+}
+
+// The builder of the graphs of a graph kind (e.g. `points_graph`), which takes the fields of the graph's data and its
+// `configuration`, each as a property of its options.
+function builder_text(graph: GraphKind): string {
+    const doc = tsdoc(
+        [
+            `A {@link ${graph.name}} of the fields of its {@link ${graph.data}}, and its ` +
+                `{@link ${graph.configuration}}.`,
+            "@param options The fields of the data, and the `configuration`. A field which isn't given has its " +
+                "default.",
+            "@returns The graph.",
+            "@throws {InvalidGraphError} If a field is invalid.",
+        ],
+        "",
+    );
+    return (
+        `${doc}export function ${builder_name(graph)}(\n` +
+        `${INDENT}options: ${graph.data}Options & Pick<${graph.name}Options, "configuration"> = {},\n` +
+        `): ${graph.name} {\n` +
+        body_text([
+            "const { configuration, ...data } = options;",
+            `return new ${graph.name}({`,
+            `${INDENT}data: new ${graph.data}(data),`,
+            `${INDENT}...(configuration === undefined ? {} : { configuration }),`,
+            "});",
+        ]) +
+        "\n}"
     );
 }
 

@@ -91,6 +91,16 @@ def test_graphs() -> None:
     assert titled.configuration.title == "T"
 
 
+def test_builders() -> None:
+    configuration = schema.PointsGraphConfiguration(title="T")
+    built = schema.points_graph(xs=[1, 2], counts=[3, 4], configuration=configuration)
+    constructed = schema.PointsGraph(data=schema.PointsGraphData(xs=[1, 2], counts=[3, 4]), configuration=configuration)
+    assert schema.to_wire(built) == schema.to_wire(constructed)
+    assert schema.to_wire(schema.points_graph()) == schema.to_wire(schema.PointsGraph())
+    with pytest.raises(TypeError, match="ys"):
+        schema.points_graph(ys=[1])  # type: ignore[call-arg]  # pylint: disable=unexpected-keyword-arg
+
+
 def test_shared_fields() -> None:
     hover_formats: list[schema.BaseHoverFormat] = [schema.NumberFormat(), schema.PercentFormat(digits=1)]
     for hover_format in hover_formats:

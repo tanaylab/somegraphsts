@@ -102,6 +102,33 @@ describe("typescript_types, typescript_keys and typescript_parts emit", () => {
         assert.doesNotMatch(typescript, /FILE_SUFFIXES/);
     });
 
+    it("the builder of each graph kind, of the fields of its data and its configuration", () => {
+        const graphs = typescript_of({
+            ...graph_kind("Points"),
+            ...graph_kind("SeriesBars"),
+            Data: union("PointsGraphData", "SeriesBarsGraphData"),
+            Configuration: union("PointsGraphConfiguration", "SeriesBarsGraphConfiguration"),
+        });
+        for (const [name, graph] of [
+            ["points_graph", "PointsGraph"],
+            ["series_bars_graph", "SeriesBarsGraph"],
+        ] as const) {
+            const builder = [
+                `export function ${name}(`,
+                `    options: ${graph}DataOptions & Pick<${graph}Options, "configuration"> = {},`,
+                `): ${graph} {`,
+                "    const { configuration, ...data } = options;",
+                `    return new ${graph}({`,
+                `        data: new ${graph}Data(data),`,
+                "        ...(configuration === undefined ? {} : { configuration }),",
+                "    });",
+                "}",
+            ].join("\n");
+            assert.ok(graphs.includes(builder), `${name} is missing`);
+        }
+        assert.doesNotMatch(typescript, /^export function \w+_graph\(/m);
+    });
+
     it("the flips, the clone, the wire message and the drawing methods of each graph class, and their imports", () => {
         const graphs = typescript_of({
             ...graph_kind("Points"),

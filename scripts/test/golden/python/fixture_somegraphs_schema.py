@@ -81,6 +81,7 @@ __all__ = [
     "Tree",
     "Triangle",
     "from_wire",
+    "points_graph",
     "set_driver",
     "set_graph_operations",
     "to_wire",
@@ -3803,3 +3804,62 @@ _UNION_MEMBERS[AbstractGraphData] = {"PointsGraphData": PointsGraphData}
 _UNION_MEMBERS[AbstractGraphConfiguration] = {"PointsGraphConfiguration": PointsGraphConfiguration}
 _UNION_MEMBERS[Graph] = {"PointsGraph": PointsGraph}
 _UNION_MEMBERS[Outcome] = {"Drawn": Drawn, "Failed": Failed}
+
+
+def points_graph(
+    *,
+    xs: npt.ArrayLike = (0, 1),
+    sizes: npt.ArrayLike | None = None,
+    counts: npt.ArrayLike = (1, 1),
+    mask: npt.ArrayLike | None = None,
+    names: npt.ArrayLike | None = None,
+    labels: Sequence[str | None] | npt.ArrayLike | None = None,
+    order: npt.ArrayLike = (0, 1),
+    highlighted: int | None = None,
+    matrix: npt.ArrayLike = ((1, 2.5),),
+    marks: npt.ArrayLike | None = None,
+    hovers: npt.ArrayLike | None = None,
+    cell_hovers: npt.ArrayLike | None = None,
+    hover_lines: Sequence[HoverLine | npt.ArrayLike] = (),
+    matrix_hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] = (),
+    selection: Box | tuple[Any, ...] | None = None,
+    tree: Tree | None = None,
+    polygon: Sequence[Point | tuple[Any, ...]] | None = None,
+    edges: Sequence[Edge | tuple[Any, ...]] | None = None,
+    edge_styles: Sequence[LineStyle] | None = None,
+    outline_styles: Sequence[LineStyle | None] | None = None,
+    styles: Sequence[LineStyle] = (LineStyle.SolidLine,),
+    lines: Sequence[LineData | tuple[Any, ...]] = (),
+    configuration: PointsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
+) -> PointsGraph:
+    """
+    A :py:obj:`PointsGraph` of the fields of its :py:obj:`PointsGraphData`, and its :py:obj:`PointsGraphConfiguration`.
+    A field which isn't given has its default.
+    """
+    return PointsGraph(
+        data=PointsGraphData(
+            xs=xs,
+            sizes=sizes,
+            counts=counts,
+            mask=mask,
+            names=names,
+            labels=labels,
+            order=order,
+            highlighted=highlighted,
+            matrix=matrix,
+            marks=marks,
+            hovers=hovers,
+            cell_hovers=cell_hovers,
+            hover_lines=hover_lines,
+            matrix_hover_lines=matrix_hover_lines,
+            selection=selection,
+            tree=tree,
+            polygon=polygon,
+            edges=edges,
+            edge_styles=edge_styles,
+            outline_styles=outline_styles,
+            styles=styles,
+            lines=lines,
+        ),
+        configuration=configuration,
+    )

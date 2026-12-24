@@ -232,6 +232,18 @@ export function default_base_path(graph: GraphKind): string {
 }
 
 /**
+ * The name of the builder of a graph kind's graphs: its default base path, followed by `_graph` (e.g.
+ * `series_bars_graph` for `SeriesBarsGraph`). The builder takes the fields of the graph's data and its `configuration`,
+ * each as a keyword.
+ *
+ * @param graph The graph kind.
+ * @returns The name of the builder.
+ */
+export function builder_name(graph: GraphKind): string {
+    return `${default_base_path(graph)}_graph`;
+}
+
+/**
  * The suffix of the file of a drawing, by its format. The formats are the values of the `DrawingFormat` enum of the
  * outputs schema.
  */

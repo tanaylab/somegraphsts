@@ -3973,6 +3973,25 @@ export function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>
     return clone_value(value) as Value;
 }
 
+/**
+ * A {@link PointsGraph} of the fields of its {@link PointsGraphData}, and its {@link PointsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function points_graph(
+    options: PointsGraphDataOptions & Pick<PointsGraphOptions, "configuration"> = {},
+): PointsGraph {
+    const { configuration, ...data } = options;
+    return new PointsGraph({
+        data: new PointsGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
 // The values of Mode.
 const MODE_VALUES: readonly Mode[] = ["fast", "slow"];
 

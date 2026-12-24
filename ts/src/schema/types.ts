@@ -17194,6 +17194,157 @@ export function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>
     return clone_value(value) as Value;
 }
 
+/**
+ * A {@link PointsGraph} of the fields of its {@link PointsGraphData}, and its {@link PointsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function points_graph(
+    options: PointsGraphDataOptions & Pick<PointsGraphOptions, "configuration"> = {},
+): PointsGraph {
+    const { configuration, ...data } = options;
+    return new PointsGraph({
+        data: new PointsGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
+/**
+ * A {@link LineGraph} of the fields of its {@link LineGraphData}, and its {@link LineGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function line_graph(options: LineGraphDataOptions & Pick<LineGraphOptions, "configuration"> = {}): LineGraph {
+    const { configuration, ...data } = options;
+    return new LineGraph({
+        data: new LineGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
+/**
+ * A {@link LinesGraph} of the fields of its {@link LinesGraphData}, and its {@link LinesGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function lines_graph(
+    options: LinesGraphDataOptions & Pick<LinesGraphOptions, "configuration"> = {},
+): LinesGraph {
+    const { configuration, ...data } = options;
+    return new LinesGraph({
+        data: new LinesGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
+/**
+ * A {@link BarsGraph} of the fields of its {@link BarsGraphData}, and its {@link BarsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function bars_graph(options: BarsGraphDataOptions & Pick<BarsGraphOptions, "configuration"> = {}): BarsGraph {
+    const { configuration, ...data } = options;
+    return new BarsGraph({
+        data: new BarsGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
+/**
+ * A {@link SeriesBarsGraph} of the fields of its {@link SeriesBarsGraphData}, and its {@link
+ * SeriesBarsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function series_bars_graph(
+    options: SeriesBarsGraphDataOptions & Pick<SeriesBarsGraphOptions, "configuration"> = {},
+): SeriesBarsGraph {
+    const { configuration, ...data } = options;
+    return new SeriesBarsGraph({
+        data: new SeriesBarsGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
+/**
+ * A {@link DistributionGraph} of the fields of its {@link DistributionGraphData}, and its {@link
+ * DistributionGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function distribution_graph(
+    options: DistributionGraphDataOptions & Pick<DistributionGraphOptions, "configuration"> = {},
+): DistributionGraph {
+    const { configuration, ...data } = options;
+    return new DistributionGraph({
+        data: new DistributionGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
+/**
+ * A {@link DistributionsGraph} of the fields of its {@link DistributionsGraphData}, and its {@link
+ * DistributionsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function distributions_graph(
+    options: DistributionsGraphDataOptions & Pick<DistributionsGraphOptions, "configuration"> = {},
+): DistributionsGraph {
+    const { configuration, ...data } = options;
+    return new DistributionsGraph({
+        data: new DistributionsGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
+/**
+ * A {@link HeatmapGraph} of the fields of its {@link HeatmapGraphData}, and its {@link HeatmapGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export function heatmap_graph(
+    options: HeatmapGraphDataOptions & Pick<HeatmapGraphOptions, "configuration"> = {},
+): HeatmapGraph {
+    const { configuration, ...data } = options;
+    return new HeatmapGraph({
+        data: new HeatmapGraphData(data),
+        ...(configuration === undefined ? {} : { configuration }),
+    });
+}
+
 // The shape of PixelSize.
 const PIXEL_SIZE_STRUCT: StructShape<PixelSize> = {
     name: "PixelSize",

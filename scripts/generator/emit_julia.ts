@@ -17,6 +17,7 @@ import { isDeepStrictEqual } from "node:util";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import { resolved_type, view_method_names } from "./load_views.ts";
 import {
+    builder_name,
     default_base_path,
     type Doc,
     type EnumDefinition,
@@ -312,6 +313,9 @@ export function julia_module(model: Model): string {
             ].join("\n"),
         );
     }
+    for (const graph of model.graphs) {
+        blocks.push(builder_function(graph, model));
+    }
     if (model.views.size > 0) {
         blocks.push(VIEWS_CODE);
         for (const [graph_name, views] of model.views) {
@@ -374,8 +378,9 @@ const ELEMENT_CASES: readonly ElementCase[] = [
 function workloads_module(model: Model): string {
     const values: string[] = [];
     for (const graph of model.graphs) {
-        if (struct_named(model, graph.name).fields.every((field) => "default" in field)) {
-            values.push(`"${snake_name(graph.name)}" => () -> ${JULIA_MODULE}.${graph.name}()`);
+        const fields = [...struct_named(model, graph.name).fields, ...struct_named(model, graph.data).fields];
+        if (fields.every((field) => "default" in field)) {
+            values.push(`"${snake_name(graph.name)}" => () -> ${JULIA_MODULE}.${builder_name(graph)}()`);
         }
     }
     for (const element_case of ELEMENT_CASES) {
@@ -403,7 +408,8 @@ function workloads_module(model: Model): string {
         "end",
         "",
         ...comment(
-            "The values the cases write and read, by name: a default value of each graph kind, and a value holding " +
+            "The values the cases write and read, by name: a default graph of each graph kind (by its builder), and " +
+                "a value holding " +
                 "a vector or a matrix of each kind of elements, in the first field which may hold it.",
         ),
         values.length === 0
@@ -655,7 +661,7 @@ function exported_names(model: Model, layout: GraphLayout | null): string[] {
         names.push(GRAPH);
     }
     if (model.graphs.length > 0) {
-        names.push("DEFAULT_BASE_PATHS", "FILE_SUFFIXES");
+        names.push("DEFAULT_BASE_PATHS", "FILE_SUFFIXES", ...model.graphs.map(builder_name));
     }
     if (model.views.size > 0) {
         names.push(...VIEW_NAMES);
@@ -977,6 +983,54 @@ function graph_declaration(layout: GraphLayout): string {
         ".",
     ];
     return docstring(lines, doc, []) + lines.join("\n");
+}
+
+// The builder of the graphs of a graph kind (e.g. `points_graph`), which takes the fields of the graph's data and its
+// `configuration`, each as a keyword, with the defaults of their constructors.
+function builder_function(graph: GraphKind, model: Model): string {
+    const data_fields = struct_named(model, graph.data).fields;
+    const configuration = struct_named(model, graph.name).fields.find((field) => field.name === "configuration");
+    if (configuration === undefined) {
+        throw new Error(`internal error: ${graph.name} has no configuration`); // UNTESTED
+    }
+    const fields = [...data_fields, configuration];
+    const parameters = fields.map((field) =>
+        "default" in field ? `${field.name} = ${julia_value(field.type, field.default, model)}` : field.name,
+    );
+    const name = builder_name(graph);
+    const signature = julia_call(
+        INDENT,
+        name,
+        true,
+        fields.map((field) => field.name),
+        `::${graph.name}`,
+    );
+    const text = wrapped_lines(
+        `A [\`${graph.name}\`](@ref) of the fields of its [\`${graph.data}\`](@ref), and its ` +
+            `[\`${graph.configuration}\`](@ref). A field which isn't given has its default.`,
+        LINE_WIDTH,
+    ).join("\n");
+    return [
+        `"""\n${docstring_text(`${signature}\n\n${text}`)}\n"""`,
+        julia_call("", `function ${name}`, true, parameters, `::${graph.name}`),
+        julia_call(
+            INDENT,
+            `return ${graph.name}`,
+            true,
+            [
+                `data = ${julia_call(
+                    "",
+                    graph.data,
+                    true,
+                    data_fields.map((field) => field.name),
+                    "",
+                )}`,
+                "configuration",
+            ],
+            "",
+        ),
+        "end",
+    ].join("\n");
 }
 
 // The alias of a graph kind, with its docstring and its keyword constructor.

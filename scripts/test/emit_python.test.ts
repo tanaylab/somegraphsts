@@ -139,6 +139,28 @@ describe("python_module emits", () => {
         assert.doesNotMatch(python_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /FILE_SUFFIXES/);
     });
 
+    it("the exported builder of each graph kind, of the fields of its data and its configuration", () => {
+        const graphs = python_of({
+            ...graph_kind("Points"),
+            PointsGraphData: member("PointsGraphData", { x: field(NUMBER, 0) }),
+            Data: union("PointsGraphData"),
+            Configuration: union("PointsGraphConfiguration"),
+        });
+        const builder = [
+            "def points_graph(*, x: float = 0, configuration: PointsGraphConfiguration | tuple[Any, ...] | " +
+                "EllipsisType = ...) -> PointsGraph:",
+            '    """',
+            "    A :py:obj:`PointsGraph` of the fields of its :py:obj:`PointsGraphData`, and its " +
+                ":py:obj:`PointsGraphConfiguration`.",
+            "    A field which isn't given has its default.",
+            '    """',
+            "    return PointsGraph(data=PointsGraphData(x=x), configuration=configuration)",
+        ].join("\n");
+        assert.ok(graphs.includes(builder));
+        assert.match(graphs, /^ {4}"points_graph",$/m);
+        assert.doesNotMatch(python_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /^def \w+_graph\(/m);
+    });
+
     it("the range checks of the fields which hold a single number or index", () => {
         const single = python_of({
             Index: INDEX,

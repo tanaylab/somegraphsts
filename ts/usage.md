@@ -20,6 +20,13 @@ is checked when it is given. A wrong one throws an {@link InvalidGraphError}, na
 
 {@includeCode test/consumer/consumer.ts#build}
 
+Each graph kind also has a builder, named by the kind in snake case without its `Graph`, followed by `_graph`:
+{@link points_graph}, {@link line_graph}, {@link lines_graph}, {@link bars_graph}, {@link series_bars_graph},
+{@link distribution_graph}, {@link distributions_graph} and {@link heatmap_graph}. It takes the fields of the graph's
+data and its `configuration` in one options object, and returns the graph. So `points_graph({ x, y, configuration })`
+is `new PointsGraph({ data: new PointsGraphData({ x, y }), configuration })`. Julia and Python have the same builders,
+with the same keywords, generated from the schema.
+
 ## `to_wire` and `from_wire`
 
 {@link to_wire} writes a value as a message: a JSON text and its binary buffers. {@link from_wire} reads one back, given

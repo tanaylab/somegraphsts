@@ -154,7 +154,7 @@ describe("julia_module emits", () => {
 
     it("defines the cases of its workload in a submodule, with no workload of its own", () => {
         assert.match(julia, /^module Workloads\n\nimport \.\.SomeGraphsSchema$/m);
-        assert.match(julia, /^ {4}"points_graph" => \(\) -> SomeGraphsSchema\.PointsGraph\(\),$/m);
+        assert.match(julia, /^ {4}"points_graph" => \(\) -> SomeGraphsSchema\.points_graph\(\),$/m);
         const configuration = "SomeGraphsSchema.PointsGraphConfiguration";
         assert.ok(julia.includes(`\n    "vector_int64_index" => () -> ${configuration}(; order = [1, 2]),\n`));
         assert.match(julia, /^ {4}"vector_int64" => \(\) -> SomeGraphsSchema\.\w+\(; \w+ = \[1, 2\]\),$/m);
@@ -217,6 +217,30 @@ describe("julia_module emits", () => {
         assert.ok(graphs.includes(`\nconst FILE_SUFFIXES = ${suffixes}\n`));
         assert.match(graphs, /^export FILE_SUFFIXES$/m);
         assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /FILE_SUFFIXES/);
+    });
+
+    it("defines and exports the builder of each graph kind, of the fields of its data and its configuration", () => {
+        const graphs = julia_of({
+            ...graph_kind("Points"),
+            PointsGraphData: member("PointsGraphData", { x: field(NUMBER, 0) }),
+            Data: union("PointsGraphData"),
+            Configuration: union("PointsGraphConfiguration"),
+        });
+        const builder = [
+            '"""',
+            "    points_graph(; x, configuration)::PointsGraph",
+            "",
+            "A [`PointsGraph`](@ref) of the fields of its [`PointsGraphData`](@ref), and its " +
+                "[`PointsGraphConfiguration`](@ref). A",
+            "field which isn't given has its default.",
+            '"""',
+            "function points_graph(; x = 0, configuration = PointsGraphConfiguration())::PointsGraph",
+            "    return PointsGraph(; data = PointsGraphData(; x), configuration)",
+            "end",
+        ].join("\n");
+        assert.ok(graphs.includes(builder));
+        assert.match(graphs, /^export points_graph$/m);
+        assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /^function \w+_graph\(/m);
     });
 
     it("writes the elements of a vector of enum values as strings", () => {

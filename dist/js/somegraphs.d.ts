@@ -6941,6 +6941,89 @@ export declare function from_wire<Name extends keyof SchemaTypes>(type_name: Nam
  */
 export declare function clone_sharing_data<Value extends SchemaTypes[keyof SchemaTypes]>(value: Value): Value;
 /**
+ * A {@link PointsGraph} of the fields of its {@link PointsGraphData}, and its {@link PointsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export declare function points_graph(options?: PointsGraphDataOptions & Pick<PointsGraphOptions, "configuration">): PointsGraph;
+/**
+ * A {@link LineGraph} of the fields of its {@link LineGraphData}, and its {@link LineGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export declare function line_graph(options?: LineGraphDataOptions & Pick<LineGraphOptions, "configuration">): LineGraph;
+/**
+ * A {@link LinesGraph} of the fields of its {@link LinesGraphData}, and its {@link LinesGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export declare function lines_graph(options?: LinesGraphDataOptions & Pick<LinesGraphOptions, "configuration">): LinesGraph;
+/**
+ * A {@link BarsGraph} of the fields of its {@link BarsGraphData}, and its {@link BarsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export declare function bars_graph(options?: BarsGraphDataOptions & Pick<BarsGraphOptions, "configuration">): BarsGraph;
+/**
+ * A {@link SeriesBarsGraph} of the fields of its {@link SeriesBarsGraphData}, and its {@link
+ * SeriesBarsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export declare function series_bars_graph(options?: SeriesBarsGraphDataOptions & Pick<SeriesBarsGraphOptions, "configuration">): SeriesBarsGraph;
+/**
+ * A {@link DistributionGraph} of the fields of its {@link DistributionGraphData}, and its {@link
+ * DistributionGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export declare function distribution_graph(options?: DistributionGraphDataOptions & Pick<DistributionGraphOptions, "configuration">): DistributionGraph;
+/**
+ * A {@link DistributionsGraph} of the fields of its {@link DistributionsGraphData}, and its {@link
+ * DistributionsGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export declare function distributions_graph(options?: DistributionsGraphDataOptions & Pick<DistributionsGraphOptions, "configuration">): DistributionsGraph;
+/**
+ * A {@link HeatmapGraph} of the fields of its {@link HeatmapGraphData}, and its {@link HeatmapGraphConfiguration}.
+ *
+ * @param options The fields of the data, and the `configuration`. A field which isn't given has its default.
+ *
+ * @returns The graph.
+ *
+ * @throws {InvalidGraphError} If a field is invalid.
+ */
+export declare function heatmap_graph(options?: HeatmapGraphDataOptions & Pick<HeatmapGraphOptions, "configuration">): HeatmapGraph;
+/**
  * The view of a {@link LineData} of `LinesGraph.data.lines` (see {@link PartFields}). Each field of the part, other
  * than its roles, is also a field of the view.
  */

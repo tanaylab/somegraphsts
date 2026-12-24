@@ -508,6 +508,15 @@ end
         @test Graph(PointsGraphData(), PointsGraphConfiguration()) isa PointsGraph
     end
 
+    @testset "builders" begin
+        configuration = PointsGraphConfiguration(; title = "T")
+        built = points_graph(; xs = [1, 2], counts = [3, 4], configuration)
+        constructed = PointsGraph(; data = PointsGraphData(; xs = [1, 2], counts = [3, 4]), configuration)
+        @test to_wire(built) == to_wire(constructed)
+        @test to_wire(points_graph()) == to_wire(PointsGraph())
+        @test_throws MethodError points_graph(; ys = [1])
+    end
+
     @testset "enums" begin
         @test instances(Mode) == (fast, slow)
         @test string(slow) == "slow"

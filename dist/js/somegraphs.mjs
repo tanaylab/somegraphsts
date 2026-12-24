@@ -77211,6 +77211,62 @@ function clone_value(value) {
 function clone_sharing_data(value) {
   return clone_value(value);
 }
+function points_graph(options = {}) {
+  const { configuration, ...data } = options;
+  return new PointsGraph({
+    data: new PointsGraphData(data),
+    ...configuration === void 0 ? {} : { configuration }
+  });
+}
+function line_graph(options = {}) {
+  const { configuration, ...data } = options;
+  return new LineGraph({
+    data: new LineGraphData(data),
+    ...configuration === void 0 ? {} : { configuration }
+  });
+}
+function lines_graph(options = {}) {
+  const { configuration, ...data } = options;
+  return new LinesGraph({
+    data: new LinesGraphData(data),
+    ...configuration === void 0 ? {} : { configuration }
+  });
+}
+function bars_graph(options = {}) {
+  const { configuration, ...data } = options;
+  return new BarsGraph({
+    data: new BarsGraphData(data),
+    ...configuration === void 0 ? {} : { configuration }
+  });
+}
+function series_bars_graph(options = {}) {
+  const { configuration, ...data } = options;
+  return new SeriesBarsGraph({
+    data: new SeriesBarsGraphData(data),
+    ...configuration === void 0 ? {} : { configuration }
+  });
+}
+function distribution_graph(options = {}) {
+  const { configuration, ...data } = options;
+  return new DistributionGraph({
+    data: new DistributionGraphData(data),
+    ...configuration === void 0 ? {} : { configuration }
+  });
+}
+function distributions_graph(options = {}) {
+  const { configuration, ...data } = options;
+  return new DistributionsGraph({
+    data: new DistributionsGraphData(data),
+    ...configuration === void 0 ? {} : { configuration }
+  });
+}
+function heatmap_graph(options = {}) {
+  const { configuration, ...data } = options;
+  return new HeatmapGraph({
+    data: new HeatmapGraphData(data),
+    ...configuration === void 0 ? {} : { configuration }
+  });
+}
 var PIXEL_SIZE_STRUCT = {
   name: "PixelSize",
   type: PixelSize,
@@ -93878,6 +93934,7 @@ export {
   VectorHoverValues,
   VectorValuesData,
   announce_draw,
+  bars_graph,
   base64,
   base64_bytes,
   beat,
@@ -93889,6 +93946,8 @@ export {
   copy_entities,
   copy_side,
   count_work,
+  distribution_graph,
+  distributions_graph,
   fetched_font,
   figure_fonts,
   figure_graph_kind,
@@ -93896,8 +93955,11 @@ export {
   from_wire,
   get_matrix_names_data,
   get_vector_names_data,
+  heatmap_graph,
   is_relevant_field,
   is_specified_field,
+  line_graph,
+  lines_graph,
   load_fonts,
   log_hover_format,
   number_format,
@@ -93907,6 +93969,7 @@ export {
   percent_format,
   percent_text,
   place_heatmap,
+  points_graph,
   put_arrangement_data,
   put_entities_data,
   put_matrix_data,
@@ -93919,6 +93982,7 @@ export {
   put_vector_tree_data,
   scientific_format,
   scientific_text,
+  series_bars_graph,
   set_figure_defaults,
   set_text_measurer,
   show_error,

@@ -20,6 +20,7 @@ import {
     PercentFormat,
     Placement,
     Point,
+    points_graph,
     PointsGraph,
     PointsGraphConfiguration,
     PointsGraphData,
@@ -27,6 +28,7 @@ import {
     type SizeOptions,
     SizesConfiguration,
     Square,
+    to_wire,
     Tree,
     Triangle,
 } from "../../scripts/test/golden/typescript/types.ts";
@@ -94,6 +96,19 @@ describe("the generated classes", () => {
             message: "Size.height: expected an integer, got undefined: undefined",
         });
         assert.equal(new Size({ width: 1, height: 2 }).height, 2);
+    });
+
+    it("build a graph by its builder, of the fields of its data and its configuration", () => {
+        const configuration = new PointsGraphConfiguration({});
+        assert.deepEqual(
+            to_wire(points_graph({ xs: [1, 2], counts: [3, 4], configuration })),
+            to_wire(new PointsGraph({ data: new PointsGraphData({ xs: [1, 2], counts: [3, 4] }), configuration })),
+        );
+        assert.deepEqual(to_wire(points_graph()), to_wire(new PointsGraph()));
+        assert.throws(() => points_graph({ ys: [1] } as never), {
+            name: "InvalidGraphError",
+            message: "PointsGraphData: unknown field: ys",
+        });
     });
 
     it("fail on an unknown field, or on options which aren't an object", () => {

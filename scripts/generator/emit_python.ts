@@ -37,12 +37,14 @@ import { isDeepStrictEqual } from "node:util";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import { part_fields_name, resolved_type, view_method_names } from "./load_views.ts";
 import {
+    builder_name,
     default_base_path,
     type Doc,
     type EnumDefinition,
     type Field,
     type FieldType,
     FILE_SUFFIXES,
+    type GraphKind,
     INDEX_NAME,
     type JsonValue,
     type Model,
@@ -334,6 +336,7 @@ export function python_module(model: Model): string {
     if (unions.length > 0) {
         blocks.push(unions.map((union) => union_members(union, model)).join("\n"));
     }
+    blocks.push(...model.graphs.map((graph) => builder_function(graph, model)));
     if (model.views.size > 0) {
         blocks.push(VIEWS_CODE, ...view_blocks);
     }
@@ -475,7 +478,7 @@ function exported_names(model: Model): string[] {
         names.push(TREE_NAME);
     }
     if (model.graphs.length > 0) {
-        names.push(GRAPH, "DEFAULT_BASE_PATHS", "FILE_SUFFIXES");
+        names.push(GRAPH, "DEFAULT_BASE_PATHS", "FILE_SUFFIXES", ...model.graphs.map(builder_name));
     }
     if (model.views.size > 0) {
         names.push(...VIEW_NAMES);
@@ -1262,6 +1265,29 @@ function method_text(
         `${INDENT}def ${name}(${["self", ...parameters].join(", ")}) -> ${returns}:`,
         docstring(lines, `${INDENT}${INDENT}`),
         ...body.map((line) => `${INDENT}${INDENT}${line}`),
+    ].join("\n");
+}
+
+// The builder of the graphs of a graph kind (e.g. `points_graph`), which takes the fields of the graph's data and its
+// `configuration`, each as a keyword, with the defaults of their `__init__`.
+function builder_function(graph: GraphKind, model: Model): string {
+    const data_fields = struct_named(model, graph.data).fields;
+    const configuration = struct_named(model, graph.name).fields.find((field) => field.name === "configuration");
+    if (configuration === undefined) {
+        throw new Error(`internal error: ${graph.name} has no configuration`); // UNTESTED
+    }
+    const parameters = [...data_fields, configuration].map((field) => parameter(field, model));
+    const data_arguments = data_fields.map((field) => `${field.name}=${field.name}`).join(", ");
+    return [
+        `def ${builder_name(graph)}(*, ${parameters.join(", ")}) -> ${graph.name}:`,
+        docstring(
+            [
+                `A :py:obj:\`${graph.name}\` of the fields of its :py:obj:\`${graph.data}\`, and its ` +
+                    `:py:obj:\`${graph.configuration}\`. A field which isn't given has its default.`,
+            ],
+            INDENT,
+        ),
+        `${INDENT}return ${graph.name}(data=${graph.data}(${data_arguments}), configuration=configuration)`,
     ].join("\n");
 }
 

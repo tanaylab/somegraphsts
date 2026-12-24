@@ -62,6 +62,7 @@ export complete
 export fast
 export from_wire
 export partial
+export points_graph
 export precompile_wire
 export set_driver
 export slow
@@ -1727,6 +1728,90 @@ end
 
 function Base.convert(::Type{Failed}, value::Tuple{Any})::Failed
     return Failed(; message = value[1])
+end
+
+"""
+    points_graph(;
+        xs,
+        sizes,
+        counts,
+        mask,
+        names,
+        labels,
+        order,
+        highlighted,
+        matrix,
+        marks,
+        hovers,
+        cell_hovers,
+        hover_lines,
+        matrix_hover_lines,
+        selection,
+        tree,
+        polygon,
+        edges,
+        edge_styles,
+        outline_styles,
+        styles,
+        lines,
+        configuration,
+    )::PointsGraph
+
+A [`PointsGraph`](@ref) of the fields of its [`PointsGraphData`](@ref), and its [`PointsGraphConfiguration`](@ref). A
+field which isn't given has its default.
+"""
+function points_graph(;
+    xs = Int32[0, 1],
+    sizes = nothing,
+    counts = Int32[1, 1],
+    mask = nothing,
+    names = nothing,
+    labels = nothing,
+    order = Int32[1, 2],
+    highlighted = nothing,
+    matrix = Float32[1 2.5],
+    marks = nothing,
+    hovers = nothing,
+    cell_hovers = nothing,
+    hover_lines = HoverLine[],
+    matrix_hover_lines = MatrixHoverLine[],
+    selection = nothing,
+    tree = nothing,
+    polygon = nothing,
+    edges = nothing,
+    edge_styles = nothing,
+    outline_styles = nothing,
+    styles = LineStyle[SolidLine],
+    lines = LineData[],
+    configuration = PointsGraphConfiguration(),
+)::PointsGraph
+    return PointsGraph(;
+        data = PointsGraphData(;
+            xs,
+            sizes,
+            counts,
+            mask,
+            names,
+            labels,
+            order,
+            highlighted,
+            matrix,
+            marks,
+            hovers,
+            cell_hovers,
+            hover_lines,
+            matrix_hover_lines,
+            selection,
+            tree,
+            polygon,
+            edges,
+            edge_styles,
+            outline_styles,
+            styles,
+            lines,
+        ),
+        configuration,
+    )
 end
 
 """
@@ -4360,10 +4445,10 @@ struct CompileCase
     call::Function
 end
 
-# The values the cases write and read, by name: a default value of each graph kind, and a value holding a vector or a
-# matrix of each kind of elements, in the first field which may hold it.
+# The values the cases write and read, by name: a default graph of each graph kind (by its builder), and a value holding
+# a vector or a matrix of each kind of elements, in the first field which may hold it.
 const VALUES = Pair{String, Function}[
-    "points_graph" => () -> SomeGraphsSchema.PointsGraph(),
+    "points_graph" => () -> SomeGraphsSchema.points_graph(),
     "vector_float32" => () -> SomeGraphsSchema.ContinuousPalette(; values = Float32[1, 2]),
     "vector_int64" => () -> SomeGraphsSchema.ContinuousPalette(; values = [1, 2]),
     "vector_string" => () -> SomeGraphsSchema.ContinuousPalette(; colors = ["a", "b"]),
