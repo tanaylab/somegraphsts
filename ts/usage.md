@@ -539,7 +539,7 @@ replaces every one.
 | -------------------------------- | ---------------------------------------------------- |
 | `somegraphs.notebook_page.html`  | An HTML drawing: its PNG, and its page in an iframe. |
 | `somegraphs.notebook_image.html` | A PNG or an SVG drawing, as an image.                |
-| `somegraphs.notebook_pdf.html`   | A PDF drawing, as an iframe of the PDF.              |
+| `somegraphs.notebook_pdf.html`   | A PDF drawing: its PNG, and an iframe of the PDF.    |
 
 | Placeholder                | Value                                                                                  |
 | -------------------------- | -------------------------------------------------------------------------------------- |
@@ -559,8 +559,11 @@ The id of an HTML drawing's output is the first 32 hex digits of the SHA-256 of 
 text in UTF-8. So the same drawing writes the same output, and a saved notebook doesn't change when it runs again.
 Equal outputs have the same id. Each output's style hides only its own PNG, so this is harmless.
 
-A `Drawings` shows as one output: the output of each of its drawings, in order. A single PDF drawing shows as the PDF
-itself (`application/pdf`), not in HTML. A notebook which drops scripts shows nothing of a PDF in HTML.
+The output of a PDF drawing also holds the drawing's PNG, which the host renders for it. Its script frames the PDF
+and hides the PNG. A notebook which drops scripts, such as an untrusted one, shows only the PNG.
+
+A `Drawings` shows as one output: the output of each of its drawings, in order. A single PDF drawing shows as its
+`somegraphs.notebook_pdf.html` output, as inside a `Drawings`.
 
 ### The page fixture
 

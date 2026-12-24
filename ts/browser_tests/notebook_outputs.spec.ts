@@ -195,18 +195,37 @@ test("the page of a notebook output removes its PNG outside the output, and draw
     await framed.close();
 });
 
+// The notebook output of a PDF drawing.
+function pdf_output(): string {
+    return filled(NOTEBOOK_PDF_TEMPLATE, {
+        IMAGE: PNG_URI,
+        BASE64: PDF_BYTES.toString("base64"),
+        WIDTH: String(WIDTH),
+        HEIGHT: String(HEIGHT),
+    });
+}
+
+test("a PDF drawing's notebook output without its iframe and scripts shows its PNG", async ({ page }) => {
+    await open_page(page, write_host("bare_pdf", [bare_output(pdf_output())]), []);
+    const image = page.locator("img");
+    await expect(image).toBeVisible();
+    expect(await image.getAttribute("src")).toBe(PNG_URI);
+    expect(await image.boundingBox()).toMatchObject({ width: WIDTH, height: HEIGHT });
+});
+
 test("the notebook outputs of PNG, SVG and PDF drawings show them, one after the other", async ({ page }) => {
     const sizes = { WIDTH: String(WIDTH), HEIGHT: String(HEIGHT) };
     const outputs = [
         filled(NOTEBOOK_IMAGE_TEMPLATE, { IMAGE: PNG_URI, ...sizes }),
         filled(NOTEBOOK_IMAGE_TEMPLATE, { IMAGE: SVG_URI, ...sizes }),
-        filled(NOTEBOOK_PDF_TEMPLATE, { BASE64: PDF_BYTES.toString("base64"), ...sizes }),
+        pdf_output(),
     ];
     await open_page(page, write_host("drawings", [outputs.join("\n")]), []);
     const images = page.locator("img");
-    await expect(images).toHaveCount(2);
+    await expect(images).toHaveCount(3);
     expect(await images.nth(0).getAttribute("src")).toBe(PNG_URI);
     expect(await images.nth(1).getAttribute("src")).toBe(SVG_URI);
+    await expect(images.nth(2)).toBeHidden();
     const frame = page.locator("iframe");
     await expect(frame).toHaveAttribute("src", /^blob:.*#zoom=100$/u);
     const boxes = await Promise.all(
