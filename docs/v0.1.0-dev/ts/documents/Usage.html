@@ -520,7 +520,7 @@ replaces every one.</p>
 <tbody>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_ID--&gt;</code></td>
-<td>An id of ASCII letters and digits, which no other output of the notebook has.</td>
+<td>The output's id: a hash of its PNG and its page (see below).</td>
 </tr>
 <tr>
 <td><code>&lt;!--SOMEGRAPHS_IMAGE--&gt;</code></td>
@@ -548,6 +548,9 @@ replaces every one.</p>
 is the drawing's standalone or small page, with the text of <code>somegraphs.notebook_part.html</code> as its
 <code>&lt;!--SOMEGRAPHS_NOTEBOOK_PART--&gt;</code>. The output shows the PNG until the page shows the graph or an error box. A notebook
 which drops the iframe, such as an untrusted one, shows only the PNG.</p>
+<p>The id of an HTML drawing's output is the first 32 hex digits of the SHA-256 of the PNG's bytes followed by the page's
+text in UTF-8. So the same drawing writes the same output, and a saved notebook doesn't change when it runs again.
+Equal outputs have the same id. Each output's style hides only its own PNG, so this is harmless.</p>
 <p>A <code>Drawings</code> shows as one output: the output of each of its drawings, in order. A single PDF drawing shows as the PDF
 itself (<code>application/pdf</code>), not in HTML. A notebook which drops scripts shows nothing of a PDF in HTML.</p>
 <h3 id="the-page-fixture" class="tsd-anchor-link">The page fixture<a href="#the-page-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>

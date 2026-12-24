@@ -145,15 +145,27 @@ test("an HTML drawing's notebook output shows its PNG in its page until the grap
     await expect(inner_image).toBeHidden();
 });
 
+// A notebook output without its iframe and scripts, as a notebook which drops them shows it.
+function bare_output(output: string): string {
+    const bare = output.replace(/<iframe[^>]*>\s*<\/iframe>/u, "").replaceAll(/<script>.*?<\/script>/gsu, "");
+    expect(bare).not.toContain("<iframe");
+    return bare;
+}
+
 test("an HTML drawing's notebook output without its iframe and scripts shows its PNG", async ({ page }) => {
-    const output = (await html_output("bare1"))
-        .replace(/<iframe[^>]*>\s*<\/iframe>/u, "")
-        .replaceAll(/<script>.*?<\/script>/gsu, "");
-    expect(output).not.toContain("<iframe");
-    await open_page(page, write_host("bare", [output]), []);
+    await open_page(page, write_host("bare", [bare_output(await html_output("bare1"))]), []);
     const outer_image = page.locator('[data-somegraphs-static="bare1"] img');
     await expect(outer_image).toBeVisible();
     expect(await outer_image.boundingBox()).toMatchObject({ width: WIDTH, height: HEIGHT });
+});
+
+test("of 2 notebook outputs with the same id, the one without its iframe still shows its PNG", async ({ page }) => {
+    const output = await html_output("same1");
+    await open_page(page, write_host("same", [output, bare_output(output)]), []);
+    const outer_images = page.locator('[data-somegraphs-static="same1"] img');
+    await expect(outer_images).toHaveCount(2);
+    await expect(outer_images.nth(0)).toBeHidden();
+    await expect(outer_images.nth(1)).toBeVisible();
 });
 
 test("an HTML drawing's notebook output whose page can't load the bundle shows the error box over its PNG", async ({

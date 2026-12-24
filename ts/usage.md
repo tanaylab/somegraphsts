@@ -543,7 +543,7 @@ replaces every one.
 
 | Placeholder                | Value                                                                                  |
 | -------------------------- | -------------------------------------------------------------------------------------- |
-| `<!--SOMEGRAPHS_ID-->`     | An id of ASCII letters and digits, which no other output of the notebook has.          |
+| `<!--SOMEGRAPHS_ID-->`     | The output's id: a hash of its PNG and its page (see below).                           |
 | `<!--SOMEGRAPHS_IMAGE-->`  | The image's bytes as a base64 data URI, of the type `image/png` or `image/svg+xml`.    |
 | `<!--SOMEGRAPHS_WIDTH-->`  | The figure's width in pixels, rounded up to an integer.                                |
 | `<!--SOMEGRAPHS_HEIGHT-->` | The figure's height in pixels, rounded up to an integer.                               |
@@ -554,6 +554,10 @@ The output of an HTML drawing holds the drawing's PNG, which the host renders fo
 is the drawing's standalone or small page, with the text of `somegraphs.notebook_part.html` as its
 `<!--SOMEGRAPHS_NOTEBOOK_PART-->`. The output shows the PNG until the page shows the graph or an error box. A notebook
 which drops the iframe, such as an untrusted one, shows only the PNG.
+
+The id of an HTML drawing's output is the first 32 hex digits of the SHA-256 of the PNG's bytes followed by the page's
+text in UTF-8. So the same drawing writes the same output, and a saved notebook doesn't change when it runs again.
+Equal outputs have the same id. Each output's style hides only its own PNG, so this is harmless.
 
 A `Drawings` shows as one output: the output of each of its drawings, in order. A single PDF drawing shows as the PDF
 itself (`application/pdf`), not in HTML. A notebook which drops scripts shows nothing of a PDF in HTML.
