@@ -1,0 +1,11 @@
+{
+    "inputs": {
+        "function": "categorical_palette",
+        "object": ["b", "", "a"],
+        "arguments": {}
+    },
+    "expected": {
+        "keys": ["a", "b", ""],
+        "colors": ["#00DFD6", "#FF0000", "grey"]
+    }
+}

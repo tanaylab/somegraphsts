@@ -1,0 +1,10 @@
+{
+    "inputs": {
+        "function": "categorical_palette",
+        "object": ["a"],
+        "arguments": {
+            "palette": "Purples"
+        }
+    },
+    "error": "invalid"
+}

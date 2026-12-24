@@ -1,5 +1,5 @@
-// Record the files of the wrapper shape's fixture: each case's inputs, and what it expects or `"error": true` if it is
-// refused. The graph objects of every language pass them. The files are formatted by prettier afterwards (see
+// Record the files of the wrapper shape's fixture: each case's inputs, and what it expects or the kind of its refusal.
+// The graph objects of every language pass them. The files are formatted by prettier afterwards (see
 // `make wrapper_shape_fixture`).
 //
 // Usage: node scripts/record_wrapper_shape_fixture.ts <directory>

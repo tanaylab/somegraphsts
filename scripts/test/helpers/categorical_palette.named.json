@@ -1,0 +1,13 @@
+{
+    "inputs": {
+        "function": "categorical_palette",
+        "object": ["x", "y", "z"],
+        "arguments": {
+            "palette": "Viridis"
+        }
+    },
+    "expected": {
+        "keys": ["x", "y", "z"],
+        "colors": ["#31688D", "#38B778", "#FDE725"]
+    }
+}

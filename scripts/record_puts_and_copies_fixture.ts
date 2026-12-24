@@ -1,5 +1,5 @@
-// Record the files of the puts' and copies' fixture: each case's inputs, and what it expects or `"error": true` if it
-// is refused. The puts and copies of every language pass them. The files are formatted by prettier afterwards (see
+// Record the files of the puts' and copies' fixture: each case's inputs, and what it expects or the kind of its
+// refusal. The puts and copies of every language pass them. The files are formatted by prettier afterwards (see
 // `make puts_and_copies_fixture`).
 //
 // Usage: node scripts/record_puts_and_copies_fixture.ts <directory>

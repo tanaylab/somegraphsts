@@ -93709,6 +93709,7 @@ export {
   MatrixValuesData,
   MaybeFloatSize,
   MaybePixelSize,
+  NAMED_COLOR_SCALES,
   NamedPalette,
   NumberFormat,
   PercentFormat,

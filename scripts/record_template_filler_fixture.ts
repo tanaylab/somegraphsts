@@ -1,5 +1,5 @@
-// Record the files of the template filler's fixture: each case's inputs, and the text it fills or `"error": true` if it
-// is refused. The template filler of every language passes them. The files are formatted by prettier afterwards (see
+// Record the files of the template filler's fixture: each case's inputs, and the text it fills or the kind of its
+// refusal. The template filler of every language passes them. The files are formatted by prettier afterwards (see
 // `make template_filler_fixture`).
 //
 // Usage: node scripts/record_template_filler_fixture.ts <directory>

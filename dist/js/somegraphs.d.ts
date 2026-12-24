@@ -7002,6 +7002,16 @@ export declare class DistributionPartFields extends PartFields<DistributionsGrap
 	get color(): string | null;
 	set color(value: string | null);
 }
+/** A continuous color scale: the value of each of its colors, in non-decreasing order, from 0 to 1. */
+export type ContinuousColors = readonly (readonly [
+	number,
+	string
+])[];
+/**
+ * The color scales which a {@link NamedPalette} names. Its name may add suffixes, which change the scale (see
+ * {@link NamedPalette}).
+ */
+export declare const NAMED_COLOR_SCALES: ReadonlyMap<string, ContinuousColors>;
 /**
  * The color of the entities whose categorical value is empty, by default. The `HSV` color scale of a computed palette
  * holds only fully saturated colors, and this isn't one of them.

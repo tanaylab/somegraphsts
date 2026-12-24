@@ -20,7 +20,7 @@ so a TypeScript project which uses them includes the <code>DOM</code> library.</
 <h2 id="building-a-graph" class="tsd-anchor-link">Building a graph<a href="#building-a-graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>Each class's constructor takes one options object, as the other languages take keyword arguments. A struct field takes
 an instance, its options object, or a shorthand. A setter takes the same values as the constructor's option. Each value
-is checked when it is given. A wrong one throws a <code>TypeError</code> or a <code>RangeError</code>, naming the field.</p>
+is checked when it is given. A wrong one throws an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>, naming the field.</p>
 <pre><code class="ts"><span class="hl-4">// Each constructor takes one options object. A field which isn&#39;t given has its default.</span><br/><span class="hl-5">const</span><span class="hl-1"> </span><span class="hl-6">graph</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-7">PointsGraph</span><span class="hl-1">({</span><br/><span class="hl-1">    </span><span class="hl-2">data:</span><span class="hl-1"> {</span><br/><span class="hl-1">        </span><span class="hl-2">figure_title:</span><span class="hl-1"> </span><span class="hl-3">&quot;Cells&quot;</span><span class="hl-1">,</span><br/><span class="hl-1">        </span><span class="hl-4">// A struct field takes its options object or a shorthand. Here y takes the tuple of its fields.</span><br/><span class="hl-1">        </span><span class="hl-2">x:</span><span class="hl-1"> { </span><span class="hl-2">vector:</span><span class="hl-1"> [</span><span class="hl-8">1</span><span class="hl-1">, </span><span class="hl-8">2</span><span class="hl-1">, </span><span class="hl-8">3</span><span class="hl-1">], </span><span class="hl-2">title:</span><span class="hl-1"> </span><span class="hl-3">&quot;UMAP 1&quot;</span><span class="hl-1"> },</span><br/><span class="hl-1">        </span><span class="hl-2">y:</span><span class="hl-1"> [[</span><span class="hl-8">4</span><span class="hl-1">, </span><span class="hl-8">5</span><span class="hl-1">, </span><span class="hl-8">6</span><span class="hl-1">], </span><span class="hl-3">&quot;UMAP 2&quot;</span><span class="hl-1">],</span><br/><span class="hl-1">    },</span><br/><span class="hl-1">});</span><br/><span class="hl-4">// A setter takes the same shorthands. A palette&#39;s name is a named palette.</span><br/><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-2">configuration</span><span class="hl-1">.</span><span class="hl-2">points</span><span class="hl-1">.</span><span class="hl-2">colors</span><span class="hl-1">.</span><span class="hl-2">palette</span><span class="hl-1"> = </span><span class="hl-3">&quot;Viridis&quot;</span><span class="hl-1">;</span><br/><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-2">configuration</span><span class="hl-1">.</span><span class="hl-2">figure</span><span class="hl-1">.</span><span class="hl-2">size</span><span class="hl-1"> = [</span><span class="hl-8">400</span><span class="hl-1">, </span><span class="hl-8">300</span><span class="hl-1">];</span>
 </code><button type="button">Copy</button></pre>
 
@@ -61,12 +61,12 @@ the high band above it. So the low and the high bands swap, in both the data and
 negated on a linear scale, and inverted on a log scale, where it is a fold. A points graph also swaps the X and Y of
 its selection, and mirrors the directions of its labels (e.g. <code>UpDirection</code> becomes <code>RightDirection</code>). A heatmap graph
 swaps its rows and its columns, and transposes its entries, the hover lines of its cells, and the <code>arrange_by</code> of each
-side. The other graphs have no axes to flip, so their flips throw a <code>TypeError</code>.</p>
+side. The other graphs have no axes to flip, so their flips throw an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>.</p>
 <h3 id="the-flips-fixture" class="tsd-anchor-link">The flips' fixture<a href="#the-flips-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Every language's flips pass the flips' fixture. Its cases are the JSON files in <code>scripts/test/flips/</code> of this
 package's repository, one file per case. A case's <code>inputs</code> are its <code>graph</code>, in the form of the puts' and copies'
-fixture, with its whole <code>configuration</code>. It expects the flipped <code>graph</code> in the same form, or <code>&quot;error&quot;: true</code> for a graph
-which has no axes to flip. <code>make flips_fixture</code> records the fixture, and its tests run each case.</p>
+fixture, with its whole <code>configuration</code>. It expects the flipped <code>graph</code> in the same form, or <code>&quot;error&quot;: &quot;invalid&quot;</code> for a
+graph which has no axes to flip. <code>make flips_fixture</code> records the fixture, and its tests run each case.</p>
 <h2 id="drawing-a-graph" class="tsd-anchor-link">Drawing a graph<a href="#drawing-a-graph" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A graph's <code>compile(options)</code> validates the graph, then lays it out as a Plotly figure. It is async, since it places a
 heatmap graph first. A graph which can't be drawn rejects with an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>. Its message says what is
@@ -596,9 +596,10 @@ value which isn't a list of names. So is an axis for a title or a description.</
 <h3 id="the-template-fillers-fixture" class="tsd-anchor-link">The template filler's fixture<a href="#the-template-fillers-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Every language's template filler passes the template filler's fixture. Its cases are the JSON files in
 <code>scripts/test/template_filler/</code> of this package's repository, one file per case. A case has its <code>inputs</code>, and its
-<code>expected</code> text or <code>&quot;error&quot;: true</code>. A filler must refuse a case with <code>&quot;error&quot;: true</code>, by an error whose message is its
-own. The inputs are the <code>template</code>, its <code>parameters</code>, the <code>purpose</code> (such as <code>&quot;TitlePurpose&quot;</code>), and the <code>axis</code> of a
-file name (or <code>null</code>). In the parameters, a list of names is <code>{&quot;names&quot;: [...], &quot;counted&quot;: &quot;...&quot;}</code>. A part is
+<code>expected</code> text or <code>&quot;error&quot;: &quot;invalid&quot;</code>. A filler must refuse a case with <code>&quot;error&quot;: &quot;invalid&quot;</code>, by an error of a
+caller's mistake whose message is its own. The inputs are the <code>template</code>, its <code>parameters</code>, the <code>purpose</code> (such as
+<code>&quot;TitlePurpose&quot;</code>), and the <code>axis</code> of a file name (or <code>null</code>). In the parameters, a list of names is
+<code>{&quot;names&quot;: [...], &quot;counted&quot;: &quot;...&quot;}</code>. A part is
 <code>{&quot;templates&quot;: {&quot;FileNamePurpose&quot;: ..., &quot;TitlePurpose&quot;: ..., &quot;DescriptionPurpose&quot;: ...}, &quot;parameters&quot;: {...}}</code>. A
 list of parts is an array. <code>make template_filler_fixture</code> records the fixture, and its tests fill each case.</p>
 <h2 id="sinks-and-puts" class="tsd-anchor-link">Sinks and puts<a href="#sinks-and-puts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
@@ -645,8 +646,8 @@ the copy changes the source's graph too. A copy writes new structs, which share 
 <h3 id="the-puts-and-copies-fixture" class="tsd-anchor-link">The puts' and copies' fixture<a href="#the-puts-and-copies-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Every language's puts and copies pass the puts' and copies' fixture. Its cases are the JSON files in
 <code>scripts/test/puts_and_copies/</code> of this package's repository, one file per case. A case has its <code>inputs</code>, and its
-<code>expected</code> result or <code>&quot;error&quot;: true</code>. A case with <code>&quot;error&quot;: true</code> must be refused, by an error whose message is the
-language's own.</p>
+<code>expected</code> result or <code>&quot;error&quot;: &quot;invalid&quot;</code>. A case with <code>&quot;error&quot;: &quot;invalid&quot;</code> must be refused, by an error of a caller's
+mistake whose message is the language's own.</p>
 <p>The inputs are the <code>graph</code>, the <code>function</code>, its <code>sinks</code> and its <code>arguments</code>. Each argument's key is the name of the
 function's parameter, such as <code>value_per_entry</code> or <code>hclust</code>, so a runner passes them on as they are. The graph is its
 <code>kind</code>, its <code>data</code>, and maybe its whole <code>configuration</code>. Without one, its configuration is the default. The data, the
@@ -662,6 +663,28 @@ view is its name in <code>schema/somegraphs.views.json</code>. The index picks a
 configuration of its <code>graph</code> also expects the <code>configuration</code> after it. A get expects its <code>names</code>, or its
 <code>name_per_row</code> and <code>name_per_column</code>. Indices are 0-based. A language whose indices are 1-based shifts them. Every
 number is exact in a <code>Float32Array</code>. <code>make puts_and_copies_fixture</code> records the fixture, and its tests run each case.</p>
+<h2 id="helpers" class="tsd-anchor-link">Helpers<a href="#helpers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>The other languages have these helpers too. <a href="../functions/number_text.html" class="tsd-kind-function"> number_text</a>, <a href="../functions/percent_text.html" class="tsd-kind-function"> percent_text</a> and <a href="../functions/scientific_text.html" class="tsd-kind-function"> scientific_text</a>
+write a number as a hover shows it. <a href="../functions/number_format.html" class="tsd-kind-function"> number_format</a>, <a href="../functions/percent_format.html" class="tsd-kind-function"> percent_format</a>, <a href="../functions/scientific_format.html" class="tsd-kind-function"> scientific_format</a> and
+<a href="../functions/log_hover_format.html" class="tsd-kind-function"> log_hover_format</a> build the hover formats which show numbers so. <a href="../functions/categorical_palette.html" class="tsd-kind-function"> categorical_palette</a> gives each of some
+categorical values a color of a named color scale. <a href="../variables/NAMED_COLOR_SCALES.html" class="tsd-kind-variable"> NAMED_COLOR_SCALES</a> holds these scales.
+<a href="../functions/is_specified_field.html" class="tsd-kind-function"> is_specified_field</a> says whether a field of a configuration differs from its default. <a href="../functions/is_relevant_field.html" class="tsd-kind-function"> is_relevant_field</a>
+says whether the graph draws the field. A heatmap graph's <code>data_size</code> and <code>cell_size</code> are under &quot;Drawing a graph&quot;.</p>
+<h3 id="the-helpers-fixture" class="tsd-anchor-link">The helpers' fixture<a href="#the-helpers-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every language's helpers pass the helpers' fixture. Its cases are the JSON files in <code>scripts/test/helpers/</code> of this
+package's repository, one file per case. A case has its <code>inputs</code>, and its <code>expected</code> result or <code>&quot;error&quot;: &quot;invalid&quot;</code>. A
+case with <code>&quot;error&quot;: &quot;invalid&quot;</code> must be refused, by an error of a caller's mistake whose message is the language's own.</p>
+<p>The inputs of a helper's case are its <code>function</code>, its <code>object</code> and its <code>arguments</code>. The object is the positional
+argument: the value of a number text, the hover format of <code>log_hover_format</code>, the values of <code>categorical_palette</code>, the
+configuration of <code>is_specified_field</code> and <code>is_relevant_field</code>, or the heatmap graph of <code>data_size</code> and <code>cell_size</code>.
+The formats have no object. Each argument's key is the name of the helper's parameter, so a runner passes them on as
+they are. JSON has no number which isn't finite, so such a number is the string <code>&quot;NaN&quot;</code>, <code>&quot;Inf&quot;</code> or <code>&quot;-Inf&quot;</code>.</p>
+<p>A hover format, a configuration and a size are values of wire messages. The heatmap graph is in the form of the puts'
+and copies' fixture. A palette is expected as its <code>keys</code> and its <code>colors</code>, in order, as a <a href="../classes/CategoricalPalette.html" class="tsd-kind-class"> CategoricalPalette</a>
+holds them.</p>
+<p>The inputs of a constant's case are its <code>constant</code>: <code>DEFAULT_HOVER_FORMAT</code>, <code>EMPTY_CATEGORY_COLOR</code> or
+<code>NAMED_COLOR_SCALES</code>. It expects the constant's value. <code>NAMED_COLOR_SCALES</code> is an object of each scale by its name. A
+scale is a list of <code>[value, color]</code> pairs. <code>make helpers_fixture</code> records the fixture, and its tests run each case.</p>
 <h2 id="static-exports" class="tsd-anchor-link">Static exports<a href="#static-exports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
 the page, calls the page's functions, and reads their replies. This section is the contract of every driver.</p>
@@ -865,6 +888,10 @@ Chrome version and the feature &quot;a feature which the test page fakes as miss
 <ul>
 <li><a href="#the-copies"><span>The copies</span></a></li>
 <li><a href="#the-puts-and-copies-fixture"><span>The puts&#39; and copies&#39; fixture</span></a></li></ul></li>
+<li><a href="#helpers"><span>Helpers</span></a></li>
+<li>
+<ul>
+<li><a href="#the-helpers-fixture"><span>The helpers&#39; fixture</span></a></li></ul></li>
 <li><a href="#static-exports"><span>Static exports</span></a></li>
 <li>
 <ul>

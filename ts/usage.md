@@ -16,7 +16,7 @@ The examples below are from a test, which the gate type-checks and runs against 
 
 Each class's constructor takes one options object, as the other languages take keyword arguments. A struct field takes
 an instance, its options object, or a shorthand. A setter takes the same values as the constructor's option. Each value
-is checked when it is given. A wrong one throws a `TypeError` or a `RangeError`, naming the field.
+is checked when it is given. A wrong one throws an {@link InvalidGraphError}, naming the field.
 
 {@includeCode test/consumer/consumer.ts#build}
 
@@ -63,14 +63,14 @@ the high band above it. So the low and the high bands swap, in both the data and
 negated on a linear scale, and inverted on a log scale, where it is a fold. A points graph also swaps the X and Y of
 its selection, and mirrors the directions of its labels (e.g. `UpDirection` becomes `RightDirection`). A heatmap graph
 swaps its rows and its columns, and transposes its entries, the hover lines of its cells, and the `arrange_by` of each
-side. The other graphs have no axes to flip, so their flips throw a `TypeError`.
+side. The other graphs have no axes to flip, so their flips throw an {@link InvalidGraphError}.
 
 ### The flips' fixture
 
 Every language's flips pass the flips' fixture. Its cases are the JSON files in `scripts/test/flips/` of this
 package's repository, one file per case. A case's `inputs` are its `graph`, in the form of the puts' and copies'
-fixture, with its whole `configuration`. It expects the flipped `graph` in the same form, or `"error": true` for a graph
-which has no axes to flip. `make flips_fixture` records the fixture, and its tests run each case.
+fixture, with its whole `configuration`. It expects the flipped `graph` in the same form, or `"error": "invalid"` for a
+graph which has no axes to flip. `make flips_fixture` records the fixture, and its tests run each case.
 
 ## Drawing a graph
 
@@ -610,9 +610,10 @@ value which isn't a list of names. So is an axis for a title or a description.
 
 Every language's template filler passes the template filler's fixture. Its cases are the JSON files in
 `scripts/test/template_filler/` of this package's repository, one file per case. A case has its `inputs`, and its
-`expected` text or `"error": true`. A filler must refuse a case with `"error": true`, by an error whose message is its
-own. The inputs are the `template`, its `parameters`, the `purpose` (such as `"TitlePurpose"`), and the `axis` of a
-file name (or `null`). In the parameters, a list of names is `{"names": [...], "counted": "..."}`. A part is
+`expected` text or `"error": "invalid"`. A filler must refuse a case with `"error": "invalid"`, by an error of a
+caller's mistake whose message is its own. The inputs are the `template`, its `parameters`, the `purpose` (such as
+`"TitlePurpose"`), and the `axis` of a file name (or `null`). In the parameters, a list of names is
+`{"names": [...], "counted": "..."}`. A part is
 `{"templates": {"FileNamePurpose": ..., "TitlePurpose": ..., "DescriptionPurpose": ...}, "parameters": {...}}`. A
 list of parts is an array. `make template_filler_fixture` records the fixture, and its tests fill each case.
 
@@ -665,8 +666,8 @@ the copy changes the source's graph too. A copy writes new structs, which share 
 
 Every language's puts and copies pass the puts' and copies' fixture. Its cases are the JSON files in
 `scripts/test/puts_and_copies/` of this package's repository, one file per case. A case has its `inputs`, and its
-`expected` result or `"error": true`. A case with `"error": true` must be refused, by an error whose message is the
-language's own.
+`expected` result or `"error": "invalid"`. A case with `"error": "invalid"` must be refused, by an error of a caller's
+mistake whose message is the language's own.
 
 The inputs are the `graph`, the `function`, its `sinks` and its `arguments`. Each argument's key is the name of the
 function's parameter, such as `value_per_entry` or `hclust`, so a runner passes them on as they are. The graph is its
@@ -686,6 +687,35 @@ A put or a copy expects the `data` of the graph after it, in the same form as th
 configuration of its `graph` also expects the `configuration` after it. A get expects its `names`, or its
 `name_per_row` and `name_per_column`. Indices are 0-based. A language whose indices are 1-based shifts them. Every
 number is exact in a `Float32Array`. `make puts_and_copies_fixture` records the fixture, and its tests run each case.
+
+## Helpers
+
+The other languages have these helpers too. {@link number_text}, {@link percent_text} and {@link scientific_text}
+write a number as a hover shows it. {@link number_format}, {@link percent_format}, {@link scientific_format} and
+{@link log_hover_format} build the hover formats which show numbers so. {@link categorical_palette} gives each of some
+categorical values a color of a named color scale. {@link NAMED_COLOR_SCALES} holds these scales.
+{@link is_specified_field} says whether a field of a configuration differs from its default. {@link is_relevant_field}
+says whether the graph draws the field. A heatmap graph's `data_size` and `cell_size` are under "Drawing a graph".
+
+### The helpers' fixture
+
+Every language's helpers pass the helpers' fixture. Its cases are the JSON files in `scripts/test/helpers/` of this
+package's repository, one file per case. A case has its `inputs`, and its `expected` result or `"error": "invalid"`. A
+case with `"error": "invalid"` must be refused, by an error of a caller's mistake whose message is the language's own.
+
+The inputs of a helper's case are its `function`, its `object` and its `arguments`. The object is the positional
+argument: the value of a number text, the hover format of `log_hover_format`, the values of `categorical_palette`, the
+configuration of `is_specified_field` and `is_relevant_field`, or the heatmap graph of `data_size` and `cell_size`.
+The formats have no object. Each argument's key is the name of the helper's parameter, so a runner passes them on as
+they are. JSON has no number which isn't finite, so such a number is the string `"NaN"`, `"Inf"` or `"-Inf"`.
+
+A hover format, a configuration and a size are values of wire messages. The heatmap graph is in the form of the puts'
+and copies' fixture. A palette is expected as its `keys` and its `colors`, in order, as a {@link CategoricalPalette}
+holds them.
+
+The inputs of a constant's case are its `constant`: `DEFAULT_HOVER_FORMAT`, `EMPTY_CATEGORY_COLOR` or
+`NAMED_COLOR_SCALES`. It expects the constant's value. `NAMED_COLOR_SCALES` is an object of each scale by its name. A
+scale is a list of `[value, color]` pairs. `make helpers_fixture` records the fixture, and its tests run each case.
 
 ## Static exports
 

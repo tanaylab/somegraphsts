@@ -1,0 +1,13 @@
+{
+    "inputs": {
+        "function": "categorical_palette",
+        "object": ["x", "y", "z"],
+        "arguments": {
+            "palette": "RdBu_r_c:0.2:0.2"
+        }
+    },
+    "expected": {
+        "keys": ["x", "y", "z"],
+        "colors": ["#E39A6A", "#6886F4", "#050AAC"]
+    }
+}

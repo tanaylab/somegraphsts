@@ -1,5 +1,5 @@
-// Record the files of the flips' fixture: each case's inputs, and what it expects or `"error": true` if it is refused.
-// The flips of every language pass them. The files are formatted by prettier afterwards (see `make flips_fixture`).
+// Record the files of the flips' fixture: each case's inputs, and what it expects or the kind of its refusal. The flips
+// of every language pass them. The files are formatted by prettier afterwards (see `make flips_fixture`).
 //
 // Usage: node scripts/record_flips_fixture.ts <directory>
 import { write_fixture_set } from "../ts/test/fixture_files.ts";

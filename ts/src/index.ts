@@ -41,9 +41,11 @@ export { fetched_font, figure_fonts, FontLoadError, load_fonts, used_fonts } fro
 export {
     categorical_palette,
     type ComputedCategoricalPaletteOptions,
+    type ContinuousColors,
     DEFAULT_HOVER_FORMAT,
     EMPTY_CATEGORY_COLOR,
     is_specified_field,
+    NAMED_COLOR_SCALES,
     type PathOptions,
     type PlotlyFigure,
     type PlotlyObject,

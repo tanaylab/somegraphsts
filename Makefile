@@ -142,6 +142,8 @@ TEMPLATE_FILLER_FIXTURE = scripts/test/template_filler
 PUTS_AND_COPIES_FIXTURE = scripts/test/puts_and_copies
 # The flips' fixture, which every language's flips of the axes pass (see `make flips_fixture`).
 FLIPS_FIXTURE = scripts/test/flips
+# The helpers' fixture, which every language's helpers pass (see `make helpers_fixture`).
+HELPERS_FIXTURE = scripts/test/helpers
 # The wrapper shape's fixture, which every language's graph objects pass (see `make wrapper_shape_fixture`).
 WRAPPER_SHAPE_FIXTURE = scripts/test/wrapper_shape
 PYTHON_SCRIPTS = scripts/reference/read_python.py
@@ -157,7 +159,7 @@ TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
     clean reference parity_fixture label_placement_fixture page_fixture template_filler_fixture \
-    puts_and_copies_fixture flips_fixture wrapper_shape_fixture
+    puts_and_copies_fixture flips_fixture helpers_fixture wrapper_shape_fixture
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -514,7 +516,7 @@ build/.did.determinism: $(C_TEST_NAMES:%=build/native/%) $(GENERATED_TS) ts/test
 build/.did.test-ts: $(TS_SOURCES) $(PAGE_TEMPLATE_SOURCES) $(SCRIPTS) $(GENERATED_TS) \
     $(wildcard $(PAGE_FIXTURE)/*.json) $(wildcard $(TEMPLATE_FILLER_FIXTURE)/*.json) \
     $(wildcard $(PUTS_AND_COPIES_FIXTURE)/*.json) $(wildcard $(FLIPS_FIXTURE)/*.json) \
-    $(wildcard $(WRAPPER_SHAPE_FIXTURE)/*.json) | build
+    $(wildcard $(HELPERS_FIXTURE)/*.json) $(wildcard $(WRAPPER_SHAPE_FIXTURE)/*.json) | build
 	$(NPX) c8 --reporter=lcovonly --reports-dir=../build/coverage/ts --temp-directory=../build/coverage/ts/tmp \
 	    --src=src --all=false --exclude 'test/**' --exclude '**/*.d.ts' --exclude 'src/schema/**' \
 	    node --test 'test/*.test.ts'
@@ -688,6 +690,12 @@ puts_and_copies_fixture: $(GENERATED_TS)
 flips_fixture: $(GENERATED_TS)
 	$(NODE) scripts/record_flips_fixture.ts $(FLIPS_FIXTURE)
 	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(FLIPS_FIXTURE)
+
+# Record the helpers' fixture: the cases of ts/test/helpers_cases.ts, with what each helper returns, and the values of
+# the constants. Its tests run every case, and every other language's helpers pass it. The gate never runs this.
+helpers_fixture: $(GENERATED_TS)
+	$(NODE) scripts/record_helpers_fixture.ts $(HELPERS_FIXTURE)
+	$(TS_TOOLS)/prettier --config ts/.prettierrc.json --log-level warn --write $(HELPERS_FIXTURE)
 
 # Record the wrapper shape's fixture: the cases of ts/test/wrapper_shape_cases.ts, with the fields of each result. Its
 # tests run every case, and every other language's graph objects pass it. The gate never runs this.

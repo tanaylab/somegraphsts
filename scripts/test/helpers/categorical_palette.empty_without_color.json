@@ -1,0 +1,10 @@
+{
+    "inputs": {
+        "function": "categorical_palette",
+        "object": ["b", ""],
+        "arguments": {
+            "empty_color": null
+        }
+    },
+    "error": "invalid"
+}
