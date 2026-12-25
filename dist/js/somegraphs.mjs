@@ -91974,8 +91974,9 @@ function set_layout_same_scale(layout, configuration, scaled_xs_range, scaled_ys
   y_axis_layout.scaleratio = 1;
 }
 function fit_same_scale_domains(layout, configuration, options) {
-  const figure_size = configuration.figure.size;
-  const is_size_known = options.free_size !== null || figure_size.width !== null && figure_size.height !== null;
+  const { size, data_size } = configuration.figure;
+  const is_length_known = (dimension) => size[dimension] !== null || data_size[dimension] !== null;
+  const is_size_known = options.free_size !== null || is_length_known("width") && is_length_known("height");
   const x_scale = configuration.x_axis.scale;
   const y_scale = configuration.y_axis.scale;
   if (!configuration.same_scale || !is_size_known || x_scale.minimum === null || x_scale.maximum === null || y_scale.minimum === null || y_scale.maximum === null) {

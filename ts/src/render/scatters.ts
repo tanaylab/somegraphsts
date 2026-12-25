@@ -2771,17 +2771,20 @@ function set_layout_same_scale(
 
 // With the same scale, explicit ranges on both axes, and a known figure size, lay out the plot area of the `plot_size`
 // in the size Plotly would shrink it to, at the left (and the top), and move the side panel to right after it, so the
-// excess width ends up past the side panel. The size is known when the figure configuration gives it. It is also known
-// when the figure is drawn at the `free_size` of the dimensions which the configuration leaves free. Without a known
-// size, Plotly shrinks the plot area itself when it draws the figure. This must be called after the side panel is
-// placed. In a scatter graph, only the side panel is anchored at the plot's right edge.
+// excess width ends up past the side panel. The size is known when the figure configuration gives each of its lengths,
+// by its `size` or its `data_size`. It is also known when the figure is drawn at the `free_size` of the dimensions
+// which the configuration leaves free. Without a known size, Plotly shrinks the plot area itself when it draws the
+// figure. This must be called after the side panel is placed. In a scatter graph, only the side panel is anchored at
+// the plot's right edge.
 function fit_same_scale_domains(
     layout: PlotlyLayout,
     configuration: ScattersGraphConfiguration,
     options: { readonly plot_size: Size; readonly free_size: PixelSize | null },
 ): void {
-    const figure_size = configuration.figure.size;
-    const is_size_known = options.free_size !== null || (figure_size.width !== null && figure_size.height !== null);
+    const { size, data_size } = configuration.figure;
+    const is_length_known = (dimension: "width" | "height") =>
+        size[dimension] !== null || data_size[dimension] !== null;
+    const is_size_known = options.free_size !== null || (is_length_known("width") && is_length_known("height"));
     const x_scale = configuration.x_axis.scale;
     const y_scale = configuration.y_axis.scale;
     if (

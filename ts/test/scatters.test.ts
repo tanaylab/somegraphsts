@@ -1057,6 +1057,29 @@ describe("graph_to_figure of a points graph", () => {
         assert.deepEqual(json_sizes(sized.sizes), json_sizes(free.sizes));
     });
 
+    it("lays out a graph with the same scale and explicit ranges for a configured data size", () => {
+        const graph = wire_case_value(read_graph_input("points.labels"));
+        assert.ok(graph instanceof PointsGraph);
+        graph.configuration.same_scale = true;
+        for (const axis of [graph.configuration.x_axis, graph.configuration.y_axis]) {
+            axis.scale.minimum = 0;
+            axis.scale.maximum = 100;
+        }
+        graph.configuration.figure.size.width = null;
+        graph.configuration.figure.size.height = null;
+        graph.configuration.figure.data_size.width = 600;
+        graph.configuration.figure.data_size.height = 400;
+        const { figure, sizes } = graph_to_figure(graph);
+        // Equal spans in a data area of 600 by 400 pixels: the X axis takes 400 of its 600 pixels.
+        const x_domain = (figure.layout.xaxis as PlotlyObject)["domain"] as readonly [number, number];
+        assert.ok(Math.abs(x_domain[1] - 400 / 600) < 1e-6);
+        assert.deepEqual((figure.layout.yaxis as PlotlyObject)["domain"], [0, 1]);
+        const { data, used_data } = sizes;
+        assert.deepEqual([data.width, data.height], [600, 400]);
+        assert.deepEqual([used_data.left, used_data.top, used_data.height], [data.left, data.top, data.height]);
+        assert.ok(Math.abs(used_data.width - 400) <= 0.5);
+    });
+
     it("draws the data of a graph with the same scale and explicit ranges at least at the minimal size", () => {
         const graph = points_graph();
         graph.configuration.same_scale = true;
