@@ -18,6 +18,9 @@ export ContinuousPalette
 export CurveBoxDistribution
 export CurveDistribution
 export DEFAULT_BASE_PATHS
+export DEFAULT_COLOR
+export DEFAULT_FORMAT
+export DEFAULT_SIZE
 export DashLine
 export DistributionStyle
 export Drawn
@@ -4432,6 +4435,81 @@ Base.@nospecializeinfer function read_struct(
     object = read_object(json, path, ("message",), "Failed")
     return Failed(read_string(object["message"], "$(path).message"))
 end
+
+"""
+The color of a [`Circle`](@ref) by default.
+"""
+const DEFAULT_COLOR = "grey"
+
+"""
+The format of a hover by default.
+"""
+const DEFAULT_FORMAT = NumberFormat(; digits = 2)
+
+"""
+The size of a graph by default.
+"""
+const DEFAULT_SIZE = Size(; width = 400, height = 300)
+
+"""
+A configuration with a field of an enum.
+"""
+const SLOW_CONFIGURATION = PointsGraphConfiguration(; mode = slow)
+
+"""
+A format with a null field.
+"""
+const PLAIN_FORMAT = NumberFormat(; digits = nothing)
+
+"""
+No styles.
+"""
+const NO_STYLES = DistributionStyle[]
+
+"""
+The mode by default.
+"""
+const DEFAULT_MODE = fast
+
+"""
+A narrow no-break space.
+"""
+const SEPARATOR = "\u202F"
+
+"""
+An integer.
+"""
+const COUNT = 3
+
+"""
+A number.
+"""
+const RATIO = Float32(0.25)
+
+"""
+A boolean.
+"""
+const IS_ON = true
+
+"""
+Some styles.
+"""
+const STYLES = DistributionStyle[CurveDistribution, BoxDistribution]
+
+"""
+Some pairs of a number and a string.
+"""
+const PAIRS = Tuple{Float32, String}[(0, "red"), (1, "blue")]
+
+"""
+A level of each of some names.
+"""
+const LEVELS = Dict{String, String}("low" => "off", "high" => "on")
+
+"""
+Some numbers of each name.
+"""
+const SCALES = Dict{String, Vector{Float32}}("first" => [0, 0.5, 1], "second" => [])
 
 # The cases of the precompile workload. The module has no workload of its own: a package which includes it runs these in
 # its own `@compile_workload` (by `run_workload`), and its compile test runs each of them in a fresh process.

@@ -2452,3 +2452,78 @@ Failed <- function(message) {
 .struct_fields$Failed <- list(message = .check_str)
 
 .struct_wire$Failed <- list(kind = "Failed", fields = list(message = list(write = .write_value, read = .read_str)))
+
+#' The color of a \link{Circle} by default.
+#'
+#' @export
+default_color <- "grey"
+
+#' The format of a hover by default.
+#'
+#' @export
+default_format <- NumberFormat(digits = 2)
+
+#' The size of a graph by default.
+#'
+#' @export
+default_size <- Size(width = 400, height = 300)
+
+#' A configuration with a field of an enum.
+#'
+#' @noRd
+.slow_configuration <- PointsGraphConfiguration(mode = "slow")
+
+#' A format with a null field.
+#'
+#' @noRd
+.plain_format <- NumberFormat(digits = NULL)
+
+#' No styles.
+#'
+#' @noRd
+.no_styles <- character(0)
+
+#' The mode by default.
+#'
+#' @noRd
+.default_mode <- "fast"
+
+#' A narrow no-break space.
+#'
+#' @noRd
+.separator <- "\u202F"
+
+#' An integer.
+#'
+#' @noRd
+.count <- 3L
+
+#' A number.
+#'
+#' @noRd
+.ratio <- 0.25
+
+#' A boolean.
+#'
+#' @noRd
+.is_on <- TRUE
+
+#' Some styles.
+#'
+#' @noRd
+.styles <- c("CurveDistribution", "BoxDistribution")
+
+#' Some pairs of a number and a string.
+#'
+#' @noRd
+.pairs <- list(list(0, "red"), list(1, "blue"))
+
+#' A level of each of some names.
+#'
+#' @noRd
+.levels <- c(low = "off", high = "on")
+
+#' Some numbers of each name.
+#'
+#' @noRd
+.scales <- list(first = c(0, 0.5, 1), second = numeric(0))

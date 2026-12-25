@@ -10,8 +10,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { ascii_quoted, constant_struct } from "./constant_values.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import {
+    type Constant,
+    type ConstantType,
     default_base_path,
     type Doc,
     type EnumDefinition,
@@ -201,7 +204,93 @@ export function r_module(model: Model): string {
                 unreachable(definition);
         }
     }
+    blocks.push(...model.constants.map((constant) => constant_code(constant, model)));
     return `${blocks.join("\n\n")}\n`;
+}
+
+// A constant of the constants file, named in lower snake case, with its documentation. A public constant is exported,
+// and an internal one's name starts with `.` and has no documentation topic, since only the helpers read it. It is
+// after the structs' constructors, whose values it may hold.
+function constant_code(constant: Constant, model: Model): string {
+    const name = constant.is_public ? constant.name.toLowerCase() : `.${constant.name.toLowerCase()}`;
+    return [
+        ...roxygen([r_doc_text(constant.doc), "", constant.is_public ? "@export" : "@noRd"]),
+        ...layout(constant_expression(constant.type, constant.value, model), "", `${name} <- `),
+    ].join("\n");
+}
+
+// The R expression of the value of a constant, or of a part of it. A vector of scalars (or of an enum's strings) is a
+// `c`, and any other vector, a tuple or a map is a `list` (a map's names are its keys). A struct's value is a call of
+// its constructor.
+function constant_expression(type: ConstantType, value: JsonValue, model: Model): RExpression {
+    switch (type.kind) {
+        case "scalar":
+            return r_scalar_text(value as boolean | number | string, type.scalar === "integer");
+        case "definition": {
+            if (typeof value === "string") {
+                return ascii_quoted(value);
+            }
+            const struct = constant_struct(type.name, value, model);
+            return r_call(
+                struct.name,
+                struct.fields.map(
+                    (field) => `${field.name} = ${field.value === null ? "NULL" : r_scalar_text(field.value, false)}`,
+                ),
+            );
+        }
+        case "array": {
+            const elements = (value as JsonValue[]).map((element) => constant_expression(type.element, element, model));
+            if (!is_r_atomic(type.element, model)) {
+                return { call: "list", arguments: elements };
+            }
+            return elements.length > 0 ? { call: "c", arguments: elements } : r_empty_vector(type.element);
+        }
+        case "tuple":
+            return {
+                call: "list",
+                arguments: (value as JsonValue[]).map((element, index) =>
+                    constant_expression(type.elements[index] as ConstantType, element, model),
+                ),
+            };
+        case "map": {
+            const entries = Object.entries(value as Record<string, JsonValue>).map(([key, entry]) =>
+                named(r_name_text(key), constant_expression(type.value, entry, model)),
+            );
+            return { call: is_r_atomic(type.value, model) && entries.length > 0 ? "c" : "list", arguments: entries };
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// Whether the values of a constant's type are R scalars (an enum's value is a string).
+function is_r_atomic(type: ConstantType, model: Model): boolean {
+    return type.kind === "scalar" || (type.kind === "definition" && model.definitions.get(type.name)?.kind === "enum");
+}
+
+// The empty R vector of a scalar type (or of an enum's strings).
+function r_empty_vector(type: ConstantType): string {
+    if (type.kind !== "scalar") {
+        return "character(0)";
+    }
+    return { boolean: "logical(0)", integer: "integer(0)", number: "numeric(0)", string: "character(0)" }[type.scalar];
+}
+
+// The R literal of a scalar (an integer as an R integer, e.g. `3L`).
+function r_scalar_text(value: boolean | number | string, is_integer: boolean): string {
+    switch (typeof value) {
+        case "boolean":
+            return value ? "TRUE" : "FALSE";
+        case "number":
+            return is_integer ? `${String(value)}L` : JSON.stringify(value);
+        case "string":
+            return ascii_quoted(value);
+    }
+}
+
+// A name of a list or a vector: bare if it is a syntactic R name, and quoted otherwise.
+function r_name_text(name: string): string {
+    return /^[A-Za-z][A-Za-z0-9._]*$/.test(name) && !KEYWORDS.has(name) ? name : ascii_quoted(name);
 }
 
 // Fail unless the names of the definitions and of their fields can be R names.

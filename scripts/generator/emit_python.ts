@@ -34,10 +34,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { ascii_quoted, constant_struct } from "./constant_values.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import { part_fields_name, resolved_type, view_method_names } from "./load_views.ts";
 import {
     builder_name,
+    type Constant,
+    type ConstantType,
     default_base_path,
     type Doc,
     type EnumDefinition,
@@ -340,7 +343,102 @@ export function python_module(model: Model): string {
     if (model.views.size > 0) {
         blocks.push(VIEWS_CODE, ...view_blocks);
     }
+    blocks.push(...model.constants.map((constant) => constant_code(constant, model)));
     return `${blocks.join("\n\n\n")}\n`;
+}
+
+// A constant of the constants file: an annotated assignment, with its docstring after it. A public constant is
+// exported, and an internal one's name starts with `_`, since only the helpers read it. It is after the classes, whose
+// values it may hold.
+function constant_code(constant: Constant, model: Model): string {
+    const type = constant_type_text(constant.type);
+    const value = constant_value_text(constant.type, constant.value, model);
+    return [
+        `${python_constant_name(constant)}: ${type} = ${value}`,
+        docstring([python_doc_text(constant.doc)], ""),
+    ].join("\n");
+}
+
+// The Python name of a constant.
+function python_constant_name(constant: Constant): string {
+    return constant.is_public ? constant.name : `_${constant.name}`;
+}
+
+// The Python type of a constant.
+function constant_type_text(type: ConstantType): string {
+    switch (type.kind) {
+        case "scalar":
+            if (type.values !== null) {
+                return `Literal[${type.values.map(ascii_quoted).join(", ")}]`;
+            }
+            return SCALAR_TYPES[type.scalar];
+        case "definition":
+            return type.name;
+        case "array":
+            return `list[${constant_type_text(type.element)}]`;
+        case "tuple":
+            return `tuple[${type.elements.map(constant_type_text).join(", ")}]`;
+        case "map": {
+            const keys = type.keys === null ? "str" : `Literal[${type.keys.map(ascii_quoted).join(", ")}]`;
+            return `dict[${keys}, ${constant_type_text(type.value)}]`;
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// The Python value of a constant. An enum's value is its member, and a struct's value is a call of its class.
+function constant_value_text(type: ConstantType, value: JsonValue, model: Model): string {
+    switch (type.kind) {
+        case "scalar":
+            return python_scalar_text(value as boolean | number | string);
+        case "definition": {
+            if (typeof value === "string") {
+                return `${type.name}.${value}`;
+            }
+            const struct = constant_struct(type.name, value, model);
+            const arguments_text = struct.fields.map((field) => {
+                const field_text =
+                    field.enum_name !== null
+                        ? `${field.enum_name}.${String(field.value)}`
+                        : field.value === null
+                          ? "None"
+                          : python_scalar_text(field.value);
+                return `${field.name}=${field_text}`;
+            });
+            return `${struct.name}(${arguments_text.join(", ")})`;
+        }
+        case "array": {
+            const elements = (value as JsonValue[]).map((element) => constant_value_text(type.element, element, model));
+            return `[${elements.join(", ")}]`;
+        }
+        case "tuple": {
+            const elements = (value as JsonValue[]).map((element, index) =>
+                constant_value_text(type.elements[index] as ConstantType, element, model),
+            );
+            return `(${elements.join(", ")})`;
+        }
+        case "map": {
+            const entries = Object.entries(value as Record<string, JsonValue>).map(
+                ([key, entry]) => `${ascii_quoted(key)}: ${constant_value_text(type.value, entry, model)}`,
+            );
+            return `{${entries.join(", ")}}`;
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// The Python literal of a scalar.
+function python_scalar_text(value: boolean | number | string): string {
+    switch (typeof value) {
+        case "boolean":
+            return value ? "True" : "False";
+        case "number":
+            return JSON.stringify(value);
+        case "string":
+            return ascii_quoted(value);
+    }
 }
 
 // The registration of the leaves of a union by their `kind`, after all the classes.
@@ -483,6 +581,7 @@ function exported_names(model: Model): string[] {
     if (model.views.size > 0) {
         names.push(...VIEW_NAMES);
     }
+    names.push(...model.constants.filter((constant) => constant.is_public).map((constant) => constant.name));
     for (const views of model.views.values()) {
         for (const view of views) {
             if (view.view === "parts") {

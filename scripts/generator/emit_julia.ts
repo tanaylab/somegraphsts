@@ -14,10 +14,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
+import { ascii_quoted, constant_struct } from "./constant_values.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import { resolved_type, view_method_names } from "./load_views.ts";
 import {
     builder_name,
+    type Constant,
+    type ConstantType,
     default_base_path,
     type Doc,
     type EnumDefinition,
@@ -345,6 +348,7 @@ export function julia_module(model: Model): string {
                 unreachable(definition);
         }
     }
+    blocks.push(...model.constants.map((constant) => constant_code(constant, model)));
     blocks.push(workloads_module(model));
     blocks.push("end");
     return `${blocks.join("\n\n")}\n`;
@@ -352,6 +356,92 @@ export function julia_module(model: Model): string {
 
 // A value of the workload holding a vector or a matrix of some kind of elements, in the first field which may hold it.
 // The `elements` are the kinds of elements such a field may have, in the order of preference.
+// A constant of the constants file: a `const` with its docstring. A public constant is exported, and an internal one
+// isn't, since only the helpers read it. It is after the structs and the wire helpers, since its value may call a
+// struct's constructor, which uses the helpers' checks. Its value has its type at the top (e.g.
+// `Dict{String, Vector{Float32}}(...)`), which converts the plain literals inside it.
+function constant_code(constant: Constant, model: Model): string {
+    const doc = docstring_text(wrapped_lines(julia_doc_text(constant.doc), LINE_WIDTH).join("\n"));
+    const value = constant_value_text(constant.type, constant.value, model, true);
+    return `"""\n${doc}\n"""\nconst ${constant.name} = ${value}`;
+}
+
+// The Julia type of a constant.
+function constant_type_text(type: ConstantType): string {
+    switch (type.kind) {
+        case "scalar":
+            return FIELD_SCALAR_TYPES[type.scalar];
+        case "definition":
+            return type.name;
+        case "array":
+            return `Vector{${constant_type_text(type.element)}}`;
+        case "tuple":
+            return `Tuple{${type.elements.map(constant_type_text).join(", ")}}`;
+        case "map":
+            return `Dict{String, ${constant_type_text(type.value)}}`;
+        default:
+            return unreachable(type);
+    }
+}
+
+// The Julia value of a constant, or of a part of it. Only the top value (or a struct's field) has its type, which
+// converts the plain literals inside it. An enum's value is its instance, and a struct's value is a call of its
+// keyword constructor.
+function constant_value_text(type: ConstantType, value: JsonValue, model: Model, is_top: boolean): string {
+    switch (type.kind) {
+        case "scalar":
+            return is_top && type.scalar === "number"
+                ? `Float32(${JSON.stringify(value)})`
+                : julia_scalar_text(value as boolean | number | string);
+        case "definition": {
+            if (typeof value === "string") {
+                return value;
+            }
+            const struct = constant_struct(type.name, value, model);
+            const arguments_text = struct.fields.map((field) => {
+                const field_text =
+                    field.enum_name !== null
+                        ? String(field.value)
+                        : field.value === null
+                          ? "nothing"
+                          : julia_scalar_text(field.value);
+                return `${field.name} = ${field_text}`;
+            });
+            return `${struct.name}(; ${arguments_text.join(", ")})`;
+        }
+        case "array": {
+            const elements = (value as JsonValue[]).map((element) =>
+                constant_value_text(type.element, element, model, false),
+            );
+            return `${is_top ? constant_type_text(type.element) : ""}[${elements.join(", ")}]`;
+        }
+        case "tuple": {
+            const elements = (value as JsonValue[]).map((element, index) =>
+                constant_value_text(type.elements[index] as ConstantType, element, model, false),
+            );
+            return is_top ? `${constant_type_text(type)}((${elements.join(", ")},))` : `(${elements.join(", ")},)`;
+        }
+        case "map": {
+            const entries = Object.entries(value as Record<string, JsonValue>).map(
+                ([key, entry]) => `${julia_quoted(key)} => ${constant_value_text(type.value, entry, model, false)}`,
+            );
+            return `${is_top ? constant_type_text(type) : "Dict"}(${entries.join(", ")})`;
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// The Julia literal of a scalar.
+function julia_scalar_text(value: boolean | number | string): string {
+    return typeof value === "string" ? julia_quoted(value) : JSON.stringify(value);
+}
+
+// A string as a Julia string literal of ASCII characters only.
+function julia_quoted(value: string): string {
+    return ascii_quoted(value).replaceAll("$", "\\$");
+}
+
 interface ElementCase {
     readonly name: string;
     readonly kind: "array" | "matrix";
@@ -671,6 +761,7 @@ function exported_names(model: Model, layout: GraphLayout | null): string[] {
         }
     }
     names.push("SCHEMA_VERSION", "from_wire", "precompile_wire", "set_driver", "to_wire");
+    names.push(...model.constants.filter((constant) => constant.is_public).map((constant) => constant.name));
     return [...new Set(names)].sort();
 }
 

@@ -34,6 +34,39 @@
                 "height": 300
             }
         },
+        "SLOW_CONFIGURATION": {
+            "doc": "A configuration with a field of an enum.",
+            "public": false,
+            "type": {
+                "$ref": "somegraphs.schema.json#/$defs/PointsGraphConfiguration"
+            },
+            "value": {
+                "kind": "PointsGraphConfiguration",
+                "mode": "slow"
+            }
+        },
+        "PLAIN_FORMAT": {
+            "doc": "A format with a null field.",
+            "public": false,
+            "type": {
+                "$ref": "somegraphs.schema.json#/$defs/NumberFormat"
+            },
+            "value": {
+                "kind": "NumberFormat",
+                "digits": null
+            }
+        },
+        "NO_STYLES": {
+            "doc": "No styles.",
+            "public": false,
+            "type": {
+                "type": "array",
+                "items": {
+                    "$ref": "somegraphs.schema.json#/$defs/DistributionStyle"
+                }
+            },
+            "value": []
+        },
         "DEFAULT_MODE": {
             "doc": "The mode by default.",
             "public": false,

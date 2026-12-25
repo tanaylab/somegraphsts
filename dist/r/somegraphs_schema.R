@@ -6066,3 +6066,412 @@ HeatmapGraphPlacement <- function(rows, columns) {
         columns = list(write = .write_struct, read = .read_struct("SidePlacement"))
     )
 )
+
+#' The color scales which a \link{NamedPalette} names. Its name may add suffixes, which change the scale (see
+#' \link{NamedPalette}). Each scale is the value of each of its colors, in non-decreasing order, from 0 to 1.
+#'
+#' @export
+named_color_scales <- list(
+    Twilight = list(
+        list(0, "#e2d9e2"),
+        list(0.1111111111111111, "#9ebbc9"),
+        list(0.2222222222222222, "#6785be"),
+        list(0.3333333333333333, "#5e43a5"),
+        list(0.4444444444444444, "#421257"),
+        list(0.5555555555555556, "#471340"),
+        list(0.6666666666666666, "#8e2c50"),
+        list(0.7777777777777778, "#ba6657"),
+        list(0.8888888888888888, "#ceac94"),
+        list(1, "#e2d9e2")
+    ),
+    IceFire = list(
+        list(0, "#000000"),
+        list(0.0625, "#001f4d"),
+        list(0.125, "#003786"),
+        list(0.1875, "#0e58a8"),
+        list(0.25, "#217eb8"),
+        list(0.3125, "#30a4ca"),
+        list(0.375, "#54c8df"),
+        list(0.4375, "#9be4ef"),
+        list(0.5, "#e1e9d1"),
+        list(0.5625, "#f3d573"),
+        list(0.625, "#e7b000"),
+        list(0.6875, "#da8200"),
+        list(0.75, "#c65400"),
+        list(0.8125, "#ac2301"),
+        list(0.875, "#820000"),
+        list(0.9375, "#4c0000"),
+        list(1, "#000000")
+    ),
+    Edge = list(
+        list(0, "#313131"),
+        list(0.0625, "#3d019d"),
+        list(0.125, "#3810dc"),
+        list(0.1875, "#2d47f9"),
+        list(0.25, "#2593ff"),
+        list(0.3125, "#2adef6"),
+        list(0.375, "#60fdfa"),
+        list(0.4375, "#aefdff"),
+        list(0.5, "#f3f3f1"),
+        list(0.5625, "#fffda9"),
+        list(0.625, "#fafd5b"),
+        list(0.6875, "#f7da29"),
+        list(0.75, "#ff8e25"),
+        list(0.8125, "#f8432d"),
+        list(0.875, "#d90d39"),
+        list(0.9375, "#97023d"),
+        list(1, "#313131")
+    ),
+    Phase = list(
+        list(0, "rgb(167, 119, 12)"),
+        list(0.09090909090909091, "rgb(197, 96, 51)"),
+        list(0.18181818181818182, "rgb(217, 67, 96)"),
+        list(0.2727272727272727, "rgb(221, 38, 163)"),
+        list(0.36363636363636365, "rgb(196, 59, 224)"),
+        list(0.45454545454545453, "rgb(153, 97, 244)"),
+        list(0.5454545454545454, "rgb(95, 127, 228)"),
+        list(0.6363636363636364, "rgb(40, 144, 183)"),
+        list(0.7272727272727273, "rgb(15, 151, 136)"),
+        list(0.8181818181818182, "rgb(39, 153, 79)"),
+        list(0.9090909090909091, "rgb(119, 141, 17)"),
+        list(1, "rgb(167, 119, 12)")
+    ),
+    HSV = list(
+        list(0, "#ff0000"),
+        list(0.1111111111111111, "#ffa700"),
+        list(0.2222222222222222, "#afff00"),
+        list(0.3333333333333333, "#08ff00"),
+        list(0.4444444444444444, "#00ff9f"),
+        list(0.5555555555555556, "#00b7ff"),
+        list(0.6666666666666666, "#0010ff"),
+        list(0.7777777777777778, "#9700ff"),
+        list(0.8888888888888888, "#ff00bf"),
+        list(1, "#ff0000")
+    ),
+    mrybm = list(
+        list(0, "#f884f7"),
+        list(0.0625, "#f968c4"),
+        list(0.125, "#ea4388"),
+        list(0.1875, "#cf244b"),
+        list(0.25, "#b51a15"),
+        list(0.3125, "#bd4304"),
+        list(0.375, "#cc6904"),
+        list(0.4375, "#d58f04"),
+        list(0.5, "#cfaa27"),
+        list(0.5625, "#a19f62"),
+        list(0.625, "#588a93"),
+        list(0.6875, "#2269c4"),
+        list(0.75, "#3e3ef0"),
+        list(0.8125, "#6b4ef9"),
+        list(0.875, "#956bfa"),
+        list(0.9375, "#cd7dfe"),
+        list(1, "#f884f7")
+    ),
+    mygbm = list(
+        list(0, "#ef55f1"),
+        list(0.0625, "#fb84ce"),
+        list(0.125, "#fbafa1"),
+        list(0.1875, "#fcd471"),
+        list(0.25, "#f0ed35"),
+        list(0.3125, "#c6e516"),
+        list(0.375, "#96d310"),
+        list(0.4375, "#61c10b"),
+        list(0.5, "#31ac28"),
+        list(0.5625, "#439064"),
+        list(0.625, "#3d719a"),
+        list(0.6875, "#284ec8"),
+        list(0.75, "#2e21ea"),
+        list(0.8125, "#6324f5"),
+        list(0.875, "#9139fa"),
+        list(0.9375, "#c543fa"),
+        list(1, "#ef55f1")
+    ),
+    Blackbody = list(
+        list(0, "rgb(0,0,0)"),
+        list(0.2, "rgb(230,0,0)"),
+        list(0.4, "rgb(230,210,0)"),
+        list(0.7, "rgb(255,255,255)"),
+        list(1, "rgb(160,200,255)")
+    ),
+    Bluered = list(list(0, "rgb(0,0,255)"), list(1, "rgb(255,0,0)")),
+    Blues = list(
+        list(0, "rgb(5,10,172)"),
+        list(0.35, "rgb(40,60,190)"),
+        list(0.5, "rgb(70,100,245)"),
+        list(0.6, "rgb(90,120,245)"),
+        list(0.7, "rgb(106,137,247)"),
+        list(1, "rgb(220,220,220)")
+    ),
+    Cividis = list(
+        list(0, "rgb(0,32,76)"),
+        list(0.058823529411764705, "rgb(0,42,102)"),
+        list(0.11764705882352941, "rgb(0,52,110)"),
+        list(0.17647058823529413, "rgb(39,63,108)"),
+        list(0.23529411764705882, "rgb(60,74,107)"),
+        list(0.29411764705882354, "rgb(76,85,107)"),
+        list(0.35294117647058826, "rgb(91,95,109)"),
+        list(0.4117647058823529, "rgb(104,106,112)"),
+        list(0.47058823529411764, "rgb(117,117,117)"),
+        list(0.5294117647058824, "rgb(131,129,120)"),
+        list(0.5882352941176471, "rgb(146,140,120)"),
+        list(0.6470588235294118, "rgb(161,152,118)"),
+        list(0.7058823529411765, "rgb(176,165,114)"),
+        list(0.7647058823529411, "rgb(192,177,109)"),
+        list(0.8235294117647058, "rgb(209,191,102)"),
+        list(0.8823529411764706, "rgb(225,204,92)"),
+        list(0.9411764705882353, "rgb(243,219,79)"),
+        list(1, "rgb(255,233,69)")
+    ),
+    Earth = list(
+        list(0, "rgb(0,0,130)"),
+        list(0.1, "rgb(0,180,180)"),
+        list(0.2, "rgb(40,210,40)"),
+        list(0.4, "rgb(230,230,50)"),
+        list(0.6, "rgb(120,70,20)"),
+        list(1, "rgb(255,255,255)")
+    ),
+    Electric = list(
+        list(0, "rgb(0,0,0)"),
+        list(0.15, "rgb(30,0,100)"),
+        list(0.4, "rgb(120,0,100)"),
+        list(0.6, "rgb(160,90,0)"),
+        list(0.8, "rgb(230,200,0)"),
+        list(1, "rgb(255,250,220)")
+    ),
+    Greens = list(
+        list(0, "rgb(0,68,27)"),
+        list(0.125, "rgb(0,109,44)"),
+        list(0.25, "rgb(35,139,69)"),
+        list(0.375, "rgb(65,171,93)"),
+        list(0.5, "rgb(116,196,118)"),
+        list(0.625, "rgb(161,217,155)"),
+        list(0.75, "rgb(199,233,192)"),
+        list(0.875, "rgb(229,245,224)"),
+        list(1, "rgb(247,252,245)")
+    ),
+    Greys = list(list(0, "rgb(0,0,0)"), list(1, "rgb(255,255,255)")),
+    Hot = list(
+        list(0, "rgb(0,0,0)"),
+        list(0.3, "rgb(230,0,0)"),
+        list(0.6, "rgb(255,210,0)"),
+        list(1, "rgb(255,255,255)")
+    ),
+    Jet = list(
+        list(0, "rgb(0,0,131)"),
+        list(0.125, "rgb(0,60,170)"),
+        list(0.375, "rgb(5,255,255)"),
+        list(0.625, "rgb(255,255,0)"),
+        list(0.875, "rgb(250,0,0)"),
+        list(1, "rgb(128,0,0)")
+    ),
+    Picnic = list(
+        list(0, "rgb(0,0,255)"),
+        list(0.1, "rgb(51,153,255)"),
+        list(0.2, "rgb(102,204,255)"),
+        list(0.3, "rgb(153,204,255)"),
+        list(0.4, "rgb(204,204,255)"),
+        list(0.5, "rgb(255,255,255)"),
+        list(0.6, "rgb(255,204,255)"),
+        list(0.7, "rgb(255,153,255)"),
+        list(0.8, "rgb(255,102,204)"),
+        list(0.9, "rgb(255,102,102)"),
+        list(1, "rgb(255,0,0)")
+    ),
+    Portland = list(
+        list(0, "rgb(12,51,131)"),
+        list(0.25, "rgb(10,136,186)"),
+        list(0.5, "rgb(242,211,56)"),
+        list(0.75, "rgb(242,143,56)"),
+        list(1, "rgb(217,30,30)")
+    ),
+    Rainbow = list(
+        list(0, "rgb(150,0,90)"),
+        list(0.125, "rgb(0,0,200)"),
+        list(0.25, "rgb(0,25,255)"),
+        list(0.375, "rgb(0,152,255)"),
+        list(0.5, "rgb(44,255,150)"),
+        list(0.625, "rgb(151,255,0)"),
+        list(0.75, "rgb(255,234,0)"),
+        list(0.875, "rgb(255,111,0)"),
+        list(1, "rgb(255,0,0)")
+    ),
+    RdBu = list(
+        list(0, "rgb(5,10,172)"),
+        list(0.35, "rgb(106,137,247)"),
+        list(0.5, "rgb(190,190,190)"),
+        list(0.6, "rgb(220,170,132)"),
+        list(0.7, "rgb(230,145,90)"),
+        list(1, "rgb(178,10,28)")
+    ),
+    BuWtRd = list(list(0, "rgb(5,10,172)"), list(0.5, "rgb(255,255,255)"), list(1, "rgb(178,10,28)")),
+    WtYlOrRdDm = list(
+        list(0, "white"),
+        list(0.25, "yellow"),
+        list(0.5, "orange"),
+        list(0.75, "darkred"),
+        list(1, "dimgray")
+    ),
+    Reds = list(
+        list(0, "rgb(220,220,220)"),
+        list(0.2, "rgb(245,195,157)"),
+        list(0.4, "rgb(245,160,105)"),
+        list(1, "rgb(178,10,28)")
+    ),
+    Viridis = list(
+        list(0, "#440154"),
+        list(0.06274509803921569, "#48186a"),
+        list(0.12549019607843137, "#472d7b"),
+        list(0.18823529411764706, "#424086"),
+        list(0.25098039215686274, "#3b528b"),
+        list(0.3137254901960784, "#33638d"),
+        list(0.3764705882352941, "#2c728e"),
+        list(0.4392156862745098, "#26828e"),
+        list(0.5019607843137255, "#21918c"),
+        list(0.5647058823529412, "#1fa088"),
+        list(0.6274509803921569, "#28ae80"),
+        list(0.6901960784313725, "#3fbc73"),
+        list(0.7529411764705882, "#5ec962"),
+        list(0.8156862745098039, "#84d44b"),
+        list(0.8784313725490196, "#addc30"),
+        list(0.9411764705882353, "#d8e219"),
+        list(1, "#fde725")
+    ),
+    YlGnBu = list(
+        list(0, "rgb(8,29,88)"),
+        list(0.125, "rgb(37,52,148)"),
+        list(0.25, "rgb(34,94,168)"),
+        list(0.375, "rgb(29,145,192)"),
+        list(0.5, "rgb(65,182,196)"),
+        list(0.625, "rgb(127,205,187)"),
+        list(0.75, "rgb(199,233,180)"),
+        list(0.875, "rgb(237,248,217)"),
+        list(1, "rgb(255,255,217)")
+    ),
+    YlOrRd = list(
+        list(0, "rgb(128,0,38)"),
+        list(0.125, "rgb(189,0,38)"),
+        list(0.25, "rgb(227,26,28)"),
+        list(0.375, "rgb(252,78,42)"),
+        list(0.5, "rgb(253,141,60)"),
+        list(0.625, "rgb(254,178,76)"),
+        list(0.75, "rgb(254,217,118)"),
+        list(0.875, "rgb(255,237,160)"),
+        list(1, "rgb(255,255,204)")
+    )
+)
+
+#' The color of the entities whose categorical value is empty, by default. The `HSV` color scale of a computed palette
+#' holds only fully saturated colors, and this isn't one of them.
+#'
+#' @export
+empty_category_color <- "grey"
+
+#' The format of a value of a hover when no `hover_format` is given, for a floating point value: 3 significant digits.
+#' An integer value is shown in full.
+#'
+#' @export
+default_hover_format <- NumberFormat(sigdigits = 3)
+
+#' The separator of the groups of digits of the text of a number: a narrow no-break space, the SI digit group separator.
+#'
+#' @noRd
+.digits_separator <- "\u202F"
+
+#' The number of digits of each group of the text of a number, on both sides of the decimal point.
+#'
+#' @noRd
+.digits_per_group <- 3L
+
+#' The least number of digits of the exponent of a scientific text (e.g. `1.23e+05`).
+#'
+#' @noRd
+.exponent_digits <- 2L
+
+#' The mark before the exponent of a scientific text.
+#'
+#' @noRd
+.exponent_mark <- "e"
+
+#' The sign after the text of a percent.
+#'
+#' @noRd
+.percent_sign <- "%"
+
+#' The text of a value which isn't a number.
+#'
+#' @noRd
+.nan_text <- "NaN"
+
+#' The text of the positive infinity.
+#'
+#' @noRd
+.infinity_text <- "Inf"
+
+#' The text of the negative infinity.
+#'
+#' @noRd
+.negative_infinity_text <- "-Inf"
+
+#' The styles of a distribution which have a density scale.
+#'
+#' @noRd
+.density_styles <- c("HistogramDistribution", "CumulativeDistribution")
+
+#' The leaf fields of an \link{AxisConfiguration}, in their order in the schema, each with what hides it: `no_title`,
+#' `no_ticks`, `not_numeric` or `not_positioned` (the facts of `AXIS_FACTS`), `ticks_hidden` (`show_ticks: false`) or
+#' `grid_hidden` (`show_grid: false`). A graph draws a field unless one of these holds.
+#'
+#' @noRd
+.axis_field_hiders <- list(
+    list("scale.minimum", c("not_numeric")),
+    list("scale.maximum", c("not_numeric")),
+    list("scale.include_hidden", c("not_numeric")),
+    list("scale.log_base", c("not_numeric")),
+    list("scale.log_regularization", c("not_numeric")),
+    list("scale.percent", c("not_numeric")),
+    list("scale.ticks_digits", c("no_ticks", "ticks_hidden", "not_numeric")),
+    list("position", c("not_positioned")),
+    list("position_value", c("not_positioned")),
+    list("show_ticks", c("no_ticks")),
+    list("ticks_angle", c("no_ticks", "ticks_hidden")),
+    list("ticks_font.size", c("no_ticks", "ticks_hidden")),
+    list("ticks_font.is_bold", c("no_ticks", "ticks_hidden")),
+    list("ticks_font.is_italic", c("no_ticks", "ticks_hidden")),
+    list("show_grid", c("not_numeric")),
+    list("grid_color", c("not_numeric", "grid_hidden")),
+    list("title", c("no_title")),
+    list("title_font.size", c("no_title")),
+    list("title_font.is_bold", c("no_title")),
+    list("title_font.is_italic", c("no_title"))
+)
+
+#' The facts of each axis of each kind of graph configuration: whether the axis has `no_title`, `no_ticks`, is
+#' `not_numeric` (has no scale and no grid) or is `not_positioned`. A fact holds `always`, if `separate`
+#' (`sub_graphs.separate`), if `overlay` (not `sub_graphs.separate`), or if `no_density_scale` (the style of the
+#' distribution isn't one of `DENSITY_STYLES`).
+#'
+#' @noRd
+.axis_facts <- list(
+    PointsGraphConfiguration = list(x_axis = list(), y_axis = list()),
+    LineGraphConfiguration = list(x_axis = list(), y_axis = list()),
+    LinesGraphConfiguration = list(x_axis = list(), y_axis = list()),
+    BarsGraphConfiguration = list(value_axis = c(not_positioned = "always"), bar_axis = c(not_numeric = "always")),
+    SeriesBarsGraphConfiguration = list(
+        value_axis = c(not_positioned = "always"),
+        bar_axis = c(not_numeric = "always")
+    ),
+    DistributionGraphConfiguration = list(
+        value_axis = c(not_positioned = "always"),
+        density_axis = c(no_ticks = "no_density_scale", not_numeric = "no_density_scale", not_positioned = "always")
+    ),
+    DistributionsGraphConfiguration = list(
+        value_axis = c(not_positioned = "always"),
+        density_axis = c(
+            no_title = "separate",
+            no_ticks = "no_density_scale",
+            not_numeric = "no_density_scale",
+            not_positioned = "always"
+        ),
+        series_axis = c(no_title = "overlay", no_ticks = "overlay", not_numeric = "always", not_positioned = "always")
+    )
+)

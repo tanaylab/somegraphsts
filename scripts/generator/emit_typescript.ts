@@ -39,6 +39,7 @@
 import { isDeepStrictEqual } from "node:util";
 
 import { Ajv2020, standalone_code } from "../typescript_tools.ts";
+import { ascii_quoted, constant_struct } from "./constant_values.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
 import type { SchemaFile } from "./load_schema.ts";
 import { part_fields_name, resolved_type, view_method_names } from "./load_views.ts";
@@ -2409,24 +2410,13 @@ function definition_value_text(name: string, value: JsonValue, model: Model, imp
     if (typeof value === "string") {
         return ascii_quoted(value);
     }
-    const { kind, ...fields } = value as Record<string, JsonValue>;
-    const struct_name = model.definitions.get(name)?.kind === "union" ? (kind as string) : name;
-    imports.set(struct_name, false);
-    const field_texts = Object.entries(fields).map(([field_name, field]) => {
-        if (typeof field === "object" && field !== null) {
-            throw new Error(`a field of a constant's ${struct_name} isn't a scalar: ${field_name}`); // UNTESTED
-        }
-        return `${field_name}: ${typeof field === "string" ? ascii_quoted(field) : JSON.stringify(field)}`;
+    const struct = constant_struct(name, value, model);
+    imports.set(struct.name, false);
+    const field_texts = struct.fields.map((field) => {
+        const field_text = typeof field.value === "string" ? ascii_quoted(field.value) : JSON.stringify(field.value);
+        return `${field.name}: ${field_text}`;
     });
-    return `new ${struct_name}({ ${field_texts.join(", ")} })`;
-}
-
-// A string as a TypeScript string literal of ASCII characters only (each other UTF-16 unit as a `\u` escape).
-function ascii_quoted(value: string): string {
-    return JSON.stringify(value).replace(
-        /[\u007f-\uffff]/g,
-        (unit) => `\\u${unit.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`,
-    );
+    return `new ${struct.name}({ ${field_texts.join(", ")} })`;
 }
 
 /**

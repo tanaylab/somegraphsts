@@ -41,6 +41,9 @@ __all__ = [
     "Circle",
     "ContinuousPalette",
     "DEFAULT_BASE_PATHS",
+    "DEFAULT_COLOR",
+    "DEFAULT_FORMAT",
+    "DEFAULT_SIZE",
     "DistributionStyle",
     "Drawn",
     "Edge",
@@ -3863,3 +3866,93 @@ def points_graph(
         ),
         configuration=configuration,
     )
+
+
+DEFAULT_COLOR: str = "grey"
+"""
+The color of a :py:obj:`Circle` by default.
+"""
+
+
+DEFAULT_FORMAT: HoverFormat = NumberFormat(digits=2)
+"""
+The format of a hover by default.
+"""
+
+
+DEFAULT_SIZE: Size = Size(width=400, height=300)
+"""
+The size of a graph by default.
+"""
+
+
+_SLOW_CONFIGURATION: PointsGraphConfiguration = PointsGraphConfiguration(mode=Mode.slow)
+"""
+A configuration with a field of an enum.
+"""
+
+
+_PLAIN_FORMAT: NumberFormat = NumberFormat(digits=None)
+"""
+A format with a null field.
+"""
+
+
+_NO_STYLES: list[DistributionStyle] = []
+"""
+No styles.
+"""
+
+
+_DEFAULT_MODE: Mode = Mode.fast
+"""
+The mode by default.
+"""
+
+
+_SEPARATOR: str = "\u202f"
+"""
+A narrow no-break space.
+"""
+
+
+_COUNT: int = 3
+"""
+An integer.
+"""
+
+
+_RATIO: float = 0.25
+"""
+A number.
+"""
+
+
+_IS_ON: bool = True
+"""
+A boolean.
+"""
+
+
+_STYLES: list[DistributionStyle] = [DistributionStyle.CurveDistribution, DistributionStyle.BoxDistribution]
+"""
+Some styles.
+"""
+
+
+_PAIRS: list[tuple[float, str]] = [(0, "red"), (1, "blue")]
+"""
+Some pairs of a number and a string.
+"""
+
+
+_LEVELS: dict[Literal["low", "high"], Literal["on", "off"]] = {"low": "off", "high": "on"}
+"""
+A level of each of some names.
+"""
+
+
+_SCALES: dict[str, list[float]] = {"first": [0, 0.5, 1], "second": []}
+"""
+Some numbers of each name.
+"""
