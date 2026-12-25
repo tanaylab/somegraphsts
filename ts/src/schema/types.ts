@@ -1805,13 +1805,17 @@ export interface BandsDataOptions {
 }
 
 /**
- * How to map colors data to colors (see {@link ColorsConfiguration}): {@link AutomaticColors}, a {@link NamedPalette},
- * a {@link ContinuousPalette} or a {@link CategoricalPalette}.
+ * How to map colors data to colors (see {@link ColorsConfiguration}): {@link AutomaticColors}, a {@link NumericPalette}
+ * (a {@link NamedPalette} or a {@link ContinuousPalette}), a {@link CategoricalPalette} or a {@link
+ * ComputedCategoricalPalette}.
  */
-export type Palette = AutomaticColors | NamedPalette | ContinuousPalette | CategoricalPalette;
+export type Palette = AutomaticColors | NumericPalette | CategoricalPalette | ComputedCategoricalPalette;
+
+/** A color scale for numeric values: a {@link NamedPalette} or a {@link ContinuousPalette}. */
+export type NumericPalette = NamedPalette | ContinuousPalette;
 
 /**
- * The `palette` of a {@link ColorsConfiguration} specifying that string color values are categorical keys (rather than
+ * The `palette` of a {@link ColorsConfiguration} specifying that string color values are categories (rather than
  * explicit color names), to be shown as separate series whose colors are picked automatically (the same way colors are
  * picked for any other series). This is the only way to have separate auto-colored series without specifying the colors
  * at all. An entity whose value is empty is drawn in the `empty_color`. The empty value takes none of the automatic
@@ -1891,7 +1895,7 @@ export interface AutomaticColorsOptions {
  * The suffixes use `1e-6` as a color difference "too small to matter". Don't use fractions this small in them.
  */
 export class NamedPalette {
-    /** Identifies this member of {@link Palette}. */
+    /** Identifies this member of {@link NumericPalette}. */
     readonly kind = "NamedPalette";
 
     /** The name of the color scale, with its suffixes (if any). */
@@ -1929,7 +1933,7 @@ export interface NamedPaletteOptions {
  * range of values must not be empty.
  */
 export class ContinuousPalette {
-    /** Identifies this member of {@link Palette}. */
+    /** Identifies this member of {@link NumericPalette}. */
     readonly kind = "ContinuousPalette";
 
     #values: NumberArray;
@@ -1980,18 +1984,18 @@ export interface ContinuousPaletteOptions {
 }
 
 /**
- * A categorical palette, mapping string values to colors. An entity whose value is empty is drawn in the color of the
- * empty key, so the palette needs one if a shown entity has the empty value. The legend lists the values in the order
- * of the palette, except the empty value, which has no entry in it.
+ * A categorical palette, mapping string values (categories) to colors. An entity whose value is empty is drawn in the
+ * color of the empty category, so the palette needs one if a shown entity has the empty value. The legend lists the
+ * categories in the order of the palette, except the empty one, which has no entry in it.
  */
 export class CategoricalPalette {
     /** Identifies this member of {@link Palette}. */
     readonly kind = "CategoricalPalette";
 
-    /** The values, in the order of the legend. */
-    keys: string[];
+    /** The categories, in the order of the legend. */
+    categories: string[];
 
-    /** The color of each value. */
+    /** The color of each category. */
     colors: string[];
 
     /**
@@ -2000,8 +2004,8 @@ export class CategoricalPalette {
      * @param options The fields.
      */
     constructor(options: CategoricalPaletteOptions) {
-        check_options(options, "CategoricalPalette", ["keys", "colors"]);
-        this.keys = check_array(options.keys, "CategoricalPalette.keys", (value_1, path_1) =>
+        check_options(options, "CategoricalPalette", ["categories", "colors"]);
+        this.categories = check_array(options.categories, "CategoricalPalette.categories", (value_1, path_1) =>
             check_string(value_1, path_1),
         );
         this.colors = check_array(options.colors, "CategoricalPalette.colors", (value_1, path_1) =>
@@ -2016,17 +2020,92 @@ export class CategoricalPalette {
      * @param path The path of this value, in the errors.
      */
     check(path = "value"): void {
-        check_array(this.keys, `${path}.keys`, (value_1, path_1) => check_string(value_1, path_1));
+        check_array(this.categories, `${path}.categories`, (value_1, path_1) => check_string(value_1, path_1));
         check_array(this.colors, `${path}.colors`, (value_1, path_1) => check_string(value_1, path_1));
     }
 }
 
 /** The fields of a new {@link CategoricalPalette}. */
 export interface CategoricalPaletteOptions {
-    /** The values, in the order of the legend. */
-    keys: string[];
-    /** The color of each value. */
+    /** The categories, in the order of the legend. */
+    categories: string[];
+    /** The color of each category. */
     colors: string[];
+}
+
+/**
+ * A categorical palette whose colors are taken from a color scale when the graph is drawn. Each of the (unique)
+ * non-empty categories, sorted by their UTF-16 code units, gets the color of the `palette` at `index / n`, where
+ * `index` (from 1) is its place among the `n` of them, so the colors of a cyclical scale (such as the default `HSV`)
+ * don't repeat. The empty category takes none of these colors. If it is one of the categories, it gets the
+ * `empty_color`, after the others. The result is drawn as the {@link CategoricalPalette} of the categories in this
+ * order, and their colors.
+ */
+export class ComputedCategoricalPalette {
+    /** Identifies this member of {@link Palette}. */
+    readonly kind = "ComputedCategoricalPalette";
+
+    /** The categories, in any order, possibly repeated. */
+    categories: string[];
+
+    #palette: NumericPalette;
+
+    /** The color of the empty category. If it is `null`, the categories can't include the empty one. */
+    empty_color: string | null;
+
+    /**
+     * Construct a {@link ComputedCategoricalPalette} from its fields. Each field is checked (and converted) as when it
+     * is set.
+     *
+     * @param options The fields. A field which isn't given has its default.
+     */
+    constructor(options: ComputedCategoricalPaletteOptions) {
+        check_options(options, "ComputedCategoricalPalette", ["categories", "palette", "empty_color"]);
+        this.categories = check_array(options.categories, "ComputedCategoricalPalette.categories", (value_1, path_1) =>
+            check_string(value_1, path_1),
+        );
+        this.#palette = to_union(
+            options.palette === undefined ? new NamedPalette({ name: "HSV" }) : options.palette,
+            "ComputedCategoricalPalette.palette",
+            NUMERIC_PALETTE_UNION,
+        );
+        this.empty_color = check_maybe(
+            options.empty_color === undefined ? "grey" : options.empty_color,
+            "ComputedCategoricalPalette.empty_color",
+            (value_1, path_1) => check_string(value_1, path_1),
+        );
+    }
+
+    /** The color scale the colors are taken from. */
+    get palette(): NumericPalette {
+        return this.#palette;
+    }
+
+    set palette(value: NumericPaletteInput) {
+        this.#palette = to_union(value, "ComputedCategoricalPalette.palette", NUMERIC_PALETTE_UNION);
+    }
+
+    /**
+     * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+     * or in an array in place. It fails at the first wrong value, naming its path.
+     *
+     * @param path The path of this value, in the errors.
+     */
+    check(path = "value"): void {
+        check_array(this.categories, `${path}.categories`, (value_1, path_1) => check_string(value_1, path_1));
+        walk_member(this.#palette, `${path}.palette`, NUMERIC_PALETTE_UNION);
+        check_maybe(this.empty_color, `${path}.empty_color`, (value_1, path_1) => check_string(value_1, path_1));
+    }
+}
+
+/** The fields of a new {@link ComputedCategoricalPalette}. A field which isn't given has its default. */
+export interface ComputedCategoricalPaletteOptions {
+    /** The categories, in any order, possibly repeated. */
+    categories: string[];
+    /** The color scale the colors are taken from. */
+    palette?: NumericPaletteInput;
+    /** The color of the empty category. If it is `null`, the categories can't include the empty one. */
+    empty_color?: string | null;
 }
 
 /**
@@ -2366,6 +2445,7 @@ export interface SizesConfigurationOptions {
  * | `null` | {@link NamedPalette} | num[] | Any | Any | Named scale (5) |
  * | `null` | {@link ContinuousPalette} | num[] | Any | Any | Manual scale (6) |
  * | `null` | {@link CategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
+ * | `null` | {@link ComputedCategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
  * | `null` | {@link AutomaticColors} | str[] | Restricted(S) | Any | Automatic (8) |
  * | `null` | Numeric(P) | `by_density` | Any | Any | By density (9) |
  *
@@ -2392,11 +2472,12 @@ export interface SizesConfigurationOptions {
  * values will also be transformed by the `scale`). The values must be in non-decreasing order, and the overall range of
  * values must not be empty.
  *
- * **Categorical (7):** The colors data contains values of the categorical palette. Each value of a shown entity must be
- * a key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend has
- * no entry for the empty value.
+ * **Categorical (7):** The colors data contains categories of the categorical palette (a {@link
+ * ComputedCategoricalPalette} is first turned into its {@link CategoricalPalette}). Each value of a shown entity must
+ * be a category of the palette. An entity whose value is empty is drawn in the color of the palette's empty category.
+ * The legend has no entry for the empty value.
  *
- * **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see {@link
+ * **Automatic (8):** The colors data contains categories, whose colors are picked automatically (see {@link
  * AutomaticColors}). An entity whose value is empty is drawn in the `empty_color` of the {@link AutomaticColors}, which
  * is `grey` by default. The empty value takes none of the automatic colors. The legend has no entry for it. A `null`
  * `empty_color` rejects an empty value of a shown entity.
@@ -11783,6 +11864,9 @@ export type PaletteInput =
     | Readonly<Record<string, string>>
     | readonly (readonly [number, string])[];
 
+/** A {@link NumericPalette}, or one of its shorthands. */
+export type NumericPaletteInput = NumericPalette | string | readonly (readonly [number, string])[];
+
 /** A {@link LegendConfiguration}, an array of its fields in order, or an object of them. */
 export type LegendConfigurationInput =
     | LegendConfiguration
@@ -12787,9 +12871,9 @@ function read_continuous_palette(json: unknown, reader: WireReader, path: string
 function write_categorical_palette(value: CategoricalPalette, writer: WireWriter, path: string): Json {
     return {
         kind: "CategoricalPalette",
-        keys: writer.vector(
-            check_array(value.keys, `${path}.keys`, (value_1, path_1) => check_string(value_1, path_1)),
-            `${path}.keys`,
+        categories: writer.vector(
+            check_array(value.categories, `${path}.categories`, (value_1, path_1) => check_string(value_1, path_1)),
+            `${path}.categories`,
         ),
         colors: writer.vector(
             check_array(value.colors, `${path}.colors`, (value_1, path_1) => check_string(value_1, path_1)),
@@ -12802,10 +12886,47 @@ function write_categorical_palette(value: CategoricalPalette, writer: WireWriter
 function read_categorical_palette(json: unknown, reader: WireReader, path: string): CategoricalPalette {
     const fields = json as Readonly<Record<string, unknown>>;
     return new CategoricalPalette({
-        keys: check_array(reader.vector(fields.keys), `${path}.keys`, (value_1, path_1) =>
+        categories: check_array(reader.vector(fields.categories), `${path}.categories`, (value_1, path_1) =>
             check_string(value_1, path_1),
         ),
         colors: check_array(reader.vector(fields.colors), `${path}.colors`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    });
+}
+
+// Write a ComputedCategoricalPalette to the wire, checking each field and each value it holds.
+function write_computed_categorical_palette(value: ComputedCategoricalPalette, writer: WireWriter, path: string): Json {
+    return {
+        kind: "ComputedCategoricalPalette",
+        categories: writer.vector(
+            check_array(value.categories, `${path}.categories`, (value_1, path_1) => check_string(value_1, path_1)),
+            `${path}.categories`,
+        ),
+        palette: write_value(
+            check_member(value.palette, `${path}.palette`, NUMERIC_PALETTE_UNION),
+            writer,
+            `${path}.palette`,
+        ),
+        empty_color: check_maybe(value.empty_color, `${path}.empty_color`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+    };
+}
+
+// Read a ComputedCategoricalPalette from the wire, converting each field at its path.
+function read_computed_categorical_palette(
+    json: unknown,
+    reader: WireReader,
+    path: string,
+): ComputedCategoricalPalette {
+    const fields = json as Readonly<Record<string, unknown>>;
+    return new ComputedCategoricalPalette({
+        categories: check_array(reader.vector(fields.categories), `${path}.categories`, (value_1, path_1) =>
+            check_string(value_1, path_1),
+        ),
+        palette: read_numeric_palette(fields.palette, reader, `${path}.palette`),
+        empty_color: check_maybe(fields.empty_color, `${path}.empty_color`, (value_1, path_1) =>
             check_string(value_1, path_1),
         ),
     });
@@ -15401,8 +15522,23 @@ function read_palette(json: unknown, reader: WireReader, path: string): Palette 
             return read_continuous_palette(json, reader, path);
         case "CategoricalPalette":
             return read_categorical_palette(json, reader, path);
+        case "ComputedCategoricalPalette":
+            return read_computed_categorical_palette(json, reader, path);
         default:
             return unknown_kind(path, fields.kind, "Palette");
+    }
+}
+
+// Read a NumericPalette from the wire, by its kind.
+function read_numeric_palette(json: unknown, reader: WireReader, path: string): NumericPalette {
+    const fields = json as Readonly<Record<string, unknown>>;
+    switch (fields.kind) {
+        case "NamedPalette":
+            return read_named_palette(json, reader, path);
+        case "ContinuousPalette":
+            return read_continuous_palette(json, reader, path);
+        default:
+            return unknown_kind(path, fields.kind, "NumericPalette");
     }
 }
 
@@ -15519,6 +15655,9 @@ function write_value(value: unknown, writer: WireWriter, path: string): Json {
     }
     if (value instanceof CategoricalPalette) {
         return write_categorical_palette(value, writer, path);
+    }
+    if (value instanceof ComputedCategoricalPalette) {
+        return write_computed_categorical_palette(value, writer, path);
     }
     if (value instanceof LegendConfiguration) {
         return write_legend_configuration(value, writer, path);
@@ -15754,6 +15893,8 @@ export interface SchemaTypes {
     ContinuousPalette: ContinuousPalette;
     /** A {@link CategoricalPalette}. */
     CategoricalPalette: CategoricalPalette;
+    /** A {@link ComputedCategoricalPalette}. */
+    ComputedCategoricalPalette: ComputedCategoricalPalette;
     /** A {@link LegendConfiguration}. */
     LegendConfiguration: LegendConfiguration;
     /** A {@link SizesConfiguration}. */
@@ -15892,6 +16033,8 @@ export interface SchemaTypes {
     Graph: Graph;
     /** A {@link Palette}. */
     Palette: Palette;
+    /** A {@link NumericPalette}. */
+    NumericPalette: NumericPalette;
     /** A {@link HoverFormat}. */
     HoverFormat: HoverFormat;
     /** A {@link BaseHoverFormat}. */
@@ -15923,6 +16066,10 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
     NamedPalette: { check: checks.check_named_palette, read: read_named_palette },
     ContinuousPalette: { check: checks.check_continuous_palette, read: read_continuous_palette },
     CategoricalPalette: { check: checks.check_categorical_palette, read: read_categorical_palette },
+    ComputedCategoricalPalette: {
+        check: checks.check_computed_categorical_palette,
+        read: read_computed_categorical_palette,
+    },
     LegendConfiguration: { check: checks.check_legend_configuration, read: read_legend_configuration },
     SizesConfiguration: { check: checks.check_sizes_configuration, read: read_sizes_configuration },
     ColorsConfiguration: { check: checks.check_colors_configuration, read: read_colors_configuration },
@@ -16010,6 +16157,7 @@ const WIRE_TYPES: { readonly [Name in keyof SchemaTypes]: WireType<SchemaTypes[N
     AbstractPartData: { check: checks.check_abstract_part_data, read: read_abstract_part_data },
     Graph: { check: checks.check_graph, read: read_graph },
     Palette: { check: checks.check_palette, read: read_palette },
+    NumericPalette: { check: checks.check_numeric_palette, read: read_numeric_palette },
     HoverFormat: { check: checks.check_hover_format, read: read_hover_format },
     BaseHoverFormat: { check: checks.check_base_hover_format, read: read_base_hover_format },
     VectorHoverLine: { check: checks.check_vector_hover_line, read: read_vector_hover_line },
@@ -16223,7 +16371,16 @@ function clone_continuous_palette(value: ContinuousPalette): ContinuousPalette {
 
 // Clone a CategoricalPalette: a new value, of the clone of each field.
 function clone_categorical_palette(value: CategoricalPalette): CategoricalPalette {
-    return new CategoricalPalette({ keys: value.keys, colors: value.colors });
+    return new CategoricalPalette({ categories: value.categories, colors: value.colors });
+}
+
+// Clone a ComputedCategoricalPalette: a new value, of the clone of each field.
+function clone_computed_categorical_palette(value: ComputedCategoricalPalette): ComputedCategoricalPalette {
+    return new ComputedCategoricalPalette({
+        categories: value.categories,
+        palette: clone_numeric_palette(value.palette),
+        empty_color: value.empty_color,
+    });
 }
 
 // Clone a LegendConfiguration: a new value, of the clone of each field.
@@ -16875,6 +17032,18 @@ function clone_palette(value: Palette): Palette {
             return clone_continuous_palette(value);
         case "CategoricalPalette":
             return clone_categorical_palette(value);
+        case "ComputedCategoricalPalette":
+            return clone_computed_categorical_palette(value);
+    }
+}
+
+// Clone a NumericPalette, by its kind.
+function clone_numeric_palette(value: NumericPalette): NumericPalette {
+    switch (value.kind) {
+        case "NamedPalette":
+            return clone_named_palette(value);
+        case "ContinuousPalette":
+            return clone_continuous_palette(value);
     }
 }
 
@@ -16979,6 +17148,9 @@ function clone_value(value: unknown): unknown {
     }
     if (value instanceof CategoricalPalette) {
         return clone_categorical_palette(value);
+    }
+    if (value instanceof ComputedCategoricalPalette) {
+        return clone_computed_categorical_palette(value);
     }
     if (value instanceof LegendConfiguration) {
         return clone_legend_configuration(value);
@@ -17483,10 +17655,20 @@ const BANDS_DATA_STRUCT: StructShape<BandsData> = {
 // The shape of Palette.
 const PALETTE_UNION: UnionShape<Palette> = {
     name: "Palette",
-    members: [AutomaticColors, NamedPalette, ContinuousPalette, CategoricalPalette],
+    members: [AutomaticColors, NamedPalette, ContinuousPalette, CategoricalPalette, ComputedCategoricalPalette],
     scalars: [{ scalar: "string", build: (value) => new NamedPalette(options_of({ name: value })) }],
     arrays: [],
-    map: (keys, values) => new CategoricalPalette(options_of({ keys: keys, colors: values })),
+    map: (keys, values) => new CategoricalPalette(options_of({ categories: keys, colors: values })),
+    pairs: (firsts, seconds) => new ContinuousPalette(options_of({ values: firsts, colors: seconds })),
+};
+
+// The shape of NumericPalette.
+const NUMERIC_PALETTE_UNION: UnionShape<NumericPalette> = {
+    name: "NumericPalette",
+    members: [NamedPalette, ContinuousPalette],
+    scalars: [{ scalar: "string", build: (value) => new NamedPalette(options_of({ name: value })) }],
+    arrays: [],
+    map: null,
     pairs: (firsts, seconds) => new ContinuousPalette(options_of({ values: firsts, colors: seconds })),
 };
 

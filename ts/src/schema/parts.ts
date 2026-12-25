@@ -18,6 +18,7 @@ import {
     BundledFont,
     CategoricalPalette,
     ColorsConfiguration,
+    ComputedCategoricalPalette,
     ContinuousPalette,
     DistributionConfiguration,
     DistributionData,
@@ -121,6 +122,13 @@ function bands_configuration_parts(value: BandsConfiguration): object[] {
     parts.push(value.low);
     parts.push(value.middle);
     parts.push(value.high);
+    return parts;
+}
+
+// The parts of a ComputedCategoricalPalette: the structs which its fields hold.
+function computed_categorical_palette_parts(value: ComputedCategoricalPalette): object[] {
+    const parts: object[] = [];
+    parts.push(value.palette);
     return parts;
 }
 
@@ -637,6 +645,9 @@ export function struct_parts(value: unknown): object[] | null {
     }
     if (value instanceof BandsConfiguration) {
         return bands_configuration_parts(value);
+    }
+    if (value instanceof ComputedCategoricalPalette) {
+        return computed_categorical_palette_parts(value);
     }
     if (value instanceof LegendConfiguration) {
         return legend_configuration_parts(value);

@@ -7,7 +7,7 @@
             "y": [-1, 0, 1, 2],
             "orientation": "v",
             "marker": {
-                "color": ["#FF0000", "grey", "#0010FF", "#08FF00"]
+                "color": ["#ff0000", "grey", "#0010ff", "#08ff00"]
             },
             "hoverinfo": "none",
             "showlegend": false
@@ -60,7 +60,7 @@
             "layout": {}
         },
         "uirevision": "327209fbf8a63ab6",
-        "datarevision": "110404c19f9c84c4"
+        "datarevision": "e288a8cd3b935398"
     },
     "config": {
         "doubleClick": "reset",

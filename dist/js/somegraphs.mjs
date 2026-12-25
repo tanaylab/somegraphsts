@@ -10779,14 +10779,24 @@ validate68.evaluated = { props: true, dynamicProps: false, dynamicItems: false }
 var schema34 = {
   oneOf: [
     { $ref: "#/$defs/AutomaticColors" },
-    { $ref: "#/$defs/NamedPalette" },
-    { $ref: "#/$defs/ContinuousPalette" },
-    { $ref: "#/$defs/CategoricalPalette" }
+    { $ref: "#/$defs/NumericPalette" },
+    { $ref: "#/$defs/CategoricalPalette" },
+    { $ref: "#/$defs/ComputedCategoricalPalette" }
   ],
   type: "object",
   discriminator: { propertyName: "kind" },
   required: ["kind"],
-  properties: { kind: { enum: ["AutomaticColors", "NamedPalette", "ContinuousPalette", "CategoricalPalette"] } }
+  properties: {
+    kind: {
+      enum: [
+        "AutomaticColors",
+        "NamedPalette",
+        "ContinuousPalette",
+        "CategoricalPalette",
+        "ComputedCategoricalPalette"
+      ]
+    }
+  }
 };
 function validate82(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
@@ -10959,10 +10969,17 @@ function validate82(data, { instancePath = "", parentData, parentDataProperty, r
   return errors === 0;
 }
 validate82.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate83(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+var schema36 = {
+  oneOf: [{ $ref: "#/$defs/NamedPalette" }, { $ref: "#/$defs/ContinuousPalette" }],
+  type: "object",
+  discriminator: { propertyName: "kind" },
+  required: ["kind"],
+  properties: { kind: { enum: ["NamedPalette", "ContinuousPalette"] } }
+};
+function validate84(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate83.evaluated;
+  const evaluated0 = validate84.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -11066,11 +11083,11 @@ function validate83(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate83.errors = vErrors;
+  validate84.errors = vErrors;
   return errors === 0;
 }
-validate83.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema38 = {
+validate84.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema39 = {
   type: "object",
   additionalProperties: false,
   required: ["$buffer", "dtype", "length"],
@@ -11080,10 +11097,10 @@ var schema38 = {
     length: { type: "integer", minimum: 0 }
   }
 };
-function validate85(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate86(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate85.evaluated;
+  const evaluated0 = validate86.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -11195,7 +11212,7 @@ function validate85(data, { instancePath = "", parentData, parentDataProperty, r
           instancePath: instancePath + "/dtype",
           schemaPath: "#/properties/dtype/enum",
           keyword: "enum",
-          params: { allowedValues: schema38.properties.dtype.enum },
+          params: { allowedValues: schema39.properties.dtype.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -11256,11 +11273,11 @@ function validate85(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate85.errors = vErrors;
+  validate86.errors = vErrors;
   return errors === 0;
 }
-validate85.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema39 = {
+validate86.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema40 = {
   type: "object",
   additionalProperties: false,
   required: ["$buffer", "dtype", "length"],
@@ -11270,10 +11287,10 @@ var schema39 = {
     length: { type: "integer", minimum: 0 }
   }
 };
-function validate87(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate88(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate87.evaluated;
+  const evaluated0 = validate88.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -11384,7 +11401,7 @@ function validate87(data, { instancePath = "", parentData, parentDataProperty, r
           instancePath: instancePath + "/dtype",
           schemaPath: "#/properties/dtype/enum",
           keyword: "enum",
-          params: { allowedValues: schema39.properties.dtype.enum },
+          params: { allowedValues: schema40.properties.dtype.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -11445,14 +11462,14 @@ function validate87(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate87.errors = vErrors;
+  validate88.errors = vErrors;
   return errors === 0;
 }
-validate87.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate84(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate88.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate85(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate84.evaluated;
+  const evaluated0 = validate85.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -11632,14 +11649,14 @@ function validate84(data, { instancePath = "", parentData, parentDataProperty, r
         passing0 = 0;
       }
       const _errs9 = errors;
-      if (!validate85(data1, {
+      if (!validate86(data1, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate85.errors : vErrors.concat(validate85.errors);
+        vErrors = vErrors === null ? validate86.errors : vErrors.concat(validate86.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs9 === errors;
@@ -11738,14 +11755,14 @@ function validate84(data, { instancePath = "", parentData, parentDataProperty, r
         passing1 = 0;
       }
       const _errs16 = errors;
-      if (!validate87(data3, {
+      if (!validate88(data3, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs16 === errors;
@@ -11798,14 +11815,14 @@ function validate84(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate84.errors = vErrors;
+  validate85.errors = vErrors;
   return errors === 0;
 }
-validate84.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate89(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate85.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate83(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate89.evaluated;
+  const evaluated0 = validate83.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -11828,13 +11845,123 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
       }
       errors++;
     }
-    if (data.keys === void 0) {
+    if (data.kind !== void 0) {
+      let data0 = data.kind;
+      if (!(data0 === "NamedPalette" || data0 === "ContinuousPalette")) {
+        const err1 = {
+          instancePath: instancePath + "/kind",
+          schemaPath: "#/properties/kind/enum",
+          keyword: "enum",
+          params: { allowedValues: schema36.properties.kind.enum },
+          message: "must be equal to one of the allowed values"
+        };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    const tag0 = data.kind;
+    if (typeof tag0 == "string") {
+      if (tag0 === "NamedPalette") {
+        if (!validate84(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate84.errors : vErrors.concat(validate84.errors);
+          errors = vErrors.length;
+        }
+        var props0 = true;
+      } else if (tag0 === "ContinuousPalette") {
+        if (!validate85(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate85.errors : vErrors.concat(validate85.errors);
+          errors = vErrors.length;
+        }
+        if (props0 !== true) {
+          props0 = true;
+        }
+      } else {
+        const err2 = {
+          instancePath,
+          schemaPath: "#/discriminator",
+          keyword: "discriminator",
+          params: { error: "mapping", tag: "kind", tagValue: tag0 },
+          message: 'value of tag "kind" must be in oneOf'
+        };
+        if (vErrors === null) {
+          vErrors = [err2];
+        } else {
+          vErrors.push(err2);
+        }
+        errors++;
+      }
+    } else {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/discriminator",
+        keyword: "discriminator",
+        params: { error: "tag", tag: "kind", tagValue: tag0 },
+        message: 'tag "kind" must be string'
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+  } else {
+    const err4 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object"
+    };
+    if (vErrors === null) {
+      vErrors = [err4];
+    } else {
+      vErrors.push(err4);
+    }
+    errors++;
+  }
+  validate83.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate83.evaluated = { dynamicProps: true, dynamicItems: false };
+function validate92(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate92.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.kind === void 0) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "kind" },
+        message: "must have required property 'kind'"
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.categories === void 0) {
       const err1 = {
         instancePath,
         schemaPath: "#/required",
         keyword: "required",
-        params: { missingProperty: "keys" },
-        message: "must have required property 'keys'"
+        params: { missingProperty: "categories" },
+        message: "must have required property 'categories'"
       };
       if (vErrors === null) {
         vErrors = [err1];
@@ -11859,7 +11986,7 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
       errors++;
     }
     for (const key0 in data) {
-      if (!(key0 === "kind" || key0 === "keys" || key0 === "colors")) {
+      if (!(key0 === "kind" || key0 === "categories" || key0 === "colors")) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -11892,8 +12019,8 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
         errors++;
       }
     }
-    if (data.keys !== void 0) {
-      let data1 = data.keys;
+    if (data.categories !== void 0) {
+      let data1 = data.categories;
       const _errs4 = errors;
       let valid1 = false;
       let passing0 = null;
@@ -11901,8 +12028,8 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
       if (Array.isArray(data1)) {
         if (data1.length < 1) {
           const err5 = {
-            instancePath: instancePath + "/keys",
-            schemaPath: "#/properties/keys/oneOf/0/minItems",
+            instancePath: instancePath + "/categories",
+            schemaPath: "#/properties/categories/oneOf/0/minItems",
             keyword: "minItems",
             params: { limit: 1 },
             message: "must NOT have fewer than 1 items"
@@ -11918,8 +12045,8 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
         for (let i0 = 0; i0 < len0; i0++) {
           if (typeof data1[i0] !== "string") {
             const err6 = {
-              instancePath: instancePath + "/keys/" + i0,
-              schemaPath: "#/properties/keys/oneOf/0/items/type",
+              instancePath: instancePath + "/categories/" + i0,
+              schemaPath: "#/properties/categories/oneOf/0/items/type",
               keyword: "type",
               params: { type: "string" },
               message: "must be string"
@@ -11934,8 +12061,8 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
         }
       } else {
         const err7 = {
-          instancePath: instancePath + "/keys",
-          schemaPath: "#/properties/keys/oneOf/0/type",
+          instancePath: instancePath + "/categories",
+          schemaPath: "#/properties/categories/oneOf/0/type",
           keyword: "type",
           params: { type: "array" },
           message: "must be array"
@@ -11953,14 +12080,14 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
         passing0 = 0;
       }
       const _errs9 = errors;
-      if (!validate87(data1, {
-        instancePath: instancePath + "/keys",
+      if (!validate88(data1, {
+        instancePath: instancePath + "/categories",
         parentData: data,
-        parentDataProperty: "keys",
+        parentDataProperty: "categories",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs9 === errors;
@@ -11975,8 +12102,8 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
       }
       if (!valid1) {
         const err8 = {
-          instancePath: instancePath + "/keys",
-          schemaPath: "#/properties/keys/oneOf",
+          instancePath: instancePath + "/categories",
+          schemaPath: "#/properties/categories/oneOf",
           keyword: "oneOf",
           params: { passingSchemas: passing0 },
           message: "must match exactly one schema in oneOf"
@@ -12059,14 +12186,14 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
         passing1 = 0;
       }
       const _errs16 = errors;
-      if (!validate87(data3, {
+      if (!validate88(data3, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs16 === errors;
@@ -12119,10 +12246,329 @@ function validate89(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate89.errors = vErrors;
+  validate92.errors = vErrors;
   return errors === 0;
 }
-validate89.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+validate92.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate95(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate95.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.kind === void 0) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "kind" },
+        message: "must have required property 'kind'"
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.categories === void 0) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "categories" },
+        message: "must have required property 'categories'"
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.palette === void 0) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "palette" },
+        message: "must have required property 'palette'"
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.empty_color === void 0) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "empty_color" },
+        message: "must have required property 'empty_color'"
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "kind" || key0 === "categories" || key0 === "palette" || key0 === "empty_color")) {
+        const err4 = {
+          instancePath,
+          schemaPath: "#/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties"
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.kind !== void 0) {
+      if ("ComputedCategoricalPalette" !== data.kind) {
+        const err5 = {
+          instancePath: instancePath + "/kind",
+          schemaPath: "#/properties/kind/const",
+          keyword: "const",
+          params: { allowedValue: "ComputedCategoricalPalette" },
+          message: "must be equal to constant"
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+    }
+    if (data.categories !== void 0) {
+      let data1 = data.categories;
+      const _errs4 = errors;
+      let valid1 = false;
+      let passing0 = null;
+      const _errs5 = errors;
+      if (Array.isArray(data1)) {
+        if (data1.length < 1) {
+          const err6 = {
+            instancePath: instancePath + "/categories",
+            schemaPath: "#/properties/categories/oneOf/0/minItems",
+            keyword: "minItems",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 items"
+          };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+        const len0 = data1.length;
+        for (let i0 = 0; i0 < len0; i0++) {
+          if (typeof data1[i0] !== "string") {
+            const err7 = {
+              instancePath: instancePath + "/categories/" + i0,
+              schemaPath: "#/properties/categories/oneOf/0/items/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string"
+            };
+            if (vErrors === null) {
+              vErrors = [err7];
+            } else {
+              vErrors.push(err7);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err8 = {
+          instancePath: instancePath + "/categories",
+          schemaPath: "#/properties/categories/oneOf/0/type",
+          keyword: "type",
+          params: { type: "array" },
+          message: "must be array"
+        };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+      var _valid0 = _errs5 === errors;
+      if (_valid0) {
+        valid1 = true;
+        passing0 = 0;
+      }
+      const _errs9 = errors;
+      if (!validate88(data1, {
+        instancePath: instancePath + "/categories",
+        parentData: data,
+        parentDataProperty: "categories",
+        rootData,
+        dynamicAnchors
+      })) {
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
+        errors = vErrors.length;
+      }
+      var _valid0 = _errs9 === errors;
+      if (_valid0 && valid1) {
+        valid1 = false;
+        passing0 = [passing0, 1];
+      } else {
+        if (_valid0) {
+          valid1 = true;
+          passing0 = 1;
+        }
+      }
+      if (!valid1) {
+        const err9 = {
+          instancePath: instancePath + "/categories",
+          schemaPath: "#/properties/categories/oneOf",
+          keyword: "oneOf",
+          params: { passingSchemas: passing0 },
+          message: "must match exactly one schema in oneOf"
+        };
+        if (vErrors === null) {
+          vErrors = [err9];
+        } else {
+          vErrors.push(err9);
+        }
+        errors++;
+      } else {
+        errors = _errs4;
+        if (vErrors !== null) {
+          if (_errs4) {
+            vErrors.length = _errs4;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+    if (data.palette !== void 0) {
+      if (!validate83(data.palette, {
+        instancePath: instancePath + "/palette",
+        parentData: data,
+        parentDataProperty: "palette",
+        rootData,
+        dynamicAnchors
+      })) {
+        vErrors = vErrors === null ? validate83.errors : vErrors.concat(validate83.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.empty_color !== void 0) {
+      let data4 = data.empty_color;
+      const _errs12 = errors;
+      let valid4 = false;
+      let passing1 = null;
+      const _errs13 = errors;
+      if (typeof data4 !== "string") {
+        const err10 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf/0/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string"
+        };
+        if (vErrors === null) {
+          vErrors = [err10];
+        } else {
+          vErrors.push(err10);
+        }
+        errors++;
+      }
+      var _valid1 = _errs13 === errors;
+      if (_valid1) {
+        valid4 = true;
+        passing1 = 0;
+      }
+      const _errs15 = errors;
+      if (data4 !== null) {
+        const err11 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf/1/type",
+          keyword: "type",
+          params: { type: "null" },
+          message: "must be null"
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+      var _valid1 = _errs15 === errors;
+      if (_valid1 && valid4) {
+        valid4 = false;
+        passing1 = [passing1, 1];
+      } else {
+        if (_valid1) {
+          valid4 = true;
+          passing1 = 1;
+        }
+      }
+      if (!valid4) {
+        const err12 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf",
+          keyword: "oneOf",
+          params: { passingSchemas: passing1 },
+          message: "must match exactly one schema in oneOf"
+        };
+        if (vErrors === null) {
+          vErrors = [err12];
+        } else {
+          vErrors.push(err12);
+        }
+        errors++;
+      } else {
+        errors = _errs12;
+        if (vErrors !== null) {
+          if (_errs12) {
+            vErrors.length = _errs12;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+  } else {
+    const err13 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object"
+    };
+    if (vErrors === null) {
+      vErrors = [err13];
+    } else {
+      vErrors.push(err13);
+    }
+    errors++;
+  }
+  validate95.errors = vErrors;
+  return errors === 0;
+}
+validate95.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
 function validate81(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -12151,7 +12597,7 @@ function validate81(data, { instancePath = "", parentData, parentDataProperty, r
     }
     if (data.kind !== void 0) {
       let data0 = data.kind;
-      if (!(data0 === "AutomaticColors" || data0 === "NamedPalette" || data0 === "ContinuousPalette" || data0 === "CategoricalPalette")) {
+      if (!(data0 === "AutomaticColors" || data0 === "NamedPalette" || data0 === "ContinuousPalette" || data0 === "CategoricalPalette" || data0 === "ComputedCategoricalPalette")) {
         const err1 = {
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
@@ -12179,21 +12625,43 @@ function validate81(data, { instancePath = "", parentData, parentDataProperty, r
         if (!validate83(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
           vErrors = vErrors === null ? validate83.errors : vErrors.concat(validate83.errors);
           errors = vErrors.length;
+        } else {
+          var props1 = validate83.evaluated.props;
         }
-        if (props0 !== true) {
-          props0 = true;
+        if (props0 !== true && props1 !== void 0) {
+          if (props1 === true) {
+            props0 = true;
+          } else {
+            props0 = props0 || {};
+            Object.assign(props0, props1);
+          }
         }
       } else if (tag0 === "ContinuousPalette") {
-        if (!validate84(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate84.errors : vErrors.concat(validate84.errors);
+        if (!validate83(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate83.errors : vErrors.concat(validate83.errors);
+          errors = vErrors.length;
+        } else {
+          var props2 = validate83.evaluated.props;
+        }
+        if (props0 !== true && props2 !== void 0) {
+          if (props2 === true) {
+            props0 = true;
+          } else {
+            props0 = props0 || {};
+            Object.assign(props0, props2);
+          }
+        }
+      } else if (tag0 === "CategoricalPalette") {
+        if (!validate92(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate92.errors : vErrors.concat(validate92.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
-      } else if (tag0 === "CategoricalPalette") {
-        if (!validate89(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate89.errors : vErrors.concat(validate89.errors);
+      } else if (tag0 === "ComputedCategoricalPalette") {
+        if (!validate95(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate95.errors : vErrors.concat(validate95.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -12249,10 +12717,10 @@ function validate81(data, { instancePath = "", parentData, parentDataProperty, r
   return errors === 0;
 }
 validate81.evaluated = { dynamicProps: true, dynamicItems: false };
-function validate98(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate105(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate98.evaluated;
+  const evaluated0 = validate105.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -12872,10 +13340,10 @@ function validate98(data, { instancePath = "", parentData, parentDataProperty, r
     }
     errors++;
   }
-  validate98.errors = vErrors;
+  validate105.errors = vErrors;
   return errors === 0;
 }
-validate98.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+validate105.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
 function validate80(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -13173,14 +13641,14 @@ function validate80(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.legend !== void 0) {
-      if (!validate98(data.legend, {
+      if (!validate105(data.legend, {
         instancePath: instancePath + "/legend",
         parentData: data,
         parentDataProperty: "legend",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate98.errors : vErrors.concat(validate98.errors);
+        vErrors = vErrors === null ? validate105.errors : vErrors.concat(validate105.errors);
         errors = vErrors.length;
       }
     }
@@ -13280,10 +13748,10 @@ function validate80(data, { instancePath = "", parentData, parentDataProperty, r
   return errors === 0;
 }
 validate80.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate103(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate110(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate103.evaluated;
+  const evaluated0 = validate110.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -13617,14 +14085,14 @@ function validate103(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.legend !== void 0) {
-      if (!validate98(data.legend, {
+      if (!validate105(data.legend, {
         instancePath: instancePath + "/legend",
         parentData: data,
         parentDataProperty: "legend",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate98.errors : vErrors.concat(validate98.errors);
+        vErrors = vErrors === null ? validate105.errors : vErrors.concat(validate105.errors);
         errors = vErrors.length;
       }
     }
@@ -13720,10 +14188,10 @@ function validate103(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate103.errors = vErrors;
+  validate110.errors = vErrors;
   return errors === 0;
 }
-validate103.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+validate110.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
 function validate79(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -13825,14 +14293,14 @@ function validate79(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.sizes !== void 0) {
-      if (!validate103(data.sizes, {
+      if (!validate110(data.sizes, {
         instancePath: instancePath + "/sizes",
         parentData: data,
         parentDataProperty: "sizes",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate103.errors : vErrors.concat(validate103.errors);
+        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
         errors = vErrors.length;
       }
     }
@@ -13921,11 +14389,11 @@ function validate79(data, { instancePath = "", parentData, parentDataProperty, r
   return errors === 0;
 }
 validate79.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema45 = { type: "string", enum: ["SolidLine", "DashLine", "DotLine", "DashDotLine"] };
-function validate111(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+var schema47 = { type: "string", enum: ["SolidLine", "DashLine", "DotLine", "DashDotLine"] };
+function validate118(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate111.evaluated;
+  const evaluated0 = validate118.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -13952,7 +14420,7 @@ function validate111(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema45.enum },
+      params: { allowedValues: schema47.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -13962,14 +14430,14 @@ function validate111(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate111.errors = vErrors;
+  validate118.errors = vErrors;
   return errors === 0;
 }
-validate111.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate110(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate118.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate117(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate110.evaluated;
+  const evaluated0 = validate117.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -14168,14 +14636,14 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
       let valid2 = false;
       let passing1 = null;
       const _errs10 = errors;
-      if (!validate111(data1, {
+      if (!validate118(data1, {
         instancePath: instancePath + "/style",
         parentData: data,
         parentDataProperty: "style",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate111.errors : vErrors.concat(validate111.errors);
+        vErrors = vErrors === null ? validate118.errors : vErrors.concat(validate118.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs10 === errors;
@@ -14343,14 +14811,14 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate110.errors = vErrors;
+  validate117.errors = vErrors;
   return errors === 0;
 }
-validate110.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate108(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate117.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate115(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate108.evaluated;
+  const evaluated0 = validate115.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -14617,26 +15085,26 @@ function validate108(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.border !== void 0) {
-      if (!validate110(data.border, {
+      if (!validate117(data.border, {
         instancePath: instancePath + "/border",
         parentData: data,
         parentDataProperty: "border",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -14655,14 +15123,14 @@ function validate108(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate108.errors = vErrors;
+  validate115.errors = vErrors;
   return errors === 0;
 }
-validate108.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate120(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate115.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate127(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate120.evaluated;
+  const evaluated0 = validate127.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -14826,14 +15294,14 @@ function validate120(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -14852,14 +15320,14 @@ function validate120(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate120.errors = vErrors;
+  validate127.errors = vErrors;
   return errors === 0;
 }
-validate120.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate119(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate127.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate126(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate119.evaluated;
+  const evaluated0 = validate126.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -14930,38 +15398,38 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.low !== void 0) {
-      if (!validate120(data.low, {
+      if (!validate127(data.low, {
         instancePath: instancePath + "/low",
         parentData: data,
         parentDataProperty: "low",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate120.errors : vErrors.concat(validate120.errors);
+        vErrors = vErrors === null ? validate127.errors : vErrors.concat(validate127.errors);
         errors = vErrors.length;
       }
     }
     if (data.middle !== void 0) {
-      if (!validate120(data.middle, {
+      if (!validate127(data.middle, {
         instancePath: instancePath + "/middle",
         parentData: data,
         parentDataProperty: "middle",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate120.errors : vErrors.concat(validate120.errors);
+        vErrors = vErrors === null ? validate127.errors : vErrors.concat(validate127.errors);
         errors = vErrors.length;
       }
     }
     if (data.high !== void 0) {
-      if (!validate120(data.high, {
+      if (!validate127(data.high, {
         instancePath: instancePath + "/high",
         parentData: data,
         parentDataProperty: "high",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate120.errors : vErrors.concat(validate120.errors);
+        vErrors = vErrors === null ? validate127.errors : vErrors.concat(validate127.errors);
         errors = vErrors.length;
       }
     }
@@ -14980,10 +15448,10 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate119.errors = vErrors;
+  validate126.errors = vErrors;
   return errors === 0;
 }
-validate119.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+validate126.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
 function validate54(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -15397,14 +15865,14 @@ function validate54(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.labels !== void 0) {
-      if (!validate108(data.labels, {
+      if (!validate115(data.labels, {
         instancePath: instancePath + "/labels",
         parentData: data,
         parentDataProperty: "labels",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate108.errors : vErrors.concat(validate108.errors);
+        vErrors = vErrors === null ? validate115.errors : vErrors.concat(validate115.errors);
         errors = vErrors.length;
       }
     }
@@ -15433,14 +15901,14 @@ function validate54(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.edges_style !== void 0) {
-      if (!validate111(data.edges_style, {
+      if (!validate118(data.edges_style, {
         instancePath: instancePath + "/edges_style",
         parentData: data,
         parentDataProperty: "edges_style",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate111.errors : vErrors.concat(validate111.errors);
+        vErrors = vErrors === null ? validate118.errors : vErrors.concat(validate118.errors);
         errors = vErrors.length;
       }
     }
@@ -15462,38 +15930,38 @@ function validate54(data, { instancePath = "", parentData, parentDataProperty, r
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate119(data.vertical_bands, {
+      if (!validate126(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate119(data.horizontal_bands, {
+      if (!validate126(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate119(data.diagonal_bands, {
+      if (!validate126(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -15516,7 +15984,7 @@ function validate54(data, { instancePath = "", parentData, parentDataProperty, r
   return errors === 0;
 }
 validate54.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema48 = {
+var schema50 = {
   type: "object",
   additionalProperties: false,
   required: [
@@ -15555,10 +16023,10 @@ var schema48 = {
     diagonal_bands: { $ref: "#/$defs/BandsConfiguration" }
   }
 };
-function validate128(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate135(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate128.evaluated;
+  const evaluated0 = validate135.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -15762,7 +16230,7 @@ function validate128(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema48.properties, key0)) {
+      if (!func1.call(schema50.properties, key0)) {
         const err13 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -15849,14 +16317,14 @@ function validate128(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -16140,38 +16608,38 @@ function validate128(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate119(data.vertical_bands, {
+      if (!validate126(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate119(data.horizontal_bands, {
+      if (!validate126(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate119(data.diagonal_bands, {
+      if (!validate126(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -16190,11 +16658,11 @@ function validate128(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate128.errors = vErrors;
+  validate135.errors = vErrors;
   return errors === 0;
 }
-validate128.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema49 = {
+validate135.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema51 = {
   type: "object",
   additionalProperties: false,
   required: [
@@ -16237,11 +16705,11 @@ var schema49 = {
     stacking: { oneOf: [{ $ref: "#/$defs/Stacking" }, { type: "null" }] }
   }
 };
-var schema50 = { type: "string", enum: ["StackValues", "StackFractions"] };
-function validate145(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+var schema52 = { type: "string", enum: ["StackValues", "StackFractions"] };
+function validate152(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate145.evaluated;
+  const evaluated0 = validate152.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -16268,7 +16736,7 @@ function validate145(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema50.enum },
+      params: { allowedValues: schema52.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -16278,14 +16746,14 @@ function validate145(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate145.errors = vErrors;
+  validate152.errors = vErrors;
   return errors === 0;
 }
-validate145.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate136(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate152.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate143(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate136.evaluated;
+  const evaluated0 = validate143.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -16519,7 +16987,7 @@ function validate136(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema49.properties, key0)) {
+      if (!func1.call(schema51.properties, key0)) {
         const err15 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -16606,14 +17074,14 @@ function validate136(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -16897,50 +17365,50 @@ function validate136(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate119(data.vertical_bands, {
+      if (!validate126(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate119(data.horizontal_bands, {
+      if (!validate126(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate119(data.diagonal_bands, {
+      if (!validate126(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.legend !== void 0) {
-      if (!validate98(data.legend, {
+      if (!validate105(data.legend, {
         instancePath: instancePath + "/legend",
         parentData: data,
         parentDataProperty: "legend",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate98.errors : vErrors.concat(validate98.errors);
+        vErrors = vErrors === null ? validate105.errors : vErrors.concat(validate105.errors);
         errors = vErrors.length;
       }
     }
@@ -16950,14 +17418,14 @@ function validate136(data, { instancePath = "", parentData, parentDataProperty, 
       let valid4 = false;
       let passing3 = null;
       const _errs35 = errors;
-      if (!validate145(data14, {
+      if (!validate152(data14, {
         instancePath: instancePath + "/stacking",
         parentData: data,
         parentDataProperty: "stacking",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate145.errors : vErrors.concat(validate145.errors);
+        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
         errors = vErrors.length;
       }
       var _valid3 = _errs35 === errors;
@@ -17031,11 +17499,11 @@ function validate136(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate136.errors = vErrors;
+  validate143.errors = vErrors;
   return errors === 0;
 }
-validate136.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema51 = {
+validate143.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema53 = {
   type: "object",
   additionalProperties: false,
   required: [
@@ -17063,11 +17531,11 @@ var schema51 = {
     annotations_font: { $ref: "#/$defs/FontConfiguration" }
   }
 };
-var schema52 = { type: "string", enum: ["HorizontalValues", "VerticalValues"] };
-function validate152(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+var schema54 = { type: "string", enum: ["HorizontalValues", "VerticalValues"] };
+function validate159(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate152.evaluated;
+  const evaluated0 = validate159.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -17094,7 +17562,7 @@ function validate152(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema52.enum },
+      params: { allowedValues: schema54.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -17104,14 +17572,14 @@ function validate152(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate152.errors = vErrors;
+  validate159.errors = vErrors;
   return errors === 0;
 }
-validate152.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate155(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate159.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate162(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate155.evaluated;
+  const evaluated0 = validate162.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -17216,14 +17684,14 @@ function validate155(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate155.errors = vErrors;
+  validate162.errors = vErrors;
   return errors === 0;
 }
-validate155.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate157(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate162.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate164(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate157.evaluated;
+  const evaluated0 = validate164.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -17393,14 +17861,14 @@ function validate157(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate157.errors = vErrors;
+  validate164.errors = vErrors;
   return errors === 0;
 }
-validate157.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate147(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate164.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate154(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate147.evaluated;
+  const evaluated0 = validate154.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -17559,7 +18027,7 @@ function validate147(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema51.properties, key0)) {
+      if (!func1.call(schema53.properties, key0)) {
         const err10 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -17629,26 +18097,26 @@ function validate147(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate119(data.value_bands, {
+      if (!validate126(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.values_orientation !== void 0) {
-      if (!validate152(data.values_orientation, {
+      if (!validate159(data.values_orientation, {
         instancePath: instancePath + "/values_orientation",
         parentData: data,
         parentDataProperty: "values_orientation",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
+        vErrors = vErrors === null ? validate159.errors : vErrors.concat(validate159.errors);
         errors = vErrors.length;
       }
     }
@@ -17665,26 +18133,26 @@ function validate147(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.bars !== void 0) {
-      if (!validate155(data.bars, {
+      if (!validate162(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate155.errors : vErrors.concat(validate155.errors);
+        vErrors = vErrors === null ? validate162.errors : vErrors.concat(validate162.errors);
         errors = vErrors.length;
       }
     }
     if (data.annotations !== void 0) {
-      if (!validate157(data.annotations, {
+      if (!validate164(data.annotations, {
         instancePath: instancePath + "/annotations",
         parentData: data,
         parentDataProperty: "annotations",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate157.errors : vErrors.concat(validate157.errors);
+        vErrors = vErrors === null ? validate164.errors : vErrors.concat(validate164.errors);
         errors = vErrors.length;
       }
     }
@@ -17715,11 +18183,11 @@ function validate147(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate147.errors = vErrors;
+  validate154.errors = vErrors;
   return errors === 0;
 }
-validate147.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema55 = {
+validate154.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema57 = {
   type: "object",
   additionalProperties: false,
   required: [
@@ -17749,10 +18217,10 @@ var schema55 = {
     mirrored: { type: "boolean" }
   }
 };
-function validate168(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate175(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate168.evaluated;
+  const evaluated0 = validate175.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -17954,14 +18422,14 @@ function validate168(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate168.errors = vErrors;
+  validate175.errors = vErrors;
   return errors === 0;
 }
-validate168.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate160(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate175.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate167(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate160.evaluated;
+  const evaluated0 = validate167.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -18135,7 +18603,7 @@ function validate160(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema55.properties, key0)) {
+      if (!func1.call(schema57.properties, key0)) {
         const err11 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -18205,38 +18673,38 @@ function validate160(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values_orientation !== void 0) {
-      if (!validate152(data.values_orientation, {
+      if (!validate159(data.values_orientation, {
         instancePath: instancePath + "/values_orientation",
         parentData: data,
         parentDataProperty: "values_orientation",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
+        vErrors = vErrors === null ? validate159.errors : vErrors.concat(validate159.errors);
         errors = vErrors.length;
       }
     }
     if (data.bars !== void 0) {
-      if (!validate155(data.bars, {
+      if (!validate162(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate155.errors : vErrors.concat(validate155.errors);
+        vErrors = vErrors === null ? validate162.errors : vErrors.concat(validate162.errors);
         errors = vErrors.length;
       }
     }
     if (data.annotations !== void 0) {
-      if (!validate157(data.annotations, {
+      if (!validate164(data.annotations, {
         instancePath: instancePath + "/annotations",
         parentData: data,
         parentDataProperty: "annotations",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate157.errors : vErrors.concat(validate157.errors);
+        vErrors = vErrors === null ? validate164.errors : vErrors.concat(validate164.errors);
         errors = vErrors.length;
       }
     }
@@ -18253,14 +18721,14 @@ function validate160(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.sub_graphs !== void 0) {
-      if (!validate168(data.sub_graphs, {
+      if (!validate175(data.sub_graphs, {
         instancePath: instancePath + "/sub_graphs",
         parentData: data,
         parentDataProperty: "sub_graphs",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate168.errors : vErrors.concat(validate168.errors);
+        vErrors = vErrors === null ? validate175.errors : vErrors.concat(validate175.errors);
         errors = vErrors.length;
       }
     }
@@ -18270,14 +18738,14 @@ function validate160(data, { instancePath = "", parentData, parentDataProperty, 
       let valid1 = false;
       let passing0 = null;
       const _errs13 = errors;
-      if (!validate145(data9, {
+      if (!validate152(data9, {
         instancePath: instancePath + "/stacking",
         parentData: data,
         parentDataProperty: "stacking",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate145.errors : vErrors.concat(validate145.errors);
+        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs13 === errors;
@@ -18368,11 +18836,11 @@ function validate160(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate160.errors = vErrors;
+  validate167.errors = vErrors;
   return errors === 0;
 }
-validate160.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema59 = {
+validate167.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema61 = {
   type: "string",
   enum: [
     "CurveDistribution",
@@ -18385,10 +18853,10 @@ var schema59 = {
     "CumulativeDistribution"
   ]
 };
-function validate175(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate182(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate175.evaluated;
+  const evaluated0 = validate182.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -18415,7 +18883,7 @@ function validate175(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema59.enum },
+      params: { allowedValues: schema61.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -18425,14 +18893,14 @@ function validate175(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate175.errors = vErrors;
+  validate182.errors = vErrors;
   return errors === 0;
 }
-validate175.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate173(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate182.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate180(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate173.evaluated;
+  const evaluated0 = validate180.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -18548,38 +19016,38 @@ function validate173(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values_orientation !== void 0) {
-      if (!validate152(data.values_orientation, {
+      if (!validate159(data.values_orientation, {
         instancePath: instancePath + "/values_orientation",
         parentData: data,
         parentDataProperty: "values_orientation",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
+        vErrors = vErrors === null ? validate159.errors : vErrors.concat(validate159.errors);
         errors = vErrors.length;
       }
     }
     if (data.style !== void 0) {
-      if (!validate175(data.style, {
+      if (!validate182(data.style, {
         instancePath: instancePath + "/style",
         parentData: data,
         parentDataProperty: "style",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate175.errors : vErrors.concat(validate175.errors);
+        vErrors = vErrors === null ? validate182.errors : vErrors.concat(validate182.errors);
         errors = vErrors.length;
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -18709,14 +19177,14 @@ function validate173(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate173.errors = vErrors;
+  validate180.errors = vErrors;
   return errors === 0;
 }
-validate173.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate171(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate180.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate178(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate171.evaluated;
+  const evaluated0 = validate178.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -18876,14 +19344,14 @@ function validate171(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.distribution !== void 0) {
-      if (!validate173(data.distribution, {
+      if (!validate180(data.distribution, {
         instancePath: instancePath + "/distribution",
         parentData: data,
         parentDataProperty: "distribution",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate173.errors : vErrors.concat(validate173.errors);
+        vErrors = vErrors === null ? validate180.errors : vErrors.concat(validate180.errors);
         errors = vErrors.length;
       }
     }
@@ -18900,14 +19368,14 @@ function validate171(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate119(data.value_bands, {
+      if (!validate126(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -18924,14 +19392,14 @@ function validate171(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.cumulative_bands !== void 0) {
-      if (!validate119(data.cumulative_bands, {
+      if (!validate126(data.cumulative_bands, {
         instancePath: instancePath + "/cumulative_bands",
         parentData: data,
         parentDataProperty: "cumulative_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -18950,14 +19418,14 @@ function validate171(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate171.errors = vErrors;
+  validate178.errors = vErrors;
   return errors === 0;
 }
-validate171.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate183(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate178.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate190(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate183.evaluated;
+  const evaluated0 = validate190.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -19132,14 +19600,14 @@ function validate183(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.distribution !== void 0) {
-      if (!validate173(data.distribution, {
+      if (!validate180(data.distribution, {
         instancePath: instancePath + "/distribution",
         parentData: data,
         parentDataProperty: "distribution",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate173.errors : vErrors.concat(validate173.errors);
+        vErrors = vErrors === null ? validate180.errors : vErrors.concat(validate180.errors);
         errors = vErrors.length;
       }
     }
@@ -19156,14 +19624,14 @@ function validate183(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate119(data.value_bands, {
+      if (!validate126(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -19192,14 +19660,14 @@ function validate183(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.sub_graphs !== void 0) {
-      if (!validate168(data.sub_graphs, {
+      if (!validate175(data.sub_graphs, {
         instancePath: instancePath + "/sub_graphs",
         parentData: data,
         parentDataProperty: "sub_graphs",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate168.errors : vErrors.concat(validate168.errors);
+        vErrors = vErrors === null ? validate175.errors : vErrors.concat(validate175.errors);
         errors = vErrors.length;
       }
     }
@@ -19218,14 +19686,14 @@ function validate183(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate183.errors = vErrors;
+  validate190.errors = vErrors;
   return errors === 0;
 }
-validate183.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate193(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate190.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate200(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate193.evaluated;
+  const evaluated0 = validate200.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -19292,11 +19760,11 @@ function validate193(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate193.errors = vErrors;
+  validate200.errors = vErrors;
   return errors === 0;
 }
-validate193.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema63 = {
+validate200.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema65 = {
   type: "object",
   additionalProperties: false,
   properties: {
@@ -19347,11 +19815,11 @@ var schema63 = {
     "max_entries_per_pixel"
   ]
 };
-var schema64 = { type: "string", enum: ["EntriesTicks", "GroupsTicks", "SubgroupsTicks"] };
-function validate199(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+var schema66 = { type: "string", enum: ["EntriesTicks", "GroupsTicks", "SubgroupsTicks"] };
+function validate206(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate199.evaluated;
+  const evaluated0 = validate206.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -19378,7 +19846,7 @@ function validate199(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema64.enum },
+      params: { allowedValues: schema66.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -19388,15 +19856,15 @@ function validate199(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate199.errors = vErrors;
+  validate206.errors = vErrors;
   return errors === 0;
 }
-validate199.evaluated = { dynamicProps: false, dynamicItems: false };
-var schema65 = { type: "string", enum: ["GivenTree", "ClusteredTree", "OrderTree", "SameTree"] };
-function validate203(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate206.evaluated = { dynamicProps: false, dynamicItems: false };
+var schema67 = { type: "string", enum: ["GivenTree", "ClusteredTree", "OrderTree", "SameTree"] };
+function validate210(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate203.evaluated;
+  const evaluated0 = validate210.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -19423,7 +19891,7 @@ function validate203(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema65.enum },
+      params: { allowedValues: schema67.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -19433,11 +19901,11 @@ function validate203(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate203.errors = vErrors;
+  validate210.errors = vErrors;
   return errors === 0;
 }
-validate203.evaluated = { dynamicProps: false, dynamicItems: false };
-var schema66 = {
+validate210.evaluated = { dynamicProps: false, dynamicItems: false };
+var schema68 = {
   type: "string",
   enum: [
     "GivenTreeOrder",
@@ -19451,10 +19919,10 @@ var schema66 = {
     "SameOrder"
   ]
 };
-function validate205(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate212(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate205.evaluated;
+  const evaluated0 = validate212.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -19481,7 +19949,7 @@ function validate205(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema66.enum },
+      params: { allowedValues: schema68.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -19491,18 +19959,18 @@ function validate205(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate205.errors = vErrors;
+  validate212.errors = vErrors;
   return errors === 0;
 }
-validate205.evaluated = { dynamicProps: false, dynamicItems: false };
-var schema67 = {
+validate212.evaluated = { dynamicProps: false, dynamicItems: false };
+var schema69 = {
   type: "string",
   enum: ["SingleLinkage", "AverageLinkage", "CompleteLinkage", "WardLinkage", "WardPreSquaredLinkage"]
 };
-function validate207(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate214(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate207.evaluated;
+  const evaluated0 = validate214.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -19529,7 +19997,7 @@ function validate207(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema67.enum },
+      params: { allowedValues: schema69.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -19539,15 +20007,15 @@ function validate207(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate207.errors = vErrors;
+  validate214.errors = vErrors;
   return errors === 0;
 }
-validate207.evaluated = { dynamicProps: false, dynamicItems: false };
-var schema68 = { type: "string", enum: ["EuclideanMetric", "CorrelationMetric", "CosineMetric", "ManhattanMetric"] };
-function validate209(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate214.evaluated = { dynamicProps: false, dynamicItems: false };
+var schema70 = { type: "string", enum: ["EuclideanMetric", "CorrelationMetric", "CosineMetric", "ManhattanMetric"] };
+function validate216(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate209.evaluated;
+  const evaluated0 = validate216.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -19574,7 +20042,7 @@ function validate209(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema68.enum },
+      params: { allowedValues: schema70.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -19584,14 +20052,14 @@ function validate209(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate209.errors = vErrors;
+  validate216.errors = vErrors;
   return errors === 0;
 }
-validate209.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate196(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate216.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate203(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate196.evaluated;
+  const evaluated0 = validate203.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -19885,7 +20353,7 @@ function validate196(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema63.properties, key0)) {
+      if (!func1.call(schema65.properties, key0)) {
         const err19 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -20145,26 +20613,26 @@ function validate196(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.ticks_source !== void 0) {
-      if (!validate199(data.ticks_source, {
+      if (!validate206(data.ticks_source, {
         instancePath: instancePath + "/ticks_source",
         parentData: data,
         parentDataProperty: "ticks_source",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate199.errors : vErrors.concat(validate199.errors);
+        vErrors = vErrors === null ? validate206.errors : vErrors.concat(validate206.errors);
         errors = vErrors.length;
       }
     }
     if (data.annotations !== void 0) {
-      if (!validate157(data.annotations, {
+      if (!validate164(data.annotations, {
         instancePath: instancePath + "/annotations",
         parentData: data,
         parentDataProperty: "annotations",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate157.errors : vErrors.concat(validate157.errors);
+        vErrors = vErrors === null ? validate164.errors : vErrors.concat(validate164.errors);
         errors = vErrors.length;
       }
     }
@@ -20186,14 +20654,14 @@ function validate196(data, { instancePath = "", parentData, parentDataProperty, 
       let valid3 = false;
       let passing2 = null;
       const _errs25 = errors;
-      if (!validate203(data9, {
+      if (!validate210(data9, {
         instancePath: instancePath + "/tree_source",
         parentData: data,
         parentDataProperty: "tree_source",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate203.errors : vErrors.concat(validate203.errors);
+        vErrors = vErrors === null ? validate210.errors : vErrors.concat(validate210.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs25 === errors;
@@ -20258,14 +20726,14 @@ function validate196(data, { instancePath = "", parentData, parentDataProperty, 
       let valid4 = false;
       let passing3 = null;
       const _errs30 = errors;
-      if (!validate205(data10, {
+      if (!validate212(data10, {
         instancePath: instancePath + "/order_source",
         parentData: data,
         parentDataProperty: "order_source",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate205.errors : vErrors.concat(validate205.errors);
+        vErrors = vErrors === null ? validate212.errors : vErrors.concat(validate212.errors);
         errors = vErrors.length;
       }
       var _valid3 = _errs30 === errors;
@@ -20330,14 +20798,14 @@ function validate196(data, { instancePath = "", parentData, parentDataProperty, 
       let valid5 = false;
       let passing4 = null;
       const _errs35 = errors;
-      if (!validate207(data11, {
+      if (!validate214(data11, {
         instancePath: instancePath + "/linkage",
         parentData: data,
         parentDataProperty: "linkage",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate207.errors : vErrors.concat(validate207.errors);
+        vErrors = vErrors === null ? validate214.errors : vErrors.concat(validate214.errors);
         errors = vErrors.length;
       }
       var _valid4 = _errs35 === errors;
@@ -20402,14 +20870,14 @@ function validate196(data, { instancePath = "", parentData, parentDataProperty, 
       let valid6 = false;
       let passing5 = null;
       const _errs40 = errors;
-      if (!validate209(data12, {
+      if (!validate216(data12, {
         instancePath: instancePath + "/metric",
         parentData: data,
         parentDataProperty: "metric",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate209.errors : vErrors.concat(validate209.errors);
+        vErrors = vErrors === null ? validate216.errors : vErrors.concat(validate216.errors);
         errors = vErrors.length;
       }
       var _valid5 = _errs40 === errors;
@@ -20636,14 +21104,14 @@ function validate196(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.dendogram_line !== void 0) {
-      if (!validate110(data.dendogram_line, {
+      if (!validate117(data.dendogram_line, {
         instancePath: instancePath + "/dendogram_line",
         parentData: data,
         parentDataProperty: "dendogram_line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -20712,18 +21180,18 @@ function validate196(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate196.errors = vErrors;
+  validate203.errors = vErrors;
   return errors === 0;
 }
-validate196.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema69 = {
+validate203.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema71 = {
   type: "string",
   enum: ["HeatmapTopLeft", "HeatmapTopRight", "HeatmapBottomLeft", "HeatmapBottomRight"]
 };
-function validate214(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate221(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate214.evaluated;
+  const evaluated0 = validate221.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -20750,7 +21218,7 @@ function validate214(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema69.enum },
+      params: { allowedValues: schema71.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -20760,14 +21228,14 @@ function validate214(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate214.errors = vErrors;
+  validate221.errors = vErrors;
   return errors === 0;
 }
-validate214.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate191(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate221.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate198(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate191.evaluated;
+  const evaluated0 = validate198.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -20912,50 +21380,50 @@ function validate191(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.entries !== void 0) {
-      if (!validate193(data.entries, {
+      if (!validate200(data.entries, {
         instancePath: instancePath + "/entries",
         parentData: data,
         parentDataProperty: "entries",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate193.errors : vErrors.concat(validate193.errors);
+        vErrors = vErrors === null ? validate200.errors : vErrors.concat(validate200.errors);
         errors = vErrors.length;
       }
     }
     if (data.rows !== void 0) {
-      if (!validate196(data.rows, {
+      if (!validate203(data.rows, {
         instancePath: instancePath + "/rows",
         parentData: data,
         parentDataProperty: "rows",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate196.errors : vErrors.concat(validate196.errors);
+        vErrors = vErrors === null ? validate203.errors : vErrors.concat(validate203.errors);
         errors = vErrors.length;
       }
     }
     if (data.columns !== void 0) {
-      if (!validate196(data.columns, {
+      if (!validate203(data.columns, {
         instancePath: instancePath + "/columns",
         parentData: data,
         parentDataProperty: "columns",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate196.errors : vErrors.concat(validate196.errors);
+        vErrors = vErrors === null ? validate203.errors : vErrors.concat(validate203.errors);
         errors = vErrors.length;
       }
     }
     if (data.origin !== void 0) {
-      if (!validate214(data.origin, {
+      if (!validate221(data.origin, {
         instancePath: instancePath + "/origin",
         parentData: data,
         parentDataProperty: "origin",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate214.errors : vErrors.concat(validate214.errors);
+        vErrors = vErrors === null ? validate221.errors : vErrors.concat(validate221.errors);
         errors = vErrors.length;
       }
     }
@@ -20974,10 +21442,10 @@ function validate191(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate191.errors = vErrors;
+  validate198.errors = vErrors;
   return errors === 0;
 }
-validate191.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+validate198.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
 function validate53(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -21031,56 +21499,56 @@ function validate53(data, { instancePath = "", parentData, parentDataProperty, r
         }
         var props0 = true;
       } else if (tag0 === "LineGraphConfiguration") {
-        if (!validate128(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate128.errors : vErrors.concat(validate128.errors);
+        if (!validate135(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate135.errors : vErrors.concat(validate135.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "LinesGraphConfiguration") {
-        if (!validate136(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate136.errors : vErrors.concat(validate136.errors);
+        if (!validate143(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate143.errors : vErrors.concat(validate143.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "BarsGraphConfiguration") {
-        if (!validate147(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate147.errors : vErrors.concat(validate147.errors);
+        if (!validate154(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate154.errors : vErrors.concat(validate154.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "SeriesBarsGraphConfiguration") {
-        if (!validate160(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate160.errors : vErrors.concat(validate160.errors);
+        if (!validate167(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate167.errors : vErrors.concat(validate167.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "DistributionGraphConfiguration") {
-        if (!validate171(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate171.errors : vErrors.concat(validate171.errors);
+        if (!validate178(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate178.errors : vErrors.concat(validate178.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "DistributionsGraphConfiguration") {
-        if (!validate183(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate183.errors : vErrors.concat(validate183.errors);
+        if (!validate190(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate190.errors : vErrors.concat(validate190.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "HeatmapGraphConfiguration") {
-        if (!validate191(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate191.errors : vErrors.concat(validate191.errors);
+        if (!validate198(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate198.errors : vErrors.concat(validate198.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -21136,8 +21604,8 @@ function validate53(data, { instancePath = "", parentData, parentDataProperty, r
   return errors === 0;
 }
 validate53.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_abstract_graph_data = validate224;
-var schema70 = {
+var check_abstract_graph_data = validate231;
+var schema72 = {
   oneOf: [
     { $ref: "#/$defs/PointsGraphData" },
     { $ref: "#/$defs/LineGraphData" },
@@ -21166,7 +21634,7 @@ var schema70 = {
     }
   }
 };
-var schema71 = {
+var schema73 = {
   type: "object",
   additionalProperties: false,
   required: [
@@ -21196,7 +21664,7 @@ var schema71 = {
     selection: { $ref: "#/$defs/SelectionData" }
   }
 };
-var schema72 = {
+var schema74 = {
   type: "object",
   additionalProperties: false,
   properties: {
@@ -21219,7 +21687,7 @@ var schema72 = {
   },
   required: ["vector", "title"]
 };
-var schema73 = {
+var schema75 = {
   type: "object",
   additionalProperties: false,
   required: ["$buffer", "dtype", "length"],
@@ -21229,10 +21697,10 @@ var schema73 = {
     length: { type: "integer", minimum: 0 }
   }
 };
-function validate227(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate234(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate227.evaluated;
+  const evaluated0 = validate234.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -21344,7 +21812,7 @@ function validate227(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/dtype",
           schemaPath: "#/properties/dtype/enum",
           keyword: "enum",
-          params: { allowedValues: schema73.properties.dtype.enum },
+          params: { allowedValues: schema75.properties.dtype.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -21405,14 +21873,14 @@ function validate227(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate227.errors = vErrors;
+  validate234.errors = vErrors;
   return errors === 0;
 }
-validate227.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate226(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate234.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate233(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate226.evaluated;
+  const evaluated0 = validate233.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -21497,7 +21965,7 @@ function validate226(data, { instancePath = "", parentData, parentDataProperty, 
               instancePath: instancePath + "/vector/" + i0,
               schemaPath: "#/properties/vector/oneOf/0/items/type",
               keyword: "type",
-              params: { type: schema72.properties.vector.oneOf[0].items.type },
+              params: { type: schema74.properties.vector.oneOf[0].items.type },
               message: "must be number,string"
             };
             if (vErrors === null) {
@@ -21561,14 +22029,14 @@ function validate226(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs8 = errors;
-      if (!validate227(data0, {
+      if (!validate234(data0, {
         instancePath: instancePath + "/vector",
         parentData: data,
         parentDataProperty: "vector",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate227.errors : vErrors.concat(validate227.errors);
+        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs8 === errors;
@@ -21724,21 +22192,21 @@ function validate226(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate226.errors = vErrors;
+  validate233.errors = vErrors;
   return errors === 0;
 }
-validate226.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema76 = {
+validate233.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema78 = {
   oneOf: [{ $ref: "#/$defs/VectorHoverTexts" }, { $ref: "#/$defs/VectorHoverValues" }],
   type: "object",
   discriminator: { propertyName: "kind" },
   required: ["kind"],
   properties: { kind: { enum: ["VectorHoverTexts", "VectorHoverValues"] } }
 };
-function validate237(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate244(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate237.evaluated;
+  const evaluated0 = validate244.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -21871,14 +22339,14 @@ function validate237(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs9 = errors;
-      if (!validate87(data1, {
+      if (!validate88(data1, {
         instancePath: instancePath + "/texts",
         parentData: data,
         parentDataProperty: "texts",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs9 === errors;
@@ -21931,11 +22399,11 @@ function validate237(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate237.errors = vErrors;
+  validate244.errors = vErrors;
   return errors === 0;
 }
-validate237.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema78 = {
+validate244.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema80 = {
   type: "object",
   additionalProperties: false,
   required: ["kind", "values", "title", "hover_format"],
@@ -21959,24 +22427,24 @@ var schema78 = {
     hover_format: { oneOf: [{ $ref: "#/$defs/HoverFormat" }, { type: "null" }] }
   }
 };
-var schema79 = {
+var schema81 = {
   oneOf: [{ $ref: "#/$defs/BaseHoverFormat" }, { $ref: "#/$defs/LogFormat" }],
   type: "object",
   discriminator: { propertyName: "kind" },
   required: ["kind"],
   properties: { kind: { enum: ["NumberFormat", "PercentFormat", "ScientificFormat", "LogFormat"] } }
 };
-var schema80 = {
+var schema82 = {
   oneOf: [{ $ref: "#/$defs/NumberFormat" }, { $ref: "#/$defs/PercentFormat" }, { $ref: "#/$defs/ScientificFormat" }],
   type: "object",
   discriminator: { propertyName: "kind" },
   required: ["kind"],
   properties: { kind: { enum: ["NumberFormat", "PercentFormat", "ScientificFormat"] } }
 };
-function validate243(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate250(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate243.evaluated;
+  const evaluated0 = validate250.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -22328,14 +22796,14 @@ function validate243(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate243.errors = vErrors;
+  validate250.errors = vErrors;
   return errors === 0;
 }
-validate243.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate244(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate250.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate251(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate244.evaluated;
+  const evaluated0 = validate251.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -22687,14 +23155,14 @@ function validate244(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate244.errors = vErrors;
+  validate251.errors = vErrors;
   return errors === 0;
 }
-validate244.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate245(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate251.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate252(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate245.evaluated;
+  const evaluated0 = validate252.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -22863,14 +23331,14 @@ function validate245(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate245.errors = vErrors;
+  validate252.errors = vErrors;
   return errors === 0;
 }
-validate245.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate242(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate252.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate249(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate242.evaluated;
+  const evaluated0 = validate249.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -22900,7 +23368,7 @@ function validate242(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema80.properties.kind.enum },
+          params: { allowedValues: schema82.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -22914,22 +23382,22 @@ function validate242(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "NumberFormat") {
-        if (!validate243(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate243.errors : vErrors.concat(validate243.errors);
+        if (!validate250(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate250.errors : vErrors.concat(validate250.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "PercentFormat") {
-        if (!validate244(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate244.errors : vErrors.concat(validate244.errors);
+        if (!validate251(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate251.errors : vErrors.concat(validate251.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "ScientificFormat") {
-        if (!validate245(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate245.errors : vErrors.concat(validate245.errors);
+        if (!validate252(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate252.errors : vErrors.concat(validate252.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -22980,15 +23448,15 @@ function validate242(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate242.errors = vErrors;
+  validate249.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate242.evaluated = { dynamicProps: true, dynamicItems: false };
-function validate249(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate249.evaluated = { dynamicProps: true, dynamicItems: false };
+function validate256(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate249.evaluated;
+  const evaluated0 = validate256.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -23091,14 +23559,14 @@ function validate249(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.format !== void 0) {
-      if (!validate242(data.format, {
+      if (!validate249(data.format, {
         instancePath: instancePath + "/format",
         parentData: data,
         parentDataProperty: "format",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate242.errors : vErrors.concat(validate242.errors);
+        vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
         errors = vErrors.length;
       }
     }
@@ -23206,14 +23674,14 @@ function validate249(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate249.errors = vErrors;
+  validate256.errors = vErrors;
   return errors === 0;
 }
-validate249.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate241(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate256.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate248(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate241.evaluated;
+  const evaluated0 = validate248.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -23243,7 +23711,7 @@ function validate241(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema79.properties.kind.enum },
+          params: { allowedValues: schema81.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -23257,22 +23725,22 @@ function validate241(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "NumberFormat") {
-        if (!validate242(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate242.errors : vErrors.concat(validate242.errors);
+        if (!validate249(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
           errors = vErrors.length;
         } else {
-          var props0 = validate242.evaluated.props;
+          var props0 = validate249.evaluated.props;
         }
         if (props0 !== true) {
           props0 = props0 || {};
           props0.kind = true;
         }
       } else if (tag0 === "PercentFormat") {
-        if (!validate242(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate242.errors : vErrors.concat(validate242.errors);
+        if (!validate249(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
           errors = vErrors.length;
         } else {
-          var props1 = validate242.evaluated.props;
+          var props1 = validate249.evaluated.props;
         }
         if (props0 !== true && props1 !== void 0) {
           if (props1 === true) {
@@ -23283,11 +23751,11 @@ function validate241(data, { instancePath = "", parentData, parentDataProperty, 
           }
         }
       } else if (tag0 === "ScientificFormat") {
-        if (!validate242(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate242.errors : vErrors.concat(validate242.errors);
+        if (!validate249(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
           errors = vErrors.length;
         } else {
-          var props2 = validate242.evaluated.props;
+          var props2 = validate249.evaluated.props;
         }
         if (props0 !== true && props2 !== void 0) {
           if (props2 === true) {
@@ -23298,8 +23766,8 @@ function validate241(data, { instancePath = "", parentData, parentDataProperty, 
           }
         }
       } else if (tag0 === "LogFormat") {
-        if (!validate249(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
+        if (!validate256(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate256.errors : vErrors.concat(validate256.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -23350,15 +23818,15 @@ function validate241(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate241.errors = vErrors;
+  validate248.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate241.evaluated = { dynamicProps: true, dynamicItems: false };
-function validate239(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate248.evaluated = { dynamicProps: true, dynamicItems: false };
+function validate246(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate239.evaluated;
+  const evaluated0 = validate246.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -23490,7 +23958,7 @@ function validate239(data, { instancePath = "", parentData, parentDataProperty, 
               instancePath: instancePath + "/values/" + i0,
               schemaPath: "#/properties/values/oneOf/0/items/type",
               keyword: "type",
-              params: { type: schema78.properties.values.oneOf[0].items.type },
+              params: { type: schema80.properties.values.oneOf[0].items.type },
               message: "must be number,string"
             };
             if (vErrors === null) {
@@ -23554,14 +24022,14 @@ function validate239(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs9 = errors;
-      if (!validate227(data1, {
+      if (!validate234(data1, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate227.errors : vErrors.concat(validate227.errors);
+        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs9 === errors;
@@ -23682,14 +24150,14 @@ function validate239(data, { instancePath = "", parentData, parentDataProperty, 
       let valid5 = false;
       let passing2 = null;
       const _errs18 = errors;
-      if (!validate241(data4, {
+      if (!validate248(data4, {
         instancePath: instancePath + "/hover_format",
         parentData: data,
         parentDataProperty: "hover_format",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
+        vErrors = vErrors === null ? validate248.errors : vErrors.concat(validate248.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs18 === errors;
@@ -23763,14 +24231,14 @@ function validate239(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate239.errors = vErrors;
+  validate246.errors = vErrors;
   return errors === 0;
 }
-validate239.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate236(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate246.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate243(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate236.evaluated;
+  const evaluated0 = validate243.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -23800,7 +24268,7 @@ function validate236(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema76.properties.kind.enum },
+          params: { allowedValues: schema78.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -23814,14 +24282,14 @@ function validate236(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "VectorHoverTexts") {
-        if (!validate237(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate237.errors : vErrors.concat(validate237.errors);
+        if (!validate244(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate244.errors : vErrors.concat(validate244.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "VectorHoverValues") {
-        if (!validate239(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate239.errors : vErrors.concat(validate239.errors);
+        if (!validate246(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate246.errors : vErrors.concat(validate246.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -23872,12 +24340,12 @@ function validate236(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate236.errors = vErrors;
+  validate243.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate236.evaluated = { dynamicProps: true, dynamicItems: false };
-var schema85 = {
+validate243.evaluated = { dynamicProps: true, dynamicItems: false };
+var schema87 = {
   type: "object",
   additionalProperties: false,
   required: ["$buffer", "dtype", "length"],
@@ -23887,10 +24355,10 @@ var schema85 = {
     length: { type: "integer", minimum: 0 }
   }
 };
-function validate260(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate267(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate260.evaluated;
+  const evaluated0 = validate267.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -24001,7 +24469,7 @@ function validate260(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/dtype",
           schemaPath: "#/properties/dtype/enum",
           keyword: "enum",
-          params: { allowedValues: schema85.properties.dtype.enum },
+          params: { allowedValues: schema87.properties.dtype.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -24062,11 +24530,11 @@ function validate260(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate260.errors = vErrors;
+  validate267.errors = vErrors;
   return errors === 0;
 }
-validate260.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema86 = {
+validate267.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema88 = {
   type: "object",
   additionalProperties: false,
   required: ["$buffer", "dtype", "length"],
@@ -24077,10 +24545,10 @@ var schema86 = {
     length: { type: "integer", minimum: 0 }
   }
 };
-function validate262(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate269(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate262.evaluated;
+  const evaluated0 = validate269.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -24192,7 +24660,7 @@ function validate262(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/base",
           schemaPath: "#/properties/base/enum",
           keyword: "enum",
-          params: { allowedValues: schema86.properties.base.enum },
+          params: { allowedValues: schema88.properties.base.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -24210,7 +24678,7 @@ function validate262(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/dtype",
           schemaPath: "#/properties/dtype/enum",
           keyword: "enum",
-          params: { allowedValues: schema86.properties.dtype.enum },
+          params: { allowedValues: schema88.properties.dtype.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -24271,14 +24739,14 @@ function validate262(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate262.errors = vErrors;
+  validate269.errors = vErrors;
   return errors === 0;
 }
-validate262.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate234(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate269.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate241(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate234.evaluated;
+  const evaluated0 = validate241.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -24424,14 +24892,14 @@ function validate234(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs8 = errors;
-      if (!validate87(data0, {
+      if (!validate88(data0, {
         instancePath: instancePath + "/names",
         parentData: data,
         parentDataProperty: "names",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs8 === errors;
@@ -24500,14 +24968,14 @@ function validate234(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len1 = data2.length;
         for (let i1 = 0; i1 < len1; i1++) {
-          if (!validate236(data2[i1], {
+          if (!validate243(data2[i1], {
             instancePath: instancePath + "/hover_lines/" + i1,
             parentData: data2,
             parentDataProperty: i1,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate236.errors : vErrors.concat(validate236.errors);
+            vErrors = vErrors === null ? validate243.errors : vErrors.concat(validate243.errors);
             errors = vErrors.length;
           }
         }
@@ -24588,14 +25056,14 @@ function validate234(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs20 = errors;
-      if (!validate260(data4, {
+      if (!validate267(data4, {
         instancePath: instancePath + "/mask",
         parentData: data,
         parentDataProperty: "mask",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate260.errors : vErrors.concat(validate260.errors);
+        vErrors = vErrors === null ? validate267.errors : vErrors.concat(validate267.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs20 === errors;
@@ -24753,14 +25221,14 @@ function validate234(data, { instancePath = "", parentData, parentDataProperty, 
         passing2 = 0;
       }
       const _errs29 = errors;
-      if (!validate262(data6, {
+      if (!validate269(data6, {
         instancePath: instancePath + "/order",
         parentData: data,
         parentDataProperty: "order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs29 === errors;
@@ -24839,11 +25307,11 @@ function validate234(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate234.errors = vErrors;
+  validate241.errors = vErrors;
   return errors === 0;
 }
-validate234.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema87 = {
+validate241.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema89 = {
   type: "string",
   enum: [
     "AnyDirection",
@@ -24871,10 +25339,10 @@ var schema87 = {
     "TowardsBottomRightDirection"
   ]
 };
-function validate265(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate272(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate265.evaluated;
+  const evaluated0 = validate272.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -24901,7 +25369,7 @@ function validate265(data, { instancePath = "", parentData, parentDataProperty, 
       instancePath,
       schemaPath: "#/enum",
       keyword: "enum",
-      params: { allowedValues: schema87.enum },
+      params: { allowedValues: schema89.enum },
       message: "must be equal to one of the allowed values"
     };
     if (vErrors === null) {
@@ -24911,14 +25379,14 @@ function validate265(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate265.errors = vErrors;
+  validate272.errors = vErrors;
   return errors === 0;
 }
-validate265.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate231(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate272.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate238(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate231.evaluated;
+  const evaluated0 = validate238.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -25004,38 +25472,38 @@ function validate231(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.colors !== void 0) {
-      if (!validate226(data.colors, {
+      if (!validate233(data.colors, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.sizes !== void 0) {
-      if (!validate226(data.sizes, {
+      if (!validate233(data.sizes, {
         instancePath: instancePath + "/sizes",
         parentData: data,
         parentDataProperty: "sizes",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.entities !== void 0) {
-      if (!validate234(data.entities, {
+      if (!validate241(data.entities, {
         instancePath: instancePath + "/entities",
         parentData: data,
         parentDataProperty: "entities",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -25053,14 +25521,14 @@ function validate231(data, { instancePath = "", parentData, parentDataProperty, 
           let valid4 = false;
           let passing1 = null;
           const _errs11 = errors;
-          if (!validate265(data4, {
+          if (!validate272(data4, {
             instancePath: instancePath + "/label_directions/" + i0,
             parentData: data3,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate265.errors : vErrors.concat(validate265.errors);
+            vErrors = vErrors === null ? validate272.errors : vErrors.concat(validate272.errors);
             errors = vErrors.length;
           }
           var _valid1 = _errs11 === errors;
@@ -25205,14 +25673,14 @@ function validate231(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate231.errors = vErrors;
+  validate238.errors = vErrors;
   return errors === 0;
 }
-validate231.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate268(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate238.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate275(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate268.evaluated;
+  const evaluated0 = validate275.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -25283,26 +25751,26 @@ function validate268(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.colors !== void 0) {
-      if (!validate226(data.colors, {
+      if (!validate233(data.colors, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.sizes !== void 0) {
-      if (!validate226(data.sizes, {
+      if (!validate233(data.sizes, {
         instancePath: instancePath + "/sizes",
         parentData: data,
         parentDataProperty: "sizes",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -25367,14 +25835,14 @@ function validate268(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs10 = errors;
-      if (!validate260(data2, {
+      if (!validate267(data2, {
         instancePath: instancePath + "/mask",
         parentData: data,
         parentDataProperty: "mask",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate260.errors : vErrors.concat(validate260.errors);
+        vErrors = vErrors === null ? validate267.errors : vErrors.concat(validate267.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs10 === errors;
@@ -25453,14 +25921,14 @@ function validate268(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate268.errors = vErrors;
+  validate275.errors = vErrors;
   return errors === 0;
 }
-validate268.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate274(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate275.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate281(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate274.evaluated;
+  const evaluated0 = validate281.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -25630,14 +26098,14 @@ function validate274(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate274.errors = vErrors;
+  validate281.errors = vErrors;
   return errors === 0;
 }
-validate274.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate273(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate281.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate280(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate273.evaluated;
+  const evaluated0 = validate280.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -25746,14 +26214,14 @@ function validate273(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data0)) {
         const len0 = data0.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate274(data0[i0], {
+          if (!validate281(data0[i0], {
             instancePath: instancePath + "/points/" + i0,
             parentData: data0,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate274.errors : vErrors.concat(validate274.errors);
+            vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
             errors = vErrors.length;
           }
         }
@@ -25829,26 +26297,26 @@ function validate273(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.colors !== void 0) {
-      if (!validate226(data.colors, {
+      if (!validate233(data.colors, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.sizes !== void 0) {
-      if (!validate226(data.sizes, {
+      if (!validate233(data.sizes, {
         instancePath: instancePath + "/sizes",
         parentData: data,
         parentDataProperty: "sizes",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -25861,14 +26329,14 @@ function validate273(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data4)) {
         const len1 = data4.length;
         for (let i1 = 0; i1 < len1; i1++) {
-          if (!validate111(data4[i1], {
+          if (!validate118(data4[i1], {
             instancePath: instancePath + "/styles/" + i1,
             parentData: data4,
             parentDataProperty: i1,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate111.errors : vErrors.concat(validate111.errors);
+            vErrors = vErrors === null ? validate118.errors : vErrors.concat(validate118.errors);
             errors = vErrors.length;
           }
         }
@@ -25944,14 +26412,14 @@ function validate273(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.entities !== void 0) {
-      if (!validate234(data.entities, {
+      if (!validate241(data.entities, {
         instancePath: instancePath + "/entities",
         parentData: data,
         parentDataProperty: "entities",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -25970,14 +26438,14 @@ function validate273(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate273.errors = vErrors;
+  validate280.errors = vErrors;
   return errors === 0;
 }
-validate273.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate281(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate280.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate288(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate281.evaluated;
+  const evaluated0 = validate288.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -26386,14 +26854,14 @@ function validate281(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate281.errors = vErrors;
+  validate288.errors = vErrors;
   return errors === 0;
 }
-validate281.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate286(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate288.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate293(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate286.evaluated;
+  const evaluated0 = validate293.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -26689,14 +27157,14 @@ function validate286(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate286.errors = vErrors;
+  validate293.errors = vErrors;
   return errors === 0;
 }
-validate286.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate288(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate293.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate295(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate288.evaluated;
+  const evaluated0 = validate295.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -26864,14 +27332,14 @@ function validate288(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate288.errors = vErrors;
+  validate295.errors = vErrors;
   return errors === 0;
 }
-validate288.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate285(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate295.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate292(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate285.evaluated;
+  const evaluated0 = validate292.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -26932,14 +27400,14 @@ function validate285(data, { instancePath = "", parentData, parentDataProperty, 
       let valid1 = false;
       let passing0 = null;
       const _errs4 = errors;
-      if (!validate286(data0, {
+      if (!validate293(data0, {
         instancePath: instancePath + "/box",
         parentData: data,
         parentDataProperty: "box",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate286.errors : vErrors.concat(validate286.errors);
+        vErrors = vErrors === null ? validate293.errors : vErrors.concat(validate293.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs4 === errors;
@@ -27007,14 +27475,14 @@ function validate285(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data1)) {
         const len0 = data1.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate288(data1[i0], {
+          if (!validate295(data1[i0], {
             instancePath: instancePath + "/polygon/" + i0,
             parentData: data1,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
+            vErrors = vErrors === null ? validate295.errors : vErrors.concat(validate295.errors);
             errors = vErrors.length;
           }
         }
@@ -27104,14 +27572,14 @@ function validate285(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate285.errors = vErrors;
+  validate292.errors = vErrors;
   return errors === 0;
 }
-validate285.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate225(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate292.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate232(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate225.evaluated;
+  const evaluated0 = validate232.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -27285,7 +27753,7 @@ function validate225(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema71.properties, key0)) {
+      if (!func1.call(schema73.properties, key0)) {
         const err11 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -27396,110 +27864,110 @@ function validate225(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.x !== void 0) {
-      if (!validate226(data.x, {
+      if (!validate233(data.x, {
         instancePath: instancePath + "/x",
         parentData: data,
         parentDataProperty: "x",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.y !== void 0) {
-      if (!validate226(data.y, {
+      if (!validate233(data.y, {
         instancePath: instancePath + "/y",
         parentData: data,
         parentDataProperty: "y",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.points !== void 0) {
-      if (!validate231(data.points, {
+      if (!validate238(data.points, {
         instancePath: instancePath + "/points",
         parentData: data,
         parentDataProperty: "points",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate231.errors : vErrors.concat(validate231.errors);
+        vErrors = vErrors === null ? validate238.errors : vErrors.concat(validate238.errors);
         errors = vErrors.length;
       }
     }
     if (data.borders !== void 0) {
-      if (!validate268(data.borders, {
+      if (!validate275(data.borders, {
         instancePath: instancePath + "/borders",
         parentData: data,
         parentDataProperty: "borders",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate268.errors : vErrors.concat(validate268.errors);
+        vErrors = vErrors === null ? validate275.errors : vErrors.concat(validate275.errors);
         errors = vErrors.length;
       }
     }
     if (data.edges !== void 0) {
-      if (!validate273(data.edges, {
+      if (!validate280(data.edges, {
         instancePath: instancePath + "/edges",
         parentData: data,
         parentDataProperty: "edges",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate273.errors : vErrors.concat(validate273.errors);
+        vErrors = vErrors === null ? validate280.errors : vErrors.concat(validate280.errors);
         errors = vErrors.length;
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate281(data.vertical_bands, {
+      if (!validate288(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate281(data.horizontal_bands, {
+      if (!validate288(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate281(data.diagonal_bands, {
+      if (!validate288(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.selection !== void 0) {
-      if (!validate285(data.selection, {
+      if (!validate292(data.selection, {
         instancePath: instancePath + "/selection",
         parentData: data,
         parentDataProperty: "selection",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate285.errors : vErrors.concat(validate285.errors);
+        vErrors = vErrors === null ? validate292.errors : vErrors.concat(validate292.errors);
         errors = vErrors.length;
       }
     }
@@ -27518,14 +27986,14 @@ function validate225(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate225.errors = vErrors;
+  validate232.errors = vErrors;
   return errors === 0;
 }
-validate225.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate291(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate232.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate298(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate291.evaluated;
+  const evaluated0 = validate298.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -27765,74 +28233,74 @@ function validate291(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.x !== void 0) {
-      if (!validate226(data.x, {
+      if (!validate233(data.x, {
         instancePath: instancePath + "/x",
         parentData: data,
         parentDataProperty: "x",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.y !== void 0) {
-      if (!validate226(data.y, {
+      if (!validate233(data.y, {
         instancePath: instancePath + "/y",
         parentData: data,
         parentDataProperty: "y",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.points !== void 0) {
-      if (!validate234(data.points, {
+      if (!validate241(data.points, {
         instancePath: instancePath + "/points",
         parentData: data,
         parentDataProperty: "points",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate281(data.vertical_bands, {
+      if (!validate288(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate281(data.horizontal_bands, {
+      if (!validate288(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate281(data.diagonal_bands, {
+      if (!validate288(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -27851,11 +28319,11 @@ function validate291(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate291.errors = vErrors;
+  validate298.errors = vErrors;
   return errors === 0;
 }
-validate291.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema97 = {
+validate298.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema99 = {
   type: "object",
   additionalProperties: false,
   required: [
@@ -27897,10 +28365,10 @@ var schema97 = {
     points_color: { oneOf: [{ type: "string" }, { type: "null" }] }
   }
 };
-function validate299(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate306(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate299.evaluated;
+  const evaluated0 = validate306.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -28089,7 +28557,7 @@ function validate299(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema97.properties, key0)) {
+      if (!func1.call(schema99.properties, key0)) {
         const err12 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -28123,38 +28591,38 @@ function validate299(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.x !== void 0) {
-      if (!validate226(data.x, {
+      if (!validate233(data.x, {
         instancePath: instancePath + "/x",
         parentData: data,
         parentDataProperty: "x",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.y !== void 0) {
-      if (!validate226(data.y, {
+      if (!validate233(data.y, {
         instancePath: instancePath + "/y",
         parentData: data,
         parentDataProperty: "y",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.points !== void 0) {
-      if (!validate234(data.points, {
+      if (!validate241(data.points, {
         instancePath: instancePath + "/points",
         parentData: data,
         parentDataProperty: "points",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -28520,14 +28988,14 @@ function validate299(data, { instancePath = "", parentData, parentDataProperty, 
       let valid5 = false;
       let passing4 = null;
       const _errs34 = errors;
-      if (!validate111(data9, {
+      if (!validate118(data9, {
         instancePath: instancePath + "/style",
         parentData: data,
         parentDataProperty: "style",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate111.errors : vErrors.concat(validate111.errors);
+        vErrors = vErrors === null ? validate118.errors : vErrors.concat(validate118.errors);
         errors = vErrors.length;
       }
       var _valid4 = _errs34 === errors;
@@ -28786,14 +29254,14 @@ function validate299(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate299.errors = vErrors;
+  validate306.errors = vErrors;
   return errors === 0;
 }
-validate299.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate298(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate306.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate305(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate298.evaluated;
+  const evaluated0 = validate305.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -29022,14 +29490,14 @@ function validate298(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len0 = data2.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate299(data2[i0], {
+          if (!validate306(data2[i0], {
             instancePath: instancePath + "/lines/" + i0,
             parentData: data2,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate299.errors : vErrors.concat(validate299.errors);
+            vErrors = vErrors === null ? validate306.errors : vErrors.concat(validate306.errors);
             errors = vErrors.length;
           }
         }
@@ -29143,14 +29611,14 @@ function validate298(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs18 = errors;
-      if (!validate262(data4, {
+      if (!validate269(data4, {
         instancePath: instancePath + "/order",
         parentData: data,
         parentDataProperty: "order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs18 === errors;
@@ -29215,38 +29683,38 @@ function validate298(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate281(data.vertical_bands, {
+      if (!validate288(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate281(data.horizontal_bands, {
+      if (!validate288(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate281(data.diagonal_bands, {
+      if (!validate288(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -29265,14 +29733,14 @@ function validate298(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate298.errors = vErrors;
+  validate305.errors = vErrors;
   return errors === 0;
 }
-validate298.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate313(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate305.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate320(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate313.evaluated;
+  const evaluated0 = validate320.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -29343,14 +29811,14 @@ function validate313(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values !== void 0) {
-      if (!validate226(data.values, {
+      if (!validate233(data.values, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -29398,14 +29866,14 @@ function validate313(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate313.errors = vErrors;
+  validate320.errors = vErrors;
   return errors === 0;
 }
-validate313.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate309(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate320.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate316(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate309.evaluated;
+  const evaluated0 = validate316.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -29645,38 +30113,38 @@ function validate309(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values !== void 0) {
-      if (!validate226(data.values, {
+      if (!validate233(data.values, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.bars !== void 0) {
-      if (!validate234(data.bars, {
+      if (!validate241(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
     if (data.colors !== void 0) {
-      if (!validate226(data.colors, {
+      if (!validate233(data.colors, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -29685,14 +30153,14 @@ function validate309(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data5)) {
         const len0 = data5.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate313(data5[i0], {
+          if (!validate320(data5[i0], {
             instancePath: instancePath + "/annotations/" + i0,
             parentData: data5,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate313.errors : vErrors.concat(validate313.errors);
+            vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
             errors = vErrors.length;
           }
         }
@@ -29806,14 +30274,14 @@ function validate309(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs21 = errors;
-      if (!validate262(data7, {
+      if (!validate269(data7, {
         instancePath: instancePath + "/annotations_order",
         parentData: data,
         parentDataProperty: "annotations_order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs21 === errors;
@@ -29878,14 +30346,14 @@ function validate309(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate281(data.value_bands, {
+      if (!validate288(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -29904,14 +30372,14 @@ function validate309(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate309.errors = vErrors;
+  validate316.errors = vErrors;
   return errors === 0;
 }
-validate309.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate320(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate316.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate327(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate320.evaluated;
+  const evaluated0 = validate327.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -30059,26 +30527,26 @@ function validate320(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values !== void 0) {
-      if (!validate226(data.values, {
+      if (!validate233(data.values, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.bars !== void 0) {
-      if (!validate234(data.bars, {
+      if (!validate241(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -30345,14 +30813,14 @@ function validate320(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate320.errors = vErrors;
+  validate327.errors = vErrors;
   return errors === 0;
 }
-validate320.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate319(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate327.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate326(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate319.evaluated;
+  const evaluated0 = validate326.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -30581,14 +31049,14 @@ function validate319(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len0 = data2.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate320(data2[i0], {
+          if (!validate327(data2[i0], {
             instancePath: instancePath + "/series/" + i0,
             parentData: data2,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
+            vErrors = vErrors === null ? validate327.errors : vErrors.concat(validate327.errors);
             errors = vErrors.length;
           }
         }
@@ -30702,14 +31170,14 @@ function validate319(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs18 = errors;
-      if (!validate262(data4, {
+      if (!validate269(data4, {
         instancePath: instancePath + "/order",
         parentData: data,
         parentDataProperty: "order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs18 === errors;
@@ -30774,14 +31242,14 @@ function validate319(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.bars !== void 0) {
-      if (!validate234(data.bars, {
+      if (!validate241(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -30790,14 +31258,14 @@ function validate319(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data7)) {
         const len2 = data7.length;
         for (let i2 = 0; i2 < len2; i2++) {
-          if (!validate313(data7[i2], {
+          if (!validate320(data7[i2], {
             instancePath: instancePath + "/annotations/" + i2,
             parentData: data7,
             parentDataProperty: i2,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate313.errors : vErrors.concat(validate313.errors);
+            vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
             errors = vErrors.length;
           }
         }
@@ -30911,14 +31379,14 @@ function validate319(data, { instancePath = "", parentData, parentDataProperty, 
         passing2 = 0;
       }
       const _errs31 = errors;
-      if (!validate262(data9, {
+      if (!validate269(data9, {
         instancePath: instancePath + "/annotations_order",
         parentData: data,
         parentDataProperty: "annotations_order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs31 === errors;
@@ -30997,14 +31465,14 @@ function validate319(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate319.errors = vErrors;
+  validate326.errors = vErrors;
   return errors === 0;
 }
-validate319.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate329(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate326.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate336(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate329.evaluated;
+  const evaluated0 = validate336.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -31152,26 +31620,26 @@ function validate329(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values !== void 0) {
-      if (!validate226(data.values, {
+      if (!validate233(data.values, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.points !== void 0) {
-      if (!validate234(data.points, {
+      if (!validate241(data.points, {
         instancePath: instancePath + "/points",
         parentData: data,
         parentDataProperty: "points",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -31438,14 +31906,14 @@ function validate329(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate329.errors = vErrors;
+  validate336.errors = vErrors;
   return errors === 0;
 }
-validate329.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate328(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate336.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate335(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate328.evaluated;
+  const evaluated0 = validate335.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -31640,38 +32108,38 @@ function validate328(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.distribution !== void 0) {
-      if (!validate329(data.distribution, {
+      if (!validate336(data.distribution, {
         instancePath: instancePath + "/distribution",
         parentData: data,
         parentDataProperty: "distribution",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate329.errors : vErrors.concat(validate329.errors);
+        vErrors = vErrors === null ? validate336.errors : vErrors.concat(validate336.errors);
         errors = vErrors.length;
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate281(data.value_bands, {
+      if (!validate288(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.cumulative_bands !== void 0) {
-      if (!validate281(data.cumulative_bands, {
+      if (!validate288(data.cumulative_bands, {
         instancePath: instancePath + "/cumulative_bands",
         parentData: data,
         parentDataProperty: "cumulative_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -31690,14 +32158,14 @@ function validate328(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate328.errors = vErrors;
+  validate335.errors = vErrors;
   return errors === 0;
 }
-validate328.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate335(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate335.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate342(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate335.evaluated;
+  const evaluated0 = validate342.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -31926,14 +32394,14 @@ function validate335(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len0 = data2.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate329(data2[i0], {
+          if (!validate336(data2[i0], {
             instancePath: instancePath + "/distributions/" + i0,
             parentData: data2,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate329.errors : vErrors.concat(validate329.errors);
+            vErrors = vErrors === null ? validate336.errors : vErrors.concat(validate336.errors);
             errors = vErrors.length;
           }
         }
@@ -32047,14 +32515,14 @@ function validate335(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs18 = errors;
-      if (!validate262(data4, {
+      if (!validate269(data4, {
         instancePath: instancePath + "/order",
         parentData: data,
         parentDataProperty: "order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs18 === errors;
@@ -32273,14 +32741,14 @@ function validate335(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate281(data.value_bands, {
+      if (!validate288(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -32299,11 +32767,11 @@ function validate335(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate335.errors = vErrors;
+  validate342.errors = vErrors;
   return errors === 0;
 }
-validate335.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema107 = {
+validate342.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema109 = {
   type: "object",
   additionalProperties: false,
   required: ["$buffer", "dtype", "rows", "columns", "layout"],
@@ -32315,10 +32783,10 @@ var schema107 = {
     layout: { type: "string" }
   }
 };
-function validate341(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate348(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate341.evaluated;
+  const evaluated0 = validate348.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -32460,7 +32928,7 @@ function validate341(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/dtype",
           schemaPath: "#/properties/dtype/enum",
           keyword: "enum",
-          params: { allowedValues: schema107.properties.dtype.enum },
+          params: { allowedValues: schema109.properties.dtype.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -32573,14 +33041,14 @@ function validate341(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate341.errors = vErrors;
+  validate348.errors = vErrors;
   return errors === 0;
 }
-validate341.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate340(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate348.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate347(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate340.evaluated;
+  const evaluated0 = validate347.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -32763,14 +33231,14 @@ function validate340(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs10 = errors;
-      if (!validate341(data0, {
+      if (!validate348(data0, {
         instancePath: instancePath + "/matrix",
         parentData: data,
         parentDataProperty: "matrix",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate341.errors : vErrors.concat(validate341.errors);
+        vErrors = vErrors === null ? validate348.errors : vErrors.concat(validate348.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs10 === errors;
@@ -32926,18 +33394,18 @@ function validate340(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate340.errors = vErrors;
+  validate347.errors = vErrors;
   return errors === 0;
 }
-validate340.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema109 = {
+validate347.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema111 = {
   oneOf: [{ $ref: "#/$defs/MatrixHoverTexts" }, { $ref: "#/$defs/MatrixHoverValues" }],
   type: "object",
   discriminator: { propertyName: "kind" },
   required: ["kind"],
   properties: { kind: { enum: ["MatrixHoverTexts", "MatrixHoverValues"] } }
 };
-var schema111 = {
+var schema113 = {
   type: "object",
   additionalProperties: false,
   required: ["$buffer", "dtype", "rows", "columns", "layout"],
@@ -32949,10 +33417,10 @@ var schema111 = {
     layout: { type: "string" }
   }
 };
-function validate347(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate354(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate347.evaluated;
+  const evaluated0 = validate354.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -33093,7 +33561,7 @@ function validate347(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/dtype",
           schemaPath: "#/properties/dtype/enum",
           keyword: "enum",
-          params: { allowedValues: schema111.properties.dtype.enum },
+          params: { allowedValues: schema113.properties.dtype.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -33206,14 +33674,14 @@ function validate347(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate347.errors = vErrors;
+  validate354.errors = vErrors;
   return errors === 0;
 }
-validate347.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate346(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate354.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate353(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate346.evaluated;
+  const evaluated0 = validate353.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -33381,14 +33849,14 @@ function validate346(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs11 = errors;
-      if (!validate347(data1, {
+      if (!validate354(data1, {
         instancePath: instancePath + "/texts",
         parentData: data,
         parentDataProperty: "texts",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate347.errors : vErrors.concat(validate347.errors);
+        vErrors = vErrors === null ? validate354.errors : vErrors.concat(validate354.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs11 === errors;
@@ -33441,11 +33909,11 @@ function validate346(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate346.errors = vErrors;
+  validate353.errors = vErrors;
   return errors === 0;
 }
-validate346.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var schema112 = {
+validate353.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var schema114 = {
   type: "object",
   additionalProperties: false,
   required: ["kind", "values", "title", "hover_format"],
@@ -33473,7 +33941,7 @@ var schema112 = {
     hover_format: { oneOf: [{ $ref: "#/$defs/HoverFormat" }, { type: "null" }] }
   }
 };
-var schema113 = {
+var schema115 = {
   type: "object",
   additionalProperties: false,
   required: ["$buffer", "dtype", "rows", "columns", "layout"],
@@ -33485,10 +33953,10 @@ var schema113 = {
     layout: { type: "string" }
   }
 };
-function validate350(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate357(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate350.evaluated;
+  const evaluated0 = validate357.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -33630,7 +34098,7 @@ function validate350(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/dtype",
           schemaPath: "#/properties/dtype/enum",
           keyword: "enum",
-          params: { allowedValues: schema113.properties.dtype.enum },
+          params: { allowedValues: schema115.properties.dtype.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -33743,14 +34211,14 @@ function validate350(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate350.errors = vErrors;
+  validate357.errors = vErrors;
   return errors === 0;
 }
-validate350.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate349(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate357.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate356(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate349.evaluated;
+  const evaluated0 = validate356.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -33901,7 +34369,7 @@ function validate349(data, { instancePath = "", parentData, parentDataProperty, 
                   instancePath: instancePath + "/values/" + i0 + "/" + i1,
                   schemaPath: "#/properties/values/oneOf/0/items/items/type",
                   keyword: "type",
-                  params: { type: schema112.properties.values.oneOf[0].items.items.type },
+                  params: { type: schema114.properties.values.oneOf[0].items.items.type },
                   message: "must be number,string"
                 };
                 if (vErrors === null) {
@@ -33981,14 +34449,14 @@ function validate349(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs11 = errors;
-      if (!validate350(data1, {
+      if (!validate357(data1, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate350.errors : vErrors.concat(validate350.errors);
+        vErrors = vErrors === null ? validate357.errors : vErrors.concat(validate357.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs11 === errors;
@@ -34109,14 +34577,14 @@ function validate349(data, { instancePath = "", parentData, parentDataProperty, 
       let valid7 = false;
       let passing2 = null;
       const _errs20 = errors;
-      if (!validate241(data5, {
+      if (!validate248(data5, {
         instancePath: instancePath + "/hover_format",
         parentData: data,
         parentDataProperty: "hover_format",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
+        vErrors = vErrors === null ? validate248.errors : vErrors.concat(validate248.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs20 === errors;
@@ -34190,14 +34658,14 @@ function validate349(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate349.errors = vErrors;
+  validate356.errors = vErrors;
   return errors === 0;
 }
-validate349.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate345(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate356.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate352(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate345.evaluated;
+  const evaluated0 = validate352.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -34227,7 +34695,7 @@ function validate345(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema109.properties.kind.enum },
+          params: { allowedValues: schema111.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -34241,14 +34709,14 @@ function validate345(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "MatrixHoverTexts") {
-        if (!validate346(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate346.errors : vErrors.concat(validate346.errors);
+        if (!validate353(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate353.errors : vErrors.concat(validate353.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "MatrixHoverValues") {
-        if (!validate349(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate349.errors : vErrors.concat(validate349.errors);
+        if (!validate356(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate356.errors : vErrors.concat(validate356.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -34299,15 +34767,15 @@ function validate345(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate345.errors = vErrors;
+  validate352.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate345.evaluated = { dynamicProps: true, dynamicItems: false };
-function validate344(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate352.evaluated = { dynamicProps: true, dynamicItems: false };
+function validate351(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate344.evaluated;
+  const evaluated0 = validate351.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -34352,14 +34820,14 @@ function validate344(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data0)) {
         const len0 = data0.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate345(data0[i0], {
+          if (!validate352(data0[i0], {
             instancePath: instancePath + "/hover_lines/" + i0,
             parentData: data0,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate345.errors : vErrors.concat(validate345.errors);
+            vErrors = vErrors === null ? validate352.errors : vErrors.concat(validate352.errors);
             errors = vErrors.length;
           }
         }
@@ -34394,14 +34862,14 @@ function validate344(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate344.errors = vErrors;
+  validate351.errors = vErrors;
   return errors === 0;
 }
-validate344.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate361(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate351.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate368(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate361.evaluated;
+  const evaluated0 = validate368.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -34440,14 +34908,14 @@ function validate361(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
   }
-  validate361.errors = vErrors;
+  validate368.errors = vErrors;
   return errors === 0;
 }
-validate361.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate360(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate368.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate367(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate360.evaluated;
+  const evaluated0 = validate367.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -34770,14 +35238,14 @@ function validate360(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data8)) {
         const len4 = data8.length;
         for (let i4 = 0; i4 < len4; i4++) {
-          if (!validate361(data8[i4], {
+          if (!validate368(data8[i4], {
             instancePath: instancePath + "/order/" + i4,
             parentData: data8,
             parentDataProperty: i4,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate361.errors : vErrors.concat(validate361.errors);
+            vErrors = vErrors === null ? validate368.errors : vErrors.concat(validate368.errors);
             errors = vErrors.length;
           }
         }
@@ -34829,14 +35297,14 @@ function validate360(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate360.errors = vErrors;
+  validate367.errors = vErrors;
   return errors === 0;
 }
-validate360.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate359(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate367.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate366(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate359.evaluated;
+  const evaluated0 = validate366.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -34942,14 +35410,14 @@ function validate359(data, { instancePath = "", parentData, parentDataProperty, 
       let valid1 = false;
       let passing0 = null;
       const _errs4 = errors;
-      if (!validate360(data0, {
+      if (!validate367(data0, {
         instancePath: instancePath + "/hclust",
         parentData: data,
         parentDataProperty: "hclust",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate360.errors : vErrors.concat(validate360.errors);
+        vErrors = vErrors === null ? validate367.errors : vErrors.concat(validate367.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs4 === errors;
@@ -35009,38 +35477,38 @@ function validate359(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.groups !== void 0) {
-      if (!validate226(data.groups, {
+      if (!validate233(data.groups, {
         instancePath: instancePath + "/groups",
         parentData: data,
         parentDataProperty: "groups",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.subgroups !== void 0) {
-      if (!validate226(data.subgroups, {
+      if (!validate233(data.subgroups, {
         instancePath: instancePath + "/subgroups",
         parentData: data,
         parentDataProperty: "subgroups",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.order_by !== void 0) {
-      if (!validate226(data.order_by, {
+      if (!validate233(data.order_by, {
         instancePath: instancePath + "/order_by",
         parentData: data,
         parentDataProperty: "order_by",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -35172,14 +35640,14 @@ function validate359(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs18 = errors;
-      if (!validate341(data4, {
+      if (!validate348(data4, {
         instancePath: instancePath + "/arrange_by",
         parentData: data,
         parentDataProperty: "arrange_by",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate341.errors : vErrors.concat(validate341.errors);
+        vErrors = vErrors === null ? validate348.errors : vErrors.concat(validate348.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs18 === errors;
@@ -35258,14 +35726,14 @@ function validate359(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate359.errors = vErrors;
+  validate366.errors = vErrors;
   return errors === 0;
 }
-validate359.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate357(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate366.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate364(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate357.evaluated;
+  const evaluated0 = validate364.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -35351,26 +35819,26 @@ function validate357(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.entities !== void 0) {
-      if (!validate234(data.entities, {
+      if (!validate241(data.entities, {
         instancePath: instancePath + "/entities",
         parentData: data,
         parentDataProperty: "entities",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
     if (data.arrangement !== void 0) {
-      if (!validate359(data.arrangement, {
+      if (!validate366(data.arrangement, {
         instancePath: instancePath + "/arrangement",
         parentData: data,
         parentDataProperty: "arrangement",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate359.errors : vErrors.concat(validate359.errors);
+        vErrors = vErrors === null ? validate366.errors : vErrors.concat(validate366.errors);
         errors = vErrors.length;
       }
     }
@@ -35379,14 +35847,14 @@ function validate357(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len0 = data2.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate313(data2[i0], {
+          if (!validate320(data2[i0], {
             instancePath: instancePath + "/annotations/" + i0,
             parentData: data2,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate313.errors : vErrors.concat(validate313.errors);
+            vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
             errors = vErrors.length;
           }
         }
@@ -35500,14 +35968,14 @@ function validate357(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs13 = errors;
-      if (!validate262(data4, {
+      if (!validate269(data4, {
         instancePath: instancePath + "/annotations_order",
         parentData: data,
         parentDataProperty: "annotations_order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs13 === errors;
@@ -35586,14 +36054,14 @@ function validate357(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate357.errors = vErrors;
+  validate364.errors = vErrors;
   return errors === 0;
 }
-validate357.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate339(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate364.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate346(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate339.evaluated;
+  const evaluated0 = validate346.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -35803,50 +36271,50 @@ function validate339(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.entries !== void 0) {
-      if (!validate340(data.entries, {
+      if (!validate347(data.entries, {
         instancePath: instancePath + "/entries",
         parentData: data,
         parentDataProperty: "entries",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate340.errors : vErrors.concat(validate340.errors);
+        vErrors = vErrors === null ? validate347.errors : vErrors.concat(validate347.errors);
         errors = vErrors.length;
       }
     }
     if (data.cells !== void 0) {
-      if (!validate344(data.cells, {
+      if (!validate351(data.cells, {
         instancePath: instancePath + "/cells",
         parentData: data,
         parentDataProperty: "cells",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate344.errors : vErrors.concat(validate344.errors);
+        vErrors = vErrors === null ? validate351.errors : vErrors.concat(validate351.errors);
         errors = vErrors.length;
       }
     }
     if (data.rows !== void 0) {
-      if (!validate357(data.rows, {
+      if (!validate364(data.rows, {
         instancePath: instancePath + "/rows",
         parentData: data,
         parentDataProperty: "rows",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate357.errors : vErrors.concat(validate357.errors);
+        vErrors = vErrors === null ? validate364.errors : vErrors.concat(validate364.errors);
         errors = vErrors.length;
       }
     }
     if (data.columns !== void 0) {
-      if (!validate357(data.columns, {
+      if (!validate364(data.columns, {
         instancePath: instancePath + "/columns",
         parentData: data,
         parentDataProperty: "columns",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate357.errors : vErrors.concat(validate357.errors);
+        vErrors = vErrors === null ? validate364.errors : vErrors.concat(validate364.errors);
         errors = vErrors.length;
       }
     }
@@ -35865,14 +36333,14 @@ function validate339(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate339.errors = vErrors;
+  validate346.errors = vErrors;
   return errors === 0;
 }
-validate339.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate224(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate346.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate231(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate224.evaluated;
+  const evaluated0 = validate231.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -35902,7 +36370,7 @@ function validate224(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema70.properties.kind.enum },
+          params: { allowedValues: schema72.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -35916,20 +36384,12 @@ function validate224(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "PointsGraphData") {
-        if (!validate225(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate225.errors : vErrors.concat(validate225.errors);
+        if (!validate232(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate232.errors : vErrors.concat(validate232.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "LineGraphData") {
-        if (!validate291(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate291.errors : vErrors.concat(validate291.errors);
-          errors = vErrors.length;
-        }
-        if (props0 !== true) {
-          props0 = true;
-        }
-      } else if (tag0 === "LinesGraphData") {
         if (!validate298(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
           vErrors = vErrors === null ? validate298.errors : vErrors.concat(validate298.errors);
           errors = vErrors.length;
@@ -35937,31 +36397,31 @@ function validate224(data, { instancePath = "", parentData, parentDataProperty, 
         if (props0 !== true) {
           props0 = true;
         }
+      } else if (tag0 === "LinesGraphData") {
+        if (!validate305(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate305.errors : vErrors.concat(validate305.errors);
+          errors = vErrors.length;
+        }
+        if (props0 !== true) {
+          props0 = true;
+        }
       } else if (tag0 === "BarsGraphData") {
-        if (!validate309(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate309.errors : vErrors.concat(validate309.errors);
+        if (!validate316(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate316.errors : vErrors.concat(validate316.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "SeriesBarsGraphData") {
-        if (!validate319(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate319.errors : vErrors.concat(validate319.errors);
+        if (!validate326(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate326.errors : vErrors.concat(validate326.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "DistributionGraphData") {
-        if (!validate328(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate328.errors : vErrors.concat(validate328.errors);
-          errors = vErrors.length;
-        }
-        if (props0 !== true) {
-          props0 = true;
-        }
-      } else if (tag0 === "DistributionsGraphData") {
         if (!validate335(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
           vErrors = vErrors === null ? validate335.errors : vErrors.concat(validate335.errors);
           errors = vErrors.length;
@@ -35969,9 +36429,17 @@ function validate224(data, { instancePath = "", parentData, parentDataProperty, 
         if (props0 !== true) {
           props0 = true;
         }
+      } else if (tag0 === "DistributionsGraphData") {
+        if (!validate342(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate342.errors : vErrors.concat(validate342.errors);
+          errors = vErrors.length;
+        }
+        if (props0 !== true) {
+          props0 = true;
+        }
       } else if (tag0 === "HeatmapGraphData") {
-        if (!validate339(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate339.errors : vErrors.concat(validate339.errors);
+        if (!validate346(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate346.errors : vErrors.concat(validate346.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -36022,23 +36490,23 @@ function validate224(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate224.errors = vErrors;
+  validate231.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate224.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_abstract_part_data = validate381;
-var schema118 = {
+validate231.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_abstract_part_data = validate388;
+var schema120 = {
   oneOf: [{ $ref: "#/$defs/LineData" }, { $ref: "#/$defs/SeriesData" }, { $ref: "#/$defs/DistributionData" }],
   type: "object",
   discriminator: { propertyName: "kind" },
   required: ["kind"],
   properties: { kind: { enum: ["LineData", "SeriesData", "DistributionData"] } }
 };
-function validate381(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate388(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate381.evaluated;
+  const evaluated0 = validate388.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -36068,7 +36536,7 @@ function validate381(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema118.properties.kind.enum },
+          params: { allowedValues: schema120.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -36082,22 +36550,22 @@ function validate381(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "LineData") {
-        if (!validate299(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate299.errors : vErrors.concat(validate299.errors);
+        if (!validate306(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate306.errors : vErrors.concat(validate306.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "SeriesData") {
-        if (!validate320(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
+        if (!validate327(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate327.errors : vErrors.concat(validate327.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "DistributionData") {
-        if (!validate329(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate329.errors : vErrors.concat(validate329.errors);
+        if (!validate336(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate336.errors : vErrors.concat(validate336.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -36148,13 +36616,13 @@ function validate381(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate381.errors = vErrors;
+  validate388.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate381.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_graph = validate385;
-var schema119 = {
+validate388.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_graph = validate392;
+var schema121 = {
   oneOf: [
     { $ref: "#/$defs/PointsGraph" },
     { $ref: "#/$defs/LineGraph" },
@@ -36183,10 +36651,10 @@ var schema119 = {
     }
   }
 };
-function validate386(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+function validate393(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate386.evaluated;
+  const evaluated0 = validate393.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -36274,14 +36742,14 @@ function validate386(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate225(data.data, {
+      if (!validate232(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate225.errors : vErrors.concat(validate225.errors);
+        vErrors = vErrors === null ? validate232.errors : vErrors.concat(validate232.errors);
         errors = vErrors.length;
       }
     }
@@ -36312,14 +36780,14 @@ function validate386(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate386.errors = vErrors;
+  validate393.errors = vErrors;
   return errors === 0;
 }
-validate386.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate389(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate393.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate396(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate389.evaluated;
+  const evaluated0 = validate396.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -36407,26 +36875,26 @@ function validate389(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate291(data.data, {
+      if (!validate298(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate291.errors : vErrors.concat(validate291.errors);
+        vErrors = vErrors === null ? validate298.errors : vErrors.concat(validate298.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate128(data.configuration, {
+      if (!validate135(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate128.errors : vErrors.concat(validate128.errors);
+        vErrors = vErrors === null ? validate135.errors : vErrors.concat(validate135.errors);
         errors = vErrors.length;
       }
     }
@@ -36445,14 +36913,14 @@ function validate389(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate389.errors = vErrors;
+  validate396.errors = vErrors;
   return errors === 0;
 }
-validate389.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate392(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate396.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate399(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate392.evaluated;
+  const evaluated0 = validate399.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -36540,26 +37008,26 @@ function validate392(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate298(data.data, {
+      if (!validate305(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate298.errors : vErrors.concat(validate298.errors);
+        vErrors = vErrors === null ? validate305.errors : vErrors.concat(validate305.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate136(data.configuration, {
+      if (!validate143(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate136.errors : vErrors.concat(validate136.errors);
+        vErrors = vErrors === null ? validate143.errors : vErrors.concat(validate143.errors);
         errors = vErrors.length;
       }
     }
@@ -36578,14 +37046,14 @@ function validate392(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate392.errors = vErrors;
+  validate399.errors = vErrors;
   return errors === 0;
 }
-validate392.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate395(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate399.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate402(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate395.evaluated;
+  const evaluated0 = validate402.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -36673,26 +37141,26 @@ function validate395(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate309(data.data, {
+      if (!validate316(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate309.errors : vErrors.concat(validate309.errors);
+        vErrors = vErrors === null ? validate316.errors : vErrors.concat(validate316.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate147(data.configuration, {
+      if (!validate154(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate147.errors : vErrors.concat(validate147.errors);
+        vErrors = vErrors === null ? validate154.errors : vErrors.concat(validate154.errors);
         errors = vErrors.length;
       }
     }
@@ -36711,14 +37179,14 @@ function validate395(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate395.errors = vErrors;
+  validate402.errors = vErrors;
   return errors === 0;
 }
-validate395.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate398(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate402.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate405(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate398.evaluated;
+  const evaluated0 = validate405.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -36806,26 +37274,26 @@ function validate398(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate319(data.data, {
+      if (!validate326(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate319.errors : vErrors.concat(validate319.errors);
+        vErrors = vErrors === null ? validate326.errors : vErrors.concat(validate326.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate160(data.configuration, {
+      if (!validate167(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate160.errors : vErrors.concat(validate160.errors);
+        vErrors = vErrors === null ? validate167.errors : vErrors.concat(validate167.errors);
         errors = vErrors.length;
       }
     }
@@ -36844,14 +37312,14 @@ function validate398(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate398.errors = vErrors;
+  validate405.errors = vErrors;
   return errors === 0;
 }
-validate398.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate401(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate405.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate408(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate401.evaluated;
+  const evaluated0 = validate408.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -36939,26 +37407,26 @@ function validate401(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate328(data.data, {
+      if (!validate335(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate328.errors : vErrors.concat(validate328.errors);
+        vErrors = vErrors === null ? validate335.errors : vErrors.concat(validate335.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate171(data.configuration, {
+      if (!validate178(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate171.errors : vErrors.concat(validate171.errors);
+        vErrors = vErrors === null ? validate178.errors : vErrors.concat(validate178.errors);
         errors = vErrors.length;
       }
     }
@@ -36977,14 +37445,14 @@ function validate401(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate401.errors = vErrors;
+  validate408.errors = vErrors;
   return errors === 0;
 }
-validate401.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate404(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate408.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate411(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate404.evaluated;
+  const evaluated0 = validate411.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -37072,26 +37540,26 @@ function validate404(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate335(data.data, {
+      if (!validate342(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate335.errors : vErrors.concat(validate335.errors);
+        vErrors = vErrors === null ? validate342.errors : vErrors.concat(validate342.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate183(data.configuration, {
+      if (!validate190(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate183.errors : vErrors.concat(validate183.errors);
+        vErrors = vErrors === null ? validate190.errors : vErrors.concat(validate190.errors);
         errors = vErrors.length;
       }
     }
@@ -37110,14 +37578,14 @@ function validate404(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate404.errors = vErrors;
+  validate411.errors = vErrors;
   return errors === 0;
 }
-validate404.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate407(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate411.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate414(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate407.evaluated;
+  const evaluated0 = validate414.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -37205,26 +37673,26 @@ function validate407(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate339(data.data, {
+      if (!validate346(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate339.errors : vErrors.concat(validate339.errors);
+        vErrors = vErrors === null ? validate346.errors : vErrors.concat(validate346.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate191(data.configuration, {
+      if (!validate198(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate191.errors : vErrors.concat(validate191.errors);
+        vErrors = vErrors === null ? validate198.errors : vErrors.concat(validate198.errors);
         errors = vErrors.length;
       }
     }
@@ -37243,14 +37711,14 @@ function validate407(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate407.errors = vErrors;
+  validate414.errors = vErrors;
   return errors === 0;
 }
-validate407.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate385(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate414.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate392(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate385.evaluated;
+  const evaluated0 = validate392.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -37280,7 +37748,7 @@ function validate385(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema119.properties.kind.enum },
+          params: { allowedValues: schema121.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -37294,62 +37762,62 @@ function validate385(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "PointsGraph") {
-        if (!validate386(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate386.errors : vErrors.concat(validate386.errors);
+        if (!validate393(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate393.errors : vErrors.concat(validate393.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "LineGraph") {
-        if (!validate389(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate389.errors : vErrors.concat(validate389.errors);
+        if (!validate396(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate396.errors : vErrors.concat(validate396.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "LinesGraph") {
-        if (!validate392(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate392.errors : vErrors.concat(validate392.errors);
+        if (!validate399(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate399.errors : vErrors.concat(validate399.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "BarsGraph") {
-        if (!validate395(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate395.errors : vErrors.concat(validate395.errors);
+        if (!validate402(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate402.errors : vErrors.concat(validate402.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "SeriesBarsGraph") {
-        if (!validate398(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate398.errors : vErrors.concat(validate398.errors);
+        if (!validate405(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate405.errors : vErrors.concat(validate405.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "DistributionGraph") {
-        if (!validate401(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate401.errors : vErrors.concat(validate401.errors);
+        if (!validate408(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate408.errors : vErrors.concat(validate408.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "DistributionsGraph") {
-        if (!validate404(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate404.errors : vErrors.concat(validate404.errors);
+        if (!validate411(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate411.errors : vErrors.concat(validate411.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "HeatmapGraph") {
-        if (!validate407(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate407.errors : vErrors.concat(validate407.errors);
+        if (!validate414(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate414.errors : vErrors.concat(validate414.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -37400,16 +37868,16 @@ function validate385(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate385.errors = vErrors;
+  validate392.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate385.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_pixel_size = validate418;
-function validate418(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate392.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_pixel_size = validate425;
+function validate425(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate418.evaluated;
+  const evaluated0 = validate425.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -37579,15 +38047,15 @@ function validate418(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate418.errors = vErrors;
+  validate425.errors = vErrors;
   return errors === 0;
 }
-validate418.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_maybe_pixel_size = validate419;
-function validate419(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate425.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_maybe_pixel_size = validate426;
+function validate426(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate419.evaluated;
+  const evaluated0 = validate426.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -37875,15 +38343,15 @@ function validate419(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate419.errors = vErrors;
+  validate426.errors = vErrors;
   return errors === 0;
 }
-validate419.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_float_size = validate420;
-function validate420(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate426.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_float_size = validate427;
+function validate427(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate420.evaluated;
+  const evaluated0 = validate427.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -38051,15 +38519,15 @@ function validate420(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate420.errors = vErrors;
+  validate427.errors = vErrors;
   return errors === 0;
 }
-validate420.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_maybe_float_size = validate421;
-function validate421(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate427.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_maybe_float_size = validate428;
+function validate428(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate421.evaluated;
+  const evaluated0 = validate428.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -38345,15 +38813,15 @@ function validate421(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate421.errors = vErrors;
+  validate428.errors = vErrors;
   return errors === 0;
 }
-validate421.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_margins_configuration = validate422;
-function validate422(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate428.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_margins_configuration = validate429;
+function validate429(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate422.evaluated;
+  const evaluated0 = validate429.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -38653,15 +39121,15 @@ function validate422(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate422.errors = vErrors;
+  validate429.errors = vErrors;
   return errors === 0;
 }
-validate422.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_font_configuration = validate423;
-function validate423(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate429.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_font_configuration = validate430;
+function validate430(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate423.evaluated;
+  const evaluated0 = validate430.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -38830,15 +39298,15 @@ function validate423(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate423.errors = vErrors;
+  validate430.errors = vErrors;
   return errors === 0;
 }
-validate423.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_bundled_font = validate424;
-function validate424(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate430.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_bundled_font = validate431;
+function validate431(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate424.evaluated;
+  const evaluated0 = validate431.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -39038,15 +39506,15 @@ function validate424(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate424.errors = vErrors;
+  validate431.errors = vErrors;
   return errors === 0;
 }
-validate424.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_figure_configuration = validate425;
-function validate425(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate431.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_figure_configuration = validate432;
+function validate432(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate425.evaluated;
+  const evaluated0 = validate432.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -39429,15 +39897,15 @@ function validate425(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate425.errors = vErrors;
+  validate432.errors = vErrors;
   return errors === 0;
 }
-validate425.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_scale_configuration = validate432;
-function validate432(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate432.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_scale_configuration = validate439;
+function validate439(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate432.evaluated;
+  const evaluated0 = validate439.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -40062,15 +40530,15 @@ function validate432(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate432.errors = vErrors;
+  validate439.errors = vErrors;
   return errors === 0;
 }
-validate432.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_axis_configuration = validate434;
-function validate434(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate439.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_axis_configuration = validate441;
+function validate441(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate434.evaluated;
+  const evaluated0 = validate441.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -40652,15 +41120,15 @@ function validate434(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate434.errors = vErrors;
+  validate441.errors = vErrors;
   return errors === 0;
 }
-validate434.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_line_configuration = validate439;
-function validate439(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate441.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_line_configuration = validate446;
+function validate446(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate439.evaluated;
+  const evaluated0 = validate446.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -40859,14 +41327,14 @@ function validate439(data, { instancePath = "", parentData, parentDataProperty, 
       let valid2 = false;
       let passing1 = null;
       const _errs10 = errors;
-      if (!validate111(data1, {
+      if (!validate118(data1, {
         instancePath: instancePath + "/style",
         parentData: data,
         parentDataProperty: "style",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate111.errors : vErrors.concat(validate111.errors);
+        vErrors = vErrors === null ? validate118.errors : vErrors.concat(validate118.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs10 === errors;
@@ -41034,15 +41502,15 @@ function validate439(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate439.errors = vErrors;
+  validate446.errors = vErrors;
   return errors === 0;
 }
-validate439.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_band_configuration = validate441;
-function validate441(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate446.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_band_configuration = validate448;
+function validate448(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate441.evaluated;
+  const evaluated0 = validate448.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -41206,14 +41674,14 @@ function validate441(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -41232,15 +41700,15 @@ function validate441(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate441.errors = vErrors;
+  validate448.errors = vErrors;
   return errors === 0;
 }
-validate441.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_bands_configuration = validate443;
-function validate443(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate448.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_bands_configuration = validate450;
+function validate450(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate443.evaluated;
+  const evaluated0 = validate450.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -41311,38 +41779,38 @@ function validate443(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.low !== void 0) {
-      if (!validate120(data.low, {
+      if (!validate127(data.low, {
         instancePath: instancePath + "/low",
         parentData: data,
         parentDataProperty: "low",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate120.errors : vErrors.concat(validate120.errors);
+        vErrors = vErrors === null ? validate127.errors : vErrors.concat(validate127.errors);
         errors = vErrors.length;
       }
     }
     if (data.middle !== void 0) {
-      if (!validate120(data.middle, {
+      if (!validate127(data.middle, {
         instancePath: instancePath + "/middle",
         parentData: data,
         parentDataProperty: "middle",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate120.errors : vErrors.concat(validate120.errors);
+        vErrors = vErrors === null ? validate127.errors : vErrors.concat(validate127.errors);
         errors = vErrors.length;
       }
     }
     if (data.high !== void 0) {
-      if (!validate120(data.high, {
+      if (!validate127(data.high, {
         instancePath: instancePath + "/high",
         parentData: data,
         parentDataProperty: "high",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate120.errors : vErrors.concat(validate120.errors);
+        vErrors = vErrors === null ? validate127.errors : vErrors.concat(validate127.errors);
         errors = vErrors.length;
       }
     }
@@ -41361,15 +41829,15 @@ function validate443(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate443.errors = vErrors;
+  validate450.errors = vErrors;
   return errors === 0;
 }
-validate443.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_bands_data = validate447;
-function validate447(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate450.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_bands_data = validate454;
+function validate454(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate447.evaluated;
+  const evaluated0 = validate454.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -41778,15 +42246,15 @@ function validate447(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate447.errors = vErrors;
+  validate454.errors = vErrors;
   return errors === 0;
 }
-validate447.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_palette = validate448;
-function validate448(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate454.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_palette = validate455;
+function validate455(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate448.evaluated;
+  const evaluated0 = validate455.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -41811,7 +42279,7 @@ function validate448(data, { instancePath = "", parentData, parentDataProperty, 
     }
     if (data.kind !== void 0) {
       let data0 = data.kind;
-      if (!(data0 === "AutomaticColors" || data0 === "NamedPalette" || data0 === "ContinuousPalette" || data0 === "CategoricalPalette")) {
+      if (!(data0 === "AutomaticColors" || data0 === "NamedPalette" || data0 === "ContinuousPalette" || data0 === "CategoricalPalette" || data0 === "ComputedCategoricalPalette")) {
         const err1 = {
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
@@ -41839,21 +42307,43 @@ function validate448(data, { instancePath = "", parentData, parentDataProperty, 
         if (!validate83(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
           vErrors = vErrors === null ? validate83.errors : vErrors.concat(validate83.errors);
           errors = vErrors.length;
+        } else {
+          var props1 = validate83.evaluated.props;
         }
-        if (props0 !== true) {
-          props0 = true;
+        if (props0 !== true && props1 !== void 0) {
+          if (props1 === true) {
+            props0 = true;
+          } else {
+            props0 = props0 || {};
+            Object.assign(props0, props1);
+          }
         }
       } else if (tag0 === "ContinuousPalette") {
-        if (!validate84(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate84.errors : vErrors.concat(validate84.errors);
+        if (!validate83(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate83.errors : vErrors.concat(validate83.errors);
+          errors = vErrors.length;
+        } else {
+          var props2 = validate83.evaluated.props;
+        }
+        if (props0 !== true && props2 !== void 0) {
+          if (props2 === true) {
+            props0 = true;
+          } else {
+            props0 = props0 || {};
+            Object.assign(props0, props2);
+          }
+        }
+      } else if (tag0 === "CategoricalPalette") {
+        if (!validate92(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate92.errors : vErrors.concat(validate92.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
-      } else if (tag0 === "CategoricalPalette") {
-        if (!validate89(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate89.errors : vErrors.concat(validate89.errors);
+      } else if (tag0 === "ComputedCategoricalPalette") {
+        if (!validate95(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate95.errors : vErrors.concat(validate95.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -41904,16 +42394,127 @@ function validate448(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate448.errors = vErrors;
+  validate455.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate448.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_automatic_colors = validate453;
-function validate453(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate455.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_numeric_palette = validate461;
+function validate461(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate453.evaluated;
+  const evaluated0 = validate461.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.kind === void 0) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "kind" },
+        message: "must have required property 'kind'"
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.kind !== void 0) {
+      let data0 = data.kind;
+      if (!(data0 === "NamedPalette" || data0 === "ContinuousPalette")) {
+        const err1 = {
+          instancePath: instancePath + "/kind",
+          schemaPath: "#/properties/kind/enum",
+          keyword: "enum",
+          params: { allowedValues: schema36.properties.kind.enum },
+          message: "must be equal to one of the allowed values"
+        };
+        if (vErrors === null) {
+          vErrors = [err1];
+        } else {
+          vErrors.push(err1);
+        }
+        errors++;
+      }
+    }
+    const tag0 = data.kind;
+    if (typeof tag0 == "string") {
+      if (tag0 === "NamedPalette") {
+        if (!validate84(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate84.errors : vErrors.concat(validate84.errors);
+          errors = vErrors.length;
+        }
+        var props0 = true;
+      } else if (tag0 === "ContinuousPalette") {
+        if (!validate85(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate85.errors : vErrors.concat(validate85.errors);
+          errors = vErrors.length;
+        }
+        if (props0 !== true) {
+          props0 = true;
+        }
+      } else {
+        const err2 = {
+          instancePath,
+          schemaPath: "#/discriminator",
+          keyword: "discriminator",
+          params: { error: "mapping", tag: "kind", tagValue: tag0 },
+          message: 'value of tag "kind" must be in oneOf'
+        };
+        if (vErrors === null) {
+          vErrors = [err2];
+        } else {
+          vErrors.push(err2);
+        }
+        errors++;
+      }
+    } else {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/discriminator",
+        keyword: "discriminator",
+        params: { error: "tag", tag: "kind", tagValue: tag0 },
+        message: 'tag "kind" must be string'
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+  } else {
+    const err4 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object"
+    };
+    if (vErrors === null) {
+      vErrors = [err4];
+    } else {
+      vErrors.push(err4);
+    }
+    errors++;
+  }
+  validate461.errors = vErrors;
+  evaluated0.props = props0;
+  return errors === 0;
+}
+validate461.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_automatic_colors = validate464;
+function validate464(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate464.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -42077,15 +42678,15 @@ function validate453(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate453.errors = vErrors;
+  validate464.errors = vErrors;
   return errors === 0;
 }
-validate453.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_named_palette = validate454;
-function validate454(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate464.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_named_palette = validate465;
+function validate465(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate454.evaluated;
+  const evaluated0 = validate465.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -42189,15 +42790,15 @@ function validate454(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate454.errors = vErrors;
+  validate465.errors = vErrors;
   return errors === 0;
 }
-validate454.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_continuous_palette = validate455;
-function validate455(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate465.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_continuous_palette = validate466;
+function validate466(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate455.evaluated;
+  const evaluated0 = validate466.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -42377,14 +42978,14 @@ function validate455(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs9 = errors;
-      if (!validate85(data1, {
+      if (!validate86(data1, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate85.errors : vErrors.concat(validate85.errors);
+        vErrors = vErrors === null ? validate86.errors : vErrors.concat(validate86.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs9 === errors;
@@ -42483,14 +43084,14 @@ function validate455(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs16 = errors;
-      if (!validate87(data3, {
+      if (!validate88(data3, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs16 === errors;
@@ -42543,15 +43144,15 @@ function validate455(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate455.errors = vErrors;
+  validate466.errors = vErrors;
   return errors === 0;
 }
-validate455.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_categorical_palette = validate458;
-function validate458(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate466.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_categorical_palette = validate469;
+function validate469(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate458.evaluated;
+  const evaluated0 = validate469.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -42574,13 +43175,13 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
       }
       errors++;
     }
-    if (data.keys === void 0) {
+    if (data.categories === void 0) {
       const err1 = {
         instancePath,
         schemaPath: "#/required",
         keyword: "required",
-        params: { missingProperty: "keys" },
-        message: "must have required property 'keys'"
+        params: { missingProperty: "categories" },
+        message: "must have required property 'categories'"
       };
       if (vErrors === null) {
         vErrors = [err1];
@@ -42605,7 +43206,7 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!(key0 === "kind" || key0 === "keys" || key0 === "colors")) {
+      if (!(key0 === "kind" || key0 === "categories" || key0 === "colors")) {
         const err3 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -42638,8 +43239,8 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
         errors++;
       }
     }
-    if (data.keys !== void 0) {
-      let data1 = data.keys;
+    if (data.categories !== void 0) {
+      let data1 = data.categories;
       const _errs4 = errors;
       let valid1 = false;
       let passing0 = null;
@@ -42647,8 +43248,8 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data1)) {
         if (data1.length < 1) {
           const err5 = {
-            instancePath: instancePath + "/keys",
-            schemaPath: "#/properties/keys/oneOf/0/minItems",
+            instancePath: instancePath + "/categories",
+            schemaPath: "#/properties/categories/oneOf/0/minItems",
             keyword: "minItems",
             params: { limit: 1 },
             message: "must NOT have fewer than 1 items"
@@ -42664,8 +43265,8 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
         for (let i0 = 0; i0 < len0; i0++) {
           if (typeof data1[i0] !== "string") {
             const err6 = {
-              instancePath: instancePath + "/keys/" + i0,
-              schemaPath: "#/properties/keys/oneOf/0/items/type",
+              instancePath: instancePath + "/categories/" + i0,
+              schemaPath: "#/properties/categories/oneOf/0/items/type",
               keyword: "type",
               params: { type: "string" },
               message: "must be string"
@@ -42680,8 +43281,8 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
         }
       } else {
         const err7 = {
-          instancePath: instancePath + "/keys",
-          schemaPath: "#/properties/keys/oneOf/0/type",
+          instancePath: instancePath + "/categories",
+          schemaPath: "#/properties/categories/oneOf/0/type",
           keyword: "type",
           params: { type: "array" },
           message: "must be array"
@@ -42699,14 +43300,14 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs9 = errors;
-      if (!validate87(data1, {
-        instancePath: instancePath + "/keys",
+      if (!validate88(data1, {
+        instancePath: instancePath + "/categories",
         parentData: data,
-        parentDataProperty: "keys",
+        parentDataProperty: "categories",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs9 === errors;
@@ -42721,8 +43322,8 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
       }
       if (!valid1) {
         const err8 = {
-          instancePath: instancePath + "/keys",
-          schemaPath: "#/properties/keys/oneOf",
+          instancePath: instancePath + "/categories",
+          schemaPath: "#/properties/categories/oneOf",
           keyword: "oneOf",
           params: { passingSchemas: passing0 },
           message: "must match exactly one schema in oneOf"
@@ -42805,14 +43406,14 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs16 = errors;
-      if (!validate87(data3, {
+      if (!validate88(data3, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs16 === errors;
@@ -42865,15 +43466,335 @@ function validate458(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate458.errors = vErrors;
+  validate469.errors = vErrors;
   return errors === 0;
 }
-validate458.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_legend_configuration = validate461;
-function validate461(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate469.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_computed_categorical_palette = validate472;
+function validate472(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate461.evaluated;
+  const evaluated0 = validate472.evaluated;
+  if (evaluated0.dynamicProps) {
+    evaluated0.props = void 0;
+  }
+  if (evaluated0.dynamicItems) {
+    evaluated0.items = void 0;
+  }
+  if (data && typeof data == "object" && !Array.isArray(data)) {
+    if (data.kind === void 0) {
+      const err0 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "kind" },
+        message: "must have required property 'kind'"
+      };
+      if (vErrors === null) {
+        vErrors = [err0];
+      } else {
+        vErrors.push(err0);
+      }
+      errors++;
+    }
+    if (data.categories === void 0) {
+      const err1 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "categories" },
+        message: "must have required property 'categories'"
+      };
+      if (vErrors === null) {
+        vErrors = [err1];
+      } else {
+        vErrors.push(err1);
+      }
+      errors++;
+    }
+    if (data.palette === void 0) {
+      const err2 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "palette" },
+        message: "must have required property 'palette'"
+      };
+      if (vErrors === null) {
+        vErrors = [err2];
+      } else {
+        vErrors.push(err2);
+      }
+      errors++;
+    }
+    if (data.empty_color === void 0) {
+      const err3 = {
+        instancePath,
+        schemaPath: "#/required",
+        keyword: "required",
+        params: { missingProperty: "empty_color" },
+        message: "must have required property 'empty_color'"
+      };
+      if (vErrors === null) {
+        vErrors = [err3];
+      } else {
+        vErrors.push(err3);
+      }
+      errors++;
+    }
+    for (const key0 in data) {
+      if (!(key0 === "kind" || key0 === "categories" || key0 === "palette" || key0 === "empty_color")) {
+        const err4 = {
+          instancePath,
+          schemaPath: "#/additionalProperties",
+          keyword: "additionalProperties",
+          params: { additionalProperty: key0 },
+          message: "must NOT have additional properties"
+        };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+      }
+    }
+    if (data.kind !== void 0) {
+      if ("ComputedCategoricalPalette" !== data.kind) {
+        const err5 = {
+          instancePath: instancePath + "/kind",
+          schemaPath: "#/properties/kind/const",
+          keyword: "const",
+          params: { allowedValue: "ComputedCategoricalPalette" },
+          message: "must be equal to constant"
+        };
+        if (vErrors === null) {
+          vErrors = [err5];
+        } else {
+          vErrors.push(err5);
+        }
+        errors++;
+      }
+    }
+    if (data.categories !== void 0) {
+      let data1 = data.categories;
+      const _errs4 = errors;
+      let valid1 = false;
+      let passing0 = null;
+      const _errs5 = errors;
+      if (Array.isArray(data1)) {
+        if (data1.length < 1) {
+          const err6 = {
+            instancePath: instancePath + "/categories",
+            schemaPath: "#/properties/categories/oneOf/0/minItems",
+            keyword: "minItems",
+            params: { limit: 1 },
+            message: "must NOT have fewer than 1 items"
+          };
+          if (vErrors === null) {
+            vErrors = [err6];
+          } else {
+            vErrors.push(err6);
+          }
+          errors++;
+        }
+        const len0 = data1.length;
+        for (let i0 = 0; i0 < len0; i0++) {
+          if (typeof data1[i0] !== "string") {
+            const err7 = {
+              instancePath: instancePath + "/categories/" + i0,
+              schemaPath: "#/properties/categories/oneOf/0/items/type",
+              keyword: "type",
+              params: { type: "string" },
+              message: "must be string"
+            };
+            if (vErrors === null) {
+              vErrors = [err7];
+            } else {
+              vErrors.push(err7);
+            }
+            errors++;
+          }
+        }
+      } else {
+        const err8 = {
+          instancePath: instancePath + "/categories",
+          schemaPath: "#/properties/categories/oneOf/0/type",
+          keyword: "type",
+          params: { type: "array" },
+          message: "must be array"
+        };
+        if (vErrors === null) {
+          vErrors = [err8];
+        } else {
+          vErrors.push(err8);
+        }
+        errors++;
+      }
+      var _valid0 = _errs5 === errors;
+      if (_valid0) {
+        valid1 = true;
+        passing0 = 0;
+      }
+      const _errs9 = errors;
+      if (!validate88(data1, {
+        instancePath: instancePath + "/categories",
+        parentData: data,
+        parentDataProperty: "categories",
+        rootData,
+        dynamicAnchors
+      })) {
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
+        errors = vErrors.length;
+      }
+      var _valid0 = _errs9 === errors;
+      if (_valid0 && valid1) {
+        valid1 = false;
+        passing0 = [passing0, 1];
+      } else {
+        if (_valid0) {
+          valid1 = true;
+          passing0 = 1;
+        }
+      }
+      if (!valid1) {
+        const err9 = {
+          instancePath: instancePath + "/categories",
+          schemaPath: "#/properties/categories/oneOf",
+          keyword: "oneOf",
+          params: { passingSchemas: passing0 },
+          message: "must match exactly one schema in oneOf"
+        };
+        if (vErrors === null) {
+          vErrors = [err9];
+        } else {
+          vErrors.push(err9);
+        }
+        errors++;
+      } else {
+        errors = _errs4;
+        if (vErrors !== null) {
+          if (_errs4) {
+            vErrors.length = _errs4;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+    if (data.palette !== void 0) {
+      if (!validate83(data.palette, {
+        instancePath: instancePath + "/palette",
+        parentData: data,
+        parentDataProperty: "palette",
+        rootData,
+        dynamicAnchors
+      })) {
+        vErrors = vErrors === null ? validate83.errors : vErrors.concat(validate83.errors);
+        errors = vErrors.length;
+      }
+    }
+    if (data.empty_color !== void 0) {
+      let data4 = data.empty_color;
+      const _errs12 = errors;
+      let valid4 = false;
+      let passing1 = null;
+      const _errs13 = errors;
+      if (typeof data4 !== "string") {
+        const err10 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf/0/type",
+          keyword: "type",
+          params: { type: "string" },
+          message: "must be string"
+        };
+        if (vErrors === null) {
+          vErrors = [err10];
+        } else {
+          vErrors.push(err10);
+        }
+        errors++;
+      }
+      var _valid1 = _errs13 === errors;
+      if (_valid1) {
+        valid4 = true;
+        passing1 = 0;
+      }
+      const _errs15 = errors;
+      if (data4 !== null) {
+        const err11 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf/1/type",
+          keyword: "type",
+          params: { type: "null" },
+          message: "must be null"
+        };
+        if (vErrors === null) {
+          vErrors = [err11];
+        } else {
+          vErrors.push(err11);
+        }
+        errors++;
+      }
+      var _valid1 = _errs15 === errors;
+      if (_valid1 && valid4) {
+        valid4 = false;
+        passing1 = [passing1, 1];
+      } else {
+        if (_valid1) {
+          valid4 = true;
+          passing1 = 1;
+        }
+      }
+      if (!valid4) {
+        const err12 = {
+          instancePath: instancePath + "/empty_color",
+          schemaPath: "#/properties/empty_color/oneOf",
+          keyword: "oneOf",
+          params: { passingSchemas: passing1 },
+          message: "must match exactly one schema in oneOf"
+        };
+        if (vErrors === null) {
+          vErrors = [err12];
+        } else {
+          vErrors.push(err12);
+        }
+        errors++;
+      } else {
+        errors = _errs12;
+        if (vErrors !== null) {
+          if (_errs12) {
+            vErrors.length = _errs12;
+          } else {
+            vErrors = null;
+          }
+        }
+      }
+    }
+  } else {
+    const err13 = {
+      instancePath,
+      schemaPath: "#/type",
+      keyword: "type",
+      params: { type: "object" },
+      message: "must be object"
+    };
+    if (vErrors === null) {
+      vErrors = [err13];
+    } else {
+      vErrors.push(err13);
+    }
+    errors++;
+  }
+  validate472.errors = vErrors;
+  return errors === 0;
+}
+validate472.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_legend_configuration = validate475;
+function validate475(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  const evaluated0 = validate475.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -43493,15 +44414,15 @@ function validate461(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate461.errors = vErrors;
+  validate475.errors = vErrors;
   return errors === 0;
 }
-validate461.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_sizes_configuration = validate464;
-function validate464(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate475.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_sizes_configuration = validate478;
+function validate478(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate464.evaluated;
+  const evaluated0 = validate478.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -43835,14 +44756,14 @@ function validate464(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.legend !== void 0) {
-      if (!validate98(data.legend, {
+      if (!validate105(data.legend, {
         instancePath: instancePath + "/legend",
         parentData: data,
         parentDataProperty: "legend",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate98.errors : vErrors.concat(validate98.errors);
+        vErrors = vErrors === null ? validate105.errors : vErrors.concat(validate105.errors);
         errors = vErrors.length;
       }
     }
@@ -43938,15 +44859,15 @@ function validate464(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate464.errors = vErrors;
+  validate478.errors = vErrors;
   return errors === 0;
 }
-validate464.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_colors_configuration = validate467;
-function validate467(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate478.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_colors_configuration = validate481;
+function validate481(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate467.evaluated;
+  const evaluated0 = validate481.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -44240,14 +45161,14 @@ function validate467(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.legend !== void 0) {
-      if (!validate98(data.legend, {
+      if (!validate105(data.legend, {
         instancePath: instancePath + "/legend",
         parentData: data,
         parentDataProperty: "legend",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate98.errors : vErrors.concat(validate98.errors);
+        vErrors = vErrors === null ? validate105.errors : vErrors.concat(validate105.errors);
         errors = vErrors.length;
       }
     }
@@ -44343,15 +45264,15 @@ function validate467(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate467.errors = vErrors;
+  validate481.errors = vErrors;
   return errors === 0;
 }
-validate467.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_vector_values_data = validate471;
-function validate471(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate481.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_vector_values_data = validate485;
+function validate485(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate471.evaluated;
+  const evaluated0 = validate485.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -44436,7 +45357,7 @@ function validate471(data, { instancePath = "", parentData, parentDataProperty, 
               instancePath: instancePath + "/vector/" + i0,
               schemaPath: "#/properties/vector/oneOf/0/items/type",
               keyword: "type",
-              params: { type: schema72.properties.vector.oneOf[0].items.type },
+              params: { type: schema74.properties.vector.oneOf[0].items.type },
               message: "must be number,string"
             };
             if (vErrors === null) {
@@ -44500,14 +45421,14 @@ function validate471(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs8 = errors;
-      if (!validate227(data0, {
+      if (!validate234(data0, {
         instancePath: instancePath + "/vector",
         parentData: data,
         parentDataProperty: "vector",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate227.errors : vErrors.concat(validate227.errors);
+        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs8 === errors;
@@ -44663,15 +45584,15 @@ function validate471(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate471.errors = vErrors;
+  validate485.errors = vErrors;
   return errors === 0;
 }
-validate471.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_hover_format = validate473;
-function validate473(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate485.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_hover_format = validate487;
+function validate487(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate473.evaluated;
+  const evaluated0 = validate487.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -44701,7 +45622,7 @@ function validate473(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema79.properties.kind.enum },
+          params: { allowedValues: schema81.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -44715,22 +45636,22 @@ function validate473(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "NumberFormat") {
-        if (!validate242(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate242.errors : vErrors.concat(validate242.errors);
+        if (!validate249(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
           errors = vErrors.length;
         } else {
-          var props0 = validate242.evaluated.props;
+          var props0 = validate249.evaluated.props;
         }
         if (props0 !== true) {
           props0 = props0 || {};
           props0.kind = true;
         }
       } else if (tag0 === "PercentFormat") {
-        if (!validate242(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate242.errors : vErrors.concat(validate242.errors);
+        if (!validate249(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
           errors = vErrors.length;
         } else {
-          var props1 = validate242.evaluated.props;
+          var props1 = validate249.evaluated.props;
         }
         if (props0 !== true && props1 !== void 0) {
           if (props1 === true) {
@@ -44741,11 +45662,11 @@ function validate473(data, { instancePath = "", parentData, parentDataProperty, 
           }
         }
       } else if (tag0 === "ScientificFormat") {
-        if (!validate242(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate242.errors : vErrors.concat(validate242.errors);
+        if (!validate249(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
           errors = vErrors.length;
         } else {
-          var props2 = validate242.evaluated.props;
+          var props2 = validate249.evaluated.props;
         }
         if (props0 !== true && props2 !== void 0) {
           if (props2 === true) {
@@ -44756,8 +45677,8 @@ function validate473(data, { instancePath = "", parentData, parentDataProperty, 
           }
         }
       } else if (tag0 === "LogFormat") {
-        if (!validate249(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
+        if (!validate256(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate256.errors : vErrors.concat(validate256.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -44808,16 +45729,16 @@ function validate473(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate473.errors = vErrors;
+  validate487.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate473.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_base_hover_format = validate478;
-function validate478(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate487.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_base_hover_format = validate492;
+function validate492(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate478.evaluated;
+  const evaluated0 = validate492.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -44847,7 +45768,7 @@ function validate478(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema80.properties.kind.enum },
+          params: { allowedValues: schema82.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -44861,22 +45782,22 @@ function validate478(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "NumberFormat") {
-        if (!validate243(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate243.errors : vErrors.concat(validate243.errors);
+        if (!validate250(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate250.errors : vErrors.concat(validate250.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "PercentFormat") {
-        if (!validate244(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate244.errors : vErrors.concat(validate244.errors);
+        if (!validate251(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate251.errors : vErrors.concat(validate251.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
           props0 = true;
         }
       } else if (tag0 === "ScientificFormat") {
-        if (!validate245(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate245.errors : vErrors.concat(validate245.errors);
+        if (!validate252(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate252.errors : vErrors.concat(validate252.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -44927,16 +45848,16 @@ function validate478(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate478.errors = vErrors;
+  validate492.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate478.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_number_format = validate482;
-function validate482(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate492.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_number_format = validate496;
+function validate496(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate482.evaluated;
+  const evaluated0 = validate496.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -45288,15 +46209,15 @@ function validate482(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate482.errors = vErrors;
+  validate496.errors = vErrors;
   return errors === 0;
 }
-validate482.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_percent_format = validate483;
-function validate483(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate496.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_percent_format = validate497;
+function validate497(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate483.evaluated;
+  const evaluated0 = validate497.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -45648,15 +46569,15 @@ function validate483(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate483.errors = vErrors;
+  validate497.errors = vErrors;
   return errors === 0;
 }
-validate483.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_scientific_format = validate484;
-function validate484(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate497.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_scientific_format = validate498;
+function validate498(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate484.evaluated;
+  const evaluated0 = validate498.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -45825,15 +46746,15 @@ function validate484(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate484.errors = vErrors;
+  validate498.errors = vErrors;
   return errors === 0;
 }
-validate484.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_log_format = validate485;
-function validate485(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate498.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_log_format = validate499;
+function validate499(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate485.evaluated;
+  const evaluated0 = validate499.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -45936,14 +46857,14 @@ function validate485(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.format !== void 0) {
-      if (!validate242(data.format, {
+      if (!validate249(data.format, {
         instancePath: instancePath + "/format",
         parentData: data,
         parentDataProperty: "format",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate242.errors : vErrors.concat(validate242.errors);
+        vErrors = vErrors === null ? validate249.errors : vErrors.concat(validate249.errors);
         errors = vErrors.length;
       }
     }
@@ -46051,15 +46972,15 @@ function validate485(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate485.errors = vErrors;
+  validate499.errors = vErrors;
   return errors === 0;
 }
-validate485.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_vector_hover_line = validate488;
-function validate488(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate499.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_vector_hover_line = validate502;
+function validate502(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate488.evaluated;
+  const evaluated0 = validate502.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -46089,7 +47010,7 @@ function validate488(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema76.properties.kind.enum },
+          params: { allowedValues: schema78.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -46103,14 +47024,14 @@ function validate488(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "VectorHoverTexts") {
-        if (!validate237(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate237.errors : vErrors.concat(validate237.errors);
+        if (!validate244(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate244.errors : vErrors.concat(validate244.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "VectorHoverValues") {
-        if (!validate239(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate239.errors : vErrors.concat(validate239.errors);
+        if (!validate246(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate246.errors : vErrors.concat(validate246.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -46161,16 +47082,16 @@ function validate488(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate488.errors = vErrors;
+  validate502.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate488.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_vector_hover_texts = validate491;
-function validate491(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate502.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_vector_hover_texts = validate505;
+function validate505(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate491.evaluated;
+  const evaluated0 = validate505.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -46303,14 +47224,14 @@ function validate491(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs9 = errors;
-      if (!validate87(data1, {
+      if (!validate88(data1, {
         instancePath: instancePath + "/texts",
         parentData: data,
         parentDataProperty: "texts",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs9 === errors;
@@ -46363,15 +47284,15 @@ function validate491(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate491.errors = vErrors;
+  validate505.errors = vErrors;
   return errors === 0;
 }
-validate491.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_vector_hover_values = validate493;
-function validate493(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate505.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_vector_hover_values = validate507;
+function validate507(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate493.evaluated;
+  const evaluated0 = validate507.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -46503,7 +47424,7 @@ function validate493(data, { instancePath = "", parentData, parentDataProperty, 
               instancePath: instancePath + "/values/" + i0,
               schemaPath: "#/properties/values/oneOf/0/items/type",
               keyword: "type",
-              params: { type: schema78.properties.values.oneOf[0].items.type },
+              params: { type: schema80.properties.values.oneOf[0].items.type },
               message: "must be number,string"
             };
             if (vErrors === null) {
@@ -46567,14 +47488,14 @@ function validate493(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs9 = errors;
-      if (!validate227(data1, {
+      if (!validate234(data1, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate227.errors : vErrors.concat(validate227.errors);
+        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs9 === errors;
@@ -46695,14 +47616,14 @@ function validate493(data, { instancePath = "", parentData, parentDataProperty, 
       let valid5 = false;
       let passing2 = null;
       const _errs18 = errors;
-      if (!validate241(data4, {
+      if (!validate248(data4, {
         instancePath: instancePath + "/hover_format",
         parentData: data,
         parentDataProperty: "hover_format",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
+        vErrors = vErrors === null ? validate248.errors : vErrors.concat(validate248.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs18 === errors;
@@ -46776,15 +47697,15 @@ function validate493(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate493.errors = vErrors;
+  validate507.errors = vErrors;
   return errors === 0;
 }
-validate493.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_matrix_hover_line = validate496;
-function validate496(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate507.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_matrix_hover_line = validate510;
+function validate510(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate496.evaluated;
+  const evaluated0 = validate510.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -46814,7 +47735,7 @@ function validate496(data, { instancePath = "", parentData, parentDataProperty, 
           instancePath: instancePath + "/kind",
           schemaPath: "#/properties/kind/enum",
           keyword: "enum",
-          params: { allowedValues: schema109.properties.kind.enum },
+          params: { allowedValues: schema111.properties.kind.enum },
           message: "must be equal to one of the allowed values"
         };
         if (vErrors === null) {
@@ -46828,14 +47749,14 @@ function validate496(data, { instancePath = "", parentData, parentDataProperty, 
     const tag0 = data.kind;
     if (typeof tag0 == "string") {
       if (tag0 === "MatrixHoverTexts") {
-        if (!validate346(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate346.errors : vErrors.concat(validate346.errors);
+        if (!validate353(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate353.errors : vErrors.concat(validate353.errors);
           errors = vErrors.length;
         }
         var props0 = true;
       } else if (tag0 === "MatrixHoverValues") {
-        if (!validate349(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
-          vErrors = vErrors === null ? validate349.errors : vErrors.concat(validate349.errors);
+        if (!validate356(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate356.errors : vErrors.concat(validate356.errors);
           errors = vErrors.length;
         }
         if (props0 !== true) {
@@ -46886,16 +47807,16 @@ function validate496(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate496.errors = vErrors;
+  validate510.errors = vErrors;
   evaluated0.props = props0;
   return errors === 0;
 }
-validate496.evaluated = { dynamicProps: true, dynamicItems: false };
-var check_matrix_hover_texts = validate499;
-function validate499(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate510.evaluated = { dynamicProps: true, dynamicItems: false };
+var check_matrix_hover_texts = validate513;
+function validate513(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate499.evaluated;
+  const evaluated0 = validate513.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -47063,14 +47984,14 @@ function validate499(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs11 = errors;
-      if (!validate347(data1, {
+      if (!validate354(data1, {
         instancePath: instancePath + "/texts",
         parentData: data,
         parentDataProperty: "texts",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate347.errors : vErrors.concat(validate347.errors);
+        vErrors = vErrors === null ? validate354.errors : vErrors.concat(validate354.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs11 === errors;
@@ -47123,15 +48044,15 @@ function validate499(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate499.errors = vErrors;
+  validate513.errors = vErrors;
   return errors === 0;
 }
-validate499.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_matrix_hover_values = validate501;
-function validate501(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate513.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_matrix_hover_values = validate515;
+function validate515(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate501.evaluated;
+  const evaluated0 = validate515.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -47282,7 +48203,7 @@ function validate501(data, { instancePath = "", parentData, parentDataProperty, 
                   instancePath: instancePath + "/values/" + i0 + "/" + i1,
                   schemaPath: "#/properties/values/oneOf/0/items/items/type",
                   keyword: "type",
-                  params: { type: schema112.properties.values.oneOf[0].items.items.type },
+                  params: { type: schema114.properties.values.oneOf[0].items.items.type },
                   message: "must be number,string"
                 };
                 if (vErrors === null) {
@@ -47362,14 +48283,14 @@ function validate501(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs11 = errors;
-      if (!validate350(data1, {
+      if (!validate357(data1, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate350.errors : vErrors.concat(validate350.errors);
+        vErrors = vErrors === null ? validate357.errors : vErrors.concat(validate357.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs11 === errors;
@@ -47490,14 +48411,14 @@ function validate501(data, { instancePath = "", parentData, parentDataProperty, 
       let valid7 = false;
       let passing2 = null;
       const _errs20 = errors;
-      if (!validate241(data5, {
+      if (!validate248(data5, {
         instancePath: instancePath + "/hover_format",
         parentData: data,
         parentDataProperty: "hover_format",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
+        vErrors = vErrors === null ? validate248.errors : vErrors.concat(validate248.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs20 === errors;
@@ -47571,15 +48492,15 @@ function validate501(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate501.errors = vErrors;
+  validate515.errors = vErrors;
   return errors === 0;
 }
-validate501.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_vector_entities_data = validate504;
-function validate504(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate515.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_vector_entities_data = validate518;
+function validate518(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate504.evaluated;
+  const evaluated0 = validate518.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -47725,14 +48646,14 @@ function validate504(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs8 = errors;
-      if (!validate87(data0, {
+      if (!validate88(data0, {
         instancePath: instancePath + "/names",
         parentData: data,
         parentDataProperty: "names",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate87.errors : vErrors.concat(validate87.errors);
+        vErrors = vErrors === null ? validate88.errors : vErrors.concat(validate88.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs8 === errors;
@@ -47801,14 +48722,14 @@ function validate504(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len1 = data2.length;
         for (let i1 = 0; i1 < len1; i1++) {
-          if (!validate236(data2[i1], {
+          if (!validate243(data2[i1], {
             instancePath: instancePath + "/hover_lines/" + i1,
             parentData: data2,
             parentDataProperty: i1,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate236.errors : vErrors.concat(validate236.errors);
+            vErrors = vErrors === null ? validate243.errors : vErrors.concat(validate243.errors);
             errors = vErrors.length;
           }
         }
@@ -47889,14 +48810,14 @@ function validate504(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs20 = errors;
-      if (!validate260(data4, {
+      if (!validate267(data4, {
         instancePath: instancePath + "/mask",
         parentData: data,
         parentDataProperty: "mask",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate260.errors : vErrors.concat(validate260.errors);
+        vErrors = vErrors === null ? validate267.errors : vErrors.concat(validate267.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs20 === errors;
@@ -48054,14 +48975,14 @@ function validate504(data, { instancePath = "", parentData, parentDataProperty, 
         passing2 = 0;
       }
       const _errs29 = errors;
-      if (!validate262(data6, {
+      if (!validate269(data6, {
         instancePath: instancePath + "/order",
         parentData: data,
         parentDataProperty: "order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs29 === errors;
@@ -48140,15 +49061,15 @@ function validate504(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate504.errors = vErrors;
+  validate518.errors = vErrors;
   return errors === 0;
 }
-validate504.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_arrangement_data = validate509;
-function validate509(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate518.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_arrangement_data = validate523;
+function validate523(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate509.evaluated;
+  const evaluated0 = validate523.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -48254,14 +49175,14 @@ function validate509(data, { instancePath = "", parentData, parentDataProperty, 
       let valid1 = false;
       let passing0 = null;
       const _errs4 = errors;
-      if (!validate360(data0, {
+      if (!validate367(data0, {
         instancePath: instancePath + "/hclust",
         parentData: data,
         parentDataProperty: "hclust",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate360.errors : vErrors.concat(validate360.errors);
+        vErrors = vErrors === null ? validate367.errors : vErrors.concat(validate367.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs4 === errors;
@@ -48321,38 +49242,38 @@ function validate509(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.groups !== void 0) {
-      if (!validate226(data.groups, {
+      if (!validate233(data.groups, {
         instancePath: instancePath + "/groups",
         parentData: data,
         parentDataProperty: "groups",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.subgroups !== void 0) {
-      if (!validate226(data.subgroups, {
+      if (!validate233(data.subgroups, {
         instancePath: instancePath + "/subgroups",
         parentData: data,
         parentDataProperty: "subgroups",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.order_by !== void 0) {
-      if (!validate226(data.order_by, {
+      if (!validate233(data.order_by, {
         instancePath: instancePath + "/order_by",
         parentData: data,
         parentDataProperty: "order_by",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -48484,14 +49405,14 @@ function validate509(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs18 = errors;
-      if (!validate341(data4, {
+      if (!validate348(data4, {
         instancePath: instancePath + "/arrange_by",
         parentData: data,
         parentDataProperty: "arrange_by",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate341.errors : vErrors.concat(validate341.errors);
+        vErrors = vErrors === null ? validate348.errors : vErrors.concat(validate348.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs18 === errors;
@@ -48570,15 +49491,15 @@ function validate509(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate509.errors = vErrors;
+  validate523.errors = vErrors;
   return errors === 0;
 }
-validate509.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_matrix_values_data = validate515;
-function validate515(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate523.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_matrix_values_data = validate529;
+function validate529(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate515.evaluated;
+  const evaluated0 = validate529.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -48761,14 +49682,14 @@ function validate515(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs10 = errors;
-      if (!validate341(data0, {
+      if (!validate348(data0, {
         instancePath: instancePath + "/matrix",
         parentData: data,
         parentDataProperty: "matrix",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate341.errors : vErrors.concat(validate341.errors);
+        vErrors = vErrors === null ? validate348.errors : vErrors.concat(validate348.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs10 === errors;
@@ -48924,15 +49845,15 @@ function validate515(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate515.errors = vErrors;
+  validate529.errors = vErrors;
   return errors === 0;
 }
-validate515.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_matrix_entities_data = validate517;
-function validate517(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate529.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_matrix_entities_data = validate531;
+function validate531(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate517.evaluated;
+  const evaluated0 = validate531.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -48977,14 +49898,14 @@ function validate517(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data0)) {
         const len0 = data0.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate345(data0[i0], {
+          if (!validate352(data0[i0], {
             instancePath: instancePath + "/hover_lines/" + i0,
             parentData: data0,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate345.errors : vErrors.concat(validate345.errors);
+            vErrors = vErrors === null ? validate352.errors : vErrors.concat(validate352.errors);
             errors = vErrors.length;
           }
         }
@@ -49019,15 +49940,15 @@ function validate517(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate517.errors = vErrors;
+  validate531.errors = vErrors;
   return errors === 0;
 }
-validate517.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_annotation_data = validate519;
-function validate519(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate531.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_annotation_data = validate533;
+function validate533(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate519.evaluated;
+  const evaluated0 = validate533.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -49098,14 +50019,14 @@ function validate519(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values !== void 0) {
-      if (!validate226(data.values, {
+      if (!validate233(data.values, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -49153,15 +50074,15 @@ function validate519(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate519.errors = vErrors;
+  validate533.errors = vErrors;
   return errors === 0;
 }
-validate519.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_annotation_size = validate522;
-function validate522(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate533.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_annotation_size = validate536;
+function validate536(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate522.evaluated;
+  const evaluated0 = validate536.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -49331,15 +50252,15 @@ function validate522(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate522.errors = vErrors;
+  validate536.errors = vErrors;
   return errors === 0;
 }
-validate522.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_sub_graphs_configuration = validate523;
-function validate523(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate536.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_sub_graphs_configuration = validate537;
+function validate537(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate523.evaluated;
+  const evaluated0 = validate537.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -49541,15 +50462,15 @@ function validate523(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate523.errors = vErrors;
+  validate537.errors = vErrors;
   return errors === 0;
 }
-validate523.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_scatters_configuration = validate524;
-function validate524(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate537.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_scatters_configuration = validate538;
+function validate538(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate524.evaluated;
+  const evaluated0 = validate538.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -49647,14 +50568,14 @@ function validate524(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.sizes !== void 0) {
-      if (!validate103(data.sizes, {
+      if (!validate110(data.sizes, {
         instancePath: instancePath + "/sizes",
         parentData: data,
         parentDataProperty: "sizes",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate103.errors : vErrors.concat(validate103.errors);
+        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
         errors = vErrors.length;
       }
     }
@@ -49739,15 +50660,15 @@ function validate524(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate524.errors = vErrors;
+  validate538.errors = vErrors;
   return errors === 0;
 }
-validate524.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_labels_configuration = validate527;
-function validate527(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate538.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_labels_configuration = validate541;
+function validate541(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate527.evaluated;
+  const evaluated0 = validate541.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -50014,26 +50935,26 @@ function validate527(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.border !== void 0) {
-      if (!validate110(data.border, {
+      if (!validate117(data.border, {
         instancePath: instancePath + "/border",
         parentData: data,
         parentDataProperty: "border",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -50052,15 +50973,15 @@ function validate527(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate527.errors = vErrors;
+  validate541.errors = vErrors;
   return errors === 0;
 }
-validate527.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_points_graph_configuration = validate531;
-function validate531(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate541.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_points_graph_configuration = validate545;
+function validate545(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate531.evaluated;
+  const evaluated0 = validate545.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -50470,14 +51391,14 @@ function validate531(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.labels !== void 0) {
-      if (!validate108(data.labels, {
+      if (!validate115(data.labels, {
         instancePath: instancePath + "/labels",
         parentData: data,
         parentDataProperty: "labels",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate108.errors : vErrors.concat(validate108.errors);
+        vErrors = vErrors === null ? validate115.errors : vErrors.concat(validate115.errors);
         errors = vErrors.length;
       }
     }
@@ -50506,14 +51427,14 @@ function validate531(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.edges_style !== void 0) {
-      if (!validate111(data.edges_style, {
+      if (!validate118(data.edges_style, {
         instancePath: instancePath + "/edges_style",
         parentData: data,
         parentDataProperty: "edges_style",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate111.errors : vErrors.concat(validate111.errors);
+        vErrors = vErrors === null ? validate118.errors : vErrors.concat(validate118.errors);
         errors = vErrors.length;
       }
     }
@@ -50535,38 +51456,38 @@ function validate531(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate119(data.vertical_bands, {
+      if (!validate126(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate119(data.horizontal_bands, {
+      if (!validate126(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate119(data.diagonal_bands, {
+      if (!validate126(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -50585,15 +51506,15 @@ function validate531(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate531.errors = vErrors;
+  validate545.errors = vErrors;
   return errors === 0;
 }
-validate531.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_points_data = validate543;
-function validate543(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate545.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_points_data = validate557;
+function validate557(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate543.evaluated;
+  const evaluated0 = validate557.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -50679,38 +51600,38 @@ function validate543(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.colors !== void 0) {
-      if (!validate226(data.colors, {
+      if (!validate233(data.colors, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.sizes !== void 0) {
-      if (!validate226(data.sizes, {
+      if (!validate233(data.sizes, {
         instancePath: instancePath + "/sizes",
         parentData: data,
         parentDataProperty: "sizes",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.entities !== void 0) {
-      if (!validate234(data.entities, {
+      if (!validate241(data.entities, {
         instancePath: instancePath + "/entities",
         parentData: data,
         parentDataProperty: "entities",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -50728,14 +51649,14 @@ function validate543(data, { instancePath = "", parentData, parentDataProperty, 
           let valid4 = false;
           let passing1 = null;
           const _errs11 = errors;
-          if (!validate265(data4, {
+          if (!validate272(data4, {
             instancePath: instancePath + "/label_directions/" + i0,
             parentData: data3,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate265.errors : vErrors.concat(validate265.errors);
+            vErrors = vErrors === null ? validate272.errors : vErrors.concat(validate272.errors);
             errors = vErrors.length;
           }
           var _valid1 = _errs11 === errors;
@@ -50880,15 +51801,15 @@ function validate543(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate543.errors = vErrors;
+  validate557.errors = vErrors;
   return errors === 0;
 }
-validate543.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_borders_data = validate548;
-function validate548(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate557.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_borders_data = validate562;
+function validate562(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate548.evaluated;
+  const evaluated0 = validate562.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -50959,26 +51880,26 @@ function validate548(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.colors !== void 0) {
-      if (!validate226(data.colors, {
+      if (!validate233(data.colors, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.sizes !== void 0) {
-      if (!validate226(data.sizes, {
+      if (!validate233(data.sizes, {
         instancePath: instancePath + "/sizes",
         parentData: data,
         parentDataProperty: "sizes",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -51043,14 +51964,14 @@ function validate548(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs10 = errors;
-      if (!validate260(data2, {
+      if (!validate267(data2, {
         instancePath: instancePath + "/mask",
         parentData: data,
         parentDataProperty: "mask",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate260.errors : vErrors.concat(validate260.errors);
+        vErrors = vErrors === null ? validate267.errors : vErrors.concat(validate267.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs10 === errors;
@@ -51129,15 +52050,15 @@ function validate548(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate548.errors = vErrors;
+  validate562.errors = vErrors;
   return errors === 0;
 }
-validate548.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_edge = validate552;
-function validate552(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate562.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_edge = validate566;
+function validate566(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate552.evaluated;
+  const evaluated0 = validate566.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -51307,15 +52228,15 @@ function validate552(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate552.errors = vErrors;
+  validate566.errors = vErrors;
   return errors === 0;
 }
-validate552.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_edges_data = validate553;
-function validate553(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate566.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_edges_data = validate567;
+function validate567(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate553.evaluated;
+  const evaluated0 = validate567.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -51424,14 +52345,14 @@ function validate553(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data0)) {
         const len0 = data0.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate274(data0[i0], {
+          if (!validate281(data0[i0], {
             instancePath: instancePath + "/points/" + i0,
             parentData: data0,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate274.errors : vErrors.concat(validate274.errors);
+            vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
             errors = vErrors.length;
           }
         }
@@ -51507,26 +52428,26 @@ function validate553(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.colors !== void 0) {
-      if (!validate226(data.colors, {
+      if (!validate233(data.colors, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.sizes !== void 0) {
-      if (!validate226(data.sizes, {
+      if (!validate233(data.sizes, {
         instancePath: instancePath + "/sizes",
         parentData: data,
         parentDataProperty: "sizes",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -51539,14 +52460,14 @@ function validate553(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data4)) {
         const len1 = data4.length;
         for (let i1 = 0; i1 < len1; i1++) {
-          if (!validate111(data4[i1], {
+          if (!validate118(data4[i1], {
             instancePath: instancePath + "/styles/" + i1,
             parentData: data4,
             parentDataProperty: i1,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate111.errors : vErrors.concat(validate111.errors);
+            vErrors = vErrors === null ? validate118.errors : vErrors.concat(validate118.errors);
             errors = vErrors.length;
           }
         }
@@ -51622,14 +52543,14 @@ function validate553(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.entities !== void 0) {
-      if (!validate234(data.entities, {
+      if (!validate241(data.entities, {
         instancePath: instancePath + "/entities",
         parentData: data,
         parentDataProperty: "entities",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -51648,15 +52569,15 @@ function validate553(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate553.errors = vErrors;
+  validate567.errors = vErrors;
   return errors === 0;
 }
-validate553.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_box = validate559;
-function validate559(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate567.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_box = validate573;
+function validate573(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate559.evaluated;
+  const evaluated0 = validate573.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -51952,15 +52873,15 @@ function validate559(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate559.errors = vErrors;
+  validate573.errors = vErrors;
   return errors === 0;
 }
-validate559.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_point = validate560;
-function validate560(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate573.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_point = validate574;
+function validate574(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate560.evaluated;
+  const evaluated0 = validate574.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -52128,15 +53049,15 @@ function validate560(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate560.errors = vErrors;
+  validate574.errors = vErrors;
   return errors === 0;
 }
-validate560.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_selection_data = validate561;
-function validate561(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate574.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_selection_data = validate575;
+function validate575(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate561.evaluated;
+  const evaluated0 = validate575.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -52197,14 +53118,14 @@ function validate561(data, { instancePath = "", parentData, parentDataProperty, 
       let valid1 = false;
       let passing0 = null;
       const _errs4 = errors;
-      if (!validate286(data0, {
+      if (!validate293(data0, {
         instancePath: instancePath + "/box",
         parentData: data,
         parentDataProperty: "box",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate286.errors : vErrors.concat(validate286.errors);
+        vErrors = vErrors === null ? validate293.errors : vErrors.concat(validate293.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs4 === errors;
@@ -52272,14 +53193,14 @@ function validate561(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data1)) {
         const len0 = data1.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate288(data1[i0], {
+          if (!validate295(data1[i0], {
             instancePath: instancePath + "/polygon/" + i0,
             parentData: data1,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
+            vErrors = vErrors === null ? validate295.errors : vErrors.concat(validate295.errors);
             errors = vErrors.length;
           }
         }
@@ -52369,15 +53290,15 @@ function validate561(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate561.errors = vErrors;
+  validate575.errors = vErrors;
   return errors === 0;
 }
-validate561.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_points_graph_data = validate564;
-function validate564(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate575.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_points_graph_data = validate578;
+function validate578(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate564.evaluated;
+  const evaluated0 = validate578.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -52551,7 +53472,7 @@ function validate564(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema71.properties, key0)) {
+      if (!func1.call(schema73.properties, key0)) {
         const err11 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -52662,110 +53583,110 @@ function validate564(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.x !== void 0) {
-      if (!validate226(data.x, {
+      if (!validate233(data.x, {
         instancePath: instancePath + "/x",
         parentData: data,
         parentDataProperty: "x",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.y !== void 0) {
-      if (!validate226(data.y, {
+      if (!validate233(data.y, {
         instancePath: instancePath + "/y",
         parentData: data,
         parentDataProperty: "y",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.points !== void 0) {
-      if (!validate231(data.points, {
+      if (!validate238(data.points, {
         instancePath: instancePath + "/points",
         parentData: data,
         parentDataProperty: "points",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate231.errors : vErrors.concat(validate231.errors);
+        vErrors = vErrors === null ? validate238.errors : vErrors.concat(validate238.errors);
         errors = vErrors.length;
       }
     }
     if (data.borders !== void 0) {
-      if (!validate268(data.borders, {
+      if (!validate275(data.borders, {
         instancePath: instancePath + "/borders",
         parentData: data,
         parentDataProperty: "borders",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate268.errors : vErrors.concat(validate268.errors);
+        vErrors = vErrors === null ? validate275.errors : vErrors.concat(validate275.errors);
         errors = vErrors.length;
       }
     }
     if (data.edges !== void 0) {
-      if (!validate273(data.edges, {
+      if (!validate280(data.edges, {
         instancePath: instancePath + "/edges",
         parentData: data,
         parentDataProperty: "edges",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate273.errors : vErrors.concat(validate273.errors);
+        vErrors = vErrors === null ? validate280.errors : vErrors.concat(validate280.errors);
         errors = vErrors.length;
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate281(data.vertical_bands, {
+      if (!validate288(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate281(data.horizontal_bands, {
+      if (!validate288(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate281(data.diagonal_bands, {
+      if (!validate288(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.selection !== void 0) {
-      if (!validate285(data.selection, {
+      if (!validate292(data.selection, {
         instancePath: instancePath + "/selection",
         parentData: data,
         parentDataProperty: "selection",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate285.errors : vErrors.concat(validate285.errors);
+        vErrors = vErrors === null ? validate292.errors : vErrors.concat(validate292.errors);
         errors = vErrors.length;
       }
     }
@@ -52784,15 +53705,15 @@ function validate564(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate564.errors = vErrors;
+  validate578.errors = vErrors;
   return errors === 0;
 }
-validate564.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_points_graph = validate574;
-function validate574(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate578.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_points_graph = validate588;
+function validate588(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate574.evaluated;
+  const evaluated0 = validate588.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -52880,14 +53801,14 @@ function validate574(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate225(data.data, {
+      if (!validate232(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate225.errors : vErrors.concat(validate225.errors);
+        vErrors = vErrors === null ? validate232.errors : vErrors.concat(validate232.errors);
         errors = vErrors.length;
       }
     }
@@ -52918,15 +53839,15 @@ function validate574(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate574.errors = vErrors;
+  validate588.errors = vErrors;
   return errors === 0;
 }
-validate574.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_line_graph_configuration = validate577;
-function validate577(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate588.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_line_graph_configuration = validate591;
+function validate591(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate577.evaluated;
+  const evaluated0 = validate591.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -53130,7 +54051,7 @@ function validate577(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema48.properties, key0)) {
+      if (!func1.call(schema50.properties, key0)) {
         const err13 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -53217,14 +54138,14 @@ function validate577(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -53508,38 +54429,38 @@ function validate577(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate119(data.vertical_bands, {
+      if (!validate126(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate119(data.horizontal_bands, {
+      if (!validate126(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate119(data.diagonal_bands, {
+      if (!validate126(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -53558,15 +54479,15 @@ function validate577(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate577.errors = vErrors;
+  validate591.errors = vErrors;
   return errors === 0;
 }
-validate577.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_line_graph_data = validate585;
-function validate585(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate591.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_line_graph_data = validate599;
+function validate599(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate585.evaluated;
+  const evaluated0 = validate599.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -53806,74 +54727,74 @@ function validate585(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.x !== void 0) {
-      if (!validate226(data.x, {
+      if (!validate233(data.x, {
         instancePath: instancePath + "/x",
         parentData: data,
         parentDataProperty: "x",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.y !== void 0) {
-      if (!validate226(data.y, {
+      if (!validate233(data.y, {
         instancePath: instancePath + "/y",
         parentData: data,
         parentDataProperty: "y",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.points !== void 0) {
-      if (!validate234(data.points, {
+      if (!validate241(data.points, {
         instancePath: instancePath + "/points",
         parentData: data,
         parentDataProperty: "points",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate281(data.vertical_bands, {
+      if (!validate288(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate281(data.horizontal_bands, {
+      if (!validate288(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate281(data.diagonal_bands, {
+      if (!validate288(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -53892,15 +54813,15 @@ function validate585(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate585.errors = vErrors;
+  validate599.errors = vErrors;
   return errors === 0;
 }
-validate585.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_line_graph = validate592;
-function validate592(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate599.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_line_graph = validate606;
+function validate606(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate592.evaluated;
+  const evaluated0 = validate606.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -53988,26 +54909,26 @@ function validate592(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate291(data.data, {
+      if (!validate298(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate291.errors : vErrors.concat(validate291.errors);
+        vErrors = vErrors === null ? validate298.errors : vErrors.concat(validate298.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate128(data.configuration, {
+      if (!validate135(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate128.errors : vErrors.concat(validate128.errors);
+        vErrors = vErrors === null ? validate135.errors : vErrors.concat(validate135.errors);
         errors = vErrors.length;
       }
     }
@@ -54026,15 +54947,15 @@ function validate592(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate592.errors = vErrors;
+  validate606.errors = vErrors;
   return errors === 0;
 }
-validate592.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_lines_graph_configuration = validate595;
-function validate595(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate606.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_lines_graph_configuration = validate609;
+function validate609(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate595.evaluated;
+  const evaluated0 = validate609.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -54268,7 +55189,7 @@ function validate595(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema49.properties, key0)) {
+      if (!func1.call(schema51.properties, key0)) {
         const err15 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -54355,14 +55276,14 @@ function validate595(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -54646,50 +55567,50 @@ function validate595(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate119(data.vertical_bands, {
+      if (!validate126(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate119(data.horizontal_bands, {
+      if (!validate126(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate119(data.diagonal_bands, {
+      if (!validate126(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.legend !== void 0) {
-      if (!validate98(data.legend, {
+      if (!validate105(data.legend, {
         instancePath: instancePath + "/legend",
         parentData: data,
         parentDataProperty: "legend",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate98.errors : vErrors.concat(validate98.errors);
+        vErrors = vErrors === null ? validate105.errors : vErrors.concat(validate105.errors);
         errors = vErrors.length;
       }
     }
@@ -54699,14 +55620,14 @@ function validate595(data, { instancePath = "", parentData, parentDataProperty, 
       let valid4 = false;
       let passing3 = null;
       const _errs35 = errors;
-      if (!validate145(data14, {
+      if (!validate152(data14, {
         instancePath: instancePath + "/stacking",
         parentData: data,
         parentDataProperty: "stacking",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate145.errors : vErrors.concat(validate145.errors);
+        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
         errors = vErrors.length;
       }
       var _valid3 = _errs35 === errors;
@@ -54780,15 +55701,15 @@ function validate595(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate595.errors = vErrors;
+  validate609.errors = vErrors;
   return errors === 0;
 }
-validate595.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_line_data = validate605;
-function validate605(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate609.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_line_data = validate619;
+function validate619(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate605.evaluated;
+  const evaluated0 = validate619.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -54977,7 +55898,7 @@ function validate605(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema97.properties, key0)) {
+      if (!func1.call(schema99.properties, key0)) {
         const err12 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -55011,38 +55932,38 @@ function validate605(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.x !== void 0) {
-      if (!validate226(data.x, {
+      if (!validate233(data.x, {
         instancePath: instancePath + "/x",
         parentData: data,
         parentDataProperty: "x",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.y !== void 0) {
-      if (!validate226(data.y, {
+      if (!validate233(data.y, {
         instancePath: instancePath + "/y",
         parentData: data,
         parentDataProperty: "y",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.points !== void 0) {
-      if (!validate234(data.points, {
+      if (!validate241(data.points, {
         instancePath: instancePath + "/points",
         parentData: data,
         parentDataProperty: "points",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -55408,14 +56329,14 @@ function validate605(data, { instancePath = "", parentData, parentDataProperty, 
       let valid5 = false;
       let passing4 = null;
       const _errs34 = errors;
-      if (!validate111(data9, {
+      if (!validate118(data9, {
         instancePath: instancePath + "/style",
         parentData: data,
         parentDataProperty: "style",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate111.errors : vErrors.concat(validate111.errors);
+        vErrors = vErrors === null ? validate118.errors : vErrors.concat(validate118.errors);
         errors = vErrors.length;
       }
       var _valid4 = _errs34 === errors;
@@ -55674,15 +56595,15 @@ function validate605(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate605.errors = vErrors;
+  validate619.errors = vErrors;
   return errors === 0;
 }
-validate605.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_lines_graph_data = validate610;
-function validate610(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate619.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_lines_graph_data = validate624;
+function validate624(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate610.evaluated;
+  const evaluated0 = validate624.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -55911,14 +56832,14 @@ function validate610(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len0 = data2.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate299(data2[i0], {
+          if (!validate306(data2[i0], {
             instancePath: instancePath + "/lines/" + i0,
             parentData: data2,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate299.errors : vErrors.concat(validate299.errors);
+            vErrors = vErrors === null ? validate306.errors : vErrors.concat(validate306.errors);
             errors = vErrors.length;
           }
         }
@@ -56032,14 +56953,14 @@ function validate610(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs18 = errors;
-      if (!validate262(data4, {
+      if (!validate269(data4, {
         instancePath: instancePath + "/order",
         parentData: data,
         parentDataProperty: "order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs18 === errors;
@@ -56104,38 +57025,38 @@ function validate610(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.vertical_bands !== void 0) {
-      if (!validate281(data.vertical_bands, {
+      if (!validate288(data.vertical_bands, {
         instancePath: instancePath + "/vertical_bands",
         parentData: data,
         parentDataProperty: "vertical_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.horizontal_bands !== void 0) {
-      if (!validate281(data.horizontal_bands, {
+      if (!validate288(data.horizontal_bands, {
         instancePath: instancePath + "/horizontal_bands",
         parentData: data,
         parentDataProperty: "horizontal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.diagonal_bands !== void 0) {
-      if (!validate281(data.diagonal_bands, {
+      if (!validate288(data.diagonal_bands, {
         instancePath: instancePath + "/diagonal_bands",
         parentData: data,
         parentDataProperty: "diagonal_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -56154,15 +57075,15 @@ function validate610(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate610.errors = vErrors;
+  validate624.errors = vErrors;
   return errors === 0;
 }
-validate610.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_lines_graph = validate616;
-function validate616(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate624.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_lines_graph = validate630;
+function validate630(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate616.evaluated;
+  const evaluated0 = validate630.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -56250,26 +57171,26 @@ function validate616(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate298(data.data, {
+      if (!validate305(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate298.errors : vErrors.concat(validate298.errors);
+        vErrors = vErrors === null ? validate305.errors : vErrors.concat(validate305.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate136(data.configuration, {
+      if (!validate143(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate136.errors : vErrors.concat(validate136.errors);
+        vErrors = vErrors === null ? validate143.errors : vErrors.concat(validate143.errors);
         errors = vErrors.length;
       }
     }
@@ -56288,15 +57209,15 @@ function validate616(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate616.errors = vErrors;
+  validate630.errors = vErrors;
   return errors === 0;
 }
-validate616.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_bars_configuration = validate619;
-function validate619(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate630.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_bars_configuration = validate633;
+function validate633(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate619.evaluated;
+  const evaluated0 = validate633.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -56401,15 +57322,15 @@ function validate619(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate619.errors = vErrors;
+  validate633.errors = vErrors;
   return errors === 0;
 }
-validate619.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_bars_graph_configuration = validate620;
-function validate620(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate633.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_bars_graph_configuration = validate634;
+function validate634(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate620.evaluated;
+  const evaluated0 = validate634.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -56568,7 +57489,7 @@ function validate620(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema51.properties, key0)) {
+      if (!func1.call(schema53.properties, key0)) {
         const err10 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -56638,26 +57559,26 @@ function validate620(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate119(data.value_bands, {
+      if (!validate126(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
     if (data.values_orientation !== void 0) {
-      if (!validate152(data.values_orientation, {
+      if (!validate159(data.values_orientation, {
         instancePath: instancePath + "/values_orientation",
         parentData: data,
         parentDataProperty: "values_orientation",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
+        vErrors = vErrors === null ? validate159.errors : vErrors.concat(validate159.errors);
         errors = vErrors.length;
       }
     }
@@ -56674,26 +57595,26 @@ function validate620(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.bars !== void 0) {
-      if (!validate155(data.bars, {
+      if (!validate162(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate155.errors : vErrors.concat(validate155.errors);
+        vErrors = vErrors === null ? validate162.errors : vErrors.concat(validate162.errors);
         errors = vErrors.length;
       }
     }
     if (data.annotations !== void 0) {
-      if (!validate157(data.annotations, {
+      if (!validate164(data.annotations, {
         instancePath: instancePath + "/annotations",
         parentData: data,
         parentDataProperty: "annotations",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate157.errors : vErrors.concat(validate157.errors);
+        vErrors = vErrors === null ? validate164.errors : vErrors.concat(validate164.errors);
         errors = vErrors.length;
       }
     }
@@ -56724,15 +57645,15 @@ function validate620(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate620.errors = vErrors;
+  validate634.errors = vErrors;
   return errors === 0;
 }
-validate620.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_bars_graph_data = validate630;
-function validate630(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate634.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_bars_graph_data = validate644;
+function validate644(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate630.evaluated;
+  const evaluated0 = validate644.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -56972,38 +57893,38 @@ function validate630(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values !== void 0) {
-      if (!validate226(data.values, {
+      if (!validate233(data.values, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.bars !== void 0) {
-      if (!validate234(data.bars, {
+      if (!validate241(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
     if (data.colors !== void 0) {
-      if (!validate226(data.colors, {
+      if (!validate233(data.colors, {
         instancePath: instancePath + "/colors",
         parentData: data,
         parentDataProperty: "colors",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
@@ -57012,14 +57933,14 @@ function validate630(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data5)) {
         const len0 = data5.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate313(data5[i0], {
+          if (!validate320(data5[i0], {
             instancePath: instancePath + "/annotations/" + i0,
             parentData: data5,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate313.errors : vErrors.concat(validate313.errors);
+            vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
             errors = vErrors.length;
           }
         }
@@ -57133,14 +58054,14 @@ function validate630(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs21 = errors;
-      if (!validate262(data7, {
+      if (!validate269(data7, {
         instancePath: instancePath + "/annotations_order",
         parentData: data,
         parentDataProperty: "annotations_order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs21 === errors;
@@ -57205,14 +58126,14 @@ function validate630(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate281(data.value_bands, {
+      if (!validate288(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -57231,15 +58152,15 @@ function validate630(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate630.errors = vErrors;
+  validate644.errors = vErrors;
   return errors === 0;
 }
-validate630.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_bars_graph = validate637;
-function validate637(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate644.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_bars_graph = validate651;
+function validate651(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate637.evaluated;
+  const evaluated0 = validate651.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -57327,26 +58248,26 @@ function validate637(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate309(data.data, {
+      if (!validate316(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate309.errors : vErrors.concat(validate309.errors);
+        vErrors = vErrors === null ? validate316.errors : vErrors.concat(validate316.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate147(data.configuration, {
+      if (!validate154(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate147.errors : vErrors.concat(validate147.errors);
+        vErrors = vErrors === null ? validate154.errors : vErrors.concat(validate154.errors);
         errors = vErrors.length;
       }
     }
@@ -57365,15 +58286,15 @@ function validate637(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate637.errors = vErrors;
+  validate651.errors = vErrors;
   return errors === 0;
 }
-validate637.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_series_bars_graph_configuration = validate640;
-function validate640(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate651.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_series_bars_graph_configuration = validate654;
+function validate654(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate640.evaluated;
+  const evaluated0 = validate654.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -57547,7 +58468,7 @@ function validate640(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema55.properties, key0)) {
+      if (!func1.call(schema57.properties, key0)) {
         const err11 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -57617,38 +58538,38 @@ function validate640(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values_orientation !== void 0) {
-      if (!validate152(data.values_orientation, {
+      if (!validate159(data.values_orientation, {
         instancePath: instancePath + "/values_orientation",
         parentData: data,
         parentDataProperty: "values_orientation",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
+        vErrors = vErrors === null ? validate159.errors : vErrors.concat(validate159.errors);
         errors = vErrors.length;
       }
     }
     if (data.bars !== void 0) {
-      if (!validate155(data.bars, {
+      if (!validate162(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate155.errors : vErrors.concat(validate155.errors);
+        vErrors = vErrors === null ? validate162.errors : vErrors.concat(validate162.errors);
         errors = vErrors.length;
       }
     }
     if (data.annotations !== void 0) {
-      if (!validate157(data.annotations, {
+      if (!validate164(data.annotations, {
         instancePath: instancePath + "/annotations",
         parentData: data,
         parentDataProperty: "annotations",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate157.errors : vErrors.concat(validate157.errors);
+        vErrors = vErrors === null ? validate164.errors : vErrors.concat(validate164.errors);
         errors = vErrors.length;
       }
     }
@@ -57665,14 +58586,14 @@ function validate640(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.sub_graphs !== void 0) {
-      if (!validate168(data.sub_graphs, {
+      if (!validate175(data.sub_graphs, {
         instancePath: instancePath + "/sub_graphs",
         parentData: data,
         parentDataProperty: "sub_graphs",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate168.errors : vErrors.concat(validate168.errors);
+        vErrors = vErrors === null ? validate175.errors : vErrors.concat(validate175.errors);
         errors = vErrors.length;
       }
     }
@@ -57682,14 +58603,14 @@ function validate640(data, { instancePath = "", parentData, parentDataProperty, 
       let valid1 = false;
       let passing0 = null;
       const _errs13 = errors;
-      if (!validate145(data9, {
+      if (!validate152(data9, {
         instancePath: instancePath + "/stacking",
         parentData: data,
         parentDataProperty: "stacking",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate145.errors : vErrors.concat(validate145.errors);
+        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs13 === errors;
@@ -57780,15 +58701,15 @@ function validate640(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate640.errors = vErrors;
+  validate654.errors = vErrors;
   return errors === 0;
 }
-validate640.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_series_data = validate650;
-function validate650(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate654.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_series_data = validate664;
+function validate664(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate650.evaluated;
+  const evaluated0 = validate664.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -57936,26 +58857,26 @@ function validate650(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values !== void 0) {
-      if (!validate226(data.values, {
+      if (!validate233(data.values, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.bars !== void 0) {
-      if (!validate234(data.bars, {
+      if (!validate241(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -58222,15 +59143,15 @@ function validate650(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate650.errors = vErrors;
+  validate664.errors = vErrors;
   return errors === 0;
 }
-validate650.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_series_bars_graph_data = validate653;
-function validate653(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate664.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_series_bars_graph_data = validate667;
+function validate667(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate653.evaluated;
+  const evaluated0 = validate667.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -58459,14 +59380,14 @@ function validate653(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len0 = data2.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate320(data2[i0], {
+          if (!validate327(data2[i0], {
             instancePath: instancePath + "/series/" + i0,
             parentData: data2,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
+            vErrors = vErrors === null ? validate327.errors : vErrors.concat(validate327.errors);
             errors = vErrors.length;
           }
         }
@@ -58580,14 +59501,14 @@ function validate653(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs18 = errors;
-      if (!validate262(data4, {
+      if (!validate269(data4, {
         instancePath: instancePath + "/order",
         parentData: data,
         parentDataProperty: "order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs18 === errors;
@@ -58652,14 +59573,14 @@ function validate653(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.bars !== void 0) {
-      if (!validate234(data.bars, {
+      if (!validate241(data.bars, {
         instancePath: instancePath + "/bars",
         parentData: data,
         parentDataProperty: "bars",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -58668,14 +59589,14 @@ function validate653(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data7)) {
         const len2 = data7.length;
         for (let i2 = 0; i2 < len2; i2++) {
-          if (!validate313(data7[i2], {
+          if (!validate320(data7[i2], {
             instancePath: instancePath + "/annotations/" + i2,
             parentData: data7,
             parentDataProperty: i2,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate313.errors : vErrors.concat(validate313.errors);
+            vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
             errors = vErrors.length;
           }
         }
@@ -58789,14 +59710,14 @@ function validate653(data, { instancePath = "", parentData, parentDataProperty, 
         passing2 = 0;
       }
       const _errs31 = errors;
-      if (!validate262(data9, {
+      if (!validate269(data9, {
         instancePath: instancePath + "/annotations_order",
         parentData: data,
         parentDataProperty: "annotations_order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs31 === errors;
@@ -58875,15 +59796,15 @@ function validate653(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate653.errors = vErrors;
+  validate667.errors = vErrors;
   return errors === 0;
 }
-validate653.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_series_bars_graph = validate659;
-function validate659(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate667.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_series_bars_graph = validate673;
+function validate673(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate659.evaluated;
+  const evaluated0 = validate673.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -58971,26 +59892,26 @@ function validate659(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate319(data.data, {
+      if (!validate326(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate319.errors : vErrors.concat(validate319.errors);
+        vErrors = vErrors === null ? validate326.errors : vErrors.concat(validate326.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate160(data.configuration, {
+      if (!validate167(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate160.errors : vErrors.concat(validate160.errors);
+        vErrors = vErrors === null ? validate167.errors : vErrors.concat(validate167.errors);
         errors = vErrors.length;
       }
     }
@@ -59009,15 +59930,15 @@ function validate659(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate659.errors = vErrors;
+  validate673.errors = vErrors;
   return errors === 0;
 }
-validate659.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_distribution_configuration = validate662;
-function validate662(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate673.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_distribution_configuration = validate676;
+function validate676(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate662.evaluated;
+  const evaluated0 = validate676.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -59133,38 +60054,38 @@ function validate662(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values_orientation !== void 0) {
-      if (!validate152(data.values_orientation, {
+      if (!validate159(data.values_orientation, {
         instancePath: instancePath + "/values_orientation",
         parentData: data,
         parentDataProperty: "values_orientation",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate152.errors : vErrors.concat(validate152.errors);
+        vErrors = vErrors === null ? validate159.errors : vErrors.concat(validate159.errors);
         errors = vErrors.length;
       }
     }
     if (data.style !== void 0) {
-      if (!validate175(data.style, {
+      if (!validate182(data.style, {
         instancePath: instancePath + "/style",
         parentData: data,
         parentDataProperty: "style",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate175.errors : vErrors.concat(validate175.errors);
+        vErrors = vErrors === null ? validate182.errors : vErrors.concat(validate182.errors);
         errors = vErrors.length;
       }
     }
     if (data.line !== void 0) {
-      if (!validate110(data.line, {
+      if (!validate117(data.line, {
         instancePath: instancePath + "/line",
         parentData: data,
         parentDataProperty: "line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -59294,15 +60215,15 @@ function validate662(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate662.errors = vErrors;
+  validate676.errors = vErrors;
   return errors === 0;
 }
-validate662.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_distribution_graph_configuration = validate666;
-function validate666(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate676.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_distribution_graph_configuration = validate680;
+function validate680(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate666.evaluated;
+  const evaluated0 = validate680.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -59462,14 +60383,14 @@ function validate666(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.distribution !== void 0) {
-      if (!validate173(data.distribution, {
+      if (!validate180(data.distribution, {
         instancePath: instancePath + "/distribution",
         parentData: data,
         parentDataProperty: "distribution",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate173.errors : vErrors.concat(validate173.errors);
+        vErrors = vErrors === null ? validate180.errors : vErrors.concat(validate180.errors);
         errors = vErrors.length;
       }
     }
@@ -59486,14 +60407,14 @@ function validate666(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate119(data.value_bands, {
+      if (!validate126(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -59510,14 +60431,14 @@ function validate666(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.cumulative_bands !== void 0) {
-      if (!validate119(data.cumulative_bands, {
+      if (!validate126(data.cumulative_bands, {
         instancePath: instancePath + "/cumulative_bands",
         parentData: data,
         parentDataProperty: "cumulative_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -59536,15 +60457,15 @@ function validate666(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate666.errors = vErrors;
+  validate680.errors = vErrors;
   return errors === 0;
 }
-validate666.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_distributions_graph_configuration = validate673;
-function validate673(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate680.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_distributions_graph_configuration = validate687;
+function validate687(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate673.evaluated;
+  const evaluated0 = validate687.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -59719,14 +60640,14 @@ function validate673(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.distribution !== void 0) {
-      if (!validate173(data.distribution, {
+      if (!validate180(data.distribution, {
         instancePath: instancePath + "/distribution",
         parentData: data,
         parentDataProperty: "distribution",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate173.errors : vErrors.concat(validate173.errors);
+        vErrors = vErrors === null ? validate180.errors : vErrors.concat(validate180.errors);
         errors = vErrors.length;
       }
     }
@@ -59743,14 +60664,14 @@ function validate673(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate119(data.value_bands, {
+      if (!validate126(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate119.errors : vErrors.concat(validate119.errors);
+        vErrors = vErrors === null ? validate126.errors : vErrors.concat(validate126.errors);
         errors = vErrors.length;
       }
     }
@@ -59779,14 +60700,14 @@ function validate673(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.sub_graphs !== void 0) {
-      if (!validate168(data.sub_graphs, {
+      if (!validate175(data.sub_graphs, {
         instancePath: instancePath + "/sub_graphs",
         parentData: data,
         parentDataProperty: "sub_graphs",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate168.errors : vErrors.concat(validate168.errors);
+        vErrors = vErrors === null ? validate175.errors : vErrors.concat(validate175.errors);
         errors = vErrors.length;
       }
     }
@@ -59805,15 +60726,15 @@ function validate673(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate673.errors = vErrors;
+  validate687.errors = vErrors;
   return errors === 0;
 }
-validate673.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_distribution_data = validate681;
-function validate681(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate687.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_distribution_data = validate695;
+function validate695(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate681.evaluated;
+  const evaluated0 = validate695.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -59961,26 +60882,26 @@ function validate681(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.values !== void 0) {
-      if (!validate226(data.values, {
+      if (!validate233(data.values, {
         instancePath: instancePath + "/values",
         parentData: data,
         parentDataProperty: "values",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate226.errors : vErrors.concat(validate226.errors);
+        vErrors = vErrors === null ? validate233.errors : vErrors.concat(validate233.errors);
         errors = vErrors.length;
       }
     }
     if (data.points !== void 0) {
-      if (!validate234(data.points, {
+      if (!validate241(data.points, {
         instancePath: instancePath + "/points",
         parentData: data,
         parentDataProperty: "points",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
@@ -60247,15 +61168,15 @@ function validate681(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate681.errors = vErrors;
+  validate695.errors = vErrors;
   return errors === 0;
 }
-validate681.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_distribution_graph_data = validate684;
-function validate684(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate695.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_distribution_graph_data = validate698;
+function validate698(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate684.evaluated;
+  const evaluated0 = validate698.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -60450,38 +61371,38 @@ function validate684(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.distribution !== void 0) {
-      if (!validate329(data.distribution, {
+      if (!validate336(data.distribution, {
         instancePath: instancePath + "/distribution",
         parentData: data,
         parentDataProperty: "distribution",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate329.errors : vErrors.concat(validate329.errors);
+        vErrors = vErrors === null ? validate336.errors : vErrors.concat(validate336.errors);
         errors = vErrors.length;
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate281(data.value_bands, {
+      if (!validate288(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
     if (data.cumulative_bands !== void 0) {
-      if (!validate281(data.cumulative_bands, {
+      if (!validate288(data.cumulative_bands, {
         instancePath: instancePath + "/cumulative_bands",
         parentData: data,
         parentDataProperty: "cumulative_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -60500,15 +61421,15 @@ function validate684(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate684.errors = vErrors;
+  validate698.errors = vErrors;
   return errors === 0;
 }
-validate684.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_distributions_graph_data = validate688;
-function validate688(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate698.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_distributions_graph_data = validate702;
+function validate702(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate688.evaluated;
+  const evaluated0 = validate702.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -60737,14 +61658,14 @@ function validate688(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len0 = data2.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate329(data2[i0], {
+          if (!validate336(data2[i0], {
             instancePath: instancePath + "/distributions/" + i0,
             parentData: data2,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate329.errors : vErrors.concat(validate329.errors);
+            vErrors = vErrors === null ? validate336.errors : vErrors.concat(validate336.errors);
             errors = vErrors.length;
           }
         }
@@ -60858,14 +61779,14 @@ function validate688(data, { instancePath = "", parentData, parentDataProperty, 
         passing1 = 0;
       }
       const _errs18 = errors;
-      if (!validate262(data4, {
+      if (!validate269(data4, {
         instancePath: instancePath + "/order",
         parentData: data,
         parentDataProperty: "order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid1 = _errs18 === errors;
@@ -61084,14 +62005,14 @@ function validate688(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.value_bands !== void 0) {
-      if (!validate281(data.value_bands, {
+      if (!validate288(data.value_bands, {
         instancePath: instancePath + "/value_bands",
         parentData: data,
         parentDataProperty: "value_bands",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate281.errors : vErrors.concat(validate281.errors);
+        vErrors = vErrors === null ? validate288.errors : vErrors.concat(validate288.errors);
         errors = vErrors.length;
       }
     }
@@ -61110,15 +62031,15 @@ function validate688(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate688.errors = vErrors;
+  validate702.errors = vErrors;
   return errors === 0;
 }
-validate688.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_distribution_graph = validate692;
-function validate692(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate702.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_distribution_graph = validate706;
+function validate706(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate692.evaluated;
+  const evaluated0 = validate706.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -61206,26 +62127,26 @@ function validate692(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate328(data.data, {
+      if (!validate335(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate328.errors : vErrors.concat(validate328.errors);
+        vErrors = vErrors === null ? validate335.errors : vErrors.concat(validate335.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate171(data.configuration, {
+      if (!validate178(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate171.errors : vErrors.concat(validate171.errors);
+        vErrors = vErrors === null ? validate178.errors : vErrors.concat(validate178.errors);
         errors = vErrors.length;
       }
     }
@@ -61244,15 +62165,15 @@ function validate692(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate692.errors = vErrors;
+  validate706.errors = vErrors;
   return errors === 0;
 }
-validate692.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_distributions_graph = validate695;
-function validate695(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate706.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_distributions_graph = validate709;
+function validate709(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate695.evaluated;
+  const evaluated0 = validate709.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -61340,26 +62261,26 @@ function validate695(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate335(data.data, {
+      if (!validate342(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate335.errors : vErrors.concat(validate335.errors);
+        vErrors = vErrors === null ? validate342.errors : vErrors.concat(validate342.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate183(data.configuration, {
+      if (!validate190(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate183.errors : vErrors.concat(validate183.errors);
+        vErrors = vErrors === null ? validate190.errors : vErrors.concat(validate190.errors);
         errors = vErrors.length;
       }
     }
@@ -61378,15 +62299,15 @@ function validate695(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate695.errors = vErrors;
+  validate709.errors = vErrors;
   return errors === 0;
 }
-validate695.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_heatmap_side_configuration = validate698;
-function validate698(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate709.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_heatmap_side_configuration = validate712;
+function validate712(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate698.evaluated;
+  const evaluated0 = validate712.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -61680,7 +62601,7 @@ function validate698(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
     for (const key0 in data) {
-      if (!func1.call(schema63.properties, key0)) {
+      if (!func1.call(schema65.properties, key0)) {
         const err19 = {
           instancePath,
           schemaPath: "#/additionalProperties",
@@ -61940,26 +62861,26 @@ function validate698(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.ticks_source !== void 0) {
-      if (!validate199(data.ticks_source, {
+      if (!validate206(data.ticks_source, {
         instancePath: instancePath + "/ticks_source",
         parentData: data,
         parentDataProperty: "ticks_source",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate199.errors : vErrors.concat(validate199.errors);
+        vErrors = vErrors === null ? validate206.errors : vErrors.concat(validate206.errors);
         errors = vErrors.length;
       }
     }
     if (data.annotations !== void 0) {
-      if (!validate157(data.annotations, {
+      if (!validate164(data.annotations, {
         instancePath: instancePath + "/annotations",
         parentData: data,
         parentDataProperty: "annotations",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate157.errors : vErrors.concat(validate157.errors);
+        vErrors = vErrors === null ? validate164.errors : vErrors.concat(validate164.errors);
         errors = vErrors.length;
       }
     }
@@ -61981,14 +62902,14 @@ function validate698(data, { instancePath = "", parentData, parentDataProperty, 
       let valid3 = false;
       let passing2 = null;
       const _errs25 = errors;
-      if (!validate203(data9, {
+      if (!validate210(data9, {
         instancePath: instancePath + "/tree_source",
         parentData: data,
         parentDataProperty: "tree_source",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate203.errors : vErrors.concat(validate203.errors);
+        vErrors = vErrors === null ? validate210.errors : vErrors.concat(validate210.errors);
         errors = vErrors.length;
       }
       var _valid2 = _errs25 === errors;
@@ -62053,14 +62974,14 @@ function validate698(data, { instancePath = "", parentData, parentDataProperty, 
       let valid4 = false;
       let passing3 = null;
       const _errs30 = errors;
-      if (!validate205(data10, {
+      if (!validate212(data10, {
         instancePath: instancePath + "/order_source",
         parentData: data,
         parentDataProperty: "order_source",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate205.errors : vErrors.concat(validate205.errors);
+        vErrors = vErrors === null ? validate212.errors : vErrors.concat(validate212.errors);
         errors = vErrors.length;
       }
       var _valid3 = _errs30 === errors;
@@ -62125,14 +63046,14 @@ function validate698(data, { instancePath = "", parentData, parentDataProperty, 
       let valid5 = false;
       let passing4 = null;
       const _errs35 = errors;
-      if (!validate207(data11, {
+      if (!validate214(data11, {
         instancePath: instancePath + "/linkage",
         parentData: data,
         parentDataProperty: "linkage",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate207.errors : vErrors.concat(validate207.errors);
+        vErrors = vErrors === null ? validate214.errors : vErrors.concat(validate214.errors);
         errors = vErrors.length;
       }
       var _valid4 = _errs35 === errors;
@@ -62197,14 +63118,14 @@ function validate698(data, { instancePath = "", parentData, parentDataProperty, 
       let valid6 = false;
       let passing5 = null;
       const _errs40 = errors;
-      if (!validate209(data12, {
+      if (!validate216(data12, {
         instancePath: instancePath + "/metric",
         parentData: data,
         parentDataProperty: "metric",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate209.errors : vErrors.concat(validate209.errors);
+        vErrors = vErrors === null ? validate216.errors : vErrors.concat(validate216.errors);
         errors = vErrors.length;
       }
       var _valid5 = _errs40 === errors;
@@ -62431,14 +63352,14 @@ function validate698(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.dendogram_line !== void 0) {
-      if (!validate110(data.dendogram_line, {
+      if (!validate117(data.dendogram_line, {
         instancePath: instancePath + "/dendogram_line",
         parentData: data,
         parentDataProperty: "dendogram_line",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate110.errors : vErrors.concat(validate110.errors);
+        vErrors = vErrors === null ? validate117.errors : vErrors.concat(validate117.errors);
         errors = vErrors.length;
       }
     }
@@ -62507,15 +63428,15 @@ function validate698(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate698.errors = vErrors;
+  validate712.errors = vErrors;
   return errors === 0;
 }
-validate698.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_entries_configuration = validate709;
-function validate709(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate712.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_entries_configuration = validate723;
+function validate723(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate709.evaluated;
+  const evaluated0 = validate723.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -62582,15 +63503,15 @@ function validate709(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate709.errors = vErrors;
+  validate723.errors = vErrors;
   return errors === 0;
 }
-validate709.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_heatmap_graph_configuration = validate711;
-function validate711(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate723.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_heatmap_graph_configuration = validate725;
+function validate725(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate711.evaluated;
+  const evaluated0 = validate725.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -62735,50 +63656,50 @@ function validate711(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.entries !== void 0) {
-      if (!validate193(data.entries, {
+      if (!validate200(data.entries, {
         instancePath: instancePath + "/entries",
         parentData: data,
         parentDataProperty: "entries",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate193.errors : vErrors.concat(validate193.errors);
+        vErrors = vErrors === null ? validate200.errors : vErrors.concat(validate200.errors);
         errors = vErrors.length;
       }
     }
     if (data.rows !== void 0) {
-      if (!validate196(data.rows, {
+      if (!validate203(data.rows, {
         instancePath: instancePath + "/rows",
         parentData: data,
         parentDataProperty: "rows",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate196.errors : vErrors.concat(validate196.errors);
+        vErrors = vErrors === null ? validate203.errors : vErrors.concat(validate203.errors);
         errors = vErrors.length;
       }
     }
     if (data.columns !== void 0) {
-      if (!validate196(data.columns, {
+      if (!validate203(data.columns, {
         instancePath: instancePath + "/columns",
         parentData: data,
         parentDataProperty: "columns",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate196.errors : vErrors.concat(validate196.errors);
+        vErrors = vErrors === null ? validate203.errors : vErrors.concat(validate203.errors);
         errors = vErrors.length;
       }
     }
     if (data.origin !== void 0) {
-      if (!validate214(data.origin, {
+      if (!validate221(data.origin, {
         instancePath: instancePath + "/origin",
         parentData: data,
         parentDataProperty: "origin",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate214.errors : vErrors.concat(validate214.errors);
+        vErrors = vErrors === null ? validate221.errors : vErrors.concat(validate221.errors);
         errors = vErrors.length;
       }
     }
@@ -62797,15 +63718,15 @@ function validate711(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate711.errors = vErrors;
+  validate725.errors = vErrors;
   return errors === 0;
 }
-validate711.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_heatmap_side_data = validate717;
-function validate717(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate725.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_heatmap_side_data = validate731;
+function validate731(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate717.evaluated;
+  const evaluated0 = validate731.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -62891,26 +63812,26 @@ function validate717(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.entities !== void 0) {
-      if (!validate234(data.entities, {
+      if (!validate241(data.entities, {
         instancePath: instancePath + "/entities",
         parentData: data,
         parentDataProperty: "entities",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate234.errors : vErrors.concat(validate234.errors);
+        vErrors = vErrors === null ? validate241.errors : vErrors.concat(validate241.errors);
         errors = vErrors.length;
       }
     }
     if (data.arrangement !== void 0) {
-      if (!validate359(data.arrangement, {
+      if (!validate366(data.arrangement, {
         instancePath: instancePath + "/arrangement",
         parentData: data,
         parentDataProperty: "arrangement",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate359.errors : vErrors.concat(validate359.errors);
+        vErrors = vErrors === null ? validate366.errors : vErrors.concat(validate366.errors);
         errors = vErrors.length;
       }
     }
@@ -62919,14 +63840,14 @@ function validate717(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data2)) {
         const len0 = data2.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate313(data2[i0], {
+          if (!validate320(data2[i0], {
             instancePath: instancePath + "/annotations/" + i0,
             parentData: data2,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate313.errors : vErrors.concat(validate313.errors);
+            vErrors = vErrors === null ? validate320.errors : vErrors.concat(validate320.errors);
             errors = vErrors.length;
           }
         }
@@ -63040,14 +63961,14 @@ function validate717(data, { instancePath = "", parentData, parentDataProperty, 
         passing0 = 0;
       }
       const _errs13 = errors;
-      if (!validate262(data4, {
+      if (!validate269(data4, {
         instancePath: instancePath + "/annotations_order",
         parentData: data,
         parentDataProperty: "annotations_order",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate262.errors : vErrors.concat(validate262.errors);
+        vErrors = vErrors === null ? validate269.errors : vErrors.concat(validate269.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs13 === errors;
@@ -63126,15 +64047,15 @@ function validate717(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate717.errors = vErrors;
+  validate731.errors = vErrors;
   return errors === 0;
 }
-validate717.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_heatmap_graph_data = validate722;
-function validate722(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate731.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_heatmap_graph_data = validate736;
+function validate736(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate722.evaluated;
+  const evaluated0 = validate736.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -63344,50 +64265,50 @@ function validate722(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.entries !== void 0) {
-      if (!validate340(data.entries, {
+      if (!validate347(data.entries, {
         instancePath: instancePath + "/entries",
         parentData: data,
         parentDataProperty: "entries",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate340.errors : vErrors.concat(validate340.errors);
+        vErrors = vErrors === null ? validate347.errors : vErrors.concat(validate347.errors);
         errors = vErrors.length;
       }
     }
     if (data.cells !== void 0) {
-      if (!validate344(data.cells, {
+      if (!validate351(data.cells, {
         instancePath: instancePath + "/cells",
         parentData: data,
         parentDataProperty: "cells",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate344.errors : vErrors.concat(validate344.errors);
+        vErrors = vErrors === null ? validate351.errors : vErrors.concat(validate351.errors);
         errors = vErrors.length;
       }
     }
     if (data.rows !== void 0) {
-      if (!validate357(data.rows, {
+      if (!validate364(data.rows, {
         instancePath: instancePath + "/rows",
         parentData: data,
         parentDataProperty: "rows",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate357.errors : vErrors.concat(validate357.errors);
+        vErrors = vErrors === null ? validate364.errors : vErrors.concat(validate364.errors);
         errors = vErrors.length;
       }
     }
     if (data.columns !== void 0) {
-      if (!validate357(data.columns, {
+      if (!validate364(data.columns, {
         instancePath: instancePath + "/columns",
         parentData: data,
         parentDataProperty: "columns",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate357.errors : vErrors.concat(validate357.errors);
+        vErrors = vErrors === null ? validate364.errors : vErrors.concat(validate364.errors);
         errors = vErrors.length;
       }
     }
@@ -63406,15 +64327,15 @@ function validate722(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate722.errors = vErrors;
+  validate736.errors = vErrors;
   return errors === 0;
 }
-validate722.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_heatmap_graph = validate727;
-function validate727(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate736.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_heatmap_graph = validate741;
+function validate741(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate727.evaluated;
+  const evaluated0 = validate741.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -63502,26 +64423,26 @@ function validate727(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.data !== void 0) {
-      if (!validate339(data.data, {
+      if (!validate346(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate339.errors : vErrors.concat(validate339.errors);
+        vErrors = vErrors === null ? validate346.errors : vErrors.concat(validate346.errors);
         errors = vErrors.length;
       }
     }
     if (data.configuration !== void 0) {
-      if (!validate191(data.configuration, {
+      if (!validate198(data.configuration, {
         instancePath: instancePath + "/configuration",
         parentData: data,
         parentDataProperty: "configuration",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate191.errors : vErrors.concat(validate191.errors);
+        vErrors = vErrors === null ? validate198.errors : vErrors.concat(validate198.errors);
         errors = vErrors.length;
       }
     }
@@ -63540,15 +64461,15 @@ function validate727(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate727.errors = vErrors;
+  validate741.errors = vErrors;
   return errors === 0;
 }
-validate727.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_pixel_rectangle = validate731;
-function validate731(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate741.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_pixel_rectangle = validate745;
+function validate745(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate731.evaluated;
+  const evaluated0 = validate745.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -63848,15 +64769,15 @@ function validate731(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate731.errors = vErrors;
+  validate745.errors = vErrors;
   return errors === 0;
 }
-validate731.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_graph_sizes = validate732;
-function validate732(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate745.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_graph_sizes = validate746;
+function validate746(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate732.evaluated;
+  const evaluated0 = validate746.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -63972,74 +64893,74 @@ function validate732(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.figure !== void 0) {
-      if (!validate418(data.figure, {
+      if (!validate425(data.figure, {
         instancePath: instancePath + "/figure",
         parentData: data,
         parentDataProperty: "figure",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate418.errors : vErrors.concat(validate418.errors);
+        vErrors = vErrors === null ? validate425.errors : vErrors.concat(validate425.errors);
         errors = vErrors.length;
       }
     }
     if (data.plot !== void 0) {
-      if (!validate731(data.plot, {
+      if (!validate745(data.plot, {
         instancePath: instancePath + "/plot",
         parentData: data,
         parentDataProperty: "plot",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate731.errors : vErrors.concat(validate731.errors);
+        vErrors = vErrors === null ? validate745.errors : vErrors.concat(validate745.errors);
         errors = vErrors.length;
       }
     }
     if (data.data !== void 0) {
-      if (!validate731(data.data, {
+      if (!validate745(data.data, {
         instancePath: instancePath + "/data",
         parentData: data,
         parentDataProperty: "data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate731.errors : vErrors.concat(validate731.errors);
+        vErrors = vErrors === null ? validate745.errors : vErrors.concat(validate745.errors);
         errors = vErrors.length;
       }
     }
     if (data.used_data !== void 0) {
-      if (!validate731(data.used_data, {
+      if (!validate745(data.used_data, {
         instancePath: instancePath + "/used_data",
         parentData: data,
         parentDataProperty: "used_data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate731.errors : vErrors.concat(validate731.errors);
+        vErrors = vErrors === null ? validate745.errors : vErrors.concat(validate745.errors);
         errors = vErrors.length;
       }
     }
     if (data.net_data !== void 0) {
-      if (!validate418(data.net_data, {
+      if (!validate425(data.net_data, {
         instancePath: instancePath + "/net_data",
         parentData: data,
         parentDataProperty: "net_data",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate418.errors : vErrors.concat(validate418.errors);
+        vErrors = vErrors === null ? validate425.errors : vErrors.concat(validate425.errors);
         errors = vErrors.length;
       }
     }
     if (data.minimal !== void 0) {
-      if (!validate418(data.minimal, {
+      if (!validate425(data.minimal, {
         instancePath: instancePath + "/minimal",
         parentData: data,
         parentDataProperty: "minimal",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate418.errors : vErrors.concat(validate418.errors);
+        vErrors = vErrors === null ? validate425.errors : vErrors.concat(validate425.errors);
         errors = vErrors.length;
       }
     }
@@ -64058,15 +64979,15 @@ function validate732(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate732.errors = vErrors;
+  validate746.errors = vErrors;
   return errors === 0;
 }
-validate732.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_side_placement = validate739;
-function validate740(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate746.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_side_placement = validate753;
+function validate754(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate740.evaluated;
+  const evaluated0 = validate754.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -64105,14 +65026,14 @@ function validate740(data, { instancePath = "", parentData, parentDataProperty, 
       errors++;
     }
   }
-  validate740.errors = vErrors;
+  validate754.errors = vErrors;
   return errors === 0;
 }
-validate740.evaluated = { dynamicProps: false, dynamicItems: false };
-function validate742(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate754.evaluated = { dynamicProps: false, dynamicItems: false };
+function validate756(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate742.evaluated;
+  const evaluated0 = validate756.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -64435,14 +65356,14 @@ function validate742(data, { instancePath = "", parentData, parentDataProperty, 
       if (Array.isArray(data8)) {
         const len4 = data8.length;
         for (let i4 = 0; i4 < len4; i4++) {
-          if (!validate361(data8[i4], {
+          if (!validate368(data8[i4], {
             instancePath: instancePath + "/order/" + i4,
             parentData: data8,
             parentDataProperty: i4,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate361.errors : vErrors.concat(validate361.errors);
+            vErrors = vErrors === null ? validate368.errors : vErrors.concat(validate368.errors);
             errors = vErrors.length;
           }
         }
@@ -64494,14 +65415,14 @@ function validate742(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate742.errors = vErrors;
+  validate756.errors = vErrors;
   return errors === 0;
 }
-validate742.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-function validate739(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate756.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+function validate753(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate739.evaluated;
+  const evaluated0 = validate753.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -64576,14 +65497,14 @@ function validate739(data, { instancePath = "", parentData, parentDataProperty, 
         }
         const len0 = data0.length;
         for (let i0 = 0; i0 < len0; i0++) {
-          if (!validate740(data0[i0], {
+          if (!validate754(data0[i0], {
             instancePath: instancePath + "/order/" + i0,
             parentData: data0,
             parentDataProperty: i0,
             rootData,
             dynamicAnchors
           })) {
-            vErrors = vErrors === null ? validate740.errors : vErrors.concat(validate740.errors);
+            vErrors = vErrors === null ? validate754.errors : vErrors.concat(validate754.errors);
             errors = vErrors.length;
           }
         }
@@ -64609,14 +65530,14 @@ function validate739(data, { instancePath = "", parentData, parentDataProperty, 
       let valid3 = false;
       let passing0 = null;
       const _errs7 = errors;
-      if (!validate742(data2, {
+      if (!validate756(data2, {
         instancePath: instancePath + "/hclust",
         parentData: data,
         parentDataProperty: "hclust",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate742.errors : vErrors.concat(validate742.errors);
+        vErrors = vErrors === null ? validate756.errors : vErrors.concat(validate756.errors);
         errors = vErrors.length;
       }
       var _valid0 = _errs7 === errors;
@@ -64690,15 +65611,15 @@ function validate739(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate739.errors = vErrors;
+  validate753.errors = vErrors;
   return errors === 0;
 }
-validate739.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
-var check_heatmap_graph_placement = validate745;
-function validate745(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+validate753.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+var check_heatmap_graph_placement = validate759;
+function validate759(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
   let vErrors = null;
   let errors = 0;
-  const evaluated0 = validate745.evaluated;
+  const evaluated0 = validate759.evaluated;
   if (evaluated0.dynamicProps) {
     evaluated0.props = void 0;
   }
@@ -64754,26 +65675,26 @@ function validate745(data, { instancePath = "", parentData, parentDataProperty, 
       }
     }
     if (data.rows !== void 0) {
-      if (!validate739(data.rows, {
+      if (!validate753(data.rows, {
         instancePath: instancePath + "/rows",
         parentData: data,
         parentDataProperty: "rows",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate739.errors : vErrors.concat(validate739.errors);
+        vErrors = vErrors === null ? validate753.errors : vErrors.concat(validate753.errors);
         errors = vErrors.length;
       }
     }
     if (data.columns !== void 0) {
-      if (!validate739(data.columns, {
+      if (!validate753(data.columns, {
         instancePath: instancePath + "/columns",
         parentData: data,
         parentDataProperty: "columns",
         rootData,
         dynamicAnchors
       })) {
-        vErrors = vErrors === null ? validate739.errors : vErrors.concat(validate739.errors);
+        vErrors = vErrors === null ? validate753.errors : vErrors.concat(validate753.errors);
         errors = vErrors.length;
       }
     }
@@ -64792,10 +65713,10 @@ function validate745(data, { instancePath = "", parentData, parentDataProperty, 
     }
     errors++;
   }
-  validate745.errors = vErrors;
+  validate759.errors = vErrors;
   return errors === 0;
 }
-validate745.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
+validate759.evaluated = { props: true, dynamicProps: false, dynamicItems: false };
 
 // src/schema/types.ts
 var SCHEMA_VERSION = "1.0";
@@ -65900,7 +66821,7 @@ var AutomaticColors = class {
   }
 };
 var NamedPalette = class {
-  /** Identifies this member of {@link Palette}. */
+  /** Identifies this member of {@link NumericPalette}. */
   kind = "NamedPalette";
   /** The name of the color scale, with its suffixes (if any). */
   name;
@@ -65924,7 +66845,7 @@ var NamedPalette = class {
   }
 };
 var ContinuousPalette = class {
-  /** Identifies this member of {@link Palette}. */
+  /** Identifies this member of {@link NumericPalette}. */
   kind = "ContinuousPalette";
   #values;
   /** The color of each value. */
@@ -65964,9 +66885,9 @@ var ContinuousPalette = class {
 var CategoricalPalette = class {
   /** Identifies this member of {@link Palette}. */
   kind = "CategoricalPalette";
-  /** The values, in the order of the legend. */
-  keys;
-  /** The color of each value. */
+  /** The categories, in the order of the legend. */
+  categories;
+  /** The color of each category. */
   colors;
   /**
    * Construct a {@link CategoricalPalette} from its fields. Each field is checked (and converted) as when it is set.
@@ -65974,10 +66895,10 @@ var CategoricalPalette = class {
    * @param options The fields.
    */
   constructor(options) {
-    check_options(options, "CategoricalPalette", ["keys", "colors"]);
-    this.keys = check_array(
-      options.keys,
-      "CategoricalPalette.keys",
+    check_options(options, "CategoricalPalette", ["categories", "colors"]);
+    this.categories = check_array(
+      options.categories,
+      "CategoricalPalette.categories",
       (value_1, path_1) => check_string(value_1, path_1)
     );
     this.colors = check_array(
@@ -65993,8 +66914,59 @@ var CategoricalPalette = class {
    * @param path The path of this value, in the errors.
    */
   check(path = "value") {
-    check_array(this.keys, `${path}.keys`, (value_1, path_1) => check_string(value_1, path_1));
+    check_array(this.categories, `${path}.categories`, (value_1, path_1) => check_string(value_1, path_1));
     check_array(this.colors, `${path}.colors`, (value_1, path_1) => check_string(value_1, path_1));
+  }
+};
+var ComputedCategoricalPalette = class {
+  /** Identifies this member of {@link Palette}. */
+  kind = "ComputedCategoricalPalette";
+  /** The categories, in any order, possibly repeated. */
+  categories;
+  #palette;
+  /** The color of the empty category. If it is `null`, the categories can't include the empty one. */
+  empty_color;
+  /**
+   * Construct a {@link ComputedCategoricalPalette} from its fields. Each field is checked (and converted) as when it
+   * is set.
+   *
+   * @param options The fields. A field which isn't given has its default.
+   */
+  constructor(options) {
+    check_options(options, "ComputedCategoricalPalette", ["categories", "palette", "empty_color"]);
+    this.categories = check_array(
+      options.categories,
+      "ComputedCategoricalPalette.categories",
+      (value_1, path_1) => check_string(value_1, path_1)
+    );
+    this.#palette = to_union(
+      options.palette === void 0 ? new NamedPalette({ name: "HSV" }) : options.palette,
+      "ComputedCategoricalPalette.palette",
+      NUMERIC_PALETTE_UNION
+    );
+    this.empty_color = check_maybe(
+      options.empty_color === void 0 ? "grey" : options.empty_color,
+      "ComputedCategoricalPalette.empty_color",
+      (value_1, path_1) => check_string(value_1, path_1)
+    );
+  }
+  /** The color scale the colors are taken from. */
+  get palette() {
+    return this.#palette;
+  }
+  set palette(value) {
+    this.#palette = to_union(value, "ComputedCategoricalPalette.palette", NUMERIC_PALETTE_UNION);
+  }
+  /**
+   * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+   * or in an array in place. It fails at the first wrong value, naming its path.
+   *
+   * @param path The path of this value, in the errors.
+   */
+  check(path = "value") {
+    check_array(this.categories, `${path}.categories`, (value_1, path_1) => check_string(value_1, path_1));
+    walk_member(this.#palette, `${path}.palette`, NUMERIC_PALETTE_UNION);
+    check_maybe(this.empty_color, `${path}.empty_color`, (value_1, path_1) => check_string(value_1, path_1));
   }
 };
 var LegendConfiguration = class {
@@ -73271,9 +74243,9 @@ function read_continuous_palette(json, reader, path) {
 function write_categorical_palette(value, writer, path) {
   return {
     kind: "CategoricalPalette",
-    keys: writer.vector(
-      check_array(value.keys, `${path}.keys`, (value_1, path_1) => check_string(value_1, path_1)),
-      `${path}.keys`
+    categories: writer.vector(
+      check_array(value.categories, `${path}.categories`, (value_1, path_1) => check_string(value_1, path_1)),
+      `${path}.categories`
     ),
     colors: writer.vector(
       check_array(value.colors, `${path}.colors`, (value_1, path_1) => check_string(value_1, path_1)),
@@ -73284,14 +74256,49 @@ function write_categorical_palette(value, writer, path) {
 function read_categorical_palette(json, reader, path) {
   const fields = json;
   return new CategoricalPalette({
-    keys: check_array(
-      reader.vector(fields.keys),
-      `${path}.keys`,
+    categories: check_array(
+      reader.vector(fields.categories),
+      `${path}.categories`,
       (value_1, path_1) => check_string(value_1, path_1)
     ),
     colors: check_array(
       reader.vector(fields.colors),
       `${path}.colors`,
+      (value_1, path_1) => check_string(value_1, path_1)
+    )
+  });
+}
+function write_computed_categorical_palette(value, writer, path) {
+  return {
+    kind: "ComputedCategoricalPalette",
+    categories: writer.vector(
+      check_array(value.categories, `${path}.categories`, (value_1, path_1) => check_string(value_1, path_1)),
+      `${path}.categories`
+    ),
+    palette: write_value(
+      check_member(value.palette, `${path}.palette`, NUMERIC_PALETTE_UNION),
+      writer,
+      `${path}.palette`
+    ),
+    empty_color: check_maybe(
+      value.empty_color,
+      `${path}.empty_color`,
+      (value_1, path_1) => check_string(value_1, path_1)
+    )
+  };
+}
+function read_computed_categorical_palette(json, reader, path) {
+  const fields = json;
+  return new ComputedCategoricalPalette({
+    categories: check_array(
+      reader.vector(fields.categories),
+      `${path}.categories`,
+      (value_1, path_1) => check_string(value_1, path_1)
+    ),
+    palette: read_numeric_palette(fields.palette, reader, `${path}.palette`),
+    empty_color: check_maybe(
+      fields.empty_color,
+      `${path}.empty_color`,
       (value_1, path_1) => check_string(value_1, path_1)
     )
   });
@@ -75863,8 +76870,21 @@ function read_palette(json, reader, path) {
       return read_continuous_palette(json, reader, path);
     case "CategoricalPalette":
       return read_categorical_palette(json, reader, path);
+    case "ComputedCategoricalPalette":
+      return read_computed_categorical_palette(json, reader, path);
     default:
       return unknown_kind(path, fields.kind, "Palette");
+  }
+}
+function read_numeric_palette(json, reader, path) {
+  const fields = json;
+  switch (fields.kind) {
+    case "NamedPalette":
+      return read_named_palette(json, reader, path);
+    case "ContinuousPalette":
+      return read_continuous_palette(json, reader, path);
+    default:
+      return unknown_kind(path, fields.kind, "NumericPalette");
   }
 }
 function read_hover_format(json, reader, path) {
@@ -75971,6 +76991,9 @@ function write_value(value, writer, path) {
   }
   if (value instanceof CategoricalPalette) {
     return write_categorical_palette(value, writer, path);
+  }
+  if (value instanceof ComputedCategoricalPalette) {
+    return write_computed_categorical_palette(value, writer, path);
   }
   if (value instanceof LegendConfiguration) {
     return write_legend_configuration(value, writer, path);
@@ -76185,6 +77208,10 @@ var WIRE_TYPES = {
   NamedPalette: { check: check_named_palette, read: read_named_palette },
   ContinuousPalette: { check: check_continuous_palette, read: read_continuous_palette },
   CategoricalPalette: { check: check_categorical_palette, read: read_categorical_palette },
+  ComputedCategoricalPalette: {
+    check: check_computed_categorical_palette,
+    read: read_computed_categorical_palette
+  },
   LegendConfiguration: { check: check_legend_configuration, read: read_legend_configuration },
   SizesConfiguration: { check: check_sizes_configuration, read: read_sizes_configuration },
   ColorsConfiguration: { check: check_colors_configuration, read: read_colors_configuration },
@@ -76272,6 +77299,7 @@ var WIRE_TYPES = {
   AbstractPartData: { check: check_abstract_part_data, read: read_abstract_part_data },
   Graph: { check: check_graph, read: read_graph },
   Palette: { check: check_palette, read: read_palette },
+  NumericPalette: { check: check_numeric_palette, read: read_numeric_palette },
   HoverFormat: { check: check_hover_format, read: read_hover_format },
   BaseHoverFormat: { check: check_base_hover_format, read: read_base_hover_format },
   VectorHoverLine: { check: check_vector_hover_line, read: read_vector_hover_line },
@@ -76399,7 +77427,14 @@ function clone_continuous_palette(value) {
   return new ContinuousPalette({ values: value.values, colors: value.colors });
 }
 function clone_categorical_palette(value) {
-  return new CategoricalPalette({ keys: value.keys, colors: value.colors });
+  return new CategoricalPalette({ categories: value.categories, colors: value.colors });
+}
+function clone_computed_categorical_palette(value) {
+  return new ComputedCategoricalPalette({
+    categories: value.categories,
+    palette: clone_numeric_palette(value.palette),
+    empty_color: value.empty_color
+  });
 }
 function clone_legend_configuration(value) {
   return new LegendConfiguration({
@@ -76919,6 +77954,16 @@ function clone_palette(value) {
       return clone_continuous_palette(value);
     case "CategoricalPalette":
       return clone_categorical_palette(value);
+    case "ComputedCategoricalPalette":
+      return clone_computed_categorical_palette(value);
+  }
+}
+function clone_numeric_palette(value) {
+  switch (value.kind) {
+    case "NamedPalette":
+      return clone_named_palette(value);
+    case "ContinuousPalette":
+      return clone_continuous_palette(value);
   }
 }
 function clone_hover_format(value) {
@@ -77013,6 +78058,9 @@ function clone_value(value) {
   }
   if (value instanceof CategoricalPalette) {
     return clone_categorical_palette(value);
+  }
+  if (value instanceof ComputedCategoricalPalette) {
+    return clone_computed_categorical_palette(value);
   }
   if (value instanceof LegendConfiguration) {
     return clone_legend_configuration(value);
@@ -77372,10 +78420,18 @@ var BANDS_DATA_STRUCT = {
 };
 var PALETTE_UNION = {
   name: "Palette",
-  members: [AutomaticColors, NamedPalette, ContinuousPalette, CategoricalPalette],
+  members: [AutomaticColors, NamedPalette, ContinuousPalette, CategoricalPalette, ComputedCategoricalPalette],
   scalars: [{ scalar: "string", build: (value) => new NamedPalette(options_of({ name: value })) }],
   arrays: [],
-  map: (keys, values) => new CategoricalPalette(options_of({ keys, colors: values })),
+  map: (keys, values) => new CategoricalPalette(options_of({ categories: keys, colors: values })),
+  pairs: (firsts, seconds) => new ContinuousPalette(options_of({ values: firsts, colors: seconds }))
+};
+var NUMERIC_PALETTE_UNION = {
+  name: "NumericPalette",
+  members: [NamedPalette, ContinuousPalette],
+  scalars: [{ scalar: "string", build: (value) => new NamedPalette(options_of({ name: value })) }],
+  arrays: [],
+  map: null,
   pairs: (firsts, seconds) => new ContinuousPalette(options_of({ values: firsts, colors: seconds }))
 };
 var LEGEND_CONFIGURATION_STRUCT = {
@@ -78140,8 +79196,14 @@ function write_continuous_palette_key(value, builder) {
 }
 function write_categorical_palette_key(value, builder) {
   builder.struct("CategoricalPalette");
-  builder.array(value.keys);
+  builder.array(value.categories);
   builder.array(value.colors);
+}
+function write_computed_categorical_palette_key(value, builder) {
+  builder.struct("ComputedCategoricalPalette");
+  builder.array(value.categories);
+  write_key(value.palette, builder);
+  builder.string(value.empty_color);
 }
 function write_legend_configuration_key(value, builder) {
   builder.struct("LegendConfiguration");
@@ -78778,6 +79840,10 @@ function write_key(value, builder) {
   }
   if (value instanceof CategoricalPalette) {
     write_categorical_palette_key(value, builder);
+    return;
+  }
+  if (value instanceof ComputedCategoricalPalette) {
+    write_computed_categorical_palette_key(value, builder);
     return;
   }
   if (value instanceof LegendConfiguration) {
@@ -79983,7 +81049,7 @@ function zero_colors_scale(scale, value_fraction, color_fraction) {
       const alpha = (color_fraction - previous_value) / (value - previous_value);
       result.push([
         value_fraction,
-        alpha > COLORS_SCALE_STEP ? blended_color(previous_color, color, alpha) : previous_color
+        alpha > COLORS_SCALE_STEP ? cut_color(previous_value, previous_color, value, color, alpha) : previous_color
       ]);
     }
     result.push([(value - color_fraction) * (1 - value_fraction) / (1 - color_fraction) + value_fraction, color]);
@@ -80010,7 +81076,7 @@ function center_colors_scale(scale, value_fraction, color_fraction) {
       is_first_in_middle = false;
       const alpha = (low_color_fraction - previous_value) / (value - previous_value);
       if (alpha > COLORS_SCALE_STEP) {
-        result.push([low_value_fraction, blended_color(previous_color, color, alpha)]);
+        result.push([low_value_fraction, cut_color(previous_value, previous_color, value, color, alpha)]);
       }
       result.push([low_value_fraction + COLORS_SCALE_STEP, "white"]);
       result.push([high_value_fraction - COLORS_SCALE_STEP, "white"]);
@@ -80024,7 +81090,7 @@ function center_colors_scale(scale, value_fraction, color_fraction) {
       is_first_in_high = false;
       const alpha = (high_color_fraction - previous_value) / (value - previous_value);
       if (alpha > COLORS_SCALE_STEP) {
-        result.push([high_value_fraction, blended_color(previous_color, color, alpha)]);
+        result.push([high_value_fraction, cut_color(previous_value, previous_color, value, color, alpha)]);
       }
     }
     result.push([
@@ -80033,6 +81099,9 @@ function center_colors_scale(scale, value_fraction, color_fraction) {
     ]);
   }
   return with_ends(result);
+}
+function cut_color(low_value, low_color, high_value, high_color, alpha) {
+  return high_value - low_value < 2 * COLORS_SCALE_STEP ? high_color : blended_color(low_color, high_color, alpha);
 }
 function overflow_colors_scale(scale, value_fraction, overflow_color) {
   return with_ends([
@@ -80056,30 +81125,52 @@ function with_ends(scale) {
   return scale;
 }
 function categorical_colors_dict(palette) {
-  return new Map(palette.keys.map((key, index) => [key, palette.colors[index]]));
+  return new Map(palette.categories.map((category, index) => [category, palette.colors[index]]));
 }
 var EMPTY_CATEGORY_COLOR = "grey";
 function categorical_palette(values, options = {}) {
-  const palette_name = options.palette ?? "HSV";
-  const empty_color = options.empty_color === void 0 ? EMPTY_CATEGORY_COLOR : options.empty_color;
-  if (!is_named_palette(palette_name)) {
-    throw new InvalidGraphError(null, `categorical_palette.palette: not a named palette: ${palette_name}`);
+  return new ComputedCategoricalPalette({ ...options, categories: [...values] });
+}
+function is_categorical_palette(palette) {
+  return palette?.kind === "CategoricalPalette" || palette?.kind === "ComputedCategoricalPalette";
+}
+function drawn_palette(palette) {
+  if (!(palette instanceof ComputedCategoricalPalette)) {
+    return palette;
   }
-  const unique_values = new Set(values);
-  const has_empty = unique_values.delete("");
-  if (has_empty && empty_color === null) {
-    throw new InvalidGraphError(null, "categorical_palette.values: an empty value without an empty_color");
-  }
-  const sorted_values = [...unique_values].sort();
-  const fraction = 1 / sorted_values.length;
-  const scale = ensure_cached_scale(palette_name);
-  const palette = new Map(
-    sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)])
+  const colors = computed_categorical_colors(
+    palette.categories,
+    numeric_palette_scale(palette.palette),
+    palette.empty_color
+  );
+  return new CategoricalPalette({ categories: [...colors.keys()], colors: [...colors.values()] });
+}
+function computed_categorical_colors(categories, scale, empty_color) {
+  const unique_categories = new Set(categories);
+  const has_empty = unique_categories.delete("");
+  const sorted_categories = [...unique_categories].sort();
+  const fraction = 1 / sorted_categories.length;
+  const colors = new Map(
+    sorted_categories.map((category, index) => [category, interpolate_color(scale, (index + 1) * fraction)])
   );
   if (has_empty) {
-    palette.set("", empty_color);
+    colors.set("", empty_color);
   }
-  return palette;
+  return colors;
+}
+function numeric_palette_scale(palette) {
+  if (palette instanceof NamedPalette) {
+    return ensure_cached_scale(palette.name);
+  }
+  const values = palette.values;
+  const first_value = values[0];
+  const span = values[values.length - 1] - first_value;
+  return with_ends(
+    Array.from(values, (value, index) => [
+      (value - first_value) / span,
+      palette.colors[index]
+    ])
+  );
 }
 function interpolate_color(scale, value) {
   const [low_color, high_color, fraction] = palette_segment(scale, value);
@@ -80094,42 +81185,26 @@ function palette_segment(scale, value) {
   const [low_value, low_color] = scale[high_index - 1];
   return [low_color, high_color, (value - low_value) / (high_value - low_value)];
 }
-var RGB_TO_XYZ = [
-  [0.4124564390896921, 0.357576077643909, 0.18043748326639894],
-  [0.21267285140562248, 0.715152155287818, 0.07217499330655958],
-  [0.019333895582329317, 0.119192025881303, 0.9503040785363677]
-];
-var XYZ_TO_RGB = [
-  [3.2404541621141054, -1.5371385127977166, -0.4985314095560162],
-  [-0.9692660305051868, 1.8760108454466942, 0.04155601753034984],
-  [0.05564343095911469, -0.20402591351675387, 1.0572251882231791]
-];
 function blended_color(low_color, high_color, fraction) {
-  const high_xyz = xyz_color(high_color);
-  return xyz_hex(
-    xyz_color(low_color).map((low, index) => low * (1 - fraction) + high_xyz[index] * fraction)
+  if (low_color === high_color) {
+    return low_color;
+  }
+  const high_linear = linear_rgb(high_color);
+  return linear_rgb_hex(
+    linear_rgb(low_color).map((low, index) => low * (1 - fraction) + high_linear[index] * fraction)
   );
 }
-function xyz_color(color) {
+function linear_rgb(color) {
   const { r, g, b } = import_color2.default.parse(color);
-  const linear = [r, g, b].map(
-    (channel) => channel > 0.04045 ? ((channel + 0.055) / 1.055) ** 2.4 : channel / 12.92
-  );
-  return matrix_product(RGB_TO_XYZ, linear);
+  return [r, g, b].map((channel) => channel > 0.04045 ? ((channel + 0.055) / 1.055) ** 2.4 : channel / 12.92);
 }
-function xyz_hex(xyz) {
-  const channels = matrix_product(XYZ_TO_RGB, xyz).map((linear) => {
+function linear_rgb_hex(linear_channels) {
+  const channels = linear_channels.map((linear) => {
     const channel = linear > 31308e-7 ? 1.055 * linear ** (1 / 2.4) - 0.055 : 12.92 * linear;
     const byte = Math.round(Math.min(Math.max(channel, 0), 1) * 255);
     return byte.toString(16).toUpperCase().padStart(2, "0");
   });
   return `#${channels.join("")}`;
-}
-function matrix_product(matrix, vector) {
-  const [first, second, third] = matrix.map(
-    (row) => row.reduce((sum, entry, index) => sum + entry * vector[index], 0)
-  );
-  return [first, second, third];
 }
 function validate_margins_configuration(where, margins) {
   for (const [field, value] of [
@@ -80494,7 +81569,7 @@ function validate_colors_configuration(where, colors, can_be_by_density = false)
     if (colors.fixed !== null) {
       throw both_specified(by_density_where, [...where, "fixed"]);
     }
-    if (palette?.kind === "CategoricalPalette" || palette?.kind === "AutomaticColors") {
+    if (palette?.kind === "CategoricalPalette" || palette?.kind === "ComputedCategoricalPalette" || palette?.kind === "AutomaticColors") {
       throw new InvalidGraphError(
         palette_where,
         `can't specify both categorical ${location(palette_where)}
@@ -80534,7 +81609,12 @@ and any of ${numeric_scale_text(where)}`
       validate_continuous_palette(where, palette, colors.scale);
       break;
     case "CategoricalPalette":
-      validate_categorical_palette(palette_where, palette);
+    case "ComputedCategoricalPalette":
+      if (palette.kind === "CategoricalPalette") {
+        validate_categorical_palette(palette_where, palette);
+      } else {
+        validate_computed_categorical_palette(palette_where, palette);
+      }
       if (is_numeric_scale(colors)) {
         throw new InvalidGraphError(
           palette_where,
@@ -80558,10 +81638,6 @@ function validate_named_palette(where, name) {
     }
   }
 }
-function is_named_palette(name) {
-  const [scale_name = "", ...suffixes] = name.split("_");
-  return NAMED_COLOR_SCALES.has(scale_name) && suffixes.every((suffix) => is_palette_suffix(suffix.split(":")));
-}
 function is_palette_suffix(parts) {
   const [kind, first, second] = parts;
   if (kind === void 0 || first === void 0 || second === void 0 || parts.length !== 3) {
@@ -80578,7 +81654,34 @@ function is_fraction(text) {
 }
 function validate_continuous_palette(where, palette, scale) {
   const values_where = [...where, "palette", "values"];
-  const colors_where = [...where, "palette", "colors"];
+  validate_continuous_palette_entries([...where, "palette"], palette);
+  const values = palette.values;
+  const last_index = values.length - 1;
+  const first_value = values[0];
+  const last_value = values[last_index];
+  const minimum_where = [...where, "scale", "minimum"];
+  if (scale.minimum !== null && scale.minimum >= last_value) {
+    throw new InvalidGraphError(
+      minimum_where,
+      `range low limit ${location(minimum_where)}: ${number_text2(scale.minimum, "float32")}
+is not below palette value ${location([...values_where, last_index])}: ` + number_text2(last_value, "float32")
+    );
+  }
+  const maximum_where = [...where, "scale", "maximum"];
+  if (scale.maximum !== null && scale.maximum <= first_value) {
+    throw new InvalidGraphError(
+      maximum_where,
+      `range high limit ${location(maximum_where)}: ${number_text2(scale.maximum, "float32")}
+is not above palette value ${location([...values_where, 0])}: ${number_text2(first_value, "float32")}`
+    );
+  }
+  if (scale.log_base !== null) {
+    validate_has_log([...values_where, 0], first_value, [...where, "scale"], scale.log_regularization, "float32");
+  }
+}
+function validate_continuous_palette_entries(where, palette) {
+  const values_where = [...where, "values"];
+  const colors_where = [...where, "colors"];
   const values = palette.values;
   validate_vector_is_not_empty(values_where, values);
   validate_vector_length(colors_where, palette.colors, values_where, values.length);
@@ -80599,41 +81702,47 @@ is above value ${location([...values_where, index + 1])}: ${number_text2(next_va
   const first_value = values[0] ?? null;
   const last_value = values[last_index] ?? null;
   validate_is_range([...values_where, 0], first_value, [...values_where, last_index], last_value, "float32");
-  const minimum_where = [...where, "scale", "minimum"];
-  if (scale.minimum !== null && last_value !== null && scale.minimum >= last_value) {
-    throw new InvalidGraphError(
-      minimum_where,
-      `range low limit ${location(minimum_where)}: ${number_text2(scale.minimum, "float32")}
-is not below palette value ${location([...values_where, last_index])}: ` + number_text2(last_value, "float32")
-    );
-  }
-  const maximum_where = [...where, "scale", "maximum"];
-  if (scale.maximum !== null && first_value !== null && scale.maximum <= first_value) {
-    throw new InvalidGraphError(
-      maximum_where,
-      `range high limit ${location(maximum_where)}: ${number_text2(scale.maximum, "float32")}
-is not above palette value ${location([...values_where, 0])}: ${number_text2(first_value, "float32")}`
-    );
-  }
-  if (scale.log_base !== null) {
-    validate_has_log([...values_where, 0], first_value, [...where, "scale"], scale.log_regularization, "float32");
-  }
 }
 function validate_categorical_palette(where, palette) {
-  const keys_where = [...where, "keys"];
+  const categories_where = [...where, "categories"];
   const colors_where = [...where, "colors"];
-  if (palette.keys.length === 0) {
+  if (palette.categories.length === 0) {
     throw new InvalidGraphError(where, `empty dict ${location(where)}`);
   }
-  validate_vector_length(colors_where, palette.colors, keys_where, palette.keys.length);
-  validate_vector_entries(keys_where, palette.keys, null, (key, key_where, index) => {
-    if (palette.keys.indexOf(key) !== index) {
-      throw new InvalidGraphError(key_where, `duplicate key ${location(key_where)}: ${key}`);
+  validate_vector_length(colors_where, palette.colors, categories_where, palette.categories.length);
+  validate_vector_entries(categories_where, palette.categories, null, (category, category_where, index) => {
+    if (palette.categories.indexOf(category) !== index) {
+      throw new InvalidGraphError(category_where, `duplicate category ${location(category_where)}: ${category}`);
     }
   });
   validate_vector_entries(colors_where, palette.colors, null, (color, color_where) => {
     validate_is_color(color_where, color);
   });
+}
+function validate_computed_categorical_palette(where, palette) {
+  const categories_where = [...where, "categories"];
+  validate_vector_is_not_empty(categories_where, palette.categories);
+  const scale_where = [...where, "palette"];
+  const scale = palette.palette;
+  if (scale instanceof NamedPalette) {
+    validate_named_palette([...scale_where, "name"], scale.name);
+  } else {
+    validate_continuous_palette_entries(scale_where, scale);
+  }
+  const empty_color_where = [...where, "empty_color"];
+  if (palette.empty_color !== null) {
+    validate_is_color(empty_color_where, palette.empty_color);
+  } else {
+    const empty_index = palette.categories.indexOf("");
+    if (empty_index >= 0) {
+      const empty_where = [...categories_where, empty_index];
+      throw new InvalidGraphError(
+        empty_where,
+        `empty ${location(empty_where)}
+for ${location(empty_color_where)}: null`
+      );
+    }
+  }
 }
 function validate_hover_lines_length(where, hover_lines, base_where, n_entities) {
   hover_lines.forEach((line, index) => {
@@ -81825,7 +82934,7 @@ when using any of ${numeric_scale_text(configuration_where)}`
     }
     validate_log_values(data_where, numbers, configuration_where, colors.scale);
   }
-  const palette = colors.palette;
+  const palette = drawn_palette(colors.palette);
   switch (palette?.kind) {
     case void 0:
       validate_vector_entries(data_where, strings, mask, (color, color_where) => {
@@ -81836,12 +82945,12 @@ when using any of ${numeric_scale_text(configuration_where)}`
       if (strings === null) {
         validate_kind_of_data(data_where, numbers, "categorical", configuration_where);
       }
-      const keys = new Set(palette.keys);
-      validate_vector_entries(data_where, strings, mask, (key, key_where) => {
-        if (!keys.has(key)) {
+      const categories = new Set(palette.categories);
+      validate_vector_entries(data_where, strings, mask, (category, category_where) => {
+        if (!categories.has(category)) {
           throw new InvalidGraphError(
-            key_where,
-            `invalid ${location(key_where)}: ${key}
+            category_where,
+            `invalid ${location(category_where)}: ${category}
 does not exist in ${configuration_text}.palette`
           );
         }
@@ -82277,6 +83386,7 @@ function set_layout_colorscale(options) {
       colorscale = scaled_colors_palette;
       break;
     case "CategoricalPalette":
+    case "ComputedCategoricalPalette":
     case "AutomaticColors":
       throw new Error(`internal error: a color scale of a ${palette.kind}`);
   }
@@ -84179,7 +85289,7 @@ function configured_colors(options) {
   const { colors_configuration, colors_title, colors_values, next_colors_scale_index, mask } = options;
   const is_clamped = options.is_clamped ?? true;
   const scale = colors_configuration.scale;
-  const palette = colors_configuration.palette;
+  const palette = drawn_palette(colors_configuration.palette);
   let colors_scale_index = null;
   let final_colors_values = null;
   let final_colors_range = null;
@@ -84194,9 +85304,10 @@ function configured_colors(options) {
         final_colors_values = colors_values;
         break;
       case "AutomaticColors":
-        final_categorical_palette = categorical_palette(
+        final_categorical_palette = computed_categorical_colors(
           palette.empty_color === null ? non_empty_strings(colors_values) : colors_values,
-          { empty_color: palette.empty_color }
+          ensure_cached_scale("HSV"),
+          palette.empty_color
         );
         break;
       case "CategoricalPalette":
@@ -84428,7 +85539,7 @@ function validate_bars_graph_configuration(where, configuration) {
   validate_bars_configuration([...where, "bars"], configuration.bars);
   validate_annotation_size([...where, "annotations"], configuration.annotations);
   validate_font_configuration([...where, "annotations_font"], configuration.annotations_font);
-  if (configuration.colors.legend.show && configuration.colors.palette?.kind === "CategoricalPalette") {
+  if (configuration.colors.legend.show && is_categorical_palette(configuration.colors.palette)) {
     const show_where = [...where, "colors", "legend", "show"];
     throw new InvalidGraphError(
       show_where,
@@ -86854,7 +87965,7 @@ function validate_entries_configuration(where, entries) {
     const fixed_where = [...colors_where, "fixed"];
     throw new InvalidGraphError(fixed_where, `can't specify heatmap ${location(fixed_where)}`);
   }
-  if (entries.colors.palette?.kind === "CategoricalPalette") {
+  if (is_categorical_palette(entries.colors.palette)) {
     const palette_where = [...colors_where, "palette"];
     throw new InvalidGraphError(palette_where, `can't specify heatmap categorical ${location(palette_where)}`);
   }
@@ -89813,7 +90924,7 @@ function configured_scatters(scatters_configuration, options) {
   } = options;
   const colors_configuration = scatters_configuration.colors;
   const sizes = scatters_configuration.sizes;
-  const palette_kind = colors_configuration.palette?.kind;
+  const palette = colors_configuration.palette;
   let pixel_size = sizes.fixed;
   let pixel_sizes = null;
   if (pixel_size === null) {
@@ -89822,7 +90933,7 @@ function configured_scatters(scatters_configuration, options) {
       pixel_size = sizes.smallest + (options.is_unsized_middle ? sizes.span / 2 : 0);
     }
   }
-  const legend_labels = colors_values !== null && is_string_vector(colors_values) && colors_configuration.legend.show && (palette_kind === "CategoricalPalette" || palette_kind === "AutomaticColors") ? shown_categories(colors_values, mask) : [];
+  const legend_labels = colors_values !== null && is_string_vector(colors_values) && colors_configuration.legend.show && (is_categorical_palette(palette) || palette?.kind === "AutomaticColors") ? shown_categories(colors_values, mask) : [];
   return {
     colors: configured_colors({ colors_configuration, colors_title, colors_values, next_colors_scale_index, mask }),
     is_shown_in_legend: legend_labels.length > 0,
@@ -89888,7 +90999,7 @@ function pinned_trace_color(color, position, is_pinned) {
 function push_points_traces(traces, options) {
   const configured_points = options.configured_points;
   const colors = configured_points.colors;
-  const palette = colors.colors_configuration.palette;
+  const palette = drawn_palette(colors.colors_configuration.palette);
   if (colors.final_colors_values === null || palette?.kind !== "CategoricalPalette" && palette?.kind !== "AutomaticColors") {
     push_points_trace(traces, {
       ...options,
@@ -92639,6 +93750,11 @@ function bands_configuration_parts(value) {
   parts.push(value.high);
   return parts;
 }
+function computed_categorical_palette_parts(value) {
+  const parts = [];
+  parts.push(value.palette);
+  return parts;
+}
 function legend_configuration_parts(value) {
   const parts = [];
   parts.push(value.font);
@@ -93046,6 +94162,9 @@ function struct_parts(value) {
   }
   if (value instanceof BandsConfiguration) {
     return bands_configuration_parts(value);
+  }
+  if (value instanceof ComputedCategoricalPalette) {
+    return computed_categorical_palette_parts(value);
   }
   if (value instanceof LegendConfiguration) {
     return legend_configuration_parts(value);
@@ -93851,6 +94970,7 @@ export {
   BundledFont,
   CategoricalPalette,
   ColorsConfiguration,
+  ComputedCategoricalPalette,
   ContinuousPalette,
   DEFAULT_BASE_PATHS,
   DEFAULT_HOVER_FORMAT,

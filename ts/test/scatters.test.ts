@@ -419,9 +419,12 @@ const CATEGORY_COLORS: Readonly<Record<string, string>> = {
     [UNSHOWN_CATEGORY]: "green",
 };
 
-// The categorical palette of some keys, each in its color of the `CATEGORY_COLORS`.
-function category_palette(keys: string[]): CategoricalPalette {
-    return new CategoricalPalette({ keys, colors: keys.map((key) => CATEGORY_COLORS[key] as string) });
+// The categorical palette of some categories, each in its color of the `CATEGORY_COLORS`.
+function category_palette(categories: string[]): CategoricalPalette {
+    return new CategoricalPalette({
+        categories,
+        colors: categories.map((category) => CATEGORY_COLORS[category] as string),
+    });
 }
 
 // The figure of the valid points graph, whose points are colored by some categories, of a palette (or of automatic
@@ -576,7 +579,7 @@ describe("graph_to_figure of a points graph", () => {
             index % 2 === 0 && index < 10 ? "a" : "b",
         );
         graph.configuration.points.colors.palette = new CategoricalPalette({
-            keys: ["c", "a", "b"],
+            categories: ["c", "a", "b"],
             colors: ["red", "green", "blue"],
         });
         assert.deepEqual(
@@ -672,15 +675,15 @@ describe("graph_to_figure of a points graph", () => {
     });
 
     it("sizes a categorical legend of edges without a category which no shown edge has, nor the empty one", () => {
-        const edges_figure = (categories: string[], keys: string[]): PlotlyFigure => {
+        const edges_figure = (values: string[], categories: string[]): PlotlyFigure => {
             const graph = points_graph();
             graph.data.edges.points = Array.from(
                 { length: 4 },
                 (_value, index) => new Edge({ source: index, target: index + 1 }),
             );
-            graph.data.edges.colors.vector = categories;
+            graph.data.edges.colors.vector = values;
             graph.data.edges.entities.mask = [true, true, false, true];
-            graph.configuration.edges.colors.palette = category_palette(keys);
+            graph.configuration.edges.colors.palette = category_palette(categories);
             graph.configuration.edges.colors.legend.show = true;
             return graph_to_figure(graph).figure;
         };
@@ -768,7 +771,7 @@ describe("graph_to_figure of a points graph", () => {
         graph.data.points.entities.order = Array.from({ length: 11 }, (_value, index) => 10 - index);
         graph.data.points.colors.vector = Array.from({ length: 11 }, (_value, index) => (index % 2 === 0 ? "a" : "b"));
         graph.configuration.points.colors.palette = new CategoricalPalette({
-            keys: ["a", "b"],
+            categories: ["a", "b"],
             colors: ["red", "blue"],
         });
         graph.configuration.borders.colors.fixed = "black";
@@ -848,7 +851,7 @@ describe("graph_to_figure of a points graph", () => {
             edges_graph.data.edges.sizes.vector = [1, 2];
             edges_graph.data.edges.entities.mask = [false, false];
             edges_graph.configuration.edges.colors.palette = new CategoricalPalette({
-                keys: ["a", "b"],
+                categories: ["a", "b"],
                 colors: ["red", "blue"],
             });
             edges_graph.configuration.edges.colors.legend.show = true;

@@ -707,8 +707,9 @@ number is exact in a `Float32Array`. `make puts_and_copies_fixture` records the 
 
 The other languages have these helpers too. {@link number_text}, {@link percent_text} and {@link scientific_text}
 write a number as a hover shows it. {@link number_format}, {@link percent_format}, {@link scientific_format} and
-{@link log_hover_format} build the hover formats which show numbers so. {@link categorical_palette} gives each of some
-categorical values a color of a named color scale. {@link NAMED_COLOR_SCALES} holds these scales.
+{@link log_hover_format} build the hover formats which show numbers so. {@link categorical_palette} gives a
+{@link ComputedCategoricalPalette} of some categorical values, whose colors are taken from a color scale when the graph
+is drawn. {@link NAMED_COLOR_SCALES} holds the named color scales.
 {@link is_specified_field} says whether a field of a configuration differs from its default. {@link is_relevant_field}
 says whether the graph draws the field. A heatmap graph's `data_size` and `cell_size` are under "Drawing a graph".
 
@@ -724,9 +725,8 @@ configuration of `is_specified_field` and `is_relevant_field`, or the heatmap gr
 The formats have no object. Each argument's key is the name of the helper's parameter, so a runner passes them on as
 they are. JSON has no number which isn't finite, so such a number is the string `"NaN"`, `"Inf"` or `"-Inf"`.
 
-A hover format, a configuration and a size are values of wire messages. The heatmap graph is in the form of the puts'
-and copies' fixture. A palette is expected as its `keys` and its `colors`, in order, as a {@link CategoricalPalette}
-holds them.
+A hover format, a configuration, a size and a palette are values of wire messages. The heatmap graph is in the form of
+the puts' and copies' fixture.
 
 The inputs of a constant's case are its `constant`: `DEFAULT_HOVER_FORMAT`, `EMPTY_CATEGORY_COLOR` or
 `NAMED_COLOR_SCALES`. It expects the constant's value. `NAMED_COLOR_SCALES` is an object of each scale by its name. A

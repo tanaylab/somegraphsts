@@ -72,6 +72,9 @@ export declare const check_bands_data: SchemaCheck;
 /** Check a complete `Palette` value. */
 export declare const check_palette: SchemaCheck;
 
+/** Check a complete `NumericPalette` value. */
+export declare const check_numeric_palette: SchemaCheck;
+
 /** Check a complete `AutomaticColors` value. */
 export declare const check_automatic_colors: SchemaCheck;
 
@@ -83,6 +86,9 @@ export declare const check_continuous_palette: SchemaCheck;
 
 /** Check a complete `CategoricalPalette` value. */
 export declare const check_categorical_palette: SchemaCheck;
+
+/** Check a complete `ComputedCategoricalPalette` value. */
+export declare const check_computed_categorical_palette: SchemaCheck;
 
 /** Check a complete `LegendConfiguration` value. */
 export declare const check_legend_configuration: SchemaCheck;

@@ -99,7 +99,11 @@
                         "maximum": null,
                         "log_base": null
                     },
-                    "palette": { "kind": "CategoricalPalette", "keys": { "$buffer": 4 }, "colors": { "$buffer": 5 } },
+                    "palette": {
+                        "kind": "CategoricalPalette",
+                        "categories": { "$buffer": 4 },
+                        "colors": { "$buffer": 5 }
+                    },
                     "legend": {
                         "height": null,
                         "column": null,

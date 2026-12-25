@@ -1142,12 +1142,15 @@ export interface BandsDataOptions {
 	high_offset?: number | null;
 }
 /**
- * How to map colors data to colors (see {@link ColorsConfiguration}): {@link AutomaticColors}, a {@link NamedPalette},
- * a {@link ContinuousPalette} or a {@link CategoricalPalette}.
+ * How to map colors data to colors (see {@link ColorsConfiguration}): {@link AutomaticColors}, a {@link NumericPalette}
+ * (a {@link NamedPalette} or a {@link ContinuousPalette}), a {@link CategoricalPalette} or a {@link
+ * ComputedCategoricalPalette}.
  */
-export type Palette = AutomaticColors | NamedPalette | ContinuousPalette | CategoricalPalette;
+export type Palette = AutomaticColors | NumericPalette | CategoricalPalette | ComputedCategoricalPalette;
+/** A color scale for numeric values: a {@link NamedPalette} or a {@link ContinuousPalette}. */
+export type NumericPalette = NamedPalette | ContinuousPalette;
 /**
- * The `palette` of a {@link ColorsConfiguration} specifying that string color values are categorical keys (rather than
+ * The `palette` of a {@link ColorsConfiguration} specifying that string color values are categories (rather than
  * explicit color names), to be shown as separate series whose colors are picked automatically (the same way colors are
  * picked for any other series). This is the only way to have separate auto-colored series without specifying the colors
  * at all. An entity whose value is empty is drawn in the `empty_color`. The empty value takes none of the automatic
@@ -1213,7 +1216,7 @@ export interface AutomaticColorsOptions {
  * The suffixes use `1e-6` as a color difference "too small to matter". Don't use fractions this small in them.
  */
 export declare class NamedPalette {
-	/** Identifies this member of {@link Palette}. */
+	/** Identifies this member of {@link NumericPalette}. */
 	readonly kind = "NamedPalette";
 	/** The name of the color scale, with its suffixes (if any). */
 	name: string;
@@ -1242,7 +1245,7 @@ export interface NamedPaletteOptions {
  */
 export declare class ContinuousPalette {
 	#private;
-	/** Identifies this member of {@link Palette}. */
+	/** Identifies this member of {@link NumericPalette}. */
 	readonly kind = "ContinuousPalette";
 	/** The color of each value. */
 	colors: string[];
@@ -1271,16 +1274,16 @@ export interface ContinuousPaletteOptions {
 	colors: string[];
 }
 /**
- * A categorical palette, mapping string values to colors. An entity whose value is empty is drawn in the color of the
- * empty key, so the palette needs one if a shown entity has the empty value. The legend lists the values in the order
- * of the palette, except the empty value, which has no entry in it.
+ * A categorical palette, mapping string values (categories) to colors. An entity whose value is empty is drawn in the
+ * color of the empty category, so the palette needs one if a shown entity has the empty value. The legend lists the
+ * categories in the order of the palette, except the empty one, which has no entry in it.
  */
 export declare class CategoricalPalette {
 	/** Identifies this member of {@link Palette}. */
 	readonly kind = "CategoricalPalette";
-	/** The values, in the order of the legend. */
-	keys: string[];
-	/** The color of each value. */
+	/** The categories, in the order of the legend. */
+	categories: string[];
+	/** The color of each category. */
 	colors: string[];
 	/**
 	 * Construct a {@link CategoricalPalette} from its fields. Each field is checked (and converted) as when it is set.
@@ -1298,10 +1301,53 @@ export declare class CategoricalPalette {
 }
 /** The fields of a new {@link CategoricalPalette}. */
 export interface CategoricalPaletteOptions {
-	/** The values, in the order of the legend. */
-	keys: string[];
-	/** The color of each value. */
+	/** The categories, in the order of the legend. */
+	categories: string[];
+	/** The color of each category. */
 	colors: string[];
+}
+/**
+ * A categorical palette whose colors are taken from a color scale when the graph is drawn. Each of the (unique)
+ * non-empty categories, sorted by their UTF-16 code units, gets the color of the `palette` at `index / n`, where
+ * `index` (from 1) is its place among the `n` of them, so the colors of a cyclical scale (such as the default `HSV`)
+ * don't repeat. The empty category takes none of these colors. If it is one of the categories, it gets the
+ * `empty_color`, after the others. The result is drawn as the {@link CategoricalPalette} of the categories in this
+ * order, and their colors.
+ */
+export declare class ComputedCategoricalPalette {
+	#private;
+	/** Identifies this member of {@link Palette}. */
+	readonly kind = "ComputedCategoricalPalette";
+	/** The categories, in any order, possibly repeated. */
+	categories: string[];
+	/** The color of the empty category. If it is `null`, the categories can't include the empty one. */
+	empty_color: string | null;
+	/**
+	 * Construct a {@link ComputedCategoricalPalette} from its fields. Each field is checked (and converted) as when it
+	 * is set.
+	 *
+	 * @param options The fields. A field which isn't given has its default.
+	 */
+	constructor(options: ComputedCategoricalPaletteOptions);
+	/** The color scale the colors are taken from. */
+	get palette(): NumericPalette;
+	set palette(value: NumericPaletteInput);
+	/**
+	 * Check this value, and every value it holds, recursively. This catches what JavaScript code put in a plain field,
+	 * or in an array in place. It fails at the first wrong value, naming its path.
+	 *
+	 * @param path The path of this value, in the errors.
+	 */
+	check(path?: string): void;
+}
+/** The fields of a new {@link ComputedCategoricalPalette}. A field which isn't given has its default. */
+export interface ComputedCategoricalPaletteOptions {
+	/** The categories, in any order, possibly repeated. */
+	categories: string[];
+	/** The color scale the colors are taken from. */
+	palette?: NumericPaletteInput;
+	/** The color of the empty category. If it is `null`, the categories can't include the empty one. */
+	empty_color?: string | null;
 }
 /**
  * Configure the legend (or color scale) of something shown in a graph. It is shown only if `show` is set. The other
@@ -1453,6 +1499,7 @@ export interface SizesConfigurationOptions {
  * | `null` | {@link NamedPalette} | num[] | Any | Any | Named scale (5) |
  * | `null` | {@link ContinuousPalette} | num[] | Any | Any | Manual scale (6) |
  * | `null` | {@link CategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
+ * | `null` | {@link ComputedCategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
  * | `null` | {@link AutomaticColors} | str[] | Restricted(S) | Any | Automatic (8) |
  * | `null` | Numeric(P) | `by_density` | Any | Any | By density (9) |
  *
@@ -1479,11 +1526,12 @@ export interface SizesConfigurationOptions {
  * values will also be transformed by the `scale`). The values must be in non-decreasing order, and the overall range of
  * values must not be empty.
  *
- * **Categorical (7):** The colors data contains values of the categorical palette. Each value of a shown entity must be
- * a key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend has
- * no entry for the empty value.
+ * **Categorical (7):** The colors data contains categories of the categorical palette (a {@link
+ * ComputedCategoricalPalette} is first turned into its {@link CategoricalPalette}). Each value of a shown entity must
+ * be a category of the palette. An entity whose value is empty is drawn in the color of the palette's empty category.
+ * The legend has no entry for the empty value.
  *
- * **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see {@link
+ * **Automatic (8):** The colors data contains categories, whose colors are picked automatically (see {@link
  * AutomaticColors}). An entity whose value is empty is drawn in the `empty_color` of the {@link AutomaticColors}, which
  * is `grey` by default. The empty value takes none of the automatic colors. The legend has no entry for it. A `null`
  * `empty_color` rejects an empty value of a shown entity.
@@ -6290,6 +6338,11 @@ export type PaletteInput = Palette | string | ReadonlyMap<string, string> | Read
 	number,
 	string
 ])[];
+/** A {@link NumericPalette}, or one of its shorthands. */
+export type NumericPaletteInput = NumericPalette | string | readonly (readonly [
+	number,
+	string
+])[];
 /** A {@link LegendConfiguration}, an array of its fields in order, or an object of them. */
 export type LegendConfigurationInput = LegendConfiguration | readonly [
 	show: boolean,
@@ -6734,6 +6787,8 @@ export interface SchemaTypes {
 	ContinuousPalette: ContinuousPalette;
 	/** A {@link CategoricalPalette}. */
 	CategoricalPalette: CategoricalPalette;
+	/** A {@link ComputedCategoricalPalette}. */
+	ComputedCategoricalPalette: ComputedCategoricalPalette;
 	/** A {@link LegendConfiguration}. */
 	LegendConfiguration: LegendConfiguration;
 	/** A {@link SizesConfiguration}. */
@@ -6872,6 +6927,8 @@ export interface SchemaTypes {
 	Graph: Graph;
 	/** A {@link Palette}. */
 	Palette: Palette;
+	/** A {@link NumericPalette}. */
+	NumericPalette: NumericPalette;
 	/** A {@link HoverFormat}. */
 	HoverFormat: HoverFormat;
 	/** A {@link BaseHoverFormat}. */
@@ -7113,28 +7170,16 @@ export declare const NAMED_COLOR_SCALES: ReadonlyMap<string, ContinuousColors>;
  * holds only fully saturated colors, and this isn't one of them.
  */
 export declare const EMPTY_CATEGORY_COLOR = "grey";
-/** The options of {@link categorical_palette}, which computes a palette. */
-export interface ComputedCategoricalPaletteOptions {
-	/** The named palette (see {@link NamedPalette}) the colors are taken from. By default, it is `HSV`. */
-	palette?: string;
-	/**
-	 * The color of the empty value. If it is `null`, the values can't be empty. By default, it is
-	 * {@link EMPTY_CATEGORY_COLOR}.
-	 */
-	empty_color?: string | null;
-}
 /**
- * A categorical palette of some values: each of the (unique) non-empty values, in sorted order, gets its color from the
- * color scale of a named palette. The `index` (from 1) of a value out of `n` values gets the color at `index / n` of
- * the scale, so the colors of a cyclical scale (such as the default `HSV`) don't repeat. The empty value takes none of
- * these colors. If it is one of the values, it gets the `empty_color`, after the others.
+ * A categorical palette of some values, whose colors are taken from a color scale when the graph is drawn (see
+ * {@link ComputedCategoricalPalette}). It is only checked then.
  *
- * @param values The values.
- * @param options The options: the named palette, and the color of the empty value.
- * @returns The color of each value.
- * @throws {InvalidGraphError} If the palette isn't a named palette, or if a value is empty without an `empty_color`.
+ * @param values The values, in any order, possibly repeated.
+ * @param options The options: the color scale (by default, the named palette `HSV`), and the color of the empty value
+ * (by default, {@link EMPTY_CATEGORY_COLOR}).
+ * @returns The palette.
  */
-export declare function categorical_palette(values: readonly string[], options?: ComputedCategoricalPaletteOptions): ReadonlyMap<string, string>;
+export declare function categorical_palette(values: readonly string[], options?: Omit<ComputedCategoricalPaletteOptions, "categories">): ComputedCategoricalPalette;
 /** The options of {@link is_specified_field} and `is_relevant_field`. */
 export interface PathOptions {
 	/** The names of the fields leading to a field of a configuration, joined by dots. */

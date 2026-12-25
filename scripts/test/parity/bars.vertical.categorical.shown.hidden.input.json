@@ -24,7 +24,7 @@
                         },
                         "palette": {
                             "kind": "CategoricalPalette",
-                            "keys": { "$buffer": 3 },
+                            "categories": { "$buffer": 3 },
                             "colors": { "$buffer": 4 }
                         },
                         "legend": {

@@ -41,6 +41,7 @@ import {
 } from "./bars.ts";
 import {
     hover_values_texts,
+    is_categorical_palette,
     joined_hover,
     type LaidOutFigure,
     type PlotlyObject,
@@ -372,7 +373,7 @@ function validate_entries_configuration(where: Where, entries: EntriesConfigurat
         const fixed_where = [...colors_where, "fixed"];
         throw new InvalidGraphError(fixed_where, `can't specify heatmap ${location(fixed_where)}`);
     }
-    if (entries.colors.palette?.kind === "CategoricalPalette") {
+    if (is_categorical_palette(entries.colors.palette)) {
         const palette_where = [...colors_where, "palette"];
         throw new InvalidGraphError(palette_where, `can't specify heatmap categorical ${location(palette_where)}`);
     }

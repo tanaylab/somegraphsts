@@ -215,7 +215,10 @@ describe("validate_graph of a bars graph", () => {
         it("requires the strings of an annotation without a palette to be colors", () => {
             assert_valid((graph) => {
                 const yes_no = annotation(["yes", "no", "no", "yes"]);
-                yes_no.colors.palette = new CategoricalPalette({ keys: ["yes", "no"], colors: ["black", "white"] });
+                yes_no.colors.palette = new CategoricalPalette({
+                    categories: ["yes", "no"],
+                    colors: ["black", "white"],
+                });
                 graph.data.annotations = [yes_no];
             });
             assert_invalid(
@@ -362,7 +365,10 @@ describe("validate_graph of a bars graph", () => {
             assert_invalid(
                 (graph) => {
                     graph.configuration.colors.legend.show = true;
-                    graph.configuration.colors.palette = new CategoricalPalette({ keys: ["Foo"], colors: ["red"] });
+                    graph.configuration.colors.palette = new CategoricalPalette({
+                        categories: ["Foo"],
+                        colors: ["red"],
+                    });
                     graph.data.colors.vector = ["Foo", "Foo", "Foo", "Foo"];
                 },
                 "graph.configuration.colors.legend.show",
@@ -768,19 +774,19 @@ describe("graph_to_figure of a bars graph", () => {
     });
 
     it("sizes the legend of an annotation for an entry per category of its shown bars, except the empty one", () => {
-        // The figure of an annotation of some values, of a palette of some keys (the empty one grey, the others black),
-        // shown in a legend unless not `is_legend_shown`, with the bars of a mask (if any).
+        // The figure of an annotation of some values, of a palette of some categories (the empty one grey, the others
+        // black), shown in a legend unless not `is_legend_shown`, with the bars of a mask (if any).
         const figure_of = (
             values: string[],
-            keys: string[],
+            categories: string[],
             is_legend_shown = true,
             mask: boolean[] | null = null,
         ): PlotlyFigure =>
             changed_figure((graph) => {
                 const answers = annotation(values, "Answer");
                 answers.colors.palette = new CategoricalPalette({
-                    keys,
-                    colors: keys.map((key) => (key === "" ? "grey" : "black")),
+                    categories,
+                    colors: categories.map((category) => (category === "" ? "grey" : "black")),
                 });
                 answers.colors.legend.show = is_legend_shown;
                 graph.data.annotations = [answers];

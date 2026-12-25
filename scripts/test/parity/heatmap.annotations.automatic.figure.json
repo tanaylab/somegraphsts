@@ -43,7 +43,7 @@
             "yaxis": "y99",
             "name": "maybe",
             "marker": {
-                "color": "#08FF00"
+                "color": "#08ff00"
             },
             "legend": "legend",
             "showlegend": true,
@@ -60,7 +60,7 @@
             "yaxis": "y99",
             "name": "no",
             "marker": {
-                "color": "#0010FF"
+                "color": "#0010ff"
             },
             "legend": "legend",
             "showlegend": true,
@@ -77,7 +77,7 @@
             "yaxis": "y99",
             "name": "yes",
             "marker": {
-                "color": "#FF0000"
+                "color": "#ff0000"
             },
             "legend": "legend",
             "showlegend": true,
@@ -92,7 +92,7 @@
             "name": "is",
             "orientation": "h",
             "marker": {
-                "color": ["#FF0000", "#08FF00", "#0010FF"]
+                "color": ["#ff0000", "#08ff00", "#0010ff"]
             },
             "hoverinfo": "none",
             "showlegend": false
@@ -258,7 +258,7 @@
             "layout": {}
         },
         "uirevision": "1d119e624889bdb0",
-        "datarevision": "5aecd551c99718ff"
+        "datarevision": "c64029d51cd3ea88"
     },
     "config": {
         "doubleClick": "reset",

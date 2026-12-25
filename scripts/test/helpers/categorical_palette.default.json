@@ -5,7 +5,12 @@
         "arguments": {}
     },
     "expected": {
-        "keys": ["a", "b", "c"],
-        "colors": ["#08FF00", "#0010FF", "#FF0000"]
+        "kind": "ComputedCategoricalPalette",
+        "categories": ["c", "a", "b", "a"],
+        "palette": {
+            "kind": "NamedPalette",
+            "name": "HSV"
+        },
+        "empty_color": "grey"
     }
 }

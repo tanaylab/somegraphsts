@@ -128,6 +128,12 @@
     },
     {
         "language": "julia",
+        "name": "ComputedCategoricalPalette",
+        "aspect": "only ours",
+        "reason": "SomeGraphs.jl's categorical_palette computes the dictionary, where ours leaves it to TS (A7.74)."
+    },
+    {
+        "language": "julia",
         "name": "NumberFormat",
         "aspect": "only ours",
         "reason": "SomeGraphs.jl's HoverFormat holds functions, made by number_format. They can't go on the wire."
@@ -483,6 +489,18 @@
         "name": "CategoricalPalette",
         "aspect": "only ours",
         "reason": "somegraphspy gives a categorical palette as a dict."
+    },
+    {
+        "language": "python",
+        "name": "ComputedCategoricalPalette",
+        "aspect": "only ours",
+        "reason": "somegraphspy's categorical_palette computes the dict itself, where ours leaves it to TS (A7.74)."
+    },
+    {
+        "language": "python",
+        "name": "NumericPalette",
+        "aspect": "only ours",
+        "reason": "Our unions are base classes. somegraphspy has no type for a numeric palette."
     },
     {
         "language": "python",

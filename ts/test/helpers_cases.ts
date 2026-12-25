@@ -273,16 +273,17 @@ function palette_cases(): HelpersCase[] {
             empty_color: "black",
         }),
         helper_case("categorical_palette.no_empty_color", "categorical_palette", ["b", "a"], { empty_color: null }),
-        refused_case(
-            "categorical_palette.empty_without_color",
-            helper_inputs("categorical_palette", ["b", ""], { empty_color: null }),
-            "categorical_palette.values: an empty value without an empty_color",
-        ),
-        refused_case(
-            "categorical_palette.unknown_palette",
-            helper_inputs("categorical_palette", ["a"], { palette: "Purples" }),
-            "categorical_palette.palette: not a named palette: Purples",
-        ),
+        // TS refuses these palettes only when it draws them.
+        helper_case("categorical_palette.empty_without_color", "categorical_palette", ["b", ""], {
+            empty_color: null,
+        }),
+        helper_case("categorical_palette.unknown_palette", "categorical_palette", ["a"], { palette: "Purples" }),
+        helper_case("categorical_palette.continuous", "categorical_palette", ["b", "a"], {
+            palette: [
+                [0, "red"],
+                [10, "blue"],
+            ],
+        }),
     ];
 }
 
@@ -411,7 +412,7 @@ export async function helpers_result(inputs: HelpersInputs): Promise<HelpersExpe
         case "log_hover_format":
             return inline_wire_value(log_hover_format(read_hover_format(object), options));
         case "categorical_palette":
-            return palette_json(categorical_palette(object as readonly string[], options));
+            return inline_wire_value(categorical_palette(object as readonly string[], options));
         case "is_specified_field":
             return is_specified_field(read_configuration(object), options);
         case "is_relevant_field":
@@ -451,11 +452,6 @@ function fixture_number(value: unknown): number {
         default:
             return value as number;
     }
-}
-
-// The colors of a categorical palette, as the `keys` and the `colors` of the schema's `CategoricalPalette`.
-function palette_json(palette: ReadonlyMap<string, string>): Json {
-    return { keys: [...palette.keys()], colors: [...palette.values()] };
 }
 
 // The hover format which an object of a case gives.

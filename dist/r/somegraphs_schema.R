@@ -2255,18 +2255,34 @@ BandsData <- function(low_offset = NULL, middle_offset = NULL, high_offset = NUL
     )
 )
 
-#' How to map colors data to colors (see \link{ColorsConfiguration}): \link{AutomaticColors}, a \link{NamedPalette}, a
-#' \link{ContinuousPalette} or a \link{CategoricalPalette}.
+#' How to map colors data to colors (see \link{ColorsConfiguration}): \link{AutomaticColors}, a \link{NumericPalette} (a
+#' \link{NamedPalette} or a \link{ContinuousPalette}), a \link{CategoricalPalette} or a
+#' \link{ComputedCategoricalPalette}.
 #'
 #' This is a union, which has no constructor. Its members are \link{AutomaticColors}, \link{NamedPalette},
-#' \link{ContinuousPalette}, \link{CategoricalPalette}.
+#' \link{ContinuousPalette}, \link{CategoricalPalette}, \link{ComputedCategoricalPalette}.
 #'
 #' @name Palette
 NULL
 
-.union_members$Palette <- c("AutomaticColors", "NamedPalette", "ContinuousPalette", "CategoricalPalette")
+.union_members$Palette <- c(
+    "AutomaticColors",
+    "NamedPalette",
+    "ContinuousPalette",
+    "CategoricalPalette",
+    "ComputedCategoricalPalette"
+)
 
-#' The `palette` of a \link{ColorsConfiguration} specifying that string color values are categorical keys (rather than
+#' A color scale for numeric values: a \link{NamedPalette} or a \link{ContinuousPalette}.
+#'
+#' This is a union, which has no constructor. Its members are \link{NamedPalette}, \link{ContinuousPalette}.
+#'
+#' @name NumericPalette
+NULL
+
+.union_members$NumericPalette <- c("NamedPalette", "ContinuousPalette")
+
+#' The `palette` of a \link{ColorsConfiguration} specifying that string color values are categories (rather than
 #' explicit color names), to be shown as separate series whose colors are picked automatically (the same way colors are
 #' picked for any other series). This is the only way to have separate auto-colored series without specifying the colors
 #' at all. An entity whose value is empty is drawn in the `empty_color`. The empty value takes none of the automatic
@@ -2319,7 +2335,7 @@ AutomaticColors <- function(empty_color = "grey") {
 #' @return A new \code{NamedPalette}.
 #' @export
 NamedPalette <- function(name) {
-    .new_struct(c("NamedPalette", "Palette", "SchemaStruct"), list(name = name))
+    .new_struct(c("NamedPalette", "NumericPalette", "Palette", "SchemaStruct"), list(name = name))
 }
 
 .struct_fields$NamedPalette <- list(name = .check_str)
@@ -2337,7 +2353,10 @@ NamedPalette <- function(name) {
 #' @return A new \code{ContinuousPalette}.
 #' @export
 ContinuousPalette <- function(values, colors) {
-    .new_struct(c("ContinuousPalette", "Palette", "SchemaStruct"), list(values = values, colors = colors))
+    .new_struct(
+        c("ContinuousPalette", "NumericPalette", "Palette", "SchemaStruct"),
+        list(values = values, colors = colors)
+    )
 }
 
 .struct_fields$ContinuousPalette <- list(values = .check_typed_doubles, colors = .check_typed_strings)
@@ -2350,25 +2369,64 @@ ContinuousPalette <- function(values, colors) {
     )
 )
 
-#' A categorical palette, mapping string values to colors. An entity whose value is empty is drawn in the color of the
-#' empty key, so the palette needs one if a shown entity has the empty value. The legend lists the values in the order
-#' of the palette, except the empty value, which has no entry in it.
+#' A categorical palette, mapping string values (categories) to colors. An entity whose value is empty is drawn in the
+#' color of the empty category, so the palette needs one if a shown entity has the empty value. The legend lists the
+#' categories in the order of the palette, except the empty one, which has no entry in it.
 #'
-#' @param keys The values, in the order of the legend.
-#' @param colors The color of each value.
+#' @param categories The categories, in the order of the legend.
+#' @param colors The color of each category.
 #' @return A new \code{CategoricalPalette}.
 #' @export
-CategoricalPalette <- function(keys, colors) {
-    .new_struct(c("CategoricalPalette", "Palette", "SchemaStruct"), list(keys = keys, colors = colors))
+CategoricalPalette <- function(categories, colors) {
+    .new_struct(c("CategoricalPalette", "Palette", "SchemaStruct"), list(categories = categories, colors = colors))
 }
 
-.struct_fields$CategoricalPalette <- list(keys = .check_typed_strings, colors = .check_typed_strings)
+.struct_fields$CategoricalPalette <- list(categories = .check_typed_strings, colors = .check_typed_strings)
 
 .struct_wire$CategoricalPalette <- list(
     kind = "CategoricalPalette",
     fields = list(
-        keys = list(write = .write_buffer, read = .read_typed_strings),
+        categories = list(write = .write_buffer, read = .read_typed_strings),
         colors = list(write = .write_buffer, read = .read_typed_strings)
+    )
+)
+
+#' A categorical palette whose colors are taken from a color scale when the graph is drawn. Each of the (unique)
+#' non-empty categories, sorted by their UTF-16 code units, gets the color of the `palette` at `index / n`, where
+#' `index` (from 1) is its place among the `n` of them, so the colors of a cyclical scale (such as the default `HSV`)
+#' don't repeat. The empty category takes none of these colors. If it is one of the categories, it gets the
+#' `empty_color`, after the others. The result is drawn as the \link{CategoricalPalette} of the categories in this
+#' order, and their colors.
+#'
+#' @param categories The categories, in any order, possibly repeated.
+#' @param palette The color scale the colors are taken from.
+#' @param empty_color The color of the empty category. If it is \code{NULL}, the categories can't include the empty one.
+#' @return A new \code{ComputedCategoricalPalette}.
+#' @export
+ComputedCategoricalPalette <- function(categories, palette = NamedPalette(name = "HSV"), empty_color = "grey") {
+    .new_struct(
+        c("ComputedCategoricalPalette", "Palette", "SchemaStruct"),
+        list(categories = categories, palette = palette, empty_color = empty_color)
+    )
+}
+
+.struct_fields$ComputedCategoricalPalette <- list(
+    categories = .check_typed_strings,
+    palette = .to_union(
+        "NumericPalette",
+        list(list(is_scalar = .is_string_scalar, member = "NamedPalette", field = "name")),
+        list(),
+        NULL
+    ),
+    empty_color = .check_maybe(.check_str)
+)
+
+.struct_wire$ComputedCategoricalPalette <- list(
+    kind = "ComputedCategoricalPalette",
+    fields = list(
+        categories = list(write = .write_buffer, read = .read_typed_strings),
+        palette = list(write = .write_struct, read = .read_union("NumericPalette")),
+        empty_color = list(write = .write_maybe(.write_value), read = .read_maybe(.read_str))
     )
 )
 
@@ -2516,6 +2574,7 @@ SizesConfiguration <- function(
 #' | \code{NULL} | \link{NamedPalette} | num[] | Any | Any | Named scale (5) |
 #' | \code{NULL} | \link{ContinuousPalette} | num[] | Any | Any | Manual scale (6) |
 #' | \code{NULL} | \link{CategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
+#' | \code{NULL} | \link{ComputedCategoricalPalette} | str[] | Restricted(S) | Any | Categorical (7) |
 #' | \code{NULL} | \link{AutomaticColors} | str[] | Restricted(S) | Any | Automatic (8) |
 #' | \code{NULL} | Numeric(P) | `by_density` | Any | Any | By density (9) |
 #'
@@ -2542,11 +2601,12 @@ SizesConfiguration <- function(
 #' values will also be transformed by the `scale`). The values must be in non-decreasing order, and the overall range of
 #' values must not be empty.
 #'
-#' **Categorical (7):** The colors data contains values of the categorical palette. Each value of a shown entity must be
-#' a key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend has
-#' no entry for the empty value.
+#' **Categorical (7):** The colors data contains categories of the categorical palette (a
+#' \link{ComputedCategoricalPalette} is first turned into its \link{CategoricalPalette}). Each value of a shown entity
+#' must be a category of the palette. An entity whose value is empty is drawn in the color of the palette's empty
+#' category. The legend has no entry for the empty value.
 #'
-#' **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
+#' **Automatic (8):** The colors data contains categories, whose colors are picked automatically (see
 #' \link{AutomaticColors}). An entity whose value is empty is drawn in the `empty_color` of the \link{AutomaticColors},
 #' which is `grey` by default. The empty value takes none of the automatic colors. The legend has no entry for it. A
 #' \code{NULL} `empty_color` rejects an empty value of a shown entity.
@@ -2595,7 +2655,7 @@ ColorsConfiguration <- function(
             "Palette",
             list(list(is_scalar = .is_string_scalar, member = "NamedPalette", field = "name")),
             list(),
-            list(member = "CategoricalPalette", keys = "keys", values = "colors")
+            list(member = "CategoricalPalette", keys = "categories", values = "colors")
         )
     ),
     fixed = .check_maybe(.check_str),

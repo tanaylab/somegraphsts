@@ -678,8 +678,9 @@ number is exact in a <code>Float32Array</code>. <code>make puts_and_copies_fixtu
 <h2 id="helpers" class="tsd-anchor-link">Helpers<a href="#helpers" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p>The other languages have these helpers too. <a href="../functions/number_text.html" class="tsd-kind-function"> number_text</a>, <a href="../functions/percent_text.html" class="tsd-kind-function"> percent_text</a> and <a href="../functions/scientific_text.html" class="tsd-kind-function"> scientific_text</a>
 write a number as a hover shows it. <a href="../functions/number_format.html" class="tsd-kind-function"> number_format</a>, <a href="../functions/percent_format.html" class="tsd-kind-function"> percent_format</a>, <a href="../functions/scientific_format.html" class="tsd-kind-function"> scientific_format</a> and
-<a href="../functions/log_hover_format.html" class="tsd-kind-function"> log_hover_format</a> build the hover formats which show numbers so. <a href="../functions/categorical_palette.html" class="tsd-kind-function"> categorical_palette</a> gives each of some
-categorical values a color of a named color scale. <a href="../variables/NAMED_COLOR_SCALES.html" class="tsd-kind-variable"> NAMED_COLOR_SCALES</a> holds these scales.
+<a href="../functions/log_hover_format.html" class="tsd-kind-function"> log_hover_format</a> build the hover formats which show numbers so. <a href="../functions/categorical_palette.html" class="tsd-kind-function"> categorical_palette</a> gives a
+<a href="../classes/ComputedCategoricalPalette.html" class="tsd-kind-class"> ComputedCategoricalPalette</a> of some categorical values, whose colors are taken from a color scale when the graph
+is drawn. <a href="../variables/NAMED_COLOR_SCALES.html" class="tsd-kind-variable"> NAMED_COLOR_SCALES</a> holds the named color scales.
 <a href="../functions/is_specified_field.html" class="tsd-kind-function"> is_specified_field</a> says whether a field of a configuration differs from its default. <a href="../functions/is_relevant_field.html" class="tsd-kind-function"> is_relevant_field</a>
 says whether the graph draws the field. A heatmap graph's <code>data_size</code> and <code>cell_size</code> are under &quot;Drawing a graph&quot;.</p>
 <h3 id="the-helpers-fixture" class="tsd-anchor-link">The helpers' fixture<a href="#the-helpers-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
@@ -691,9 +692,8 @@ argument: the value of a number text, the hover format of <code>log_hover_format
 configuration of <code>is_specified_field</code> and <code>is_relevant_field</code>, or the heatmap graph of <code>data_size</code> and <code>cell_size</code>.
 The formats have no object. Each argument's key is the name of the helper's parameter, so a runner passes them on as
 they are. JSON has no number which isn't finite, so such a number is the string <code>&quot;NaN&quot;</code>, <code>&quot;Inf&quot;</code> or <code>&quot;-Inf&quot;</code>.</p>
-<p>A hover format, a configuration and a size are values of wire messages. The heatmap graph is in the form of the puts'
-and copies' fixture. A palette is expected as its <code>keys</code> and its <code>colors</code>, in order, as a <a href="../classes/CategoricalPalette.html" class="tsd-kind-class"> CategoricalPalette</a>
-holds them.</p>
+<p>A hover format, a configuration, a size and a palette are values of wire messages. The heatmap graph is in the form of
+the puts' and copies' fixture.</p>
 <p>The inputs of a constant's case are its <code>constant</code>: <code>DEFAULT_HOVER_FORMAT</code>, <code>EMPTY_CATEGORY_COLOR</code> or
 <code>NAMED_COLOR_SCALES</code>. It expects the constant's value. <code>NAMED_COLOR_SCALES</code> is an object of each scale by its name. A
 scale is a list of <code>[value, color]</code> pairs. <code>make helpers_fixture</code> records the fixture, and its tests run each case.</p>

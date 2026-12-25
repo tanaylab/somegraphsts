@@ -6,5 +6,13 @@
             "palette": "Purples"
         }
     },
-    "error": "invalid"
+    "expected": {
+        "kind": "ComputedCategoricalPalette",
+        "categories": ["a"],
+        "palette": {
+            "kind": "NamedPalette",
+            "name": "Purples"
+        },
+        "empty_color": "grey"
+    }
 }

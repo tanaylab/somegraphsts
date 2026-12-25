@@ -22,7 +22,8 @@
         "arguments": {}
     },
     "expected": {
-        "keys": [
+        "kind": "ComputedCategoricalPalette",
+        "categories": [
             "v00",
             "v01",
             "v02",
@@ -40,23 +41,10 @@
             "v14",
             "v15"
         ],
-        "colors": [
-            "#FF8000",
-            "#F7B500",
-            "#CDE800",
-            "#9AFF00",
-            "#51FF00",
-            "#05FF65",
-            "#00FF9A",
-            "#00DFD6",
-            "#00B2FF",
-            "#0076FF",
-            "#440EFF",
-            "#8404FF",
-            "#C000ED",
-            "#F500C9",
-            "#FF0093",
-            "#FF0000"
-        ]
+        "palette": {
+            "kind": "NamedPalette",
+            "name": "HSV"
+        },
+        "empty_color": "grey"
     }
 }

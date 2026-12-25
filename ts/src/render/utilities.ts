@@ -29,9 +29,10 @@ import {
 import { InvalidGraphError, location, Matrix, matrix_entry, type NumberArray, type Where } from "../schema_support.ts";
 import {
     categorical_colors_dict,
-    categorical_palette,
+    computed_categorical_colors,
     type ContinuousColors,
     cosd,
+    drawn_palette,
     ensure_cached_scale,
     float32_text,
     hover_lines_text,
@@ -189,7 +190,7 @@ export function validate_colors(
         validate_log_values(data_where, numbers, configuration_where, colors.scale);
     }
 
-    const palette = colors.palette;
+    const palette = drawn_palette(colors.palette);
     switch (palette?.kind) {
         case undefined:
             validate_vector_entries(data_where, strings, mask, (color, color_where) => {
@@ -200,12 +201,13 @@ export function validate_colors(
             if (strings === null) {
                 validate_kind_of_data(data_where, numbers, "categorical", configuration_where);
             }
-            const keys: ReadonlySet<string> = new Set(palette.keys);
-            validate_vector_entries(data_where, strings, mask, (key, key_where) => {
-                if (!keys.has(key)) {
+            const categories: ReadonlySet<string> = new Set(palette.categories);
+            validate_vector_entries(data_where, strings, mask, (category, category_where) => {
+                if (!categories.has(category)) {
                     throw new InvalidGraphError(
-                        key_where,
-                        `invalid ${location(key_where)}: ${key}\ndoes not exist in ${configuration_text}.palette`,
+                        category_where,
+                        `invalid ${location(category_where)}: ${category}\n` +
+                            `does not exist in ${configuration_text}.palette`,
                     );
                 }
             });
@@ -1118,6 +1120,7 @@ export function set_layout_colorscale(options: {
             colorscale = scaled_colors_palette;
             break;
         case "CategoricalPalette":
+        case "ComputedCategoricalPalette":
         case "AutomaticColors":
             throw new Error(`internal error: a color scale of a ${palette.kind}`);
     }
@@ -4693,7 +4696,7 @@ export function configured_colors(options: {
     const { colors_configuration, colors_title, colors_values, next_colors_scale_index, mask } = options;
     const is_clamped = options.is_clamped ?? true;
     const scale = colors_configuration.scale;
-    const palette = colors_configuration.palette;
+    const palette = drawn_palette(colors_configuration.palette);
     let colors_scale_index: number | null = null;
     let final_colors_values: readonly string[] | readonly number[] | null = null;
     let final_colors_range: Range | null = null;
@@ -4713,9 +4716,10 @@ export function configured_colors(options: {
                 break;
             case "AutomaticColors":
                 // Without an empty color, only the hidden entities may have an empty value, which needs no color.
-                final_categorical_palette = categorical_palette(
+                final_categorical_palette = computed_categorical_colors(
                     palette.empty_color === null ? non_empty_strings(colors_values) : colors_values,
-                    { empty_color: palette.empty_color },
+                    ensure_cached_scale("HSV"),
+                    palette.empty_color,
                 );
                 break;
             case "CategoricalPalette":

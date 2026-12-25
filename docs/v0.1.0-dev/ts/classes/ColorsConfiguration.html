@@ -82,6 +82,14 @@
 </tr>
 <tr>
 <td style="text-align:left"><code>null</code></td>
+<td style="text-align:left"><a href="ComputedCategoricalPalette.html" class="tsd-kind-class">ComputedCategoricalPalette</a></td>
+<td style="text-align:left">str[]</td>
+<td style="text-align:left">Restricted(S)</td>
+<td style="text-align:left">Any</td>
+<td style="text-align:left">Categorical (7)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>null</code></td>
 <td style="text-align:left"><a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a></td>
 <td style="text-align:left">str[]</td>
 <td style="text-align:left">Restricted(S)</td>
@@ -112,10 +120,10 @@ so it can't be empty.</p>
 <p><strong>Manual scale (6):</strong> The colors data (transformed by the <code>scale</code>) will be shown using the specified palette (whose
 values will also be transformed by the <code>scale</code>). The values must be in non-decreasing order, and the overall range of
 values must not be empty.</p>
-<p><strong>Categorical (7):</strong> The colors data contains values of the categorical palette. Each value of a shown entity must be
-a key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend has
-no entry for the empty value.</p>
-<p><strong>Automatic (8):</strong> The colors data contains categorical keys, whose colors are picked automatically (see <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>). An entity whose value is empty is drawn in the <code>empty_color</code> of the <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>, which
+<p><strong>Categorical (7):</strong> The colors data contains categories of the categorical palette (a <a href="ComputedCategoricalPalette.html" class="tsd-kind-class">ComputedCategoricalPalette</a> is first turned into its <a href="CategoricalPalette.html" class="tsd-kind-class">CategoricalPalette</a>). Each value of a shown entity must
+be a category of the palette. An entity whose value is empty is drawn in the color of the palette's empty category.
+The legend has no entry for the empty value.</p>
+<p><strong>Automatic (8):</strong> The colors data contains categories, whose colors are picked automatically (see <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>). An entity whose value is empty is drawn in the <code>empty_color</code> of the <a href="AutomaticColors.html" class="tsd-kind-class">AutomaticColors</a>, which
 is <code>grey</code> by default. The empty value takes none of the automatic colors. The legend has no entry for it. A <code>null</code>
 <code>empty_color</code> rejects an empty value of a shown entity.</p>
 <p><strong>By density (9):</strong> The <code>by_density</code> is <code>true</code>, and no colors data is given. The colors data is the density of the

@@ -24,6 +24,7 @@ import {
     type AxisFacts,
     cosd,
     hovered_point_index,
+    is_categorical_palette,
     type LaidOutFigure,
     type MaybeRange,
     NOT_POSITIONED_REASON,
@@ -220,7 +221,7 @@ function validate_bars_graph_configuration(where: Where, configuration: BarsGrap
     validate_annotation_size([...where, "annotations"], configuration.annotations);
     validate_font_configuration([...where, "annotations_font"], configuration.annotations_font);
 
-    if (configuration.colors.legend.show && configuration.colors.palette?.kind === "CategoricalPalette") {
+    if (configuration.colors.legend.show && is_categorical_palette(configuration.colors.palette)) {
         const show_where = [...where, "colors", "legend", "show"];
         throw new InvalidGraphError(
             show_where,

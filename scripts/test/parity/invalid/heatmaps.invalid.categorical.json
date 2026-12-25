@@ -156,7 +156,7 @@
                     },
                     "palette": {
                         "kind": "CategoricalPalette",
-                        "keys": {
+                        "categories": {
                             "$buffer": 1
                         },
                         "colors": {

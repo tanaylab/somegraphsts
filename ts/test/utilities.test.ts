@@ -249,7 +249,7 @@ function assert_invalid_colors(
 }
 
 // The palettes of the tests.
-const CATEGORICAL_PALETTE = new CategoricalPalette({ keys: ["a", "b"], colors: ["red", "blue"] });
+const CATEGORICAL_PALETTE = new CategoricalPalette({ categories: ["a", "b"], colors: ["red", "blue"] });
 const CONTINUOUS_PALETTE = new ContinuousPalette({ values: [0, 1], colors: ["red", "blue"] });
 
 describe("validate_colors", () => {
@@ -1594,7 +1594,7 @@ describe("configured_colors", () => {
     }
 
     it("colors the hidden entities and the empty values of categorical colors", () => {
-        const palette = new CategoricalPalette({ keys: ["a", ""], colors: ["red", "grey"] });
+        const palette = new CategoricalPalette({ categories: ["a", ""], colors: ["red", "grey"] });
         const colors = configured({ palette }, ["a", "", "a"], [true, true, false]);
         assert.deepEqual(colors.final_colors_values, ["red", "grey", NO_COLOR]);
         // The legend lists the categories of the shown entities, except the empty one.

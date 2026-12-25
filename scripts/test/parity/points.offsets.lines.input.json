@@ -105,7 +105,11 @@
                         "maximum": null,
                         "log_base": null
                     },
-                    "palette": { "kind": "CategoricalPalette", "keys": { "$buffer": 7 }, "colors": { "$buffer": 8 } },
+                    "palette": {
+                        "kind": "CategoricalPalette",
+                        "categories": { "$buffer": 7 },
+                        "colors": { "$buffer": 8 }
+                    },
                     "legend": {
                         "height": null,
                         "column": null,
@@ -262,7 +266,11 @@
                         "maximum": null,
                         "log_base": null
                     },
-                    "palette": { "kind": "CategoricalPalette", "keys": { "$buffer": 9 }, "colors": { "$buffer": 10 } },
+                    "palette": {
+                        "kind": "CategoricalPalette",
+                        "categories": { "$buffer": 9 },
+                        "colors": { "$buffer": 10 }
+                    },
                     "legend": {
                         "height": null,
                         "column": null,

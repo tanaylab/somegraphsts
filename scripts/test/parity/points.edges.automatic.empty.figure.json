@@ -21,7 +21,7 @@
             "y": [0, 36],
             "line": {
                 "width": 2,
-                "color": "#FF0000"
+                "color": "#ff0000"
             },
             "name": "Foo",
             "mode": "lines",
@@ -139,7 +139,7 @@
             "y": [16, 100],
             "line": {
                 "width": 2,
-                "color": "#FF0000"
+                "color": "#ff0000"
             },
             "name": "Foo",
             "mode": "lines",

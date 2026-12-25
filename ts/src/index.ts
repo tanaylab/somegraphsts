@@ -40,7 +40,6 @@ export { sum_float32 } from "./numerics.ts";
 export { fetched_font, figure_fonts, FontLoadError, load_fonts, used_fonts } from "./render/bundled_fonts.ts";
 export {
     categorical_palette,
-    type ComputedCategoricalPaletteOptions,
     type ContinuousColors,
     DEFAULT_HOVER_FORMAT,
     EMPTY_CATEGORY_COLOR,

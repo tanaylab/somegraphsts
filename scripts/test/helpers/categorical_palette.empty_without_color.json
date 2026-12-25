@@ -6,5 +6,13 @@
             "empty_color": null
         }
     },
-    "error": "invalid"
+    "expected": {
+        "kind": "ComputedCategoricalPalette",
+        "categories": ["b", ""],
+        "palette": {
+            "kind": "NamedPalette",
+            "name": "HSV"
+        },
+        "empty_color": null
+    }
 }

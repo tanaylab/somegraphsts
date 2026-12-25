@@ -73,7 +73,7 @@
                             },
                             "palette": {
                                 "kind": "CategoricalPalette",
-                                "keys": { "$buffer": 10 },
+                                "categories": { "$buffer": 10 },
                                 "colors": { "$buffer": 11 }
                             },
                             "legend": {

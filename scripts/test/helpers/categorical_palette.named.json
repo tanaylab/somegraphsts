@@ -7,7 +7,12 @@
         }
     },
     "expected": {
-        "keys": ["x", "y", "z"],
-        "colors": ["#31688D", "#38B778", "#FDE725"]
+        "kind": "ComputedCategoricalPalette",
+        "categories": ["x", "y", "z"],
+        "palette": {
+            "kind": "NamedPalette",
+            "name": "Viridis"
+        },
+        "empty_color": "grey"
     }
 }

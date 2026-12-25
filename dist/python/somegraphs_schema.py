@@ -67,6 +67,7 @@ __all__ = [
     "ColorsConfiguration",
     "ColorsConfigurationFields",
     "ColorsVectorFields",
+    "ComputedCategoricalPalette",
     "ContinuousPalette",
     "DEFAULT_BASE_PATHS",
     "DistributionConfiguration",
@@ -128,6 +129,7 @@ __all__ = [
     "MaybePixelSize",
     "NamedPalette",
     "NumberFormat",
+    "NumericPalette",
     "OrderSource",
     "Palette",
     "PartFields",
@@ -2088,7 +2090,16 @@ class Graph(SchemaStruct):
 class Palette(SchemaStruct):
     """
     How to map colors data to colors (see :py:obj:`ColorsConfiguration`): :py:obj:`AutomaticColors`, a
-    :py:obj:`NamedPalette`, a :py:obj:`ContinuousPalette` or a :py:obj:`CategoricalPalette`.
+    :py:obj:`NumericPalette` (a :py:obj:`NamedPalette` or a :py:obj:`ContinuousPalette`), a :py:obj:`CategoricalPalette`
+    or a :py:obj:`ComputedCategoricalPalette`.
+    """
+
+    __slots__ = ()
+
+
+class NumericPalette(Palette):
+    """
+    A color scale for numeric values: a :py:obj:`NamedPalette` or a :py:obj:`ContinuousPalette`.
     """
 
     __slots__ = ()
@@ -3262,11 +3273,11 @@ class BandsData(SchemaStruct):
 
 class AutomaticColors(Palette):
     """
-    The ``palette`` of a :py:obj:`ColorsConfiguration` specifying that string color values are categorical keys (rather
-    than explicit color names), to be shown as separate series whose colors are picked automatically (the same way
-    colors are picked for any other series). This is the only way to have separate auto-colored series without
-    specifying the colors at all. An entity whose value is empty is drawn in the ``empty_color``. The empty value takes
-    none of the automatic colors. The legend has no entry for it.
+    The ``palette`` of a :py:obj:`ColorsConfiguration` specifying that string color values are categories (rather than
+    explicit color names), to be shown as separate series whose colors are picked automatically (the same way colors are
+    picked for any other series). This is the only way to have separate auto-colored series without specifying the
+    colors at all. An entity whose value is empty is drawn in the ``empty_color``. The empty value takes none of the
+    automatic colors. The legend has no entry for it.
     """
 
     __slots__ = ("empty_color",)
@@ -3295,7 +3306,7 @@ class AutomaticColors(Palette):
         setattr(self, "empty_color", empty_color)
 
 
-class NamedPalette(Palette):
+class NamedPalette(NumericPalette):
     """
     A named color scale. The builtin color scales are from `Plotly <https://plotly.com/python/builtin-colorscales/>`_,
     both linear: ``Blackbody``, ``Bluered``, ``Blues``, ``Cividis``, ``Earth``, ``Electric``, ``Greens``, ``Greys``,
@@ -3349,7 +3360,7 @@ class NamedPalette(Palette):
         setattr(self, "name", name)
 
 
-class ContinuousPalette(Palette):
+class ContinuousPalette(NumericPalette):
     """
     A continuous palette, mapping numeric values to colors. The values must be in non-decreasing order, and the overall
     range of values must not be empty.
@@ -3405,14 +3416,14 @@ class ContinuousPalette(Palette):
 
 class CategoricalPalette(Palette):
     """
-    A categorical palette, mapping string values to colors. An entity whose value is empty is drawn in the color of the
-    empty key, so the palette needs one if a shown entity has the empty value. The legend lists the values in the order
-    of the palette, except the empty value, which has no entry in it.
+    A categorical palette, mapping string values (categories) to colors. An entity whose value is empty is drawn in the
+    color of the empty category, so the palette needs one if a shown entity has the empty value. The legend lists the
+    categories in the order of the palette, except the empty one, which has no entry in it.
     """
 
-    __slots__ = ("_keys", "_colors")
+    __slots__ = ("_categories", "_colors")
 
-    __match_args__ = ("keys", "colors")
+    __match_args__ = ("categories", "colors")
 
     _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {}
 
@@ -3421,41 +3432,120 @@ class CategoricalPalette(Palette):
     _IS_ABSTRACT = False
 
     _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
-        ("keys", _write_array(_STRINGS), _read_array(_STRINGS)),
+        ("categories", _write_array(_STRINGS), _read_array(_STRINGS)),
         ("colors", _write_array(_STRINGS), _read_array(_STRINGS)),
     )
 
-    def __init__(self, *, keys: npt.ArrayLike, colors: npt.ArrayLike) -> None:
-        setattr(self, "keys", keys)
+    def __init__(self, *, categories: npt.ArrayLike, colors: npt.ArrayLike) -> None:
+        setattr(self, "categories", categories)
         setattr(self, "colors", colors)
 
     @property
-    def keys(self) -> npt.NDArray[Any]:
+    def categories(self) -> npt.NDArray[Any]:
         """
-        The values, in the order of the legend.
+        The categories, in the order of the legend.
         """
-        return self._keys
+        return self._categories
 
-    @keys.setter
-    def keys(self, value: npt.ArrayLike) -> None:
+    @categories.setter
+    def categories(self, value: npt.ArrayLike) -> None:
         """
-        The values, in the order of the legend.
+        The categories, in the order of the legend.
         """
-        self._keys = _to_array(value, "CategoricalPalette.keys", _STRINGS)
+        self._categories = _to_array(value, "CategoricalPalette.categories", _STRINGS)
 
     @property
     def colors(self) -> npt.NDArray[Any]:
         """
-        The color of each value.
+        The color of each category.
         """
         return self._colors
 
     @colors.setter
     def colors(self, value: npt.ArrayLike) -> None:
         """
-        The color of each value.
+        The color of each category.
         """
         self._colors = _to_array(value, "CategoricalPalette.colors", _STRINGS)
+
+
+class ComputedCategoricalPalette(Palette):
+    """
+    A categorical palette whose colors are taken from a color scale when the graph is drawn. Each of the (unique)
+    non-empty categories, sorted by their UTF-16 code units, gets the color of the ``palette`` at ``index / n``, where
+    ``index`` (from 1) is its place among the ``n`` of them, so the colors of a cyclical scale (such as the default
+    ``HSV``) don't repeat. The empty category takes none of these colors. If it is one of the categories, it gets the
+    ``empty_color``, after the others. The result is drawn as the :py:obj:`CategoricalPalette` of the categories in this
+    order, and their colors.
+    """
+
+    __slots__ = ("empty_color", "_categories", "_palette")
+
+    __match_args__ = ("categories", "palette", "empty_color")
+
+    _CHECKS: ClassVar[dict[str, Callable[[Any, str], Any]]] = {
+        "empty_color": _check_maybe_str,
+    }
+
+    _KIND = "ComputedCategoricalPalette"
+
+    _IS_ABSTRACT = False
+
+    _WIRE: ClassVar[tuple[tuple[str, _Writer, _Reader], ...]] = (
+        ("categories", _write_array(_STRINGS), _read_array(_STRINGS)),
+        ("palette", _write_struct(NumericPalette), _read_union(NumericPalette)),
+        ("empty_color", _write_maybe(_write_str), _read_maybe(_read_str)),
+    )
+
+    empty_color: str | None
+    """
+    The color of the empty category. If it is ``None``, the categories can't include the empty one.
+    """
+
+    def __init__(
+        self,
+        *,
+        categories: npt.ArrayLike,
+        palette: NumericPalette | str | Sequence[tuple[Any, Any]] | EllipsisType = ...,
+        empty_color: str | None = "grey",
+    ) -> None:
+        setattr(self, "categories", categories)
+        setattr(self, "palette", NamedPalette(name="HSV") if isinstance(palette, EllipsisType) else palette)
+        setattr(self, "empty_color", empty_color)
+
+    @property
+    def categories(self) -> npt.NDArray[Any]:
+        """
+        The categories, in any order, possibly repeated.
+        """
+        return self._categories
+
+    @categories.setter
+    def categories(self, value: npt.ArrayLike) -> None:
+        """
+        The categories, in any order, possibly repeated.
+        """
+        self._categories = _to_array(value, "ComputedCategoricalPalette.categories", _STRINGS)
+
+    @property
+    def palette(self) -> NumericPalette:
+        """
+        The color scale the colors are taken from.
+        """
+        return self._palette
+
+    @palette.setter
+    def palette(self, value: NumericPalette | str | Sequence[tuple[Any, Any]]) -> None:
+        """
+        The color scale the colors are taken from.
+        """
+        self._palette = _check_union(
+            NumericPalette,
+            ((_is_str, NamedPalette, "name"),),
+            array_members=(),
+            map_member=None,
+            pairs_member=(ContinuousPalette, "values", "colors"),
+        )(value, "ComputedCategoricalPalette.palette")
 
 
 class LegendConfiguration(SchemaStruct):
@@ -3744,6 +3834,12 @@ class ColorsConfiguration(SchemaStruct):
          - Any
          - Categorical (7)
        * - ``None``
+         - :py:obj:`ComputedCategoricalPalette`
+         - str[]
+         - Restricted(S)
+         - Any
+         - Categorical (7)
+       * - ``None``
          - :py:obj:`AutomaticColors`
          - str[]
          - Restricted(S)
@@ -3779,11 +3875,12 @@ class ColorsConfiguration(SchemaStruct):
     (whose values will also be transformed by the ``scale``). The values must be in non-decreasing order, and the
     overall range of values must not be empty.
 
-    **Categorical (7):** The colors data contains values of the categorical palette. Each value of a shown entity must
-    be a key of the palette. An entity whose value is empty is drawn in the color of the palette's empty key. The legend
-    has no entry for the empty value.
+    **Categorical (7):** The colors data contains categories of the categorical palette (a
+    :py:obj:`ComputedCategoricalPalette` is first turned into its :py:obj:`CategoricalPalette`). Each value of a shown
+    entity must be a category of the palette. An entity whose value is empty is drawn in the color of the palette's
+    empty category. The legend has no entry for the empty value.
 
-    **Automatic (8):** The colors data contains categorical keys, whose colors are picked automatically (see
+    **Automatic (8):** The colors data contains categories, whose colors are picked automatically (see
     :py:obj:`AutomaticColors`). An entity whose value is empty is drawn in the ``empty_color`` of the
     :py:obj:`AutomaticColors`, which is ``grey`` by default. The empty value takes none of the automatic colors. The
     legend has no entry for it. A ``None`` ``empty_color`` rejects an empty value of a shown entity.
@@ -3877,7 +3974,7 @@ class ColorsConfiguration(SchemaStruct):
                 Palette,
                 ((_is_str, NamedPalette, "name"),),
                 array_members=(),
-                map_member=(CategoricalPalette, "keys", "colors"),
+                map_member=(CategoricalPalette, "categories", "colors"),
                 pairs_member=(ContinuousPalette, "values", "colors"),
             )(value, "ColorsConfiguration.palette")
         )
@@ -10936,7 +11033,9 @@ _UNION_MEMBERS[Palette] = {
     "NamedPalette": NamedPalette,
     "ContinuousPalette": ContinuousPalette,
     "CategoricalPalette": CategoricalPalette,
+    "ComputedCategoricalPalette": ComputedCategoricalPalette,
 }
+_UNION_MEMBERS[NumericPalette] = {"NamedPalette": NamedPalette, "ContinuousPalette": ContinuousPalette}
 _UNION_MEMBERS[HoverFormat] = {
     "NumberFormat": NumberFormat,
     "PercentFormat": PercentFormat,

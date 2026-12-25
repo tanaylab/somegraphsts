@@ -32,8 +32,10 @@ import {
     atand,
     type AxisFacts,
     categorical_colors_dict,
+    drawn_palette,
     float32_text,
     hovered_point_index,
+    is_categorical_palette,
     type LaidOutFigure,
     type MaybeRange,
     parts_hover,
@@ -1496,7 +1498,7 @@ function configured_scatters(
     } = options;
     const colors_configuration = scatters_configuration.colors;
     const sizes = scatters_configuration.sizes;
-    const palette_kind = colors_configuration.palette?.kind;
+    const palette = colors_configuration.palette;
 
     let pixel_size = sizes.fixed;
     let pixel_sizes: number[] | null = null;
@@ -1512,7 +1514,7 @@ function configured_scatters(
         colors_values !== null &&
         is_string_vector(colors_values) &&
         colors_configuration.legend.show &&
-        (palette_kind === "CategoricalPalette" || palette_kind === "AutomaticColors")
+        (is_categorical_palette(palette) || palette?.kind === "AutomaticColors")
             ? shown_categories(colors_values, mask)
             : [];
 
@@ -1653,7 +1655,7 @@ function push_points_traces(
 ): void {
     const configured_points = options.configured_points;
     const colors = configured_points.colors;
-    const palette = colors.colors_configuration.palette;
+    const palette = drawn_palette(colors.colors_configuration.palette);
     if (
         colors.final_colors_values === null ||
         (palette?.kind !== "CategoricalPalette" && palette?.kind !== "AutomaticColors")

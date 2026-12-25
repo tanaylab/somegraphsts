@@ -12,8 +12,10 @@ import {
     type BandConfiguration,
     type BandsConfiguration,
     type BundledFont,
-    type CategoricalPalette,
+    CategoricalPalette,
     type ColorsConfiguration,
+    ComputedCategoricalPalette,
+    type ComputedCategoricalPaletteOptions,
     type ContinuousPalette,
     type FigureConfiguration,
     type FontConfiguration,
@@ -23,7 +25,10 @@ import {
     type LineConfiguration,
     type MarginsConfiguration,
     type MatrixHoverLine,
+    NamedPalette,
     NumberFormat,
+    type NumericPalette,
+    type Palette,
     type ScaleConfiguration,
     type SizesConfiguration,
     type SubGraphsConfiguration,
@@ -500,7 +505,9 @@ function zero_colors_scale(scale: ContinuousColors, value_fraction: number, colo
             // If the color fraction is exactly at the previous entry, its color starts the colored values.
             result.push([
                 value_fraction,
-                alpha > COLORS_SCALE_STEP ? blended_color(previous_color, color, alpha) : previous_color,
+                alpha > COLORS_SCALE_STEP
+                    ? cut_color(previous_value, previous_color, value, color, alpha)
+                    : previous_color,
             ]);
         }
 
@@ -540,7 +547,7 @@ function center_colors_scale(
             const alpha = (low_color_fraction - previous_value) / (value - previous_value);
             // If the color fraction is exactly at the previous entry, it was already placed at the value fraction.
             if (alpha > COLORS_SCALE_STEP) {
-                result.push([low_value_fraction, blended_color(previous_color, color, alpha)]);
+                result.push([low_value_fraction, cut_color(previous_value, previous_color, value, color, alpha)]);
             }
             result.push([low_value_fraction + COLORS_SCALE_STEP, "white"]);
             result.push([high_value_fraction - COLORS_SCALE_STEP, "white"]);
@@ -556,7 +563,7 @@ function center_colors_scale(
             is_first_in_high = false;
             const alpha = (high_color_fraction - previous_value) / (value - previous_value);
             if (alpha > COLORS_SCALE_STEP) {
-                result.push([high_value_fraction, blended_color(previous_color, color, alpha)]);
+                result.push([high_value_fraction, cut_color(previous_value, previous_color, value, color, alpha)]);
             }
         }
 
@@ -568,6 +575,19 @@ function center_colors_scale(
     }
 
     return with_ends(result);
+}
+
+// The color at a cut of a color scale, an `alpha` of the way from its entry at the `low_value` (of the `low_color`) to
+// its next entry, at the `high_value` (of the `high_color`). A cut in a sharp step (see `COLORS_SCALE_STEP`) takes the
+// color above it, so a color such as `transparent` isn't blended away.
+function cut_color(
+    low_value: number,
+    low_color: string,
+    high_value: number,
+    high_color: string,
+    alpha: number,
+): string {
+    return high_value - low_value < 2 * COLORS_SCALE_STEP ? high_color : blended_color(low_color, high_color, alpha);
 }
 
 // The color scale for the bottom of the values, from 0 up to one minus the `value_fraction`, and the `overflow_color`
@@ -607,13 +627,13 @@ function with_ends(scale: [number, string][]): ContinuousColors {
 }
 
 /**
- * The colors of a categorical palette by their keys, in the palette's order.
+ * The colors of a categorical palette by their categories, in the palette's order.
  *
  * @param palette The palette.
- * @returns The color of each key.
+ * @returns The color of each category.
  */
 export function categorical_colors_dict(palette: CategoricalPalette): ReadonlyMap<string, string> {
-    return new Map(palette.keys.map((key, index) => [key, palette.colors[index] as string]));
+    return new Map(palette.categories.map((category, index) => [category, palette.colors[index] as string]));
 }
 
 /**
@@ -622,55 +642,104 @@ export function categorical_colors_dict(palette: CategoricalPalette): ReadonlyMa
  */
 export const EMPTY_CATEGORY_COLOR = "grey";
 
-/** The options of {@link categorical_palette}, which computes a palette. */
-export interface ComputedCategoricalPaletteOptions {
-    /** The named palette (see {@link NamedPalette}) the colors are taken from. By default, it is `HSV`. */
-    palette?: string;
-    /**
-     * The color of the empty value. If it is `null`, the values can't be empty. By default, it is
-     * {@link EMPTY_CATEGORY_COLOR}.
-     */
-    empty_color?: string | null;
-}
-
 /**
- * A categorical palette of some values: each of the (unique) non-empty values, in sorted order, gets its color from the
- * color scale of a named palette. The `index` (from 1) of a value out of `n` values gets the color at `index / n` of
- * the scale, so the colors of a cyclical scale (such as the default `HSV`) don't repeat. The empty value takes none of
- * these colors. If it is one of the values, it gets the `empty_color`, after the others.
+ * A categorical palette of some values, whose colors are taken from a color scale when the graph is drawn (see
+ * {@link ComputedCategoricalPalette}). It is only checked then.
  *
- * @param values The values.
- * @param options The options: the named palette, and the color of the empty value.
- * @returns The color of each value.
- * @throws {InvalidGraphError} If the palette isn't a named palette, or if a value is empty without an `empty_color`.
+ * @param values The values, in any order, possibly repeated.
+ * @param options The options: the color scale (by default, the named palette `HSV`), and the color of the empty value
+ * (by default, {@link EMPTY_CATEGORY_COLOR}).
+ * @returns The palette.
  */
 export function categorical_palette(
     values: readonly string[],
-    options: ComputedCategoricalPaletteOptions = {},
-): ReadonlyMap<string, string> {
-    const palette_name = options.palette ?? "HSV";
-    const empty_color = options.empty_color === undefined ? EMPTY_CATEGORY_COLOR : options.empty_color;
-    if (!is_named_palette(palette_name)) {
-        throw new InvalidGraphError(null, `categorical_palette.palette: not a named palette: ${palette_name}`);
-    }
-    const unique_values = new Set(values);
-    const has_empty = unique_values.delete("");
-    if (has_empty && empty_color === null) {
-        throw new InvalidGraphError(null, "categorical_palette.values: an empty value without an empty_color");
-    }
-    const sorted_values = [...unique_values].sort();
-    const fraction = 1 / sorted_values.length;
-    const scale = ensure_cached_scale(palette_name);
-    const palette = new Map(
-        sorted_values.map((value, index) => [value, interpolate_color(scale, (index + 1) * fraction)]),
-    );
-    if (has_empty) {
-        palette.set("", empty_color as string);
-    }
-    return palette;
+    options: Omit<ComputedCategoricalPaletteOptions, "categories"> = {},
+): ComputedCategoricalPalette {
+    return new ComputedCategoricalPalette({ ...options, categories: [...values] });
 }
 
-// The color at a `value` (from 0 to 1) of a continuous color `scale`, blended in the XYZ color space.
+/**
+ * Whether a palette gives each category its color: a {@link CategoricalPalette}, or a
+ * {@link ComputedCategoricalPalette} (but not {@link AutomaticColors}, whose colors Plotly picks).
+ *
+ * @param palette The palette (if any).
+ * @returns Whether it is categorical.
+ */
+export function is_categorical_palette(
+    palette: Palette | null,
+): palette is CategoricalPalette | ComputedCategoricalPalette {
+    return palette?.kind === "CategoricalPalette" || palette?.kind === "ComputedCategoricalPalette";
+}
+
+/** A palette as it is drawn: any {@link Palette} but a {@link ComputedCategoricalPalette}. */
+export type DrawnPalette = Exclude<Palette, ComputedCategoricalPalette>;
+
+/**
+ * A palette as it is drawn: a valid {@link ComputedCategoricalPalette} is replaced by its {@link CategoricalPalette},
+ * and any other palette is itself.
+ *
+ * @param palette The palette (if any).
+ * @returns The drawn palette (if any).
+ */
+export function drawn_palette(palette: Palette | null): DrawnPalette | null {
+    if (!(palette instanceof ComputedCategoricalPalette)) {
+        return palette;
+    }
+    const colors = computed_categorical_colors(
+        palette.categories,
+        numeric_palette_scale(palette.palette),
+        palette.empty_color,
+    );
+    return new CategoricalPalette({ categories: [...colors.keys()], colors: [...colors.values()] });
+}
+
+/**
+ * The colors of some categories, taken from a color scale: each of the (unique) non-empty categories, sorted by their
+ * UTF-16 code units, gets the color of the scale at `index / n`, where `index` (from 1) is its place among the `n` of
+ * them, so the colors of a cyclical scale (such as `HSV`) don't repeat. The empty category, if it is one of them, gets
+ * the `empty_color`, after the others.
+ *
+ * @param categories The categories, in any order, possibly repeated.
+ * @param scale The color scale.
+ * @param empty_color The color of the empty category, which is `null` only if it isn't one of the categories.
+ * @returns The color of each category.
+ */
+export function computed_categorical_colors(
+    categories: readonly string[],
+    scale: ContinuousColors,
+    empty_color: string | null,
+): ReadonlyMap<string, string> {
+    const unique_categories = new Set(categories);
+    const has_empty = unique_categories.delete("");
+    const sorted_categories = [...unique_categories].sort();
+    const fraction = 1 / sorted_categories.length;
+    const colors = new Map(
+        sorted_categories.map((category, index) => [category, interpolate_color(scale, (index + 1) * fraction)]),
+    );
+    if (has_empty) {
+        colors.set("", empty_color as string);
+    }
+    return colors;
+}
+
+// The color scale of a valid numeric palette: the scale of a named palette, or a continuous palette with its values
+// stretched to be from 0 to 1.
+function numeric_palette_scale(palette: NumericPalette): ContinuousColors {
+    if (palette instanceof NamedPalette) {
+        return ensure_cached_scale(palette.name);
+    }
+    const values = palette.values;
+    const first_value = values[0] as number;
+    const span = (values[values.length - 1] as number) - first_value;
+    return with_ends(
+        Array.from(values, (value, index): [number, string] => [
+            (value - first_value) / span,
+            palette.colors[index] as string,
+        ]),
+    );
+}
+
+// The color at a `value` (from 0 to 1) of a continuous color `scale`, blended in linear sRGB.
 function interpolate_color(scale: ContinuousColors, value: number): string {
     const [low_color, high_color, fraction] = palette_segment(scale, value);
     return blended_color(low_color, high_color, fraction);
@@ -695,55 +764,33 @@ export function palette_segment(scale: ContinuousColors, value: number): readonl
     return [low_color, high_color, (value - low_value) / (high_value - low_value)];
 }
 
-// A color in the CIE XYZ color space (with the D65 white point of sRGB).
-type Xyz = readonly [number, number, number];
-
-// The matrix from linear sRGB to XYZ, and back, as Colors.jl gives them.
-const RGB_TO_XYZ = [
-    [0.4124564390896921, 0.357576077643909, 0.18043748326639894],
-    [0.21267285140562248, 0.715152155287818, 0.07217499330655958],
-    [0.019333895582329317, 0.119192025881303, 0.9503040785363677],
-] as const;
-const XYZ_TO_RGB = [
-    [3.2404541621141054, -1.5371385127977166, -0.4985314095560162],
-    [-0.9692660305051868, 1.8760108454466942, 0.04155601753034984],
-    [0.05564343095911469, -0.20402591351675387, 1.0572251882231791],
-] as const;
-
-// The color which is a `fraction` of the way from the `low_color` to the `high_color`, blended in the XYZ color space,
-// as an upper case hex color.
+// The color which is a `fraction` of the way from the `low_color` to the `high_color`, blended in linear sRGB (which
+// gives the same bytes as blending in the CIE XYZ color space, a linear map of it), as an upper case hex color. A blend
+// of a color with itself is that color, as it is given.
 function blended_color(low_color: string, high_color: string, fraction: number): string {
-    const high_xyz = xyz_color(high_color);
-    return xyz_hex(
-        xyz_color(low_color).map((low, index) => low * (1 - fraction) + (high_xyz[index] as number) * fraction),
+    if (low_color === high_color) {
+        return low_color;
+    }
+    const high_linear = linear_rgb(high_color);
+    return linear_rgb_hex(
+        linear_rgb(low_color).map((low, index) => low * (1 - fraction) + (high_linear[index] as number) * fraction),
     );
 }
 
-// A color which Plotly accepts, in the XYZ color space.
-function xyz_color(color: string): Xyz {
+// A color which Plotly accepts, in linear sRGB.
+function linear_rgb(color: string): readonly number[] {
     const { r, g, b } = plotly_color.parse(color);
-    const linear = [r, g, b].map((channel) =>
-        channel > 0.04045 ? ((channel + 0.055) / 1.055) ** 2.4 : channel / 12.92,
-    );
-    return matrix_product(RGB_TO_XYZ, linear);
+    return [r, g, b].map((channel) => (channel > 0.04045 ? ((channel + 0.055) / 1.055) ** 2.4 : channel / 12.92));
 }
 
-// The upper case hex sRGB color of an XYZ color, with each channel clamped to its gamut.
-function xyz_hex(xyz: readonly number[]): string {
-    const channels = matrix_product(XYZ_TO_RGB, xyz).map((linear) => {
+// The upper case hex sRGB color of a linear sRGB color, with each channel clamped to its gamut.
+function linear_rgb_hex(linear_channels: readonly number[]): string {
+    const channels = linear_channels.map((linear) => {
         const channel = linear > 0.0031308 ? 1.055 * linear ** (1 / 2.4) - 0.055 : 12.92 * linear;
         const byte = Math.round(Math.min(Math.max(channel, 0), 1) * 255);
         return byte.toString(16).toUpperCase().padStart(2, "0");
     });
     return `#${channels.join("")}`;
-}
-
-// The product of a 3 by 3 matrix and a vector of 3 values.
-function matrix_product(matrix: readonly (readonly number[])[], vector: readonly number[]): Xyz {
-    const [first, second, third] = matrix.map((row) =>
-        row.reduce((sum, entry, index) => sum + entry * (vector[index] as number), 0),
-    );
-    return [first as number, second as number, third as number];
 }
 
 /**
@@ -1361,7 +1408,11 @@ export function validate_colors_configuration(
         if (colors.fixed !== null) {
             throw both_specified(by_density_where, [...where, "fixed"]);
         }
-        if (palette?.kind === "CategoricalPalette" || palette?.kind === "AutomaticColors") {
+        if (
+            palette?.kind === "CategoricalPalette" ||
+            palette?.kind === "ComputedCategoricalPalette" ||
+            palette?.kind === "AutomaticColors"
+        ) {
             throw new InvalidGraphError(
                 palette_where,
                 `can't specify both categorical ${location(palette_where)}\nand ${location(by_density_where)}`,
@@ -1400,7 +1451,12 @@ export function validate_colors_configuration(
             validate_continuous_palette(where, palette, colors.scale);
             break;
         case "CategoricalPalette":
-            validate_categorical_palette(palette_where, palette);
+        case "ComputedCategoricalPalette":
+            if (palette.kind === "CategoricalPalette") {
+                validate_categorical_palette(palette_where, palette);
+            } else {
+                validate_computed_categorical_palette(palette_where, palette);
+            }
             if (is_numeric_scale(colors)) {
                 throw new InvalidGraphError(
                     palette_where,
@@ -1437,12 +1493,6 @@ export function validate_named_palette(where: Where, name: string): void {
     }
 }
 
-// Whether a name is of a named palette: a name of `NAMED_COLOR_SCALES`, then valid suffixes (see `NamedPalette`).
-function is_named_palette(name: string): boolean {
-    const [scale_name = "", ...suffixes] = name.split("_");
-    return NAMED_COLOR_SCALES.has(scale_name) && suffixes.every((suffix) => is_palette_suffix(suffix.split(":")));
-}
-
 // Whether the parts of a suffix of a named palette (split by `:`) are a valid suffix.
 function is_palette_suffix(parts: readonly string[]): boolean {
     const [kind, first, second] = parts;
@@ -1466,7 +1516,40 @@ function is_fraction(text: string): boolean {
 // range's end, and its `maximum` is above the range's start.
 function validate_continuous_palette(where: Where, palette: ContinuousPalette, scale: ScaleConfiguration): void {
     const values_where = [...where, "palette", "values"];
-    const colors_where = [...where, "palette", "colors"];
+    validate_continuous_palette_entries([...where, "palette"], palette);
+    const values = palette.values;
+    const last_index = values.length - 1;
+    const first_value = values[0] as number;
+    const last_value = values[last_index] as number;
+
+    // A scale which clamps all the palette's values to its `minimum` or `maximum` leaves no range of colors.
+    const minimum_where = [...where, "scale", "minimum"];
+    if (scale.minimum !== null && scale.minimum >= last_value) {
+        throw new InvalidGraphError(
+            minimum_where,
+            `range low limit ${location(minimum_where)}: ${number_text(scale.minimum, "float32")}\n` +
+                `is not below palette value ${location([...values_where, last_index])}: ` +
+                number_text(last_value, "float32"),
+        );
+    }
+    const maximum_where = [...where, "scale", "maximum"];
+    if (scale.maximum !== null && scale.maximum <= first_value) {
+        throw new InvalidGraphError(
+            maximum_where,
+            `range high limit ${location(maximum_where)}: ${number_text(scale.maximum, "float32")}\n` +
+                `is not above palette value ${location([...values_where, 0])}: ${number_text(first_value, "float32")}`,
+        );
+    }
+    if (scale.log_base !== null) {
+        validate_has_log([...values_where, 0], first_value, [...where, "scale"], scale.log_regularization, "float32");
+    }
+}
+
+// Validate the entries of a continuous palette (`where`): its values are in non-decreasing order, over a non-empty
+// range, and each has a valid color.
+function validate_continuous_palette_entries(where: Where, palette: ContinuousPalette): void {
+    const values_where = [...where, "values"];
+    const colors_where = [...where, "colors"];
     const values = palette.values;
     validate_vector_is_not_empty(values_where, values);
     validate_vector_length(colors_where, palette.colors, values_where, values.length);
@@ -1487,46 +1570,51 @@ function validate_continuous_palette(where: Where, palette: ContinuousPalette, s
     const first_value = values[0] ?? null;
     const last_value = values[last_index] ?? null;
     validate_is_range([...values_where, 0], first_value, [...values_where, last_index], last_value, "float32");
-
-    // A scale which clamps all the palette's values to its `minimum` or `maximum` leaves no range of colors.
-    const minimum_where = [...where, "scale", "minimum"];
-    if (scale.minimum !== null && last_value !== null && scale.minimum >= last_value) {
-        throw new InvalidGraphError(
-            minimum_where,
-            `range low limit ${location(minimum_where)}: ${number_text(scale.minimum, "float32")}\n` +
-                `is not below palette value ${location([...values_where, last_index])}: ` +
-                number_text(last_value, "float32"),
-        );
-    }
-    const maximum_where = [...where, "scale", "maximum"];
-    if (scale.maximum !== null && first_value !== null && scale.maximum <= first_value) {
-        throw new InvalidGraphError(
-            maximum_where,
-            `range high limit ${location(maximum_where)}: ${number_text(scale.maximum, "float32")}\n` +
-                `is not above palette value ${location([...values_where, 0])}: ${number_text(first_value, "float32")}`,
-        );
-    }
-    if (scale.log_base !== null) {
-        validate_has_log([...values_where, 0], first_value, [...where, "scale"], scale.log_regularization, "float32");
-    }
 }
 
-// Validate a categorical palette: it has some keys, each key once, and a valid color for each.
+// Validate a categorical palette: it has some categories, each once, and a valid color for each.
 function validate_categorical_palette(where: Where, palette: CategoricalPalette): void {
-    const keys_where = [...where, "keys"];
+    const categories_where = [...where, "categories"];
     const colors_where = [...where, "colors"];
-    if (palette.keys.length === 0) {
+    if (palette.categories.length === 0) {
         throw new InvalidGraphError(where, `empty dict ${location(where)}`);
     }
-    validate_vector_length(colors_where, palette.colors, keys_where, palette.keys.length);
-    validate_vector_entries(keys_where, palette.keys, null, (key, key_where, index) => {
-        if (palette.keys.indexOf(key) !== index) {
-            throw new InvalidGraphError(key_where, `duplicate key ${location(key_where)}: ${key}`);
+    validate_vector_length(colors_where, palette.colors, categories_where, palette.categories.length);
+    validate_vector_entries(categories_where, palette.categories, null, (category, category_where, index) => {
+        if (palette.categories.indexOf(category) !== index) {
+            throw new InvalidGraphError(category_where, `duplicate category ${location(category_where)}: ${category}`);
         }
     });
     validate_vector_entries(colors_where, palette.colors, null, (color, color_where) => {
         validate_is_color(color_where, color);
     });
+}
+
+// Validate a computed categorical palette: it has some categories, a valid color scale, and a valid `empty_color`,
+// which is `null` only if no category is empty.
+function validate_computed_categorical_palette(where: Where, palette: ComputedCategoricalPalette): void {
+    const categories_where = [...where, "categories"];
+    validate_vector_is_not_empty(categories_where, palette.categories);
+    const scale_where = [...where, "palette"];
+    const scale = palette.palette;
+    if (scale instanceof NamedPalette) {
+        validate_named_palette([...scale_where, "name"], scale.name);
+    } else {
+        validate_continuous_palette_entries(scale_where, scale);
+    }
+    const empty_color_where = [...where, "empty_color"];
+    if (palette.empty_color !== null) {
+        validate_is_color(empty_color_where, palette.empty_color);
+    } else {
+        const empty_index = palette.categories.indexOf("");
+        if (empty_index >= 0) {
+            const empty_where = [...categories_where, empty_index];
+            throw new InvalidGraphError(
+                empty_where,
+                `empty ${location(empty_where)}\nfor ${location(empty_color_where)}: null`,
+            );
+        }
+    }
 }
 
 /**

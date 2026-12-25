@@ -20,6 +20,7 @@ import {
     BundledFont,
     CategoricalPalette,
     ColorsConfiguration,
+    ComputedCategoricalPalette,
     ContinuousPalette,
     DistributionConfiguration,
     DistributionData,
@@ -254,8 +255,16 @@ function write_continuous_palette_key(value: ContinuousPalette, builder: KeyBuil
 // Write a CategoricalPalette to a key: its name, then each field.
 function write_categorical_palette_key(value: CategoricalPalette, builder: KeyBuilder): void {
     builder.struct("CategoricalPalette");
-    builder.array(value.keys);
+    builder.array(value.categories);
     builder.array(value.colors);
+}
+
+// Write a ComputedCategoricalPalette to a key: its name, then each field.
+function write_computed_categorical_palette_key(value: ComputedCategoricalPalette, builder: KeyBuilder): void {
+    builder.struct("ComputedCategoricalPalette");
+    builder.array(value.categories);
+    write_key(value.palette, builder);
+    builder.string(value.empty_color);
 }
 
 // Write a LegendConfiguration to a key: its name, then each field.
@@ -1036,6 +1045,10 @@ export function write_key(value: SchemaTypes[keyof SchemaTypes], builder: KeyBui
     }
     if (value instanceof CategoricalPalette) {
         write_categorical_palette_key(value, builder);
+        return;
+    }
+    if (value instanceof ComputedCategoricalPalette) {
+        write_computed_categorical_palette_key(value, builder);
         return;
     }
     if (value instanceof LegendConfiguration) {

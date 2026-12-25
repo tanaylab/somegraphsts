@@ -13,28 +13,23 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="categorical_palette"><span class="tsd-kind-call-signature">categorical_palette</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">values</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/ComputedCategoricalPaletteOptions.html" class="tsd-signature-type tsd-kind-interface">ComputedCategoricalPaletteOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">ReadonlyMap</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span><a href="#categorical_palette" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="categorical_palette"><span class="tsd-kind-call-signature">categorical_palette</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">values</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <span class="tsd-signature-type">Omit</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ComputedCategoricalPaletteOptions.html" class="tsd-signature-type tsd-kind-interface">ComputedCategoricalPaletteOptions</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;categories&quot;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../classes/ComputedCategoricalPalette.html" class="tsd-signature-type tsd-kind-class">ComputedCategoricalPalette</a><a href="#categorical_palette" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>A categorical palette of some values: each of the (unique) non-empty values, in sorted order, gets its color from the
-color scale of a named palette. The <code>index</code> (from 1) of a value out of <code>n</code> values gets the color at <code>index / n</code> of
-the scale, so the colors of a cyclical scale (such as the default <code>HSV</code>) don't repeat. The empty value takes none of
-these colors. If it is one of the values, it gets the <code>empty_color</code>, after the others.</p>
+<div class="tsd-comment tsd-typography"><p>A categorical palette of some values, whose colors are taken from a color scale when the graph is drawn (see
+<a href="../classes/ComputedCategoricalPalette.html" class="tsd-kind-class">ComputedCategoricalPalette</a>). It is only checked then.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
 <li><span><span class="tsd-kind-parameter">values</span>: <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span></span>
-<div class="tsd-comment tsd-typography"><p>The values.</p>
+<div class="tsd-comment tsd-typography"><p>The values, in any order, possibly repeated.</p>
 </div></li>
-<li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/ComputedCategoricalPaletteOptions.html" class="tsd-signature-type tsd-kind-interface">ComputedCategoricalPaletteOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
-<div class="tsd-comment tsd-typography"><p>The options: the named palette, and the color of the empty value.</p>
+<li><span><span class="tsd-kind-parameter">options</span>: <span class="tsd-signature-type">Omit</span><span class="tsd-signature-symbol">&lt;</span><a href="../interfaces/ComputedCategoricalPaletteOptions.html" class="tsd-signature-type tsd-kind-interface">ComputedCategoricalPaletteOptions</a><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">&quot;categories&quot;</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol"> = {}</span></span>
+<div class="tsd-comment tsd-typography"><p>The options: the color scale (by default, the named palette <code>HSV</code>), and the color of the empty value
+(by default, <a href="../variables/EMPTY_CATEGORY_COLOR.html" class="tsd-kind-variable">EMPTY_CATEGORY_COLOR</a>).</p>
 </div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">ReadonlyMap</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">,</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">&gt;</span></h4><p>The color of each value.</p>
-
-<div class="tsd-comment tsd-typography">
-<div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the palette isn't a named palette, or if a value is empty without an <code>empty_color</code>.</p>
-</div></div></div></li></ul></section></div>
+<h4 class="tsd-returns-title">Returns <a href="../classes/ComputedCategoricalPalette.html" class="tsd-signature-type tsd-kind-class">ComputedCategoricalPalette</a></h4><p>The palette.</p>
+</div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">
 <div class="tsd-navigation settings">

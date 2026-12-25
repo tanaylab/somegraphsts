@@ -10,10 +10,12 @@ import { struct_named } from "../../scripts/generator/order.ts";
 import {
     atand,
     AXIS_FIELD_PATHS,
+    categorical_colors_dict,
     categorical_palette,
     continuous_colors_scale,
     type ContinuousColors,
     cosd,
+    drawn_palette,
     EMPTY_CATEGORY_COLOR,
     ensure_cached_scale,
     face_name,
@@ -52,6 +54,8 @@ import {
     CategoricalPalette,
     ColorsConfiguration,
     type ColorsConfigurationOptions,
+    ComputedCategoricalPalette,
+    type ComputedCategoricalPaletteOptions,
     ContinuousPalette,
     FigureConfiguration,
     from_wire,
@@ -222,58 +226,132 @@ describe("ensure_cached_scale", () => {
 });
 
 describe("categorical_palette", () => {
-    it("colors the sorted values from the HSV color scale", () => {
+    // The colors of the categorical palette of some values, as it is drawn.
+    function drawn_colors(
+        values: string[],
+        options: Omit<ComputedCategoricalPaletteOptions, "categories"> = {},
+    ): [string, string][] {
+        const palette = drawn_palette(categorical_palette(values, options)) as CategoricalPalette;
+        return [...categorical_colors_dict(palette)];
+    }
+
+    it("gives a computed categorical palette of the values, of HSV and a grey empty color by default", () => {
+        const palette = categorical_palette(["c", "b", "c"]);
+        assert.ok(palette instanceof ComputedCategoricalPalette);
+        assert.deepEqual(palette.categories, ["c", "b", "c"]);
+        assert.deepEqual(palette.palette, new NamedPalette({ name: "HSV" }));
+        assert.equal(palette.empty_color, EMPTY_CATEGORY_COLOR);
         assert.deepEqual(
-            [...categorical_palette(["c", "b", "a", "a", "d"])],
-            [
-                ["a", "#9AFF00"],
-                ["b", "#00DFD6"],
-                ["c", "#8404FF"],
-                ["d", "#FF0000"],
-            ],
+            categorical_palette(["a"], { palette: "Reds_r" }).palette,
+            new NamedPalette({ name: "Reds_r" }),
         );
         assert.deepEqual(
-            [...categorical_palette(["b", "a"])],
+            categorical_palette(["a"], {
+                palette: [
+                    [0, "red"],
+                    [10, "blue"],
+                ],
+            }).palette,
+            new ContinuousPalette({ values: [0, 10], colors: ["red", "blue"] }),
+        );
+    });
+
+    it("is drawn by coloring the sorted values from the HSV color scale", () => {
+        assert.deepEqual(drawn_colors(["c", "b", "a", "a", "d"]), [
+            ["a", "#9AFF00"],
+            ["b", "#00DFD6"],
+            ["c", "#8404FF"],
+            ["d", "#ff0000"],
+        ]);
+        assert.deepEqual(drawn_colors(["b", "a"]), [
+            ["a", "#00DFD6"],
+            ["b", "#ff0000"],
+        ]);
+        const sixteen = drawn_colors(Array.from({ length: 16 }, (_, index) => String.fromCharCode(97 + index)));
+        assert.equal(new Set(sixteen.map(([, color]) => color)).size, 16);
+        assert.deepEqual(sixteen[15], ["p", "#ff0000"]);
+    });
+
+    it("is drawn with the values sorted by their UTF-16 code units", () => {
+        // By code points, U+FFFF is before U+1F600, but its UTF-16 code unit is after U+1F600's first one (0xD83D).
+        assert.deepEqual(
+            drawn_colors(["\uFFFF", "\u{1F600}"]).map(([value]) => value),
+            ["\u{1F600}", "\uFFFF"],
+        );
+    });
+
+    it("is drawn with the empty value colored by its own color, which takes none of the scale's colors", () => {
+        const colors = drawn_colors(["b", "a"]);
+        assert.deepEqual(drawn_colors(["b", "", "a", ""]), [...colors, ["", EMPTY_CATEGORY_COLOR]]);
+        assert.deepEqual(drawn_colors(["b", "", "a"], { empty_color: "black" }), [...colors, ["", "black"]]);
+        assert.deepEqual(drawn_colors([""]), [["", EMPTY_CATEGORY_COLOR]]);
+        assert.deepEqual(drawn_colors(["b", "a"], { empty_color: null }), colors);
+    });
+
+    it("is drawn from another named palette, with each suffix", () => {
+        assert.deepEqual(drawn_colors(["c", "b", "a", "d"], { palette: "HSV_r" }), [
+            ["a", "#8404FF"],
+            ["b", "#00DFD6"],
+            ["c", "#9AFF00"],
+            ["d", "#ff0000"],
+        ]);
+        // A user's color, of an overflow or an underflow, is given as is.
+        for (const color of ["transparent", "rgba(0,0,255,0.5)"]) {
+            assert.deepEqual(drawn_colors(["a", "b"], { palette: `Reds_o:0.5:${color}` }), [
+                ["a", "rgb(178,10,28)"],
+                ["b", color],
+            ]);
+            const underflow = drawn_colors(["a", "b", "c"], { palette: `Reds_u:0.5:${color}` });
+            assert.deepEqual(underflow[0], ["a", color]);
+            assert.deepEqual(underflow[2], ["c", "rgb(178,10,28)"]);
+        }
+        // A cut of a zero or a center inside the sharp step to an overflow color takes that color, so the colors above
+        // the white ones are transparent.
+        assert.deepEqual(drawn_colors(["a", "b"], { palette: "Reds_o:0.5:transparent_z:0.5:0.5000005" }), [
+            ["a", "transparent"],
+            ["b", "transparent"],
+        ]);
+        assert.deepEqual(drawn_colors(["a", "b"], { palette: "Reds_o:0.5:transparent_c:0.5:0.000001" }), [
+            ["a", "white"],
+            ["b", "transparent"],
+        ]);
+    });
+
+    it("is drawn from a user's color scale, stretched to be from 0 to 1, blended in linear sRGB", () => {
+        const expected = [
+            ["a", "#BC00BC"],
+            ["b", "blue"],
+        ];
+        for (const values of [
+            [0, 1],
+            [0, 10],
+            [-3, -1],
+        ]) {
+            assert.deepEqual(
+                drawn_colors(["a", "b"], {
+                    palette: new ContinuousPalette({ values, colors: ["red", "blue"] }),
+                }),
+                expected,
+            );
+        }
+        // A cut inside a user's band blends its colors, and a cut at an entry gives its color as is.
+        assert.deepEqual(
+            drawn_colors(["a", "b", "c", "d"], {
+                palette: new ContinuousPalette({ values: [0, 1, 2], colors: ["red", "rgb(0,255,0)", "blue"] }),
+            }),
             [
-                ["a", "#00DFD6"],
-                ["b", "#FF0000"],
+                ["a", "#BCBC00"],
+                ["b", "rgb(0,255,0)"],
+                ["c", "#00BCBC"],
+                ["d", "blue"],
             ],
         );
     });
 
-    it("colors the empty value by its own color, which takes none of the scale's colors", () => {
-        const colors = [...categorical_palette(["b", "a"])];
-        assert.deepEqual([...categorical_palette(["b", "", "a", ""])], [...colors, ["", EMPTY_CATEGORY_COLOR]]);
-        assert.deepEqual(
-            [...categorical_palette(["b", "", "a"], { empty_color: "black" })],
-            [...colors, ["", "black"]],
-        );
-        assert.deepEqual([...categorical_palette([""])], [["", EMPTY_CATEGORY_COLOR]]);
-        assert.deepEqual([...categorical_palette(["b", "a"], { empty_color: null })], colors);
-        assert.throws(() => categorical_palette(["b", ""], { empty_color: null }), {
-            name: "InvalidGraphError",
-            message: "categorical_palette.values: an empty value without an empty_color",
-        });
-    });
-
-    it("colors the values from another named palette, and refuses a name which isn't of a named palette", () => {
-        assert.deepEqual(
-            [...categorical_palette(["c", "b", "a", "d"], { palette: "HSV_r" })],
-            [
-                ["a", "#8404FF"],
-                ["b", "#00DFD6"],
-                ["c", "#9AFF00"],
-                ["d", "#FF0000"],
-            ],
-        );
-        assert.throws(() => categorical_palette(["a"], { palette: "Plaid" }), {
-            name: "InvalidGraphError",
-            message: "categorical_palette.palette: not a named palette: Plaid",
-        });
-        assert.throws(() => categorical_palette(["a"], { palette: "HSV_x" }), {
-            name: "InvalidGraphError",
-            message: "categorical_palette.palette: not a named palette: HSV_x",
-        });
+    it("is drawn as is unless it is computed", () => {
+        const palette = new CategoricalPalette({ categories: ["a"], colors: ["red"] });
+        assert.equal(drawn_palette(palette), palette);
+        assert.equal(drawn_palette(null), null);
     });
 });
 
@@ -1122,47 +1200,105 @@ describe("validate_colors_configuration", () => {
     });
 
     it("accepts a valid categorical palette", () => {
-        validate_colors({ palette: new CategoricalPalette({ keys: ["a", "b"], colors: ["red", "blue"] }) });
+        validate_colors({ palette: new CategoricalPalette({ categories: ["a", "b"], colors: ["red", "blue"] }) });
     });
 
-    it("requires distinct keys and a color for each in a categorical palette", () => {
+    it("requires distinct categories and a color for each in a categorical palette", () => {
         assert_invalid(
             () => {
-                validate_colors({ palette: new CategoricalPalette({ keys: [], colors: [] }) });
+                validate_colors({ palette: new CategoricalPalette({ categories: [], colors: [] }) });
             },
             ".palette",
             `empty dict ${PART}.palette`,
         );
         assert_invalid(
             () => {
-                validate_colors({ palette: new CategoricalPalette({ keys: ["a", "b"], colors: ["red"] }) });
+                validate_colors({ palette: new CategoricalPalette({ categories: ["a", "b"], colors: ["red"] }) });
             },
             ".palette.colors",
-            `invalid length of ${PART}.palette.colors: 1\nis different from length of ${PART}.palette.keys: 2`,
+            `invalid length of ${PART}.palette.colors: 1\nis different from length of ${PART}.palette.categories: 2`,
         );
         assert_invalid(
             () => {
                 validate_colors({
-                    palette: new CategoricalPalette({ keys: ["a", "b", "a"], colors: ["red", "green", "blue"] }),
+                    palette: new CategoricalPalette({ categories: ["a", "b", "a"], colors: ["red", "green", "blue"] }),
                 });
             },
-            ".palette.keys[2]",
-            `duplicate key ${PART}.palette.keys[2]: a`,
+            ".palette.categories[2]",
+            `duplicate category ${PART}.palette.categories[2]: a`,
+        );
+    });
+
+    it("accepts a valid computed categorical palette", () => {
+        validate_colors({ palette: categorical_palette(["b", "a", "b", ""]) });
+        validate_colors({ palette: categorical_palette(["a"], { palette: "Reds_r_o:0.1:transparent" }) });
+        validate_colors({
+            palette: categorical_palette(["a"], {
+                palette: [
+                    [-1, "red"],
+                    [1, "blue"],
+                ],
+            }),
+        });
+    });
+
+    it("requires categories, a valid color scale and a valid empty color in a computed categorical palette", () => {
+        assert_invalid(
+            () => {
+                validate_colors({ palette: categorical_palette([]) });
+            },
+            ".palette.categories",
+            `empty vector ${PART}.palette.categories`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ palette: categorical_palette(["a"], { palette: "Plaid" }) });
+            },
+            ".palette.palette.name",
+            `invalid ${PART}.palette.palette.name: Plaid`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({
+                    palette: categorical_palette(["a"], {
+                        palette: new ContinuousPalette({ values: [1, 1], colors: ["red", "blue"] }),
+                    }),
+                });
+            },
+            ".palette.palette.values[0]",
+            `range low limit ${PART}.palette.palette.values[0]: 1.0\n` +
+                `is not below high limit ${PART}.palette.palette.values[1]: 1.0`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ palette: categorical_palette(["a"], { empty_color: "Oobleck" }) });
+            },
+            ".palette.empty_color",
+            `invalid ${PART}.palette.empty_color: Oobleck`,
+        );
+        assert_invalid(
+            () => {
+                validate_colors({ palette: categorical_palette(["a", ""], { empty_color: null }) });
+            },
+            ".palette.categories[1]",
+            `empty ${PART}.palette.categories[1]\nfor ${PART}.palette.empty_color: null`,
         );
     });
 
     it("rejects a numeric scale with a categorical palette", () => {
-        assert_invalid(
-            () => {
-                validate_colors({
-                    palette: new CategoricalPalette({ keys: ["a"], colors: ["red"] }),
-                    scale: { minimum: 0 },
-                });
-            },
-            ".palette",
-            `can't specify both categorical ${PART}.palette\n` +
-                `and any of ${PART}.scale.(minimum,maximum,log_base,percent)`,
-        );
+        for (const palette of [
+            new CategoricalPalette({ categories: ["a"], colors: ["red"] }),
+            categorical_palette(["a"]),
+        ]) {
+            assert_invalid(
+                () => {
+                    validate_colors({ palette, scale: { minimum: 0 } });
+                },
+                ".palette",
+                `can't specify both categorical ${PART}.palette\n` +
+                    `and any of ${PART}.scale.(minimum,maximum,log_base,percent)`,
+            );
+        }
     });
 });
 

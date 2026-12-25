@@ -7,7 +7,12 @@
         }
     },
     "expected": {
-        "keys": ["a", "b"],
-        "colors": ["#00DFD6", "#FF0000"]
+        "kind": "ComputedCategoricalPalette",
+        "categories": ["b", "a"],
+        "palette": {
+            "kind": "NamedPalette",
+            "name": "HSV"
+        },
+        "empty_color": null
     }
 }

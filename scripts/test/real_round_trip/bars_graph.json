@@ -45,7 +45,16 @@
                 {
                     "values": { "vector": { "$buffer": 7 }, "title": null },
                     "colors": {
-                        "palette": null,
+                        "palette": {
+                            "kind": "ComputedCategoricalPalette",
+                            "categories": { "$buffer": 9 },
+                            "palette": {
+                                "kind": "ContinuousPalette",
+                                "values": { "$buffer": 10 },
+                                "colors": { "$buffer": 11 }
+                            },
+                            "empty_color": null
+                        },
                         "fixed": null,
                         "by_density": false,
                         "scale": {
@@ -181,6 +190,9 @@
         { "dtype": "float64", "values": [0, 0.5, 1] },
         { "dtype": "float64", "values": [1, 2, 3] },
         { "dtype": "string", "values": ["x", "y", "x"] },
-        { "dtype": "int32", "values": [1, 0] }
+        { "dtype": "int32", "values": [1, 0] },
+        { "dtype": "string", "values": ["y", "x", "y"] },
+        { "dtype": "float64", "values": [0, 10] },
+        { "dtype": "string", "values": ["red", "blue"] }
     ]
 }

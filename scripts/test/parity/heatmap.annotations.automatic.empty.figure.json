@@ -60,7 +60,7 @@
             "yaxis": "y99",
             "name": "yes",
             "marker": {
-                "color": "#FF0000"
+                "color": "#ff0000"
             },
             "legend": "legend",
             "showlegend": true,
@@ -75,7 +75,7 @@
             "name": "is",
             "orientation": "h",
             "marker": {
-                "color": ["#FF0000", "grey", "#00DFD6"]
+                "color": ["#ff0000", "grey", "#00DFD6"]
             },
             "hoverinfo": "none",
             "showlegend": false
@@ -241,7 +241,7 @@
             "layout": {}
         },
         "uirevision": "05dcbf3dcccd5c23",
-        "datarevision": "3c5e537c36b1246f"
+        "datarevision": "743747404af80814"
     },
     "config": {
         "doubleClick": "reset",
