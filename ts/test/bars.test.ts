@@ -4,8 +4,9 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { EMPTY_CATEGORY_COLOR, type PlotlyFigure, type PointHover, type TraceHover } from "../src/render/common.ts";
+import type { PlotlyFigure, PointHover, TraceHover } from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
+import { EMPTY_CATEGORY_COLOR } from "../src/schema/constants.ts";
 import {
     AnnotationData,
     AutomaticColors,

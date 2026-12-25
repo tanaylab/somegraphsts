@@ -1,0 +1,147 @@
+{
+    "$schema": "../../../schema/somegraphs.constants.schema.json",
+    "version": "1.0",
+    "title": "Fixture constants",
+    "description": "Constants of every type, for the golden files.",
+    "constants": {
+        "DEFAULT_COLOR": {
+            "doc": "The color of a {Circle} by default.",
+            "public": true,
+            "type": {
+                "type": "string"
+            },
+            "value": "grey"
+        },
+        "DEFAULT_FORMAT": {
+            "doc": "The format of a hover by default.",
+            "public": true,
+            "type": {
+                "$ref": "somegraphs.schema.json#/$defs/HoverFormat"
+            },
+            "value": {
+                "kind": "NumberFormat",
+                "digits": 2
+            }
+        },
+        "DEFAULT_SIZE": {
+            "doc": "The size of a graph by default.",
+            "public": true,
+            "type": {
+                "$ref": "somegraphs.schema.json#/$defs/Size"
+            },
+            "value": {
+                "width": 400,
+                "height": 300
+            }
+        },
+        "DEFAULT_MODE": {
+            "doc": "The mode by default.",
+            "public": false,
+            "type": {
+                "$ref": "somegraphs.schema.json#/$defs/Mode"
+            },
+            "value": "fast"
+        },
+        "SEPARATOR": {
+            "doc": "A narrow no-break space.",
+            "public": false,
+            "type": {
+                "type": "string"
+            },
+            "value": "\u202f"
+        },
+        "COUNT": {
+            "doc": "An integer.",
+            "public": false,
+            "type": {
+                "type": "integer"
+            },
+            "value": 3
+        },
+        "RATIO": {
+            "doc": "A number.",
+            "public": false,
+            "type": {
+                "type": "number"
+            },
+            "value": 0.25
+        },
+        "IS_ON": {
+            "doc": "A boolean.",
+            "public": false,
+            "type": {
+                "type": "boolean"
+            },
+            "value": true
+        },
+        "STYLES": {
+            "doc": "Some styles.",
+            "public": false,
+            "type": {
+                "type": "array",
+                "items": {
+                    "$ref": "somegraphs.schema.json#/$defs/DistributionStyle"
+                }
+            },
+            "value": ["CurveDistribution", "BoxDistribution"]
+        },
+        "PAIRS": {
+            "doc": "Some pairs of a number and a string.",
+            "public": false,
+            "type": {
+                "type": "array",
+                "items": {
+                    "type": "array",
+                    "prefixItems": [
+                        {
+                            "type": "number"
+                        },
+                        {
+                            "type": "string"
+                        }
+                    ],
+                    "items": false
+                }
+            },
+            "value": [
+                [0, "red"],
+                [1, "blue"]
+            ]
+        },
+        "LEVELS": {
+            "doc": "A level of each of some names.",
+            "public": false,
+            "type": {
+                "type": "object",
+                "propertyNames": {
+                    "enum": ["low", "high"]
+                },
+                "additionalProperties": {
+                    "type": "string",
+                    "enum": ["on", "off"]
+                }
+            },
+            "value": {
+                "low": "off",
+                "high": "on"
+            }
+        },
+        "SCALES": {
+            "doc": "Some numbers of each name.",
+            "public": false,
+            "type": {
+                "type": "object",
+                "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                        "type": "number"
+                    }
+                }
+            },
+            "value": {
+                "first": [0, 0.5, 1],
+                "second": []
+            }
+        }
+    }
+}

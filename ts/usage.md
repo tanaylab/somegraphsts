@@ -713,6 +713,12 @@ is drawn. {@link NAMED_COLOR_SCALES} holds the named color scales.
 {@link is_specified_field} says whether a field of a configuration differs from its default. {@link is_relevant_field}
 says whether the graph draws the field. A heatmap graph's `data_size` and `cell_size` are under "Drawing a graph".
 
+The helpers read the constants of `schema/somegraphs.constants.json`, so every language has the same values from one
+source, and writes only the helpers' code by hand. The generator writes them into the generated module. The public
+ones are part of the API: {@link NAMED_COLOR_SCALES}, {@link EMPTY_CATEGORY_COLOR} and {@link DEFAULT_HOVER_FORMAT}. The
+others are internal: the characters and the digits of the number texts, and the tables of what hides each field of an
+axis (`AXIS_FIELD_HIDERS`, `AXIS_FACTS` and `DENSITY_STYLES`). Each constant's doc says what it holds.
+
 ### The helpers' fixture
 
 Every language's helpers pass the helpers' fixture. Its cases are the JSON files in `scripts/test/helpers/` of this

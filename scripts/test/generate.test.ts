@@ -12,6 +12,8 @@ const INPUTS_FIXTURE = join(import.meta.dirname, "fixtures", "somegraphs.schema.
 const OUTPUTS_FIXTURE = join(import.meta.dirname, "fixtures", "somegraphs.outputs.schema.json");
 const VIEWS_FIXTURE = join(import.meta.dirname, "fixtures", "somegraphs.views.json");
 const VIEWS_SCHEMA = join(import.meta.dirname, "..", "..", "schema", "somegraphs.views.schema.json");
+const CONSTANTS_FIXTURE = join(import.meta.dirname, "fixtures", "somegraphs.constants.json");
+const CONSTANTS_SCHEMA = join(import.meta.dirname, "..", "..", "schema", "somegraphs.constants.schema.json");
 const GENERATOR = join(import.meta.dirname, "..", "generator", "generate.ts");
 const GOLDEN = join(import.meta.dirname, "golden");
 
@@ -43,6 +45,7 @@ describe("generate", () => {
                 fixture_file(INPUTS_FIXTURE),
                 fixture_file(OUTPUTS_FIXTURE),
                 { views: fixture_file(VIEWS_FIXTURE), schema: fixture_file(VIEWS_SCHEMA) },
+                { constants: fixture_file(CONSTANTS_FIXTURE), schema: fixture_file(CONSTANTS_SCHEMA) },
                 language,
                 golden_directory,
             );
@@ -54,7 +57,7 @@ describe("generate", () => {
                     readFileSync(join(golden_directory, golden), "utf8"),
                     `${golden} differs from the golden file; if the change is intended, regenerate the goldens with: ` +
                         `node scripts/generator/generate.ts ${INPUTS_FIXTURE} ${OUTPUTS_FIXTURE} ${VIEWS_FIXTURE} ` +
-                        `${VIEWS_SCHEMA} ${language} ${golden_directory}` +
+                        `${VIEWS_SCHEMA} ${CONSTANTS_FIXTURE} ${CONSTANTS_SCHEMA} ${language} ${golden_directory}` +
                         (golden === name ? "" : `, then rename ${name} to ${golden} there`),
                 );
             }
@@ -78,6 +81,8 @@ describe("generate", () => {
                 OUTPUTS_FIXTURE,
                 VIEWS_FIXTURE,
                 VIEWS_SCHEMA,
+                CONSTANTS_FIXTURE,
+                CONSTANTS_SCHEMA,
                 "typescript",
                 directory,
             );
@@ -90,10 +95,38 @@ describe("generate", () => {
 
     for (const parameters of [
         [],
-        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, VIEWS_FIXTURE, VIEWS_SCHEMA, "cobol", "out"],
-        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, VIEWS_FIXTURE, VIEWS_SCHEMA, "typescript"],
+        [
+            INPUTS_FIXTURE,
+            OUTPUTS_FIXTURE,
+            VIEWS_FIXTURE,
+            VIEWS_SCHEMA,
+            CONSTANTS_FIXTURE,
+            CONSTANTS_SCHEMA,
+            "cobol",
+            "out",
+        ],
+        [
+            INPUTS_FIXTURE,
+            OUTPUTS_FIXTURE,
+            VIEWS_FIXTURE,
+            VIEWS_SCHEMA,
+            CONSTANTS_FIXTURE,
+            CONSTANTS_SCHEMA,
+            "typescript",
+        ],
+        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, VIEWS_FIXTURE, VIEWS_SCHEMA, "typescript", "out"],
         [INPUTS_FIXTURE, OUTPUTS_FIXTURE, "typescript", "out"],
-        [INPUTS_FIXTURE, OUTPUTS_FIXTURE, VIEWS_FIXTURE, VIEWS_SCHEMA, "typescript", "a", "b"],
+        [
+            INPUTS_FIXTURE,
+            OUTPUTS_FIXTURE,
+            VIEWS_FIXTURE,
+            VIEWS_SCHEMA,
+            CONSTANTS_FIXTURE,
+            CONSTANTS_SCHEMA,
+            "typescript",
+            "a",
+            "b",
+        ],
     ]) {
         it(`rejects the command line parameters ${JSON.stringify(parameters.map((path) => basename(path)))}`, () => {
             const { status, stderr } = run_generator(...parameters);

@@ -4,11 +4,12 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { EMPTY_CATEGORY_COLOR, type PlotlyFigure, type PlotlyObject, type TraceHover } from "../src/render/common.ts";
+import type { PlotlyFigure, PlotlyObject, TraceHover } from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
 import { affine_values_at, heatmap_cell_hover, padded_cells, side_places } from "../src/render/heatmaps.ts";
 import { text_width } from "../src/render/text_widths.ts";
 import { trace_uid } from "../src/render/utilities.ts";
+import { EMPTY_CATEGORY_COLOR } from "../src/schema/constants.ts";
 import {
     AnnotationData,
     AutomaticColors,

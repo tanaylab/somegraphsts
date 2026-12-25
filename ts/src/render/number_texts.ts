@@ -4,6 +4,16 @@
 // number has all its digits (never `1e+21`).
 
 import {
+    DIGITS_PER_GROUP,
+    DIGITS_SEPARATOR,
+    EXPONENT_DIGITS,
+    EXPONENT_MARK,
+    INFINITY_TEXT,
+    NAN_TEXT,
+    NEGATIVE_INFINITY_TEXT,
+    PERCENT_SIGN,
+} from "../schema/internal_constants.ts";
+import {
     type HoverFormat,
     type LogBase,
     LogFormat,
@@ -13,8 +23,11 @@ import {
 } from "../schema/types.ts";
 import { check_integer, InvalidGraphError, range_error } from "../schema_support.ts";
 
-// The separator of the groups of digits: a narrow no-break space, the SI digit group separator.
-const DIGITS_SEPARATOR = "\u202F";
+// The groups of digits of the integer part of a number's text: each place which whole groups follow.
+const INTEGER_GROUPS = new RegExp(`(?<=[0-9])(?=(?:[0-9]{${String(DIGITS_PER_GROUP)}})+$)`, "g");
+
+// The groups of digits of the fraction part of a number's text, the last of which may be shorter.
+const FRACTION_GROUPS = new RegExp(`.{1,${String(DIGITS_PER_GROUP)}}`, "g");
 
 /** How a number is written as text: with a fixed number of `digits`, or of significant `sigdigits`. */
 export interface NumberTextOptions {
@@ -97,7 +110,7 @@ function check_at_least(path: string, value: number | null, minimum: number): vo
  */
 export function percent_text(value: number, options: NumberTextOptions): string {
     const text = checked_number_text("percent_text", 100 * value, options);
-    return Number.isFinite(value) ? `${text}%` : text;
+    return Number.isFinite(value) ? `${text}${PERCENT_SIGN}` : text;
 }
 
 /** How a number is written as text in scientific notation: with a fixed number of `digits` after the decimal point. */
@@ -133,8 +146,8 @@ export function scientific_text(value: number, options: ScientificTextOptions): 
         power = digits - decimals;
     }
     const mantissa = place_point(scaled, digits);
-    const exponent = `${power < 0 ? "-" : "+"}${String(Math.abs(power)).padStart(2, "0")}`;
-    return `${separated ? separate_digits(mantissa) : mantissa}e${exponent}`;
+    const exponent = `${power < 0 ? "-" : "+"}${String(Math.abs(power)).padStart(EXPONENT_DIGITS, "0")}`;
+    return `${separated ? separate_digits(mantissa) : mantissa}${EXPONENT_MARK}${exponent}`;
 }
 
 /**
@@ -212,9 +225,9 @@ export function log_hover_format(hover_format: HoverFormat, options: LogHoverFor
 // The text of a `value` which isn't finite, or `null` for a finite one.
 function special_text(value: number): string | null {
     if (Number.isNaN(value)) {
-        return "NaN";
+        return NAN_TEXT;
     } else if (!Number.isFinite(value)) {
-        return value > 0 ? "Inf" : "-Inf";
+        return value > 0 ? INFINITY_TEXT : NEGATIVE_INFINITY_TEXT;
     } else {
         return null;
     }
@@ -297,9 +310,9 @@ function separate_digits(text: string): string {
         throw new Error(`internal error: not the text of a number: ${text}`); // UNTESTED
     }
     const [, sign = "", integer = "", fraction, rest = ""] = parts;
-    const grouped_integer = integer.replace(/(?<=[0-9])(?=(?:[0-9]{3})+$)/g, DIGITS_SEPARATOR);
+    const grouped_integer = integer.replace(INTEGER_GROUPS, DIGITS_SEPARATOR);
     if (fraction === undefined) {
         return `${sign}${grouped_integer}${rest}`;
     }
-    return `${sign}${grouped_integer}.${(fraction.match(/.{1,3}/g) ?? []).join(DIGITS_SEPARATOR)}${rest}`;
+    return `${sign}${grouped_integer}.${(fraction.match(FRACTION_GROUPS) ?? []).join(DIGITS_SEPARATOR)}${rest}`;
 }

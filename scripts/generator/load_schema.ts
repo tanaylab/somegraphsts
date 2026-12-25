@@ -257,6 +257,7 @@ export function load_schema(inputs: SchemaFile, outputs: SchemaFile | null = nul
         tree,
         graphs: graph_kinds(definitions, inputs.name),
         views: new Map(),
+        constants: [],
     };
     for (const definition of definitions.values()) {
         if (definition.kind === "union") {

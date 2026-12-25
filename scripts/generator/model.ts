@@ -341,7 +341,39 @@ export type View = { readonly name: string; readonly doc: Doc } & (
     VectorView | EntitiesView | ArrangementView | VectorDataView | MatrixView | SideView | AnnotationsView | PartsView
 );
 
-/** Both schema files, and the views file. */
+/**
+ * The type of a constant. A `scalar` is a string, an integer, a number or a boolean; a string may be restricted to
+ * `values`. A `definition` names a struct, a union or an enum in {@link Model.definitions}. A `tuple` has an element of
+ * each of its `elements` types. A `map` has string keys (maybe restricted to `keys`) and values of one type; its order
+ * doesn't matter.
+ */
+export type ConstantType =
+    | {
+          readonly kind: "scalar";
+          readonly scalar: Exclude<ScalarName, "number_or_string">;
+          readonly values: readonly string[] | null;
+      }
+    | { readonly kind: "definition"; readonly name: string }
+    | { readonly kind: "array"; readonly element: ConstantType }
+    | { readonly kind: "tuple"; readonly elements: readonly ConstantType[] }
+    | { readonly kind: "map"; readonly keys: readonly string[] | null; readonly value: ConstantType };
+
+/** A constant of the constants file, which each language's module holds. */
+export interface Constant {
+    /** The name, in upper snake case. */
+    readonly name: string;
+    readonly doc: Doc;
+    /**
+     * Whether it is part of the API, exported and in the docs. Otherwise only the code of somegraphsts and of the
+     * ports reads it.
+     */
+    readonly is_public: boolean;
+    readonly type: ConstantType;
+    /** The value, as JSON. A value of a struct or a union is as on the wire, with its `kind` tag. */
+    readonly value: JsonValue;
+}
+
+/** Both schema files, the views file and the constants file. */
 export interface Model {
     /**
      * The `major.minor` version of the schema. Every message on the wire is `{"version": ..., "value": ...}`. Readers
@@ -361,4 +393,6 @@ export interface Model {
     readonly graphs: readonly GraphKind[];
     /** The views of each graph kind, by its name, in the order of the views file. Empty without a views file. */
     readonly views: ReadonlyMap<string, readonly View[]>;
+    /** The constants, in the order of the constants file. Empty without a constants file. */
+    readonly constants: readonly Constant[];
 }

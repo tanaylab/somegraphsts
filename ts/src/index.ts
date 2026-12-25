@@ -41,10 +41,7 @@ export { fetched_font, figure_fonts, FontLoadError, load_fonts, used_fonts } fro
 export {
     categorical_palette,
     type ContinuousColors,
-    DEFAULT_HOVER_FORMAT,
-    EMPTY_CATEGORY_COLOR,
     is_specified_field,
-    NAMED_COLOR_SCALES,
     type PathOptions,
     type PlotlyFigure,
     type PlotlyObject,
@@ -85,6 +82,7 @@ export { type PlotlyLibrary, show_error, type ShownGraph, type ShowOptions } fro
 export { show_page } from "./render/show_page.ts";
 export { type ShownDrawing } from "./render/shown_drawings.ts";
 export { set_text_measurer, type TextMeasurer } from "./render/text_widths.ts";
+export * from "./schema/constants.ts";
 export * from "./schema/types.ts";
 export {
     type IntegerArray,

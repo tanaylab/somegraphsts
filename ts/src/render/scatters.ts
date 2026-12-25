@@ -30,7 +30,6 @@ import {
 import { type IntegerArray, InvalidGraphError, location, type NumberArray, type Where } from "../schema_support.ts";
 import {
     atand,
-    type AxisFacts,
     categorical_colors_dict,
     drawn_palette,
     float32_text,
@@ -205,17 +204,14 @@ function validate_labels_configuration(where: Where, labels: LabelsConfiguration
     }
 }
 
-/** What a points graph, a line graph or a lines graph draws of each of its axes: everything. */
-export const SCATTERS_AXIS_FACTS: AxisFacts = {};
-
 // Validate the configuration of a points graph. Edges can't have continuous colors. Diagonal bands and the same scale
 // require matching scales of the axes.
 function validate_points_graph_configuration(where: Where, configuration: PointsGraphConfiguration): void {
     validate_figure_configuration([...where, "figure"], configuration.figure);
     validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
-    validate_axis_fields(where, configuration, "x_axis", SCATTERS_AXIS_FACTS);
+    validate_axis_fields(where, configuration, "x_axis");
     validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
-    validate_axis_fields(where, configuration, "y_axis", SCATTERS_AXIS_FACTS);
+    validate_axis_fields(where, configuration, "y_axis");
     validate_scatters_configuration([...where, "points"], configuration.points, true);
     validate_labels_configuration([...where, "labels"], configuration.labels);
     validate_scatters_configuration([...where, "borders"], configuration.borders);
@@ -245,9 +241,9 @@ function validate_line_graph_configuration(
 ): void {
     validate_figure_configuration([...where, "figure"], configuration.figure);
     validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
-    validate_axis_fields(where, configuration, "x_axis", SCATTERS_AXIS_FACTS);
+    validate_axis_fields(where, configuration, "x_axis");
     validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
-    validate_axis_fields(where, configuration, "y_axis", SCATTERS_AXIS_FACTS);
+    validate_axis_fields(where, configuration, "y_axis");
     validate_line_configuration([...where, "line"], configuration.line);
     if (configuration.kind === "LinesGraphConfiguration") {
         validate_legend_configuration([...where, "legend"], configuration.legend);

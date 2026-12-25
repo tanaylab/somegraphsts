@@ -20,10 +20,10 @@ import {
     type ValuesOrientation,
 } from "../schema/types.ts";
 import { InvalidGraphError, location, type NumberArray } from "../schema_support.ts";
-import { any_bars_graph_to_figure, bars_axis_facts, validate_any_bars_graph } from "./bars.ts";
+import { any_bars_graph_to_figure, validate_any_bars_graph } from "./bars.ts";
 import { figure_with_fonts, used_fonts } from "./bundled_fonts.ts";
 import {
-    type AxisFacts,
+    axis_facts,
     irrelevant_axis_field_reason,
     type LaidOutFigure,
     type PathOptions,
@@ -34,22 +34,12 @@ import {
     type Range,
     type TraceHover,
 } from "./common.ts";
-import {
-    any_distribution_graph_to_figure,
-    distributions_axis_facts,
-    validate_any_distribution_graph,
-} from "./distributions.ts";
+import { any_distribution_graph_to_figure, validate_any_distribution_graph } from "./distributions.ts";
 import { place_heatmap } from "./heatmap_placement.ts";
 import { heatmap_graph_to_figure, validate_heatmap_graph } from "./heatmaps.ts";
 import { KeyBuilder, type KeyScalar } from "./keys.ts";
 import { figure_with_kind, GraphFigure } from "./results.ts";
-import {
-    type AxisLine,
-    type PointLabels,
-    SCATTERS_AXIS_FACTS,
-    scatters_graph_to_figure,
-    validate_scatters_graph,
-} from "./scatters.ts";
+import { type AxisLine, type PointLabels, scatters_graph_to_figure, validate_scatters_graph } from "./scatters.ts";
 
 /** A graph of a kind which is drawn. */
 export type DrawnGraph =
@@ -132,24 +122,6 @@ export function is_relevant_field(configuration: AbstractGraphConfiguration, opt
     }
     const facts = axis_facts(configuration, axis_field);
     return irrelevant_axis_field_reason(axis_field, axis, axis_path_fields.join("."), facts) === null;
-}
-
-// What the graph of a `configuration` draws of the axis at its `axis_field`.
-function axis_facts(configuration: AbstractGraphConfiguration, axis_field: string): AxisFacts {
-    switch (configuration.kind) {
-        case "PointsGraphConfiguration":
-        case "LineGraphConfiguration":
-        case "LinesGraphConfiguration":
-            return SCATTERS_AXIS_FACTS;
-        case "BarsGraphConfiguration":
-        case "SeriesBarsGraphConfiguration":
-            return bars_axis_facts(axis_field);
-        case "DistributionGraphConfiguration":
-        case "DistributionsGraphConfiguration":
-            return distributions_axis_facts(configuration, axis_field);
-        case "HeatmapGraphConfiguration":
-            throw new Error(`internal error: no ${axis_field} in a heatmap graph`); // ONLY SEEMS TESTED
-    }
 }
 
 /**

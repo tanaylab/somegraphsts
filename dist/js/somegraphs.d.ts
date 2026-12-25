@@ -7161,16 +7161,6 @@ export type ContinuousColors = readonly (readonly [
 	string
 ])[];
 /**
- * The color scales which a {@link NamedPalette} names. Its name may add suffixes, which change the scale (see
- * {@link NamedPalette}).
- */
-export declare const NAMED_COLOR_SCALES: ReadonlyMap<string, ContinuousColors>;
-/**
- * The color of the entities whose categorical value is empty, by default. The `HSV` color scale of a computed palette
- * holds only fully saturated colors, and this isn't one of them.
- */
-export declare const EMPTY_CATEGORY_COLOR = "grey";
-/**
  * A categorical palette of some values, whose colors are taken from a color scale when the graph is drawn (see
  * {@link ComputedCategoricalPalette}). It is only checked then.
  *
@@ -7208,11 +7198,6 @@ export interface PlotlyFigure {
 	/** The frames of an animation (none). */
 	readonly frames: PlotlyObject[];
 }
-/**
- * The format of a value of a hover when no `hover_format` is given, for a floating point value: 3 significant digits.
- * An integer value is shown in full.
- */
-export declare const DEFAULT_HOVER_FORMAT: NumberFormat;
 /** A graph of a kind which is drawn. */
 export type DrawnGraph = PointsGraph | LineGraph | LinesGraph | BarsGraph | SeriesBarsGraph | DistributionGraph | DistributionsGraph | HeatmapGraph;
 /**
@@ -7979,6 +7964,24 @@ export type TextMeasurer = (text: string, font: FontConfiguration, font_family: 
  * @param measurer The measurer, or `null` for the default one.
  */
 export declare function set_text_measurer(measurer: TextMeasurer | null): void;
+/**
+ * The color scales which a {@link NamedPalette} names. Its name may add suffixes, which change the scale (see {@link
+ * NamedPalette}). Each scale is the value of each of its colors, in non-decreasing order, from 0 to 1.
+ */
+export declare const NAMED_COLOR_SCALES: ReadonlyMap<string, readonly (readonly [
+	number,
+	string
+])[]>;
+/**
+ * The color of the entities whose categorical value is empty, by default. The `HSV` color scale of a computed palette
+ * holds only fully saturated colors, and this isn't one of them.
+ */
+export declare const EMPTY_CATEGORY_COLOR: string;
+/**
+ * The format of a value of a hover when no `hover_format` is given, for a floating point value: 3 significant digits.
+ * An integer value is shown in full.
+ */
+export declare const DEFAULT_HOVER_FORMAT: NumberFormat;
 /**
  * A leaf which holds a value per entity: the values of a role, the entities they belong to, or the arrangement of the
  * entities of a heatmap side.

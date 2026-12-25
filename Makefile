@@ -38,13 +38,14 @@ TS_DOCS = ts/usage.md $(TS_CONSUMER)
 # The tracked scripts and the untracked ones which aren't ignored (so not e.g. the coverage files of the Julia tests).
 SCRIPTS = $(shell git ls-files --cached --others --exclude-standard scripts)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
+# The schema files, in the order of the generator's parameters.
 SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json schema/somegraphs.views.json \
-    schema/somegraphs.views.schema.json
+    schema/somegraphs.views.schema.json schema/somegraphs.constants.json schema/somegraphs.constants.schema.json
 WASM_TS = ts/src/generated/somegraphs_wasm.ts
 # The page templates, which the bundle holds for its downloads of a graph as a page.
 PAGE_TEMPLATES_TS = ts/src/generated/page_templates.ts
-SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/parts.ts ts/src/schema/check_schema.js \
-    ts/src/schema/check_schema.d.ts
+SCHEMA_TS = ts/src/schema/types.ts ts/src/schema/keys.ts ts/src/schema/parts.ts ts/src/schema/constants.ts \
+    ts/src/schema/internal_constants.ts ts/src/schema/check_schema.js ts/src/schema/check_schema.d.ts
 # wawoff2's WOFF2 decoder, which the subsetter entry bundles (see scripts/woff2_decoder.ts).
 WOFF2_DECODER = ts/src/generated/woff2_decoder.cjs
 # svg-to-pdfkit with our fixes, which the PDF entry bundles (see scripts/svg_to_pdfkit.ts).

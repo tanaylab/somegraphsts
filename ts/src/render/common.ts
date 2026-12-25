@@ -4,6 +4,8 @@
 
 import plotly_color from "plotly.js/src/components/color/index.js";
 
+import { DEFAULT_HOVER_FORMAT, NAMED_COLOR_SCALES } from "../schema/constants.ts";
+import { AXIS_FACTS, AXIS_FIELD_HIDERS, DENSITY_STYLES } from "../schema/internal_constants.ts";
 import {
     type AbstractGraphConfiguration,
     type AnnotationData,
@@ -17,6 +19,7 @@ import {
     ComputedCategoricalPalette,
     type ComputedCategoricalPaletteOptions,
     type ContinuousPalette,
+    type DistributionStyle,
     type FigureConfiguration,
     type FontConfiguration,
     type GraphSizes,
@@ -26,7 +29,6 @@ import {
     type MarginsConfiguration,
     type MatrixHoverLine,
     NamedPalette,
-    NumberFormat,
     type NumericPalette,
     type Palette,
     type ScaleConfiguration,
@@ -60,372 +62,6 @@ import {
 
 /** A continuous color scale: the value of each of its colors, in non-decreasing order, from 0 to 1. */
 export type ContinuousColors = readonly (readonly [number, string])[];
-
-/**
- * A continuous color scale of colors which are evenly spaced from 0 to 1.
- *
- * @param colors The colors.
- * @returns The color scale.
- */
-export function continuous_colors_scale(colors: readonly string[]): ContinuousColors {
-    return colors.map((color, index) => [index / (colors.length - 1), color]);
-}
-
-/**
- * The color scales which a {@link NamedPalette} names. Its name may add suffixes, which change the scale (see
- * {@link NamedPalette}).
- */
-export const NAMED_COLOR_SCALES: ReadonlyMap<string, ContinuousColors> = new Map([
-    [
-        "Twilight",
-        continuous_colors_scale([
-            "#e2d9e2",
-            "#9ebbc9",
-            "#6785be",
-            "#5e43a5",
-            "#421257",
-            "#471340",
-            "#8e2c50",
-            "#ba6657",
-            "#ceac94",
-            "#e2d9e2",
-        ]),
-    ],
-    [
-        "IceFire",
-        continuous_colors_scale([
-            "#000000",
-            "#001f4d",
-            "#003786",
-            "#0e58a8",
-            "#217eb8",
-            "#30a4ca",
-            "#54c8df",
-            "#9be4ef",
-            "#e1e9d1",
-            "#f3d573",
-            "#e7b000",
-            "#da8200",
-            "#c65400",
-            "#ac2301",
-            "#820000",
-            "#4c0000",
-            "#000000",
-        ]),
-    ],
-    [
-        "Edge",
-        continuous_colors_scale([
-            "#313131",
-            "#3d019d",
-            "#3810dc",
-            "#2d47f9",
-            "#2593ff",
-            "#2adef6",
-            "#60fdfa",
-            "#aefdff",
-            "#f3f3f1",
-            "#fffda9",
-            "#fafd5b",
-            "#f7da29",
-            "#ff8e25",
-            "#f8432d",
-            "#d90d39",
-            "#97023d",
-            "#313131",
-        ]),
-    ],
-    [
-        "Phase",
-        continuous_colors_scale([
-            "rgb(167, 119, 12)",
-            "rgb(197, 96, 51)",
-            "rgb(217, 67, 96)",
-            "rgb(221, 38, 163)",
-            "rgb(196, 59, 224)",
-            "rgb(153, 97, 244)",
-            "rgb(95, 127, 228)",
-            "rgb(40, 144, 183)",
-            "rgb(15, 151, 136)",
-            "rgb(39, 153, 79)",
-            "rgb(119, 141, 17)",
-            "rgb(167, 119, 12)",
-        ]),
-    ],
-    [
-        "HSV",
-        continuous_colors_scale([
-            "#ff0000",
-            "#ffa700",
-            "#afff00",
-            "#08ff00",
-            "#00ff9f",
-            "#00b7ff",
-            "#0010ff",
-            "#9700ff",
-            "#ff00bf",
-            "#ff0000",
-        ]),
-    ],
-    [
-        "mrybm",
-        continuous_colors_scale([
-            "#f884f7",
-            "#f968c4",
-            "#ea4388",
-            "#cf244b",
-            "#b51a15",
-            "#bd4304",
-            "#cc6904",
-            "#d58f04",
-            "#cfaa27",
-            "#a19f62",
-            "#588a93",
-            "#2269c4",
-            "#3e3ef0",
-            "#6b4ef9",
-            "#956bfa",
-            "#cd7dfe",
-            "#f884f7",
-        ]),
-    ],
-    [
-        "mygbm",
-        continuous_colors_scale([
-            "#ef55f1",
-            "#fb84ce",
-            "#fbafa1",
-            "#fcd471",
-            "#f0ed35",
-            "#c6e516",
-            "#96d310",
-            "#61c10b",
-            "#31ac28",
-            "#439064",
-            "#3d719a",
-            "#284ec8",
-            "#2e21ea",
-            "#6324f5",
-            "#9139fa",
-            "#c543fa",
-            "#ef55f1",
-        ]),
-    ],
-    [
-        "Blackbody",
-        [
-            [0, "rgb(0,0,0)"],
-            [0.2, "rgb(230,0,0)"],
-            [0.4, "rgb(230,210,0)"],
-            [0.7, "rgb(255,255,255)"],
-            [1, "rgb(160,200,255)"],
-        ],
-    ],
-    ["Bluered", continuous_colors_scale(["rgb(0,0,255)", "rgb(255,0,0)"])],
-    [
-        "Blues",
-        [
-            [0, "rgb(5,10,172)"],
-            [0.35, "rgb(40,60,190)"],
-            [0.5, "rgb(70,100,245)"],
-            [0.6, "rgb(90,120,245)"],
-            [0.7, "rgb(106,137,247)"],
-            [1, "rgb(220,220,220)"],
-        ],
-    ],
-    [
-        "Cividis",
-        continuous_colors_scale([
-            "rgb(0,32,76)",
-            "rgb(0,42,102)",
-            "rgb(0,52,110)",
-            "rgb(39,63,108)",
-            "rgb(60,74,107)",
-            "rgb(76,85,107)",
-            "rgb(91,95,109)",
-            "rgb(104,106,112)",
-            "rgb(117,117,117)",
-            "rgb(131,129,120)",
-            "rgb(146,140,120)",
-            "rgb(161,152,118)",
-            "rgb(176,165,114)",
-            "rgb(192,177,109)",
-            "rgb(209,191,102)",
-            "rgb(225,204,92)",
-            "rgb(243,219,79)",
-            "rgb(255,233,69)",
-        ]),
-    ],
-    [
-        "Earth",
-        [
-            [0, "rgb(0,0,130)"],
-            [0.1, "rgb(0,180,180)"],
-            [0.2, "rgb(40,210,40)"],
-            [0.4, "rgb(230,230,50)"],
-            [0.6, "rgb(120,70,20)"],
-            [1, "rgb(255,255,255)"],
-        ],
-    ],
-    [
-        "Electric",
-        [
-            [0, "rgb(0,0,0)"],
-            [0.15, "rgb(30,0,100)"],
-            [0.4, "rgb(120,0,100)"],
-            [0.6, "rgb(160,90,0)"],
-            [0.8, "rgb(230,200,0)"],
-            [1, "rgb(255,250,220)"],
-        ],
-    ],
-    [
-        "Greens",
-        continuous_colors_scale([
-            "rgb(0,68,27)",
-            "rgb(0,109,44)",
-            "rgb(35,139,69)",
-            "rgb(65,171,93)",
-            "rgb(116,196,118)",
-            "rgb(161,217,155)",
-            "rgb(199,233,192)",
-            "rgb(229,245,224)",
-            "rgb(247,252,245)",
-        ]),
-    ],
-    ["Greys", continuous_colors_scale(["rgb(0,0,0)", "rgb(255,255,255)"])],
-    [
-        "Hot",
-        [
-            [0, "rgb(0,0,0)"],
-            [0.3, "rgb(230,0,0)"],
-            [0.6, "rgb(255,210,0)"],
-            [1, "rgb(255,255,255)"],
-        ],
-    ],
-    [
-        "Jet",
-        [
-            [0, "rgb(0,0,131)"],
-            [0.125, "rgb(0,60,170)"],
-            [0.375, "rgb(5,255,255)"],
-            [0.625, "rgb(255,255,0)"],
-            [0.875, "rgb(250,0,0)"],
-            [1, "rgb(128,0,0)"],
-        ],
-    ],
-    [
-        "Picnic",
-        continuous_colors_scale([
-            "rgb(0,0,255)",
-            "rgb(51,153,255)",
-            "rgb(102,204,255)",
-            "rgb(153,204,255)",
-            "rgb(204,204,255)",
-            "rgb(255,255,255)",
-            "rgb(255,204,255)",
-            "rgb(255,153,255)",
-            "rgb(255,102,204)",
-            "rgb(255,102,102)",
-            "rgb(255,0,0)",
-        ]),
-    ],
-    [
-        "Portland",
-        continuous_colors_scale([
-            "rgb(12,51,131)",
-            "rgb(10,136,186)",
-            "rgb(242,211,56)",
-            "rgb(242,143,56)",
-            "rgb(217,30,30)",
-        ]),
-    ],
-    [
-        "Rainbow",
-        continuous_colors_scale([
-            "rgb(150,0,90)",
-            "rgb(0,0,200)",
-            "rgb(0,25,255)",
-            "rgb(0,152,255)",
-            "rgb(44,255,150)",
-            "rgb(151,255,0)",
-            "rgb(255,234,0)",
-            "rgb(255,111,0)",
-            "rgb(255,0,0)",
-        ]),
-    ],
-    [
-        "RdBu",
-        [
-            [0, "rgb(5,10,172)"],
-            [0.35, "rgb(106,137,247)"],
-            [0.5, "rgb(190,190,190)"],
-            [0.6, "rgb(220,170,132)"],
-            [0.7, "rgb(230,145,90)"],
-            [1, "rgb(178,10,28)"],
-        ],
-    ],
-    ["BuWtRd", continuous_colors_scale(["rgb(5,10,172)", "rgb(255,255,255)", "rgb(178,10,28)"])],
-    ["WtYlOrRdDm", continuous_colors_scale(["white", "yellow", "orange", "darkred", "dimgray"])],
-    [
-        "Reds",
-        [
-            [0, "rgb(220,220,220)"],
-            [0.2, "rgb(245,195,157)"],
-            [0.4, "rgb(245,160,105)"],
-            [1, "rgb(178,10,28)"],
-        ],
-    ],
-    [
-        "Viridis",
-        [
-            [0, "#440154"],
-            [16 / 255, "#48186a"],
-            [32 / 255, "#472d7b"],
-            [48 / 255, "#424086"],
-            [64 / 255, "#3b528b"],
-            [80 / 255, "#33638d"],
-            [96 / 255, "#2c728e"],
-            [112 / 255, "#26828e"],
-            [128 / 255, "#21918c"],
-            [144 / 255, "#1fa088"],
-            [160 / 255, "#28ae80"],
-            [176 / 255, "#3fbc73"],
-            [192 / 255, "#5ec962"],
-            [208 / 255, "#84d44b"],
-            [224 / 255, "#addc30"],
-            [240 / 255, "#d8e219"],
-            [1, "#fde725"],
-        ],
-    ],
-    [
-        "YlGnBu",
-        continuous_colors_scale([
-            "rgb(8,29,88)",
-            "rgb(37,52,148)",
-            "rgb(34,94,168)",
-            "rgb(29,145,192)",
-            "rgb(65,182,196)",
-            "rgb(127,205,187)",
-            "rgb(199,233,180)",
-            "rgb(237,248,217)",
-            "rgb(255,255,217)",
-        ]),
-    ],
-    [
-        "YlOrRd",
-        continuous_colors_scale([
-            "rgb(128,0,38)",
-            "rgb(189,0,38)",
-            "rgb(227,26,28)",
-            "rgb(252,78,42)",
-            "rgb(253,141,60)",
-            "rgb(254,178,76)",
-            "rgb(254,217,118)",
-            "rgb(255,237,160)",
-            "rgb(255,255,204)",
-        ]),
-    ],
-]);
 
 // The color scales of the named palettes which were used so far, by their full names (with their suffixes).
 const CACHED_COLOR_SCALES = new Map<string, ContinuousColors>();
@@ -635,12 +271,6 @@ function with_ends(scale: [number, string][]): ContinuousColors {
 export function categorical_colors_dict(palette: CategoricalPalette): ReadonlyMap<string, string> {
     return new Map(palette.categories.map((category, index) => [category, palette.colors[index] as string]));
 }
-
-/**
- * The color of the entities whose categorical value is empty, by default. The `HSV` color scale of a computed palette
- * holds only fully saturated colors, and this isn't one of them.
- */
-export const EMPTY_CATEGORY_COLOR = "grey";
 
 /**
  * A categorical palette of some values, whose colors are taken from a color scale when the graph is drawn (see
@@ -1064,32 +694,101 @@ export interface AxisFacts {
     readonly not_positioned_reason?: string | null;
 }
 
-/** Why an axis which isn't positioned has no position. */
-export const NOT_POSITIONED_REASON = "for an axis which isn't positioned";
+// Why an axis which isn't positioned has no position.
+const NOT_POSITIONED_REASON = "for an axis which isn't positioned";
 
-/** The paths of the leaf fields of the configuration of an axis, in their order in the schema. */
-export const AXIS_FIELD_PATHS: readonly string[] = [
-    "scale.minimum",
-    "scale.maximum",
-    "scale.include_hidden",
-    "scale.log_base",
-    "scale.log_regularization",
-    "scale.percent",
-    "scale.ticks_digits",
-    "position",
-    "position_value",
-    "show_ticks",
-    "ticks_angle",
-    "ticks_font.size",
-    "ticks_font.is_bold",
-    "ticks_font.is_italic",
-    "show_grid",
-    "grid_color",
-    "title",
-    "title_font.size",
-    "title_font.is_bold",
-    "title_font.is_italic",
-];
+// Why the series axis of distributions which overlay each other has no title, ticks or scale.
+const OVERLAY_REASON = "for overlay (no graph.configuration.sub_graphs.separate)";
+
+// What hides each leaf field of an axis (see `AXIS_FIELD_HIDERS`), by the field's path in the axis.
+const HIDERS_PER_AXIS_PATH: ReadonlyMap<string, readonly AxisFieldHider[]> = new Map(AXIS_FIELD_HIDERS);
+
+// What may hide a leaf field of an axis (see `AXIS_FIELD_HIDERS`).
+type AxisFieldHider = (typeof AXIS_FIELD_HIDERS)[number][1][number];
+
+// A fact of an axis (see `AXIS_FACTS`).
+type AxisFact = "no_title" | "no_ticks" | "not_numeric" | "not_positioned";
+
+// When a fact of an axis holds (see `AXIS_FACTS`).
+type AxisFactCondition = "always" | "separate" | "overlay" | "no_density_scale";
+
+/**
+ * What a graph draws of one of its axes (see `AXIS_FACTS`), with the reason of each fact which holds.
+ *
+ * @param configuration The configuration of the graph.
+ * @param axis_field The field of the axis in the configuration.
+ * @returns What the graph draws of the axis.
+ */
+export function axis_facts(configuration: AbstractGraphConfiguration, axis_field: string): AxisFacts {
+    const conditions = AXIS_FACTS.get(configuration.kind)?.get(axis_field);
+    if (conditions === undefined) {
+        throw new Error(`internal error: no ${axis_field} in ${configuration.kind}`); // ONLY SEEMS TESTED
+    }
+    const facts: Record<string, string> = {};
+    for (const [fact, condition] of conditions) {
+        if (is_axis_fact_condition(configuration, condition)) {
+            facts[`${fact}_reason`] = axis_fact_reason(configuration, axis_field, fact, condition);
+        }
+    }
+    return facts;
+}
+
+// Whether the condition of a fact of an axis holds for the configuration of a graph (see `AXIS_FACTS`).
+function is_axis_fact_condition(configuration: AbstractGraphConfiguration, condition: AxisFactCondition): boolean {
+    switch (condition) {
+        case "always":
+            return true;
+        case "separate":
+            return is_separate_distributions(configuration);
+        case "overlay":
+            return !is_separate_distributions(configuration);
+        case "no_density_scale":
+            return !DENSITY_STYLES.includes(distribution_style(configuration));
+    }
+}
+
+// Whether the configuration is of distributions which are drawn separately.
+function is_separate_distributions(configuration: AbstractGraphConfiguration): boolean {
+    return configuration.kind === "DistributionsGraphConfiguration" && configuration.sub_graphs.separate;
+}
+
+// The style of the distributions of the configuration of a distribution graph or a distributions graph.
+function distribution_style(configuration: AbstractGraphConfiguration): DistributionStyle {
+    if (
+        configuration.kind !== "DistributionGraphConfiguration" &&
+        configuration.kind !== "DistributionsGraphConfiguration"
+    ) {
+        throw new Error(`internal error: no distribution style in ${configuration.kind}`); // UNTESTED
+    }
+    return configuration.distribution.style;
+}
+
+// Why a fact of an axis holds. A fact which always holds has the reason of its axis.
+function axis_fact_reason(
+    configuration: AbstractGraphConfiguration,
+    axis_field: string,
+    fact: AxisFact,
+    condition: AxisFactCondition,
+): string {
+    switch (condition) {
+        case "separate":
+            return "with graph.configuration.sub_graphs.separate";
+        case "overlay":
+            return OVERLAY_REASON;
+        case "no_density_scale":
+            return `for graph.configuration.distribution.style: ${distribution_style(configuration)}`;
+        case "always":
+            if (fact === "not_positioned") {
+                return NOT_POSITIONED_REASON;
+            } else if (fact === "not_numeric" && axis_field === "bar_axis") {
+                return "for the names of the bars";
+            } else if (fact === "not_numeric" && axis_field === "series_axis") {
+                return is_separate_distributions(configuration) ? "for the cross-series names" : OVERLAY_REASON;
+            } else {
+                throw new Error(`internal error: no reason for ${fact} of ${axis_field}`); // UNTESTED
+            }
+    }
+}
 
 // The value of the field at the dotted `path` in a `value`.
 function field_value(value: object, path: string): unknown {
@@ -1145,27 +844,39 @@ export function irrelevant_axis_field_reason(
     axis_path: string,
     facts: AxisFacts,
 ): string | null {
-    const hidden_ticks_reason = axis.show_ticks ? null : `for graph.configuration.${axis_field}.show_ticks: false`;
-    const hidden_grid_reason = axis.show_grid ? null : `for graph.configuration.${axis_field}.show_grid: false`;
-
-    if (axis_path === "scale.ticks_digits") {
-        return facts.no_ticks_reason ?? hidden_ticks_reason ?? facts.not_numeric_reason ?? null;
-    } else if (axis_path.startsWith("scale.")) {
-        return facts.not_numeric_reason ?? null;
-    } else if (axis_path === "position" || axis_path === "position_value") {
-        return facts.not_positioned_reason ?? null;
-    } else if (axis_path === "show_ticks") {
-        return facts.no_ticks_reason ?? null;
-    } else if (axis_path === "ticks_angle" || axis_path.startsWith("ticks_font.")) {
-        return facts.no_ticks_reason ?? hidden_ticks_reason;
-    } else if (axis_path === "show_grid") {
-        return facts.not_numeric_reason ?? null;
-    } else if (axis_path === "grid_color") {
-        return facts.not_numeric_reason ?? hidden_grid_reason;
-    } else if (axis_path === "title" || axis_path.startsWith("title_font.")) {
-        return facts.no_title_reason ?? null;
-    } else {
+    const hiders = HIDERS_PER_AXIS_PATH.get(axis_path);
+    if (hiders === undefined) {
         throw new InvalidGraphError(null, `not a leaf field of an axis: ${axis_field}.${axis_path}`);
+    }
+    for (const hider of hiders) {
+        const reason = axis_field_hider_reason(axis_field, axis, hider, facts);
+        if (reason !== null) {
+            return reason;
+        }
+    }
+    return null;
+}
+
+// Why something hides a leaf field of an axis (see `AXIS_FIELD_HIDERS`), or `null` if it doesn't.
+function axis_field_hider_reason(
+    axis_field: string,
+    axis: AxisConfiguration,
+    hider: AxisFieldHider,
+    facts: AxisFacts,
+): string | null {
+    switch (hider) {
+        case "no_title":
+            return facts.no_title_reason ?? null;
+        case "no_ticks":
+            return facts.no_ticks_reason ?? null;
+        case "not_numeric":
+            return facts.not_numeric_reason ?? null;
+        case "not_positioned":
+            return facts.not_positioned_reason ?? null;
+        case "ticks_hidden":
+            return axis.show_ticks ? null : `for graph.configuration.${axis_field}.show_ticks: false`;
+        case "grid_hidden":
+            return axis.show_grid ? null : `for graph.configuration.${axis_field}.show_grid: false`;
     }
 }
 
@@ -1176,17 +887,16 @@ export function irrelevant_axis_field_reason(
  * @param where Where the configuration of the graph is.
  * @param configuration The configuration of the graph.
  * @param axis_field The field of the axis in the configuration.
- * @param facts What the graph draws of the axis.
  */
 export function validate_axis_fields(
     where: Where,
     configuration: AbstractGraphConfiguration,
     axis_field: string,
-    facts: AxisFacts,
 ): void {
     const axis = field_value(configuration, axis_field) as AxisConfiguration;
+    const facts = axis_facts(configuration, axis_field);
     const defaults = default_configuration(configuration);
-    for (const axis_path of AXIS_FIELD_PATHS) {
+    for (const [axis_path] of AXIS_FIELD_HIDERS) {
         const path = `${axis_field}.${axis_path}`;
         if (!Object.is(field_value(configuration, path), field_value(defaults, path))) {
             const reason = irrelevant_axis_field_reason(axis_field, axis, axis_path, facts);
@@ -2108,12 +1818,6 @@ export function hover_values_texts(
     const texts = hover_strings(values, hover_format);
     return title === null ? texts : texts.map((text) => `${title}: ${text}`);
 }
-
-/**
- * The format of a value of a hover when no `hover_format` is given, for a floating point value: 3 significant digits.
- * An integer value is shown in full.
- */
-export const DEFAULT_HOVER_FORMAT = new NumberFormat({ sigdigits: 3 });
 
 // The values as the strings a hover shows, by the `hover_format` if there is one. Strings (which have no format) are
 // shown as they are. Without a format, a floating point value is shown by the `DEFAULT_HOVER_FORMAT`, and an integer

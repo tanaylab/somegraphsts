@@ -5,18 +5,12 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 
 import type * as somegraphs_module from "../src/index.ts";
-import {
-    EMPTY_CATEGORY_COLOR,
-    type PlotlyFigure,
-    type PlotlyObject,
-    type Range,
-    type Size,
-    type TraceHover,
-} from "../src/render/common.ts";
+import type { PlotlyFigure, PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure } from "../src/render/graphs.ts";
 import { place_heatmap } from "../src/render/heatmap_placement.ts";
 import { same_scale_shown_ranges } from "../src/render/scatters.ts";
 import { set_text_measurer } from "../src/render/text_widths.ts";
+import { EMPTY_CATEGORY_COLOR } from "../src/schema/constants.ts";
 import { BundledFont, HeatmapGraph, PixelSize, PointsGraph, to_wire } from "../src/schema/types.ts";
 import {
     graph_fixture_names,

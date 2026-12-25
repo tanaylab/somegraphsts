@@ -3,12 +3,7 @@ import "./plotly_globals.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import {
-    type ContinuousColors,
-    EMPTY_CATEGORY_COLOR,
-    type MaybeRange,
-    type PlotlyObject,
-} from "../src/render/common.ts";
+import type { ContinuousColors, MaybeRange, PlotlyObject } from "../src/render/common.ts";
 import { set_text_measurer, text_width } from "../src/render/text_widths.ts";
 import {
     axis_data_value,
@@ -90,6 +85,7 @@ import {
     validate_values,
     zero_forced_range,
 } from "../src/render/utilities.ts";
+import { EMPTY_CATEGORY_COLOR } from "../src/schema/constants.ts";
 import {
     AnnotationData,
     AnnotationSize,

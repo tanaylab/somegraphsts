@@ -44,6 +44,7 @@ import type { SchemaFile } from "./load_schema.ts";
 import { part_fields_name, resolved_type, view_method_names } from "./load_views.ts";
 import {
     builder_name,
+    type ConstantType,
     default_base_path,
     type Doc,
     type Dtype,
@@ -2307,6 +2308,124 @@ function write_key_text(structs: readonly StructDefinition[]): string {
         (has_structs ? "" : UNUSED_PARAMETERS) +
         `export function write_key(value: SchemaTypes[keyof SchemaTypes], ${has_structs ? "builder" : "_builder"}: ` +
         `${KEY_BUILDER}): void {\n${body_text(lines)}\n}`
+    );
+}
+
+/**
+ * The TypeScript constants of the constants file which are public (part of the API, which the package's index exports
+ * whole) or internal (which only the renderer reads), each an exported `const` with its doc. The module imports the
+ * classes and the enum types of the types module (`types.ts`) beside it.
+ *
+ * @param model The model of the schema and of the constants file.
+ * @param is_public Whether to give the public constants, or the internal ones.
+ * @returns The (unformatted) source of the module.
+ */
+export function typescript_constants(model: Model, is_public: boolean): string {
+    const imports = new Map<string, boolean>();
+    const blocks = model.constants
+        .filter((constant) => constant.is_public === is_public)
+        .map((constant) => {
+            const type = constant_type_text(constant.type, model, imports);
+            const value = constant_value_text(constant.type, constant.value, model, imports);
+            return `${doc_comment(constant.doc, "")}export const ${constant.name}: ${type} = ${value};`;
+        });
+    const import_lines = imports.size > 0 ? [import_line(imports, "./types.ts")] : [];
+    return `${[GENERATED_HEADER, ...import_lines, ...blocks].join("\n\n")}\n`;
+}
+
+// The TypeScript type of a constant, noting the names it uses from the types module (enums as types only).
+function constant_type_text(type: ConstantType, model: Model, imports: Map<string, boolean>): string {
+    switch (type.kind) {
+        case "scalar":
+            if (type.values !== null) {
+                return type.values.map(ascii_quoted).join(" | ");
+            }
+            return type.scalar === "boolean" ? "boolean" : type.scalar === "string" ? "string" : "number";
+        case "definition":
+            imports.set(
+                type.name,
+                (imports.get(type.name) ?? true) && model.definitions.get(type.name)?.kind !== "struct",
+            );
+            return type.name;
+        case "array": {
+            const element = constant_type_text(type.element, model, imports);
+            return element.includes(" | ") || element.startsWith("readonly ")
+                ? `readonly (${element})[]`
+                : `readonly ${element}[]`;
+        }
+        case "tuple": {
+            const elements = type.elements.map((element) => constant_type_text(element, model, imports));
+            return `readonly [${elements.join(", ")}]`;
+        }
+        case "map": {
+            const keys = type.keys === null ? "string" : type.keys.map(ascii_quoted).join(" | ");
+            return `ReadonlyMap<${keys}, ${constant_type_text(type.value, model, imports)}>`;
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// The TypeScript value of a constant. A map is a `Map` (with its types, so its keys keep their literal types), and a
+// struct is a `new` of its class.
+function constant_value_text(
+    type: ConstantType,
+    value: JsonValue,
+    model: Model,
+    imports: Map<string, boolean>,
+): string {
+    switch (type.kind) {
+        case "scalar":
+            return typeof value === "string" ? ascii_quoted(value) : JSON.stringify(value);
+        case "definition":
+            return definition_value_text(type.name, value, model, imports);
+        case "array": {
+            const elements = (value as JsonValue[]).map((element) =>
+                constant_value_text(type.element, element, model, imports),
+            );
+            return `[${elements.join(", ")}]`;
+        }
+        case "tuple": {
+            const elements = (value as JsonValue[]).map((element, index) =>
+                constant_value_text(type.elements[index] as ConstantType, element, model, imports),
+            );
+            return `[${elements.join(", ")}]`;
+        }
+        case "map": {
+            const entries = Object.entries(value as Record<string, JsonValue>).map(
+                ([key, entry]) => `[${ascii_quoted(key)}, ${constant_value_text(type.value, entry, model, imports)}]`,
+            );
+            const key_type = type.keys === null ? "string" : type.keys.map(ascii_quoted).join(" | ");
+            return `new Map<${key_type}, ${constant_type_text(type.value, model, imports)}>([${entries.join(", ")}])`;
+        }
+        default:
+            return unreachable(type);
+    }
+}
+
+// The TypeScript value of a definition: an enum's string, or a `new` of the class of a struct (a union's value names
+// its struct by its `kind`). Only scalar (or null) fields are supported.
+function definition_value_text(name: string, value: JsonValue, model: Model, imports: Map<string, boolean>): string {
+    if (typeof value === "string") {
+        return ascii_quoted(value);
+    }
+    const { kind, ...fields } = value as Record<string, JsonValue>;
+    const struct_name = model.definitions.get(name)?.kind === "union" ? (kind as string) : name;
+    imports.set(struct_name, false);
+    const field_texts = Object.entries(fields).map(([field_name, field]) => {
+        if (typeof field === "object" && field !== null) {
+            throw new Error(`a field of a constant's ${struct_name} isn't a scalar: ${field_name}`); // UNTESTED
+        }
+        return `${field_name}: ${typeof field === "string" ? ascii_quoted(field) : JSON.stringify(field)}`;
+    });
+    return `new ${struct_name}({ ${field_texts.join(", ")} })`;
+}
+
+// A string as a TypeScript string literal of ASCII characters only (each other UTF-16 unit as a `\u` escape).
+function ascii_quoted(value: string): string {
+    return JSON.stringify(value).replace(
+        /[\u007f-\uffff]/g,
+        (unit) => `\\u${unit.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}`,
     );
 }
 

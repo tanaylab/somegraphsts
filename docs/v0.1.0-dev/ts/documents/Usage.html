@@ -683,6 +683,11 @@ write a number as a hover shows it. <a href="../functions/number_format.html" cl
 is drawn. <a href="../variables/NAMED_COLOR_SCALES.html" class="tsd-kind-variable"> NAMED_COLOR_SCALES</a> holds the named color scales.
 <a href="../functions/is_specified_field.html" class="tsd-kind-function"> is_specified_field</a> says whether a field of a configuration differs from its default. <a href="../functions/is_relevant_field.html" class="tsd-kind-function"> is_relevant_field</a>
 says whether the graph draws the field. A heatmap graph's <code>data_size</code> and <code>cell_size</code> are under &quot;Drawing a graph&quot;.</p>
+<p>The helpers read the constants of <code>schema/somegraphs.constants.json</code>, so every language has the same values from one
+source, and writes only the helpers' code by hand. The generator writes them into the generated module. The public
+ones are part of the API: <a href="../variables/NAMED_COLOR_SCALES.html" class="tsd-kind-variable"> NAMED_COLOR_SCALES</a>, <a href="../variables/EMPTY_CATEGORY_COLOR.html" class="tsd-kind-variable"> EMPTY_CATEGORY_COLOR</a> and <a href="../variables/DEFAULT_HOVER_FORMAT.html" class="tsd-kind-variable"> DEFAULT_HOVER_FORMAT</a>. The
+others are internal: the characters and the digits of the number texts, and the tables of what hides each field of an
+axis (<code>AXIS_FIELD_HIDERS</code>, <code>AXIS_FACTS</code> and <code>DENSITY_STYLES</code>). Each constant's doc says what it holds.</p>
 <h3 id="the-helpers-fixture" class="tsd-anchor-link">The helpers' fixture<a href="#the-helpers-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Every language's helpers pass the helpers' fixture. Its cases are the JSON files in <code>scripts/test/helpers/</code> of this
 package's repository, one file per case. A case has its <code>inputs</code>, and its <code>expected</code> result or <code>&quot;error&quot;: &quot;invalid&quot;</code>. A

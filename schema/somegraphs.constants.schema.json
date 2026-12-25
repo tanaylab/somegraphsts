@@ -1,0 +1,171 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "version": "1.0",
+    "title": "SomeGraphs constants file",
+    "description": "The format of `somegraphs.constants.json`. Each constant has a doc, a type and a value. Its type is a JSON Schema of a restricted form, which may refer to a definition of the inputs schema by `<file name>#/$defs/<name>`. The generator checks each value by its type.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["$schema", "version", "title", "description", "constants"],
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "version": {
+            "type": "string"
+        },
+        "title": {
+            "type": "string"
+        },
+        "description": {
+            "type": "string"
+        },
+        "constants": {
+            "description": "The constants, by name, in upper snake case. Each language writes the name in its own case.",
+            "type": "object",
+            "propertyNames": {
+                "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/Constant"
+            }
+        }
+    },
+    "$defs": {
+        "Constant": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["doc", "public", "type", "value"],
+            "properties": {
+                "doc": {
+                    "description": "The doc of the constant, in Markdown, with `{Name}` references to definitions.",
+                    "type": "string",
+                    "minLength": 1
+                },
+                "public": {
+                    "description": "Whether the constant is part of the API, exported and in the docs. Otherwise only the code of somegraphsts and of the ports reads it.",
+                    "type": "boolean"
+                },
+                "type": {
+                    "$ref": "#/$defs/Type"
+                },
+                "value": {
+                    "description": "The value, as JSON. A value of a struct or a union is as on the wire, with its `kind` tag."
+                }
+            }
+        },
+        "Type": {
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/ScalarType"
+                },
+                {
+                    "$ref": "#/$defs/ReferenceType"
+                },
+                {
+                    "$ref": "#/$defs/ArrayType"
+                },
+                {
+                    "$ref": "#/$defs/TupleType"
+                },
+                {
+                    "$ref": "#/$defs/MapType"
+                }
+            ]
+        },
+        "ScalarType": {
+            "description": "A string, an integer, a number or a boolean. A string may be restricted to an `enum` of values.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": {
+                "type": {
+                    "enum": ["string", "integer", "number", "boolean"]
+                },
+                "enum": {
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "ReferenceType": {
+            "description": "A definition of the inputs schema: a struct, a union or an enum.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["$ref"],
+            "properties": {
+                "$ref": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z.]*[.]json#/[$]defs/[A-Z][A-Za-z0-9]*$"
+                }
+            }
+        },
+        "ArrayType": {
+            "description": "An array of elements of one type.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "items"],
+            "properties": {
+                "type": {
+                    "const": "array"
+                },
+                "items": {
+                    "$ref": "#/$defs/Type"
+                }
+            }
+        },
+        "TupleType": {
+            "description": "An array of a fixed number of elements, each of its own type.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "prefixItems", "items"],
+            "properties": {
+                "type": {
+                    "const": "array"
+                },
+                "prefixItems": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                        "$ref": "#/$defs/Type"
+                    }
+                },
+                "items": {
+                    "const": false
+                }
+            }
+        },
+        "MapType": {
+            "description": "An object whose keys are strings (maybe restricted to an `enum` of values), and whose values are of one type. Its order doesn't matter.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "additionalProperties"],
+            "properties": {
+                "type": {
+                    "const": "object"
+                },
+                "propertyNames": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["enum"],
+                    "properties": {
+                        "enum": {
+                            "type": "array",
+                            "minItems": 1,
+                            "uniqueItems": true,
+                            "items": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "additionalProperties": {
+                    "$ref": "#/$defs/Type"
+                }
+            }
+        }
+    }
+}

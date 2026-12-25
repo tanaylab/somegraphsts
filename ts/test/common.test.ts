@@ -9,14 +9,11 @@ import { load_schema, type SchemaFile } from "../../scripts/generator/load_schem
 import { struct_named } from "../../scripts/generator/order.ts";
 import {
     atand,
-    AXIS_FIELD_PATHS,
     categorical_colors_dict,
     categorical_palette,
-    continuous_colors_scale,
     type ContinuousColors,
     cosd,
     drawn_palette,
-    EMPTY_CATEGORY_COLOR,
     ensure_cached_scale,
     face_name,
     float32_text,
@@ -25,7 +22,6 @@ import {
     irrelevant_axis_field_reason,
     is_default_scale,
     is_specified_field,
-    NAMED_COLOR_SCALES,
     parts_hover,
     round_to_even,
     sind,
@@ -46,10 +42,13 @@ import {
     validate_some_are_shown,
 } from "../src/render/common.ts";
 import { is_color } from "../src/render/validations.ts";
+import { EMPTY_CATEGORY_COLOR, NAMED_COLOR_SCALES } from "../src/schema/constants.ts";
+import { AXIS_FACTS, AXIS_FIELD_HIDERS } from "../src/schema/internal_constants.ts";
 import {
     AutomaticColors,
     AxisConfiguration,
     BandsConfiguration,
+    BarsGraphConfiguration,
     BundledFont,
     CategoricalPalette,
     ColorsConfiguration,
@@ -113,14 +112,6 @@ function assert_invalid(validation: () => void, path: string, message: string): 
 }
 
 describe("the named color scales", () => {
-    it("space a list of colors evenly", () => {
-        assert.deepEqual(continuous_colors_scale(["red", "white", "blue"]), [
-            [0, "red"],
-            [0.5, "white"],
-            [1, "blue"],
-        ]);
-    });
-
     it("go from 0 to 1 through valid colors", () => {
         assert.equal(NAMED_COLOR_SCALES.size, 27);
         for (const [name, scale] of NAMED_COLOR_SCALES) {
@@ -782,9 +773,30 @@ describe("validate_bands_configuration", () => {
     });
 });
 
-describe("AXIS_FIELD_PATHS", () => {
-    it("are the leaf fields of an axis, in their order in the schema", () => {
-        assert.deepEqual(AXIS_FIELD_PATHS, leaf_field_paths("AxisConfiguration"));
+describe("AXIS_FIELD_HIDERS", () => {
+    it("are of the leaf fields of an axis, in their order in the schema", () => {
+        assert.deepEqual(
+            AXIS_FIELD_HIDERS.map(([axis_path]) => axis_path),
+            leaf_field_paths("AxisConfiguration"),
+        );
+    });
+});
+
+describe("AXIS_FACTS", () => {
+    it("are of the axes of each kind of graph configuration which has any", () => {
+        const axes_per_kind = [...MODEL.definitions.keys()]
+            .filter((name) => name.endsWith("GraphConfiguration") && MODEL.definitions.get(name)?.kind === "struct")
+            .map((name): [string, string[]] => [
+                name,
+                struct_named(MODEL, name)
+                    .fields.filter((field) => field.type.kind === "struct" && field.type.name === "AxisConfiguration")
+                    .map((field) => field.name),
+            ])
+            .filter(([, axis_fields]) => axis_fields.length > 0);
+        assert.deepEqual(
+            [...AXIS_FACTS].map(([kind, facts]) => [kind, [...facts.keys()]]).sort(),
+            axes_per_kind.sort(),
+        );
     });
 });
 
@@ -813,7 +825,7 @@ describe("irrelevant_axis_field_reason", () => {
     const axis = new AxisConfiguration();
 
     it("gives no reason for a field of an axis which the graph draws whole", () => {
-        for (const axis_path of AXIS_FIELD_PATHS) {
+        for (const [axis_path] of AXIS_FIELD_HIDERS) {
             assert.equal(irrelevant_axis_field_reason("x_axis", axis, axis_path, {}), null, axis_path);
         }
     });
@@ -867,12 +879,11 @@ describe("validate_axis_fields", () => {
         const configuration = new PointsGraphConfiguration();
         configuration.x_axis.position = "EdgePosition";
         configuration.x_axis.ticks_angle = 45;
-        validate_axis_fields(["configuration"], configuration, "x_axis", {});
+        validate_axis_fields(["configuration"], configuration, "x_axis");
     });
 
     it("accepts the fields left at the defaults of the kind of graph", () => {
-        const configuration = new PointsGraphConfiguration();
-        validate_axis_fields(["configuration"], configuration, "x_axis", { not_positioned_reason: "for no position" });
+        validate_axis_fields(["configuration"], new BarsGraphConfiguration(), "value_axis");
     });
 
     it("rejects the first specified field which the graph doesn't draw", () => {
@@ -882,7 +893,7 @@ describe("validate_axis_fields", () => {
         configuration.x_axis.ticks_font.size = 20;
         assert.throws(
             () => {
-                validate_axis_fields(["configuration"], configuration, "x_axis", {});
+                validate_axis_fields(["configuration"], configuration, "x_axis");
             },
             (error: unknown) => {
                 assert.ok(error instanceof InvalidGraphError);

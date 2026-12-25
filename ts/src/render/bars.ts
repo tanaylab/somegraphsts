@@ -21,13 +21,11 @@ import {
 } from "../schema/types.ts";
 import { InvalidGraphError, location, type NumberArray, type Where } from "../schema_support.ts";
 import {
-    type AxisFacts,
     cosd,
     hovered_point_index,
     is_categorical_palette,
     type LaidOutFigure,
     type MaybeRange,
-    NOT_POSITIONED_REASON,
     parts_hover,
     type PlotlyObject,
     type Range,
@@ -177,29 +175,11 @@ function validate_bars_configuration(where: Where, bars: BarsConfiguration): voi
     validate_is_at_least([...where, "gap"], bars.gap, 0, "integer");
 }
 
-/**
- * What a bars graph or a series bars graph draws of one of its axes: the value axis isn't positioned, and the bar axis
- * shows the names of the bars, so it isn't numeric.
- *
- * @param axis_field The field of the axis in the configuration of the graph.
- * @returns What the graph draws of the axis.
- */
-export function bars_axis_facts(axis_field: string): AxisFacts {
-    switch (axis_field) {
-        case "value_axis":
-            return { not_positioned_reason: NOT_POSITIONED_REASON };
-        case "bar_axis":
-            return { not_numeric_reason: "for the names of the bars" };
-        default:
-            throw new Error(`internal error: no ${axis_field} in a bars graph`); // ONLY SEEMS TESTED
-    }
-}
-
-// Validate the axes of the configuration of a bars graph or a series bars graph (see `bars_axis_facts`). The bar axis
-// can't be at a `ValuePosition`.
+// Validate the axes of the configuration of a bars graph or a series bars graph (see `AXIS_FACTS`). The bar axis can't
+// be at a `ValuePosition`.
 function validate_bars_axes(where: Where, configuration: BarsGraphConfiguration | SeriesBarsGraphConfiguration): void {
     validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-    validate_axis_fields(where, configuration, "value_axis", bars_axis_facts("value_axis"));
+    validate_axis_fields(where, configuration, "value_axis");
 
     const bar_axis_where = [...where, "bar_axis"];
     validate_axis_configuration(bar_axis_where, configuration.bar_axis);
@@ -207,7 +187,7 @@ function validate_bars_axes(where: Where, configuration: BarsGraphConfiguration 
         const position_where = [...bar_axis_where, "position"];
         throw new InvalidGraphError(position_where, `unsupported ${location(position_where)}: ValuePosition`);
     }
-    validate_axis_fields(where, configuration, "bar_axis", bars_axis_facts("bar_axis"));
+    validate_axis_fields(where, configuration, "bar_axis");
 }
 
 // Validate the configuration of a bars graph. A bars graph has no legend of its own, so only continuous colors may be

@@ -5,14 +5,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { points_density } from "../src/numerics.ts";
-import {
-    EMPTY_CATEGORY_COLOR,
-    type PlotlyFigure,
-    type PlotlyObject,
-    type Range,
-    type Size,
-    type TraceHover,
-} from "../src/render/common.ts";
+import type { PlotlyFigure, PlotlyObject, Range, Size, TraceHover } from "../src/render/common.ts";
 import {
     graph_to_figure,
     graph_to_labeled_figure,
@@ -21,6 +14,7 @@ import {
 } from "../src/render/graphs.ts";
 import { type PointLabels, same_scale_shown_ranges, unify_lines_points } from "../src/render/scatters.ts";
 import { plotly_default_color } from "../src/render/utilities.ts";
+import { EMPTY_CATEGORY_COLOR } from "../src/schema/constants.ts";
 import {
     AutomaticColors,
     Box,

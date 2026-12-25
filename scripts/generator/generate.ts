@@ -1,9 +1,9 @@
-// Generate the code of one language from the schema files (the inputs and the outputs) and the views file (with its
-// schema), formatted, into a directory. The outputs file refers to the inputs file by its file name, so the two files
-// are in the same directory.
+// Generate the code of one language from the schema files (the inputs and the outputs), the views file and the
+// constants file (each with its schema), formatted, into a directory. The outputs file refers to the inputs file by
+// its file name, so the two files are in the same directory.
 //
 // Usage: node scripts/generator/generate.ts <inputs.schema.json> <outputs.schema.json> <views.json>
-//     <views.schema.json> <language> <output directory>
+//     <views.schema.json> <constants.json> <constants.schema.json> <language> <output directory>
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +13,14 @@ import { formatted } from "../typescript_tools.ts";
 import { JULIA_MODULE, julia_module } from "./emit_julia.ts";
 import { PYTHON_MODULE, python_module } from "./emit_python.ts";
 import { R_MODULE, r_module } from "./emit_r.ts";
-import { typescript_checks, typescript_keys, typescript_parts, typescript_types } from "./emit_typescript.ts";
+import {
+    typescript_checks,
+    typescript_constants,
+    typescript_keys,
+    typescript_parts,
+    typescript_types,
+} from "./emit_typescript.ts";
+import { with_constants } from "./load_constants.ts";
 import { load_schema, type SchemaFile } from "./load_schema.ts";
 import { with_views } from "./load_views.ts";
 import type { Model } from "./model.ts";
@@ -85,6 +92,8 @@ const GENERATORS: Readonly<
             ["types.ts", await formatted(types, "types.ts")],
             ["keys.ts", await formatted(keys, "keys.ts")],
             ["parts.ts", await formatted(typescript_parts(model), "parts.ts")],
+            ["constants.ts", await formatted(typescript_constants(model, true), "constants.ts")],
+            ["internal_constants.ts", await formatted(typescript_constants(model, false), "internal_constants.ts")],
             ["check_schema.js", await formatted(checks.code, "check_schema.js")],
             ["check_schema.d.ts", await formatted(checks.declarations, "check_schema.d.ts")],
         ]);
@@ -141,12 +150,19 @@ export interface ViewsFiles {
     readonly schema: SchemaFile;
 }
 
+/** The constants file, and the schema it is valid by. */
+export interface ConstantsFiles {
+    readonly constants: SchemaFile;
+    readonly schema: SchemaFile;
+}
+
 /**
- * Generate the files of one language from the schema files and the views file.
+ * Generate the files of one language from the schema files, the views file and the constants file.
  *
  * @param inputs The inputs schema file.
  * @param outputs The outputs schema file.
  * @param views The views file, and its schema.
+ * @param constants The constants file, and its schema.
  * @param language The language to generate.
  * @param directory The directory the files go to (the TypeScript files import the support module relative to it).
  * @returns The formatted content of each file, by its name.
@@ -155,10 +171,16 @@ export async function generate(
     inputs: SchemaFile,
     outputs: SchemaFile,
     views: ViewsFiles,
+    constants: ConstantsFiles,
     language: Language,
     directory: string,
 ): Promise<Map<string, string>> {
-    const model = with_views(load_schema(inputs, outputs), views.views, views.schema);
+    const model = with_constants(
+        with_views(load_schema(inputs, outputs), views.views, views.schema),
+        constants.constants,
+        constants.schema,
+        inputs,
+    );
     return GENERATORS[language](inputs, outputs, model, directory);
 }
 
@@ -168,26 +190,39 @@ function read_schema_file(path: string): SchemaFile {
 }
 
 if (import.meta.main) {
-    const [inputs_path, outputs_path, views_path, views_schema_path, language, output_directory, ...extra] =
-        process.argv.slice(2);
+    const [
+        inputs_path,
+        outputs_path,
+        views_path,
+        views_schema_path,
+        constants_path,
+        constants_schema_path,
+        language,
+        output_directory,
+        ...extra
+    ] = process.argv.slice(2);
     if (
         inputs_path === undefined ||
         outputs_path === undefined ||
         views_path === undefined ||
         views_schema_path === undefined ||
+        constants_path === undefined ||
+        constants_schema_path === undefined ||
         !is_language(language) ||
         output_directory === undefined ||
         extra.length > 0
     ) {
         throw new Error(
             "usage: node scripts/generator/generate.ts <inputs.schema.json> <outputs.schema.json> <views.json> " +
-                `<views.schema.json> <${LANGUAGES.join("|")}> <output directory>`,
+                `<views.schema.json> <constants.json> <constants.schema.json> <${LANGUAGES.join("|")}> ` +
+                "<output directory>",
         );
     }
     const files = await generate(
         read_schema_file(inputs_path),
         read_schema_file(outputs_path),
         { views: read_schema_file(views_path), schema: read_schema_file(views_schema_path) },
+        { constants: read_schema_file(constants_path), schema: read_schema_file(constants_schema_path) },
         language,
         output_directory,
     );

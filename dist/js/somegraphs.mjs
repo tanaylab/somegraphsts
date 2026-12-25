@@ -80108,8 +80108,536 @@ function write_key(value, builder) {
 // src/render/common.ts
 var import_color2 = __toESM(require_color(), 1);
 
-// src/render/number_texts.ts
+// src/schema/constants.ts
+var NAMED_COLOR_SCALES = /* @__PURE__ */ new Map([
+  [
+    "Twilight",
+    [
+      [0, "#e2d9e2"],
+      [0.1111111111111111, "#9ebbc9"],
+      [0.2222222222222222, "#6785be"],
+      [0.3333333333333333, "#5e43a5"],
+      [0.4444444444444444, "#421257"],
+      [0.5555555555555556, "#471340"],
+      [0.6666666666666666, "#8e2c50"],
+      [0.7777777777777778, "#ba6657"],
+      [0.8888888888888888, "#ceac94"],
+      [1, "#e2d9e2"]
+    ]
+  ],
+  [
+    "IceFire",
+    [
+      [0, "#000000"],
+      [0.0625, "#001f4d"],
+      [0.125, "#003786"],
+      [0.1875, "#0e58a8"],
+      [0.25, "#217eb8"],
+      [0.3125, "#30a4ca"],
+      [0.375, "#54c8df"],
+      [0.4375, "#9be4ef"],
+      [0.5, "#e1e9d1"],
+      [0.5625, "#f3d573"],
+      [0.625, "#e7b000"],
+      [0.6875, "#da8200"],
+      [0.75, "#c65400"],
+      [0.8125, "#ac2301"],
+      [0.875, "#820000"],
+      [0.9375, "#4c0000"],
+      [1, "#000000"]
+    ]
+  ],
+  [
+    "Edge",
+    [
+      [0, "#313131"],
+      [0.0625, "#3d019d"],
+      [0.125, "#3810dc"],
+      [0.1875, "#2d47f9"],
+      [0.25, "#2593ff"],
+      [0.3125, "#2adef6"],
+      [0.375, "#60fdfa"],
+      [0.4375, "#aefdff"],
+      [0.5, "#f3f3f1"],
+      [0.5625, "#fffda9"],
+      [0.625, "#fafd5b"],
+      [0.6875, "#f7da29"],
+      [0.75, "#ff8e25"],
+      [0.8125, "#f8432d"],
+      [0.875, "#d90d39"],
+      [0.9375, "#97023d"],
+      [1, "#313131"]
+    ]
+  ],
+  [
+    "Phase",
+    [
+      [0, "rgb(167, 119, 12)"],
+      [0.09090909090909091, "rgb(197, 96, 51)"],
+      [0.18181818181818182, "rgb(217, 67, 96)"],
+      [0.2727272727272727, "rgb(221, 38, 163)"],
+      [0.36363636363636365, "rgb(196, 59, 224)"],
+      [0.45454545454545453, "rgb(153, 97, 244)"],
+      [0.5454545454545454, "rgb(95, 127, 228)"],
+      [0.6363636363636364, "rgb(40, 144, 183)"],
+      [0.7272727272727273, "rgb(15, 151, 136)"],
+      [0.8181818181818182, "rgb(39, 153, 79)"],
+      [0.9090909090909091, "rgb(119, 141, 17)"],
+      [1, "rgb(167, 119, 12)"]
+    ]
+  ],
+  [
+    "HSV",
+    [
+      [0, "#ff0000"],
+      [0.1111111111111111, "#ffa700"],
+      [0.2222222222222222, "#afff00"],
+      [0.3333333333333333, "#08ff00"],
+      [0.4444444444444444, "#00ff9f"],
+      [0.5555555555555556, "#00b7ff"],
+      [0.6666666666666666, "#0010ff"],
+      [0.7777777777777778, "#9700ff"],
+      [0.8888888888888888, "#ff00bf"],
+      [1, "#ff0000"]
+    ]
+  ],
+  [
+    "mrybm",
+    [
+      [0, "#f884f7"],
+      [0.0625, "#f968c4"],
+      [0.125, "#ea4388"],
+      [0.1875, "#cf244b"],
+      [0.25, "#b51a15"],
+      [0.3125, "#bd4304"],
+      [0.375, "#cc6904"],
+      [0.4375, "#d58f04"],
+      [0.5, "#cfaa27"],
+      [0.5625, "#a19f62"],
+      [0.625, "#588a93"],
+      [0.6875, "#2269c4"],
+      [0.75, "#3e3ef0"],
+      [0.8125, "#6b4ef9"],
+      [0.875, "#956bfa"],
+      [0.9375, "#cd7dfe"],
+      [1, "#f884f7"]
+    ]
+  ],
+  [
+    "mygbm",
+    [
+      [0, "#ef55f1"],
+      [0.0625, "#fb84ce"],
+      [0.125, "#fbafa1"],
+      [0.1875, "#fcd471"],
+      [0.25, "#f0ed35"],
+      [0.3125, "#c6e516"],
+      [0.375, "#96d310"],
+      [0.4375, "#61c10b"],
+      [0.5, "#31ac28"],
+      [0.5625, "#439064"],
+      [0.625, "#3d719a"],
+      [0.6875, "#284ec8"],
+      [0.75, "#2e21ea"],
+      [0.8125, "#6324f5"],
+      [0.875, "#9139fa"],
+      [0.9375, "#c543fa"],
+      [1, "#ef55f1"]
+    ]
+  ],
+  [
+    "Blackbody",
+    [
+      [0, "rgb(0,0,0)"],
+      [0.2, "rgb(230,0,0)"],
+      [0.4, "rgb(230,210,0)"],
+      [0.7, "rgb(255,255,255)"],
+      [1, "rgb(160,200,255)"]
+    ]
+  ],
+  [
+    "Bluered",
+    [
+      [0, "rgb(0,0,255)"],
+      [1, "rgb(255,0,0)"]
+    ]
+  ],
+  [
+    "Blues",
+    [
+      [0, "rgb(5,10,172)"],
+      [0.35, "rgb(40,60,190)"],
+      [0.5, "rgb(70,100,245)"],
+      [0.6, "rgb(90,120,245)"],
+      [0.7, "rgb(106,137,247)"],
+      [1, "rgb(220,220,220)"]
+    ]
+  ],
+  [
+    "Cividis",
+    [
+      [0, "rgb(0,32,76)"],
+      [0.058823529411764705, "rgb(0,42,102)"],
+      [0.11764705882352941, "rgb(0,52,110)"],
+      [0.17647058823529413, "rgb(39,63,108)"],
+      [0.23529411764705882, "rgb(60,74,107)"],
+      [0.29411764705882354, "rgb(76,85,107)"],
+      [0.35294117647058826, "rgb(91,95,109)"],
+      [0.4117647058823529, "rgb(104,106,112)"],
+      [0.47058823529411764, "rgb(117,117,117)"],
+      [0.5294117647058824, "rgb(131,129,120)"],
+      [0.5882352941176471, "rgb(146,140,120)"],
+      [0.6470588235294118, "rgb(161,152,118)"],
+      [0.7058823529411765, "rgb(176,165,114)"],
+      [0.7647058823529411, "rgb(192,177,109)"],
+      [0.8235294117647058, "rgb(209,191,102)"],
+      [0.8823529411764706, "rgb(225,204,92)"],
+      [0.9411764705882353, "rgb(243,219,79)"],
+      [1, "rgb(255,233,69)"]
+    ]
+  ],
+  [
+    "Earth",
+    [
+      [0, "rgb(0,0,130)"],
+      [0.1, "rgb(0,180,180)"],
+      [0.2, "rgb(40,210,40)"],
+      [0.4, "rgb(230,230,50)"],
+      [0.6, "rgb(120,70,20)"],
+      [1, "rgb(255,255,255)"]
+    ]
+  ],
+  [
+    "Electric",
+    [
+      [0, "rgb(0,0,0)"],
+      [0.15, "rgb(30,0,100)"],
+      [0.4, "rgb(120,0,100)"],
+      [0.6, "rgb(160,90,0)"],
+      [0.8, "rgb(230,200,0)"],
+      [1, "rgb(255,250,220)"]
+    ]
+  ],
+  [
+    "Greens",
+    [
+      [0, "rgb(0,68,27)"],
+      [0.125, "rgb(0,109,44)"],
+      [0.25, "rgb(35,139,69)"],
+      [0.375, "rgb(65,171,93)"],
+      [0.5, "rgb(116,196,118)"],
+      [0.625, "rgb(161,217,155)"],
+      [0.75, "rgb(199,233,192)"],
+      [0.875, "rgb(229,245,224)"],
+      [1, "rgb(247,252,245)"]
+    ]
+  ],
+  [
+    "Greys",
+    [
+      [0, "rgb(0,0,0)"],
+      [1, "rgb(255,255,255)"]
+    ]
+  ],
+  [
+    "Hot",
+    [
+      [0, "rgb(0,0,0)"],
+      [0.3, "rgb(230,0,0)"],
+      [0.6, "rgb(255,210,0)"],
+      [1, "rgb(255,255,255)"]
+    ]
+  ],
+  [
+    "Jet",
+    [
+      [0, "rgb(0,0,131)"],
+      [0.125, "rgb(0,60,170)"],
+      [0.375, "rgb(5,255,255)"],
+      [0.625, "rgb(255,255,0)"],
+      [0.875, "rgb(250,0,0)"],
+      [1, "rgb(128,0,0)"]
+    ]
+  ],
+  [
+    "Picnic",
+    [
+      [0, "rgb(0,0,255)"],
+      [0.1, "rgb(51,153,255)"],
+      [0.2, "rgb(102,204,255)"],
+      [0.3, "rgb(153,204,255)"],
+      [0.4, "rgb(204,204,255)"],
+      [0.5, "rgb(255,255,255)"],
+      [0.6, "rgb(255,204,255)"],
+      [0.7, "rgb(255,153,255)"],
+      [0.8, "rgb(255,102,204)"],
+      [0.9, "rgb(255,102,102)"],
+      [1, "rgb(255,0,0)"]
+    ]
+  ],
+  [
+    "Portland",
+    [
+      [0, "rgb(12,51,131)"],
+      [0.25, "rgb(10,136,186)"],
+      [0.5, "rgb(242,211,56)"],
+      [0.75, "rgb(242,143,56)"],
+      [1, "rgb(217,30,30)"]
+    ]
+  ],
+  [
+    "Rainbow",
+    [
+      [0, "rgb(150,0,90)"],
+      [0.125, "rgb(0,0,200)"],
+      [0.25, "rgb(0,25,255)"],
+      [0.375, "rgb(0,152,255)"],
+      [0.5, "rgb(44,255,150)"],
+      [0.625, "rgb(151,255,0)"],
+      [0.75, "rgb(255,234,0)"],
+      [0.875, "rgb(255,111,0)"],
+      [1, "rgb(255,0,0)"]
+    ]
+  ],
+  [
+    "RdBu",
+    [
+      [0, "rgb(5,10,172)"],
+      [0.35, "rgb(106,137,247)"],
+      [0.5, "rgb(190,190,190)"],
+      [0.6, "rgb(220,170,132)"],
+      [0.7, "rgb(230,145,90)"],
+      [1, "rgb(178,10,28)"]
+    ]
+  ],
+  [
+    "BuWtRd",
+    [
+      [0, "rgb(5,10,172)"],
+      [0.5, "rgb(255,255,255)"],
+      [1, "rgb(178,10,28)"]
+    ]
+  ],
+  [
+    "WtYlOrRdDm",
+    [
+      [0, "white"],
+      [0.25, "yellow"],
+      [0.5, "orange"],
+      [0.75, "darkred"],
+      [1, "dimgray"]
+    ]
+  ],
+  [
+    "Reds",
+    [
+      [0, "rgb(220,220,220)"],
+      [0.2, "rgb(245,195,157)"],
+      [0.4, "rgb(245,160,105)"],
+      [1, "rgb(178,10,28)"]
+    ]
+  ],
+  [
+    "Viridis",
+    [
+      [0, "#440154"],
+      [0.06274509803921569, "#48186a"],
+      [0.12549019607843137, "#472d7b"],
+      [0.18823529411764706, "#424086"],
+      [0.25098039215686274, "#3b528b"],
+      [0.3137254901960784, "#33638d"],
+      [0.3764705882352941, "#2c728e"],
+      [0.4392156862745098, "#26828e"],
+      [0.5019607843137255, "#21918c"],
+      [0.5647058823529412, "#1fa088"],
+      [0.6274509803921569, "#28ae80"],
+      [0.6901960784313725, "#3fbc73"],
+      [0.7529411764705882, "#5ec962"],
+      [0.8156862745098039, "#84d44b"],
+      [0.8784313725490196, "#addc30"],
+      [0.9411764705882353, "#d8e219"],
+      [1, "#fde725"]
+    ]
+  ],
+  [
+    "YlGnBu",
+    [
+      [0, "rgb(8,29,88)"],
+      [0.125, "rgb(37,52,148)"],
+      [0.25, "rgb(34,94,168)"],
+      [0.375, "rgb(29,145,192)"],
+      [0.5, "rgb(65,182,196)"],
+      [0.625, "rgb(127,205,187)"],
+      [0.75, "rgb(199,233,180)"],
+      [0.875, "rgb(237,248,217)"],
+      [1, "rgb(255,255,217)"]
+    ]
+  ],
+  [
+    "YlOrRd",
+    [
+      [0, "rgb(128,0,38)"],
+      [0.125, "rgb(189,0,38)"],
+      [0.25, "rgb(227,26,28)"],
+      [0.375, "rgb(252,78,42)"],
+      [0.5, "rgb(253,141,60)"],
+      [0.625, "rgb(254,178,76)"],
+      [0.75, "rgb(254,217,118)"],
+      [0.875, "rgb(255,237,160)"],
+      [1, "rgb(255,255,204)"]
+    ]
+  ]
+]);
+var EMPTY_CATEGORY_COLOR = "grey";
+var DEFAULT_HOVER_FORMAT = new NumberFormat({ sigdigits: 3 });
+
+// src/schema/internal_constants.ts
 var DIGITS_SEPARATOR = "\u202F";
+var DIGITS_PER_GROUP = 3;
+var EXPONENT_DIGITS = 2;
+var EXPONENT_MARK = "e";
+var PERCENT_SIGN = "%";
+var NAN_TEXT = "NaN";
+var INFINITY_TEXT = "Inf";
+var NEGATIVE_INFINITY_TEXT = "-Inf";
+var DENSITY_STYLES = ["HistogramDistribution", "CumulativeDistribution"];
+var AXIS_FIELD_HIDERS = [
+  ["scale.minimum", ["not_numeric"]],
+  ["scale.maximum", ["not_numeric"]],
+  ["scale.include_hidden", ["not_numeric"]],
+  ["scale.log_base", ["not_numeric"]],
+  ["scale.log_regularization", ["not_numeric"]],
+  ["scale.percent", ["not_numeric"]],
+  ["scale.ticks_digits", ["no_ticks", "ticks_hidden", "not_numeric"]],
+  ["position", ["not_positioned"]],
+  ["position_value", ["not_positioned"]],
+  ["show_ticks", ["no_ticks"]],
+  ["ticks_angle", ["no_ticks", "ticks_hidden"]],
+  ["ticks_font.size", ["no_ticks", "ticks_hidden"]],
+  ["ticks_font.is_bold", ["no_ticks", "ticks_hidden"]],
+  ["ticks_font.is_italic", ["no_ticks", "ticks_hidden"]],
+  ["show_grid", ["not_numeric"]],
+  ["grid_color", ["not_numeric", "grid_hidden"]],
+  ["title", ["no_title"]],
+  ["title_font.size", ["no_title"]],
+  ["title_font.is_bold", ["no_title"]],
+  ["title_font.is_italic", ["no_title"]]
+];
+var AXIS_FACTS = /* @__PURE__ */ new Map([
+  [
+    "PointsGraphConfiguration",
+    /* @__PURE__ */ new Map([
+      [
+        "x_axis",
+        /* @__PURE__ */ new Map([])
+      ],
+      [
+        "y_axis",
+        /* @__PURE__ */ new Map([])
+      ]
+    ])
+  ],
+  [
+    "LineGraphConfiguration",
+    /* @__PURE__ */ new Map([
+      [
+        "x_axis",
+        /* @__PURE__ */ new Map([])
+      ],
+      [
+        "y_axis",
+        /* @__PURE__ */ new Map([])
+      ]
+    ])
+  ],
+  [
+    "LinesGraphConfiguration",
+    /* @__PURE__ */ new Map([
+      [
+        "x_axis",
+        /* @__PURE__ */ new Map([])
+      ],
+      [
+        "y_axis",
+        /* @__PURE__ */ new Map([])
+      ]
+    ])
+  ],
+  [
+    "BarsGraphConfiguration",
+    /* @__PURE__ */ new Map([
+      [
+        "value_axis",
+        /* @__PURE__ */ new Map([["not_positioned", "always"]])
+      ],
+      [
+        "bar_axis",
+        /* @__PURE__ */ new Map([["not_numeric", "always"]])
+      ]
+    ])
+  ],
+  [
+    "SeriesBarsGraphConfiguration",
+    /* @__PURE__ */ new Map([
+      [
+        "value_axis",
+        /* @__PURE__ */ new Map([["not_positioned", "always"]])
+      ],
+      [
+        "bar_axis",
+        /* @__PURE__ */ new Map([["not_numeric", "always"]])
+      ]
+    ])
+  ],
+  [
+    "DistributionGraphConfiguration",
+    /* @__PURE__ */ new Map([
+      [
+        "value_axis",
+        /* @__PURE__ */ new Map([["not_positioned", "always"]])
+      ],
+      [
+        "density_axis",
+        /* @__PURE__ */ new Map([
+          ["no_ticks", "no_density_scale"],
+          ["not_numeric", "no_density_scale"],
+          ["not_positioned", "always"]
+        ])
+      ]
+    ])
+  ],
+  [
+    "DistributionsGraphConfiguration",
+    /* @__PURE__ */ new Map([
+      [
+        "value_axis",
+        /* @__PURE__ */ new Map([["not_positioned", "always"]])
+      ],
+      [
+        "density_axis",
+        /* @__PURE__ */ new Map([
+          ["no_title", "separate"],
+          ["no_ticks", "no_density_scale"],
+          ["not_numeric", "no_density_scale"],
+          ["not_positioned", "always"]
+        ])
+      ],
+      [
+        "series_axis",
+        /* @__PURE__ */ new Map([
+          ["no_title", "overlay"],
+          ["no_ticks", "overlay"],
+          ["not_numeric", "always"],
+          ["not_positioned", "always"]
+        ])
+      ]
+    ])
+  ]
+]);
+
+// src/render/number_texts.ts
+var INTEGER_GROUPS = new RegExp(`(?<=[0-9])(?=(?:[0-9]{${String(DIGITS_PER_GROUP)}})+$)`, "g");
+var FRACTION_GROUPS = new RegExp(`.{1,${String(DIGITS_PER_GROUP)}}`, "g");
 function number_text(value, options) {
   return checked_number_text("number_text", value, options);
 }
@@ -80145,7 +80673,7 @@ function check_at_least(path, value, minimum) {
 }
 function percent_text(value, options) {
   const text = checked_number_text("percent_text", 100 * value, options);
-  return Number.isFinite(value) ? `${text}%` : text;
+  return Number.isFinite(value) ? `${text}${PERCENT_SIGN}` : text;
 }
 function scientific_text(value, options) {
   const { digits, separated = true } = options;
@@ -80162,8 +80690,8 @@ function scientific_text(value, options) {
     power = digits - decimals;
   }
   const mantissa = place_point(scaled, digits);
-  const exponent = `${power < 0 ? "-" : "+"}${String(Math.abs(power)).padStart(2, "0")}`;
-  return `${separated ? separate_digits(mantissa) : mantissa}e${exponent}`;
+  const exponent = `${power < 0 ? "-" : "+"}${String(Math.abs(power)).padStart(EXPONENT_DIGITS, "0")}`;
+  return `${separated ? separate_digits(mantissa) : mantissa}${EXPONENT_MARK}${exponent}`;
 }
 function number_format(options) {
   const { digits = null, sigdigits = null, separated = true } = options;
@@ -80192,9 +80720,9 @@ function log_hover_format(hover_format, options) {
 }
 function special_text(value) {
   if (Number.isNaN(value)) {
-    return "NaN";
+    return NAN_TEXT;
   } else if (!Number.isFinite(value)) {
-    return value > 0 ? "Inf" : "-Inf";
+    return value > 0 ? INFINITY_TEXT : NEGATIVE_INFINITY_TEXT;
   } else {
     return null;
   }
@@ -80263,11 +80791,11 @@ function separate_digits(text) {
     throw new Error(`internal error: not the text of a number: ${text}`);
   }
   const [, sign = "", integer = "", fraction, rest = ""] = parts;
-  const grouped_integer = integer.replace(/(?<=[0-9])(?=(?:[0-9]{3})+$)/g, DIGITS_SEPARATOR);
+  const grouped_integer = integer.replace(INTEGER_GROUPS, DIGITS_SEPARATOR);
   if (fraction === void 0) {
     return `${sign}${grouped_integer}${rest}`;
   }
-  return `${sign}${grouped_integer}.${(fraction.match(/.{1,3}/g) ?? []).join(DIGITS_SEPARATOR)}${rest}`;
+  return `${sign}${grouped_integer}.${(fraction.match(FRACTION_GROUPS) ?? []).join(DIGITS_SEPARATOR)}${rest}`;
 }
 
 // src/render/validations.ts
@@ -80640,360 +81168,6 @@ function validate_matrix_is_finite(where, matrix) {
 }
 
 // src/render/common.ts
-function continuous_colors_scale(colors) {
-  return colors.map((color, index) => [index / (colors.length - 1), color]);
-}
-var NAMED_COLOR_SCALES = /* @__PURE__ */ new Map([
-  [
-    "Twilight",
-    continuous_colors_scale([
-      "#e2d9e2",
-      "#9ebbc9",
-      "#6785be",
-      "#5e43a5",
-      "#421257",
-      "#471340",
-      "#8e2c50",
-      "#ba6657",
-      "#ceac94",
-      "#e2d9e2"
-    ])
-  ],
-  [
-    "IceFire",
-    continuous_colors_scale([
-      "#000000",
-      "#001f4d",
-      "#003786",
-      "#0e58a8",
-      "#217eb8",
-      "#30a4ca",
-      "#54c8df",
-      "#9be4ef",
-      "#e1e9d1",
-      "#f3d573",
-      "#e7b000",
-      "#da8200",
-      "#c65400",
-      "#ac2301",
-      "#820000",
-      "#4c0000",
-      "#000000"
-    ])
-  ],
-  [
-    "Edge",
-    continuous_colors_scale([
-      "#313131",
-      "#3d019d",
-      "#3810dc",
-      "#2d47f9",
-      "#2593ff",
-      "#2adef6",
-      "#60fdfa",
-      "#aefdff",
-      "#f3f3f1",
-      "#fffda9",
-      "#fafd5b",
-      "#f7da29",
-      "#ff8e25",
-      "#f8432d",
-      "#d90d39",
-      "#97023d",
-      "#313131"
-    ])
-  ],
-  [
-    "Phase",
-    continuous_colors_scale([
-      "rgb(167, 119, 12)",
-      "rgb(197, 96, 51)",
-      "rgb(217, 67, 96)",
-      "rgb(221, 38, 163)",
-      "rgb(196, 59, 224)",
-      "rgb(153, 97, 244)",
-      "rgb(95, 127, 228)",
-      "rgb(40, 144, 183)",
-      "rgb(15, 151, 136)",
-      "rgb(39, 153, 79)",
-      "rgb(119, 141, 17)",
-      "rgb(167, 119, 12)"
-    ])
-  ],
-  [
-    "HSV",
-    continuous_colors_scale([
-      "#ff0000",
-      "#ffa700",
-      "#afff00",
-      "#08ff00",
-      "#00ff9f",
-      "#00b7ff",
-      "#0010ff",
-      "#9700ff",
-      "#ff00bf",
-      "#ff0000"
-    ])
-  ],
-  [
-    "mrybm",
-    continuous_colors_scale([
-      "#f884f7",
-      "#f968c4",
-      "#ea4388",
-      "#cf244b",
-      "#b51a15",
-      "#bd4304",
-      "#cc6904",
-      "#d58f04",
-      "#cfaa27",
-      "#a19f62",
-      "#588a93",
-      "#2269c4",
-      "#3e3ef0",
-      "#6b4ef9",
-      "#956bfa",
-      "#cd7dfe",
-      "#f884f7"
-    ])
-  ],
-  [
-    "mygbm",
-    continuous_colors_scale([
-      "#ef55f1",
-      "#fb84ce",
-      "#fbafa1",
-      "#fcd471",
-      "#f0ed35",
-      "#c6e516",
-      "#96d310",
-      "#61c10b",
-      "#31ac28",
-      "#439064",
-      "#3d719a",
-      "#284ec8",
-      "#2e21ea",
-      "#6324f5",
-      "#9139fa",
-      "#c543fa",
-      "#ef55f1"
-    ])
-  ],
-  [
-    "Blackbody",
-    [
-      [0, "rgb(0,0,0)"],
-      [0.2, "rgb(230,0,0)"],
-      [0.4, "rgb(230,210,0)"],
-      [0.7, "rgb(255,255,255)"],
-      [1, "rgb(160,200,255)"]
-    ]
-  ],
-  ["Bluered", continuous_colors_scale(["rgb(0,0,255)", "rgb(255,0,0)"])],
-  [
-    "Blues",
-    [
-      [0, "rgb(5,10,172)"],
-      [0.35, "rgb(40,60,190)"],
-      [0.5, "rgb(70,100,245)"],
-      [0.6, "rgb(90,120,245)"],
-      [0.7, "rgb(106,137,247)"],
-      [1, "rgb(220,220,220)"]
-    ]
-  ],
-  [
-    "Cividis",
-    continuous_colors_scale([
-      "rgb(0,32,76)",
-      "rgb(0,42,102)",
-      "rgb(0,52,110)",
-      "rgb(39,63,108)",
-      "rgb(60,74,107)",
-      "rgb(76,85,107)",
-      "rgb(91,95,109)",
-      "rgb(104,106,112)",
-      "rgb(117,117,117)",
-      "rgb(131,129,120)",
-      "rgb(146,140,120)",
-      "rgb(161,152,118)",
-      "rgb(176,165,114)",
-      "rgb(192,177,109)",
-      "rgb(209,191,102)",
-      "rgb(225,204,92)",
-      "rgb(243,219,79)",
-      "rgb(255,233,69)"
-    ])
-  ],
-  [
-    "Earth",
-    [
-      [0, "rgb(0,0,130)"],
-      [0.1, "rgb(0,180,180)"],
-      [0.2, "rgb(40,210,40)"],
-      [0.4, "rgb(230,230,50)"],
-      [0.6, "rgb(120,70,20)"],
-      [1, "rgb(255,255,255)"]
-    ]
-  ],
-  [
-    "Electric",
-    [
-      [0, "rgb(0,0,0)"],
-      [0.15, "rgb(30,0,100)"],
-      [0.4, "rgb(120,0,100)"],
-      [0.6, "rgb(160,90,0)"],
-      [0.8, "rgb(230,200,0)"],
-      [1, "rgb(255,250,220)"]
-    ]
-  ],
-  [
-    "Greens",
-    continuous_colors_scale([
-      "rgb(0,68,27)",
-      "rgb(0,109,44)",
-      "rgb(35,139,69)",
-      "rgb(65,171,93)",
-      "rgb(116,196,118)",
-      "rgb(161,217,155)",
-      "rgb(199,233,192)",
-      "rgb(229,245,224)",
-      "rgb(247,252,245)"
-    ])
-  ],
-  ["Greys", continuous_colors_scale(["rgb(0,0,0)", "rgb(255,255,255)"])],
-  [
-    "Hot",
-    [
-      [0, "rgb(0,0,0)"],
-      [0.3, "rgb(230,0,0)"],
-      [0.6, "rgb(255,210,0)"],
-      [1, "rgb(255,255,255)"]
-    ]
-  ],
-  [
-    "Jet",
-    [
-      [0, "rgb(0,0,131)"],
-      [0.125, "rgb(0,60,170)"],
-      [0.375, "rgb(5,255,255)"],
-      [0.625, "rgb(255,255,0)"],
-      [0.875, "rgb(250,0,0)"],
-      [1, "rgb(128,0,0)"]
-    ]
-  ],
-  [
-    "Picnic",
-    continuous_colors_scale([
-      "rgb(0,0,255)",
-      "rgb(51,153,255)",
-      "rgb(102,204,255)",
-      "rgb(153,204,255)",
-      "rgb(204,204,255)",
-      "rgb(255,255,255)",
-      "rgb(255,204,255)",
-      "rgb(255,153,255)",
-      "rgb(255,102,204)",
-      "rgb(255,102,102)",
-      "rgb(255,0,0)"
-    ])
-  ],
-  [
-    "Portland",
-    continuous_colors_scale([
-      "rgb(12,51,131)",
-      "rgb(10,136,186)",
-      "rgb(242,211,56)",
-      "rgb(242,143,56)",
-      "rgb(217,30,30)"
-    ])
-  ],
-  [
-    "Rainbow",
-    continuous_colors_scale([
-      "rgb(150,0,90)",
-      "rgb(0,0,200)",
-      "rgb(0,25,255)",
-      "rgb(0,152,255)",
-      "rgb(44,255,150)",
-      "rgb(151,255,0)",
-      "rgb(255,234,0)",
-      "rgb(255,111,0)",
-      "rgb(255,0,0)"
-    ])
-  ],
-  [
-    "RdBu",
-    [
-      [0, "rgb(5,10,172)"],
-      [0.35, "rgb(106,137,247)"],
-      [0.5, "rgb(190,190,190)"],
-      [0.6, "rgb(220,170,132)"],
-      [0.7, "rgb(230,145,90)"],
-      [1, "rgb(178,10,28)"]
-    ]
-  ],
-  ["BuWtRd", continuous_colors_scale(["rgb(5,10,172)", "rgb(255,255,255)", "rgb(178,10,28)"])],
-  ["WtYlOrRdDm", continuous_colors_scale(["white", "yellow", "orange", "darkred", "dimgray"])],
-  [
-    "Reds",
-    [
-      [0, "rgb(220,220,220)"],
-      [0.2, "rgb(245,195,157)"],
-      [0.4, "rgb(245,160,105)"],
-      [1, "rgb(178,10,28)"]
-    ]
-  ],
-  [
-    "Viridis",
-    [
-      [0, "#440154"],
-      [16 / 255, "#48186a"],
-      [32 / 255, "#472d7b"],
-      [48 / 255, "#424086"],
-      [64 / 255, "#3b528b"],
-      [80 / 255, "#33638d"],
-      [96 / 255, "#2c728e"],
-      [112 / 255, "#26828e"],
-      [128 / 255, "#21918c"],
-      [144 / 255, "#1fa088"],
-      [160 / 255, "#28ae80"],
-      [176 / 255, "#3fbc73"],
-      [192 / 255, "#5ec962"],
-      [208 / 255, "#84d44b"],
-      [224 / 255, "#addc30"],
-      [240 / 255, "#d8e219"],
-      [1, "#fde725"]
-    ]
-  ],
-  [
-    "YlGnBu",
-    continuous_colors_scale([
-      "rgb(8,29,88)",
-      "rgb(37,52,148)",
-      "rgb(34,94,168)",
-      "rgb(29,145,192)",
-      "rgb(65,182,196)",
-      "rgb(127,205,187)",
-      "rgb(199,233,180)",
-      "rgb(237,248,217)",
-      "rgb(255,255,217)"
-    ])
-  ],
-  [
-    "YlOrRd",
-    continuous_colors_scale([
-      "rgb(128,0,38)",
-      "rgb(189,0,38)",
-      "rgb(227,26,28)",
-      "rgb(252,78,42)",
-      "rgb(253,141,60)",
-      "rgb(254,178,76)",
-      "rgb(254,217,118)",
-      "rgb(255,237,160)",
-      "rgb(255,255,204)"
-    ])
-  ]
-]);
 var CACHED_COLOR_SCALES = /* @__PURE__ */ new Map();
 function ensure_cached_scale(name) {
   let scale = CACHED_COLOR_SCALES.get(name);
@@ -81127,7 +81301,6 @@ function with_ends(scale) {
 function categorical_colors_dict(palette) {
   return new Map(palette.categories.map((category, index) => [category, palette.colors[index]]));
 }
-var EMPTY_CATEGORY_COLOR = "grey";
 function categorical_palette(values, options = {}) {
   return new ComputedCategoricalPalette({ ...options, categories: [...values] });
 }
@@ -81363,28 +81536,62 @@ function validate_ticks_angle(where, ticks_angle) {
   validate_is_at_most(where, ticks_angle, 90, "float32");
 }
 var NOT_POSITIONED_REASON = "for an axis which isn't positioned";
-var AXIS_FIELD_PATHS = [
-  "scale.minimum",
-  "scale.maximum",
-  "scale.include_hidden",
-  "scale.log_base",
-  "scale.log_regularization",
-  "scale.percent",
-  "scale.ticks_digits",
-  "position",
-  "position_value",
-  "show_ticks",
-  "ticks_angle",
-  "ticks_font.size",
-  "ticks_font.is_bold",
-  "ticks_font.is_italic",
-  "show_grid",
-  "grid_color",
-  "title",
-  "title_font.size",
-  "title_font.is_bold",
-  "title_font.is_italic"
-];
+var OVERLAY_REASON = "for overlay (no graph.configuration.sub_graphs.separate)";
+var HIDERS_PER_AXIS_PATH = new Map(AXIS_FIELD_HIDERS);
+function axis_facts(configuration, axis_field) {
+  const conditions = AXIS_FACTS.get(configuration.kind)?.get(axis_field);
+  if (conditions === void 0) {
+    throw new Error(`internal error: no ${axis_field} in ${configuration.kind}`);
+  }
+  const facts = {};
+  for (const [fact, condition] of conditions) {
+    if (is_axis_fact_condition(configuration, condition)) {
+      facts[`${fact}_reason`] = axis_fact_reason(configuration, axis_field, fact, condition);
+    }
+  }
+  return facts;
+}
+function is_axis_fact_condition(configuration, condition) {
+  switch (condition) {
+    case "always":
+      return true;
+    case "separate":
+      return is_separate_distributions(configuration);
+    case "overlay":
+      return !is_separate_distributions(configuration);
+    case "no_density_scale":
+      return !DENSITY_STYLES.includes(distribution_style(configuration));
+  }
+}
+function is_separate_distributions(configuration) {
+  return configuration.kind === "DistributionsGraphConfiguration" && configuration.sub_graphs.separate;
+}
+function distribution_style(configuration) {
+  if (configuration.kind !== "DistributionGraphConfiguration" && configuration.kind !== "DistributionsGraphConfiguration") {
+    throw new Error(`internal error: no distribution style in ${configuration.kind}`);
+  }
+  return configuration.distribution.style;
+}
+function axis_fact_reason(configuration, axis_field, fact, condition) {
+  switch (condition) {
+    case "separate":
+      return "with graph.configuration.sub_graphs.separate";
+    case "overlay":
+      return OVERLAY_REASON;
+    case "no_density_scale":
+      return `for graph.configuration.distribution.style: ${distribution_style(configuration)}`;
+    case "always":
+      if (fact === "not_positioned") {
+        return NOT_POSITIONED_REASON;
+      } else if (fact === "not_numeric" && axis_field === "bar_axis") {
+        return "for the names of the bars";
+      } else if (fact === "not_numeric" && axis_field === "series_axis") {
+        return is_separate_distributions(configuration) ? "for the cross-series names" : OVERLAY_REASON;
+      } else {
+        throw new Error(`internal error: no reason for ${fact} of ${axis_field}`);
+      }
+  }
+}
 function field_value(value, path) {
   let field_value2 = value;
   for (const field of path.split(".")) {
@@ -81404,32 +81611,39 @@ function is_specified_field(configuration, options) {
   return !Object.is(field_value(configuration, path), field_value(default_configuration(configuration), path));
 }
 function irrelevant_axis_field_reason(axis_field, axis, axis_path, facts) {
-  const hidden_ticks_reason = axis.show_ticks ? null : `for graph.configuration.${axis_field}.show_ticks: false`;
-  const hidden_grid_reason = axis.show_grid ? null : `for graph.configuration.${axis_field}.show_grid: false`;
-  if (axis_path === "scale.ticks_digits") {
-    return facts.no_ticks_reason ?? hidden_ticks_reason ?? facts.not_numeric_reason ?? null;
-  } else if (axis_path.startsWith("scale.")) {
-    return facts.not_numeric_reason ?? null;
-  } else if (axis_path === "position" || axis_path === "position_value") {
-    return facts.not_positioned_reason ?? null;
-  } else if (axis_path === "show_ticks") {
-    return facts.no_ticks_reason ?? null;
-  } else if (axis_path === "ticks_angle" || axis_path.startsWith("ticks_font.")) {
-    return facts.no_ticks_reason ?? hidden_ticks_reason;
-  } else if (axis_path === "show_grid") {
-    return facts.not_numeric_reason ?? null;
-  } else if (axis_path === "grid_color") {
-    return facts.not_numeric_reason ?? hidden_grid_reason;
-  } else if (axis_path === "title" || axis_path.startsWith("title_font.")) {
-    return facts.no_title_reason ?? null;
-  } else {
+  const hiders = HIDERS_PER_AXIS_PATH.get(axis_path);
+  if (hiders === void 0) {
     throw new InvalidGraphError(null, `not a leaf field of an axis: ${axis_field}.${axis_path}`);
   }
+  for (const hider of hiders) {
+    const reason = axis_field_hider_reason(axis_field, axis, hider, facts);
+    if (reason !== null) {
+      return reason;
+    }
+  }
+  return null;
 }
-function validate_axis_fields(where, configuration, axis_field, facts) {
+function axis_field_hider_reason(axis_field, axis, hider, facts) {
+  switch (hider) {
+    case "no_title":
+      return facts.no_title_reason ?? null;
+    case "no_ticks":
+      return facts.no_ticks_reason ?? null;
+    case "not_numeric":
+      return facts.not_numeric_reason ?? null;
+    case "not_positioned":
+      return facts.not_positioned_reason ?? null;
+    case "ticks_hidden":
+      return axis.show_ticks ? null : `for graph.configuration.${axis_field}.show_ticks: false`;
+    case "grid_hidden":
+      return axis.show_grid ? null : `for graph.configuration.${axis_field}.show_grid: false`;
+  }
+}
+function validate_axis_fields(where, configuration, axis_field) {
   const axis = field_value(configuration, axis_field);
+  const facts = axis_facts(configuration, axis_field);
   const defaults = default_configuration(configuration);
-  for (const axis_path of AXIS_FIELD_PATHS) {
+  for (const [axis_path] of AXIS_FIELD_HIDERS) {
     const path = `${axis_field}.${axis_path}`;
     if (!Object.is(field_value(configuration, path), field_value(defaults, path))) {
       const reason = irrelevant_axis_field_reason(axis_field, axis, axis_path, facts);
@@ -81962,7 +82176,6 @@ function hover_values_texts(values, title, hover_format) {
   const texts = hover_strings(values, hover_format);
   return title === null ? texts : texts.map((text) => `${title}: ${text}`);
 }
-var DEFAULT_HOVER_FORMAT = new NumberFormat({ sigdigits: 3 });
 function hover_strings(values, hover_format) {
   if (is_string_vector(values)) {
     return values;
@@ -85510,26 +85723,16 @@ function any_bars_graph_to_figure(graph, free_size, hover_per_trace) {
 function validate_bars_configuration(where, bars) {
   validate_is_at_least([...where, "gap"], bars.gap, 0, "integer");
 }
-function bars_axis_facts(axis_field) {
-  switch (axis_field) {
-    case "value_axis":
-      return { not_positioned_reason: NOT_POSITIONED_REASON };
-    case "bar_axis":
-      return { not_numeric_reason: "for the names of the bars" };
-    default:
-      throw new Error(`internal error: no ${axis_field} in a bars graph`);
-  }
-}
 function validate_bars_axes(where, configuration) {
   validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-  validate_axis_fields(where, configuration, "value_axis", bars_axis_facts("value_axis"));
+  validate_axis_fields(where, configuration, "value_axis");
   const bar_axis_where = [...where, "bar_axis"];
   validate_axis_configuration(bar_axis_where, configuration.bar_axis);
   if (configuration.bar_axis.position === "ValuePosition") {
     const position_where = [...bar_axis_where, "position"];
     throw new InvalidGraphError(position_where, `unsupported ${location(position_where)}: ValuePosition`);
   }
-  validate_axis_fields(where, configuration, "bar_axis", bars_axis_facts("bar_axis"));
+  validate_axis_fields(where, configuration, "bar_axis");
 }
 function validate_bars_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
@@ -86884,7 +87087,6 @@ var BOXED_STYLES = /* @__PURE__ */ new Set([
 ]);
 var ANY_BOX_STYLES = /* @__PURE__ */ new Set([...BOX_STYLES, ...BOXED_STYLES]);
 var CURVE_STYLES = /* @__PURE__ */ new Set(["CurveDistribution", "CurveBoxDistribution"]);
-var DENSITY_STYLES = /* @__PURE__ */ new Set(["HistogramDistribution", "CumulativeDistribution"]);
 var TWIN_LOG_AXIS_INDEX = 2;
 var DISTRIBUTIONS_SCALE_GROUP = "Distributions";
 function validate_distribution_configuration(where, distribution) {
@@ -86914,7 +87116,7 @@ for ${style_text}`
       );
     }
   }
-  if (distribution.normalize && !DENSITY_STYLES.has(distribution.style)) {
+  if (distribution.normalize && !DENSITY_STYLES.includes(distribution.style)) {
     const normalize_where = [...where, "normalize"];
     throw new InvalidGraphError(normalize_where, `specified ${location(normalize_where)}
 for ${style_text}`);
@@ -86950,43 +87152,9 @@ for non-cumulative ${style_text}`
     );
   }
 }
-function distributions_axis_facts(configuration, axis_field) {
-  const is_separate = configuration.kind === "DistributionsGraphConfiguration" && configuration.sub_graphs.separate;
-  switch (axis_field) {
-    case "value_axis":
-      return { not_positioned_reason: NOT_POSITIONED_REASON };
-    case "density_axis": {
-      const style = configuration.distribution.style;
-      const no_scale_reason = DENSITY_STYLES.has(style) ? null : `for graph.configuration.distribution.style: ${style}`;
-      return {
-        no_title_reason: is_separate ? "with graph.configuration.sub_graphs.separate" : null,
-        no_ticks_reason: no_scale_reason,
-        not_numeric_reason: no_scale_reason,
-        not_positioned_reason: NOT_POSITIONED_REASON
-      };
-    }
-    case "series_axis": {
-      if (is_separate) {
-        return {
-          not_numeric_reason: "for the cross-series names",
-          not_positioned_reason: NOT_POSITIONED_REASON
-        };
-      }
-      const overlay_reason = "for overlay (no graph.configuration.sub_graphs.separate)";
-      return {
-        no_title_reason: overlay_reason,
-        no_ticks_reason: overlay_reason,
-        not_numeric_reason: overlay_reason,
-        not_positioned_reason: NOT_POSITIONED_REASON
-      };
-    }
-    default:
-      throw new Error(`internal error: no ${axis_field} in a distribution graph`);
-  }
-}
 function validate_distribution_axes(where, configuration) {
   validate_axis_configuration([...where, "value_axis"], configuration.value_axis);
-  validate_axis_fields(where, configuration, "value_axis", distributions_axis_facts(configuration, "value_axis"));
+  validate_axis_fields(where, configuration, "value_axis");
   const density_axis = configuration.density_axis;
   validate_axis_configuration([...where, "density_axis"], density_axis);
   if (density_axis.scale.log_base !== null) {
@@ -86996,7 +87164,7 @@ function validate_distribution_axes(where, configuration) {
       `unsupported ${location(log_base_where)}: ${density_axis.scale.log_base}`
     );
   }
-  validate_axis_fields(where, configuration, "density_axis", distributions_axis_facts(configuration, "density_axis"));
+  validate_axis_fields(where, configuration, "density_axis");
 }
 function validate_density_percent(where, configuration) {
   if (configuration.density_axis.scale.percent && !configuration.distribution.normalize) {
@@ -87024,7 +87192,7 @@ function validate_distributions_graph_configuration(where, configuration) {
   validate_bands_configuration([...where, "value_bands"], configuration.value_bands, configuration.value_axis);
   validate_density_percent(where, configuration);
   validate_axis_configuration([...where, "series_axis"], configuration.series_axis);
-  validate_axis_fields(where, configuration, "series_axis", distributions_axis_facts(configuration, "series_axis"));
+  validate_axis_fields(where, configuration, "series_axis");
 }
 function validate_is_fraction(where, offset) {
   validate_is_at_least(where, offset, 0, "float32");
@@ -87681,7 +87849,7 @@ function push_series_annotations(layout, graph, options) {
   );
   const ticks_font = series_axis.ticks_font;
   const screen_angle = axis_screen_ticks_angle(series_axis.ticks_angle ?? 0, is_vertical_series_axis);
-  const has_density_labels = configuration.density_axis.show_ticks && DENSITY_STYLES.has(configuration.distribution.style);
+  const has_density_labels = configuration.density_axis.show_ticks && DENSITY_STYLES.includes(configuration.distribution.style);
   const density_labels_depth = has_density_labels ? is_vertical ? sides_content.bottom : sides_content.left : 0;
   const names_shift = has_density_labels ? -density_labels_depth : null;
   const value_ref = `${value_axis_letter} domain`;
@@ -90010,13 +90178,12 @@ function validate_labels_configuration(where, labels) {
     }
   }
 }
-var SCATTERS_AXIS_FACTS = {};
 function validate_points_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
   validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
-  validate_axis_fields(where, configuration, "x_axis", SCATTERS_AXIS_FACTS);
+  validate_axis_fields(where, configuration, "x_axis");
   validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
-  validate_axis_fields(where, configuration, "y_axis", SCATTERS_AXIS_FACTS);
+  validate_axis_fields(where, configuration, "y_axis");
   validate_scatters_configuration([...where, "points"], configuration.points, true);
   validate_labels_configuration([...where, "labels"], configuration.labels);
   validate_scatters_configuration([...where, "borders"], configuration.borders);
@@ -90037,9 +90204,9 @@ function validate_points_graph_configuration(where, configuration) {
 function validate_line_graph_configuration(where, configuration) {
   validate_figure_configuration([...where, "figure"], configuration.figure);
   validate_axis_configuration([...where, "x_axis"], configuration.x_axis);
-  validate_axis_fields(where, configuration, "x_axis", SCATTERS_AXIS_FACTS);
+  validate_axis_fields(where, configuration, "x_axis");
   validate_axis_configuration([...where, "y_axis"], configuration.y_axis);
-  validate_axis_fields(where, configuration, "y_axis", SCATTERS_AXIS_FACTS);
+  validate_axis_fields(where, configuration, "y_axis");
   validate_line_configuration([...where, "line"], configuration.line);
   if (configuration.kind === "LinesGraphConfiguration") {
     validate_legend_configuration([...where, "legend"], configuration.legend);
@@ -92094,22 +92261,6 @@ function is_relevant_field(configuration, options) {
   }
   const facts = axis_facts(configuration, axis_field);
   return irrelevant_axis_field_reason(axis_field, axis, axis_path_fields.join("."), facts) === null;
-}
-function axis_facts(configuration, axis_field) {
-  switch (configuration.kind) {
-    case "PointsGraphConfiguration":
-    case "LineGraphConfiguration":
-    case "LinesGraphConfiguration":
-      return SCATTERS_AXIS_FACTS;
-    case "BarsGraphConfiguration":
-    case "SeriesBarsGraphConfiguration":
-      return bars_axis_facts(axis_field);
-    case "DistributionGraphConfiguration":
-    case "DistributionsGraphConfiguration":
-      return distributions_axis_facts(configuration, axis_field);
-    case "HeatmapGraphConfiguration":
-      throw new Error(`internal error: no ${axis_field} in a heatmap graph`);
-  }
 }
 function graph_to_figure(graph, options = {}) {
   const { figure, sizes } = graph_to_labeled_figure(graph, options, null, /* @__PURE__ */ new Map());
