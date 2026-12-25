@@ -160,6 +160,7 @@ function number_text_cases(): HelpersCase[] {
         helper_case("number_text.zero", "number_text", 0, { sigdigits: 3 }),
         helper_case("number_text.separated", "number_text", 12345.6789, { digits: 4 }),
         helper_case("number_text.separated_fraction", "number_text", 0.000123, { sigdigits: 3 }),
+        helper_case("number_text.whole_groups", "number_text", 123.456, { digits: 3 }),
         helper_case("number_text.not_separated", "number_text", 12345.6789, { digits: 4, separated: false }),
         helper_case("number_text.tie", "number_text", 0.125, { digits: 2 }),
         helper_case("number_text.negative_tie", "number_text", -2.5, { digits: 0 }),
@@ -208,6 +209,8 @@ function number_text_cases(): HelpersCase[] {
         helper_case("scientific_text.not_separated", "scientific_text", 123456789, { digits: 5, separated: false }),
         helper_case("scientific_text.large_exponent", "scientific_text", 1.5e200, { digits: 1 }),
         helper_case("scientific_text.inf", "scientific_text", "Inf", { digits: 2 }),
+        helper_case("scientific_text.nan", "scientific_text", "NaN", { digits: 2 }),
+        helper_case("scientific_text.negative_inf", "scientific_text", "-Inf", { digits: 2 }),
         refused_case(
             "scientific_text.negative_digits",
             helper_inputs("scientific_text", 1, { digits: -1 }),
