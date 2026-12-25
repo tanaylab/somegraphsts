@@ -660,6 +660,10 @@ So entities which 2 views share get one hover line. A part isn't a sink. Give on
 A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
 arrays. Rendering checks them.
 
+A graph doesn't own its arrays. Don't change an array in place once you give it to a put, or once you read it from a
+graph (see "The dtypes"): write a new array instead. The puts of values and matrices keep the arrays they are given,
+since these may be big, so you need not copy them.
+
 ### The copies
 
 A copy writes what a side of a heatmap, its `source`, has into its `destination`. A copy takes only keywords, such as

@@ -1,5 +1,12 @@
 // Writing data into graph objects: the sinks which a put writes, and the kind-neutral puts of data. A put takes data
 // in hand and writes it into its sinks. It never reads a data source.
+//
+// A graph object doesn't own its arrays. No array is changed in place once it's given to a put, or read from a graph:
+// changing data means writing a new array. The renderer's keys (`render/keys.ts`) rely on this, since they hash an
+// array's contents once for its life. So whether a put or a copy shares an array or copies it can't be seen. The puts
+// of values and matrices keep the arrays they are given, since these may be big. The puts of names and of a mask copy
+// theirs. The copies and the puts of entities and of an arrangement write new structs, which share the source's
+// arrays. Every language holds this rule.
 import { struct_parts } from "./schema/parts.ts";
 import {
     ArrangementData,

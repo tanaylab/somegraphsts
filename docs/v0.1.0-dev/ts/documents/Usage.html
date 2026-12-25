@@ -640,6 +640,9 @@ matrix, and its groups and subgroups whose gap is 0.</li>
 </ul>
 <p>A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
 arrays. Rendering checks them.</p>
+<p>A graph doesn't own its arrays. Don't change an array in place once you give it to a put, or once you read it from a
+graph (see &quot;The dtypes&quot;): write a new array instead. The puts of values and matrices keep the arrays they are given,
+since these may be big, so you need not copy them.</p>
 <h3 id="the-copies" class="tsd-anchor-link">The copies<a href="#the-copies" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>A copy writes what a side of a heatmap, its <code>source</code>, has into its <code>destination</code>. A copy takes only keywords, such as
 <code>copy_annotations({ destination, source })</code>.</p>
