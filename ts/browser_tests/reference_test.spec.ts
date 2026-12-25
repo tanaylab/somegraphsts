@@ -175,14 +175,33 @@ test.describe("the reference test of the export drivers", () => {
         }
     });
 
-    test("recovers from a call which hangs once, then raises", async () => {
+    test("recovers from a call which hangs once, then raises, saying where the page was busy", async () => {
         test.setTimeout(RECOVERY_TIMEOUT);
-        await expect_recovery_failure("hang", /no beat for/);
+        await expect_recovery_failure(
+            "hang",
+            /no beat for \d+ ms \(the page paused after \d+ ms at [^)]*@somegraphs\.export_test\.js:\d+:\d+/,
+        );
     });
 
     test("recovers from a draw past its limit once, then raises", async () => {
         test.setTimeout(RECOVERY_TIMEOUT);
         await expect_recovery_failure("draw_past_limit", /no beat for/);
+    });
+
+    test("says when the page of a silent call doesn't pause, as when it waits for nothing", async () => {
+        test.setTimeout(RECOVERY_TIMEOUT);
+        const driver = await ReferenceDriver.start({ page_url: test_page_url, silence_limit: 300 });
+        try {
+            // A promise which never settles: the page waits, with no JS to run, so it doesn't pause.
+            const failure = driver.call("then", [], "(new Promise(() => undefined))");
+            await expect(failure).rejects.toMatchObject({
+                kind: "internal",
+                message: expect.stringMatching(/no beat for \d+ ms \(the page didn't pause within 1000 ms\)$/),
+            });
+            expect(driver.warnings).toHaveLength(1);
+        } finally {
+            await driver.close();
+        }
     });
 
     test("recovers from a tab which crashes once, then raises", async () => {

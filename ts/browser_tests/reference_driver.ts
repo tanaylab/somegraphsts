@@ -46,6 +46,12 @@ const DRAW_SILENCE_PER_ENTRIES = 2000;
 // How often the watchdog checks the silence of a call, in milliseconds.
 const WATCHDOG_INTERVAL = 100;
 
+// How long a silent call's page may take to pause, in milliseconds, for the call's failure to say where it was.
+const PAUSE_LIMIT = 1000;
+
+// How many of the paused page's frames a silent call's failure gives, from the innermost.
+const N_PAUSED_FRAMES = 5;
+
 // How long the page may take to define its calls after it loads, in milliseconds.
 const PAGE_READY_LIMIT = 10000;
 
@@ -73,6 +79,8 @@ interface Tab {
     readonly browser: Browser;
     readonly page: Page;
     readonly session: CDPSession;
+    // The file of each script of the page, by its DevTools protocol id, for the frames of a silent call's failure.
+    readonly script_files: Map<string, string>;
     // Rejects when the tab crashes.
     readonly crash: Promise<never>;
     // When the last beat came (or the call started), by `performance.now()`.
@@ -216,6 +224,7 @@ async function opened_tab(browser: Browser, options: DriverOptions): Promise<Tab
         browser,
         page,
         session,
+        script_files: new Map<string, string>(),
         crash,
         last_beat_time: performance.now(),
         silence_limit: 0,
@@ -229,8 +238,14 @@ async function opened_tab(browser: Browser, options: DriverOptions): Promise<Tab
             heard_beat(tab, event.payload, options);
         }
     });
+    session.on("Debugger.scriptParsed", (event) => {
+        tab.script_files.set(event.scriptId, event.url.split("/").pop() ?? "");
+    });
     await session.send("Inspector.enable");
     await session.send("Runtime.enable");
+    // Chrome answers `Debugger.pause` while the page's JS runs, but `Debugger.enable` only once it returns, so the
+    // debugger is enabled here, for a silent call's failure to say where the page was (see `where_paused`).
+    await session.send("Debugger.enable");
     await session.send("Runtime.addBinding", { name: BEAT_FUNCTION });
     await session.send("Page.enable");
     await session.send("Page.navigate", { url: options.page_url });
@@ -283,6 +298,41 @@ function heard_beat(tab: Tab, payload: string, options: DriverOptions): void {
     }
 }
 
+// Where the page was when a call fell silent, for the call's failure: pause the page, and give the top frames, or say
+// that it didn't pause in time. A page busy in JS pauses at once. A page which waits (e.g. for a fetch or a timer)
+// pauses when its JS runs next, if ever. The frame of a script is given by the script's file, line and column (both
+// 0-based), so the source map of a minified script maps it to its source. Chrome is killed after the failure, so the
+// page isn't resumed.
+async function where_paused(tab: Tab): Promise<string> {
+    const pause_start = performance.now();
+    const paused = new Promise<string[]>((resolve) => {
+        tab.session.once("Debugger.paused", (event) => {
+            resolve(
+                event.callFrames.slice(0, N_PAUSED_FRAMES).map((frame) => {
+                    const { location } = frame;
+                    const file = tab.script_files.get(location.scriptId) ?? "";
+                    const column = location.columnNumber ?? 0;
+                    return `${frame.functionName}@${file}:${String(location.lineNumber)}:${String(column)}`;
+                }),
+            );
+        });
+    });
+    void tab.session.send("Debugger.pause").catch(() => undefined);
+    const places = await Promise.race([
+        paused,
+        new Promise<null>((resolve) => {
+            setTimeout(() => {
+                resolve(null);
+            }, PAUSE_LIMIT);
+        }),
+    ]);
+    if (places === null) {
+        return `the page didn't pause within ${String(PAUSE_LIMIT)} ms`;
+    }
+    const pause_time = Math.round(performance.now() - pause_start);
+    return `the page paused after ${String(pause_time)} ms at ${places.join(" < ")}`;
+}
+
 // A watchdog of the pending call of a tab: its failure rejects when the call is silent for too long, or when the page
 // sent a beat which the driver can't read.
 function silence_watchdog(tab: Tab): { readonly failure: Promise<never>; readonly stop: () => void } {
@@ -293,7 +343,10 @@ function silence_watchdog(tab: Tab): { readonly failure: Promise<never>; readonl
             if (tab.bad_beat !== null) {
                 reject(new ExportCallError("internal", tab.bad_beat));
             } else if (silence > tab.silence_limit) {
-                reject(new TabFailure(`no beat for ${String(Math.round(silence))} ms`));
+                clearInterval(interval);
+                void where_paused(tab).then((where) => {
+                    reject(new TabFailure(`no beat for ${String(Math.round(silence))} ms (${where})`));
+                });
             }
         }, WATCHDOG_INTERVAL);
     });

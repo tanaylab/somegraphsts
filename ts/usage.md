@@ -878,4 +878,6 @@ Last, a driver started on the test page with `&missing_feature` added to its fra
 Chrome version and the feature "a feature which the test page fakes as missing".
 
 somegraphsts runs the reference test through its own driver, in TypeScript over the DevTools protocol:
-`ts/browser_tests/reference_driver.ts`.
+`ts/browser_tests/reference_driver.ts`. When a call falls silent, it pauses the page (`Debugger.pause`) before it
+kills Chrome, and its error says where the page was: the top frames, if it paused within 1 s, or that it didn't. A
+page busy in JS pauses at once. A page which waits for nothing pauses never.
