@@ -91,6 +91,16 @@ const GRAPH_CASES: readonly GraphCase[] = [
         is_y_axis_fixed: false,
     },
     {
+        description: "a line graph",
+        fixture: "line.hovers",
+        edit: null,
+        hover: { kind: "line", trace: 0, point: 5 },
+        is_selectable: false,
+        labels: "none",
+        has_axis_lines: true,
+        is_y_axis_fixed: false,
+    },
+    {
         description: "a lines graph",
         fixture: "lines.hovers.lines",
         edit: null,
