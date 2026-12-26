@@ -13,11 +13,12 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="put_matrix_data"><span class="tsd-kind-call-signature">put_matrix_data</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/MatrixDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">MatrixDataSinks</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">value_per_row_per_column</span><span class="tsd-signature-symbol">:</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">ArrayLike</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span><br/>        <span class="tsd-signature-symbol">|</span> <a href="../classes/Matrix.html" class="tsd-signature-type tsd-kind-class">Matrix</a><span class="tsd-signature-symbol">&lt;</span><a href="../types/NumberArray.html" class="tsd-signature-type tsd-kind-type-alias">NumberArray</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/DataOptions.html" class="tsd-signature-type tsd-kind-interface">DataOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_matrix_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="put_matrix_data"><span class="tsd-kind-call-signature">put_matrix_data</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/MatrixDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">MatrixDataSinks</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">value_per_row_per_column</span><span class="tsd-signature-symbol">:</span><br/>        <span class="tsd-signature-symbol">|</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">ArrayLike</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span><br/>        <span class="tsd-signature-symbol">|</span> <a href="../classes/Matrix.html" class="tsd-signature-type tsd-kind-class">Matrix</a><span class="tsd-signature-symbol">&lt;</span><a href="../types/NumberArray.html" class="tsd-signature-type tsd-kind-type-alias">NumberArray</a><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/PutMatrixDataOptions.html" class="tsd-signature-type tsd-kind-interface">PutMatrixDataOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_matrix_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Put a value per entry of a matrix into the sinks: as the values of the entries, with the <code>title</code>, and as a hover line
-of the cells. The twin of <a href="put_vector_data.html" class="tsd-kind-function">put_vector_data</a>. The entities of the rows and of the columns aren't written. Each
-of them is sized by one side, so they are named by <a href="put_matrix_names_data.html" class="tsd-kind-function">put_matrix_names_data</a>.</p>
+of the cells. The twin of <code>put_vector_data</code>. The entities of the rows and of the columns aren't written. Each of them
+is sized by one side, so they are named by <code>put_matrix_names_data</code>. It refuses a sink of a vector, which has no place
+for a value per entry of a matrix, and cells which already have hover lines of another size.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -26,18 +27,15 @@ of them is sized by one side, so they are named by <a href="put_matrix_names_dat
 <div class="tsd-comment tsd-typography"><p>The sinks.</p>
 </div></li>
 <li><span><span class="tsd-kind-parameter">value_per_row_per_column</span>: <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">ArrayLike</span><span class="tsd-signature-symbol">&lt;</span><span class="tsd-signature-type">number</span><span class="tsd-signature-symbol">&gt;</span><span class="tsd-signature-symbol">[]</span> <span class="tsd-signature-symbol">|</span> <a href="../classes/Matrix.html" class="tsd-signature-type tsd-kind-class">Matrix</a><span class="tsd-signature-symbol">&lt;</span><a href="../types/NumberArray.html" class="tsd-signature-type tsd-kind-type-alias">NumberArray</a><span class="tsd-signature-symbol">&gt;</span></span>
-<div class="tsd-comment tsd-typography"><p>The value of each entry: a <a href="../classes/Matrix.html" class="tsd-kind-class">Matrix</a>, or an array of rows.</p>
+<div class="tsd-comment tsd-typography"><p>The value of each entry.</p>
 </div></li>
-<li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/DataOptions.html" class="tsd-signature-type tsd-kind-interface">DataOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
-<div class="tsd-comment tsd-typography"><p>The title, the hover title and the hover format.</p>
+<li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/PutMatrixDataOptions.html" class="tsd-signature-type tsd-kind-interface">PutMatrixDataOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
+<div class="tsd-comment tsd-typography"><p>The keyword parameters (see <a href="../interfaces/PutMatrixDataOptions.html" class="tsd-kind-interface">PutMatrixDataOptions</a>).</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a sink is of a vector, which has no place for a value per entry of a matrix.</p>
-</div>
-<div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the cells already have hover lines of another size.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

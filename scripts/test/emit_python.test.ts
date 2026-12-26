@@ -139,7 +139,7 @@ describe("python_module emits", () => {
         assert.doesNotMatch(python_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /FILE_SUFFIXES/);
     });
 
-    it("the exported builder of each graph kind, of the fields of its data and its configuration", () => {
+    it("the exported builder of each graph kind, whose fields left out reach their constructors as `...`", () => {
         const graphs = python_of({
             ...graph_kind("Points"),
             PointsGraphData: member("PointsGraphData", { x: field(NUMBER, 0) }),
@@ -147,8 +147,8 @@ describe("python_module emits", () => {
             Configuration: union("PointsGraphConfiguration"),
         });
         const builder = [
-            "def points_graph(*, x: float = 0, configuration: PointsGraphConfiguration | tuple[Any, ...] | " +
-                "EllipsisType = ...) -> PointsGraph:",
+            "def points_graph(*, x: float | EllipsisType = ..., configuration: PointsGraphConfiguration | " +
+                "tuple[Any, ...] | EllipsisType = ...) -> PointsGraph:",
             '    """',
             "    A :py:obj:`PointsGraph` of the fields of its :py:obj:`PointsGraphData`, and its " +
                 ":py:obj:`PointsGraphConfiguration`.",
@@ -184,8 +184,9 @@ describe("python_module emits", () => {
                 texts: field(numbers_or_strings, ["a"]),
             }),
         });
-        assert.match(defaults, /numbers: npt\.ArrayLike = \(1, 2\.5\)/);
-        assert.match(defaults, /texts: npt\.ArrayLike = \("a",\)/);
+        assert.match(defaults, /numbers: npt\.ArrayLike \| EllipsisType = \.\.\./);
+        assert.match(defaults, /"numbers", \(1, 2\.5\) if isinstance\(numbers, EllipsisType\) else numbers\)/);
+        assert.match(defaults, /"texts", \("a",\) if isinstance\(texts, EllipsisType\) else texts\)/);
     });
 
     it("the check of an array of structs, which converts each tuple of a struct's fields", () => {

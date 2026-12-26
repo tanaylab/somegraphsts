@@ -7,6 +7,7 @@ module SomeGraphsSchema
 
 export AbstractGraphConfiguration
 export AbstractGraphData
+export AnySink
 export AutomaticColors
 export BaseHoverFormat
 export Box
@@ -14,6 +15,7 @@ export BoxDistribution
 export BoxOutliersDistribution
 export CategoricalPalette
 export Circle
+export ConfigurationLeaf
 export ContinuousPalette
 export CurveBoxDistribution
 export CurveDistribution
@@ -22,6 +24,7 @@ export DEFAULT_COLOR
 export DEFAULT_FORMAT
 export DEFAULT_SIZE
 export DashLine
+export DataLeaf
 export DistributionStyle
 export Drawn
 export Edge
@@ -39,6 +42,7 @@ export MatrixHoverLine
 export MatrixHoverTexts
 export MatrixHoverValues
 export Mode
+export NamedPair
 export NamedPalette
 export NumberFormat
 export Outcome
@@ -53,6 +57,7 @@ export Polygon
 export SCHEMA_VERSION
 export ScattersConfiguration
 export Shape
+export Sinks
 export Size
 export SizesConfiguration
 export SolidLine
@@ -62,14 +67,25 @@ export Triangle
 export ViolinBoxDistribution
 export ViolinDistribution
 export complete
+export copy_point!
 export fast
 export from_wire
+export get_names
+export get_pair
 export partial
 export points_graph
 export precompile_wire
+export put_lists!
+export put_matrix!
+export put_tree!
+export put_values!
+export scaled
 export set_driver
 export slow
 export to_wire
+export visit_configuration_sinks
+export visit_data_sinks
+export visit_graph_parts
 
 import Base64
 import CategoricalArrays
@@ -1735,29 +1751,29 @@ end
 
 """
     points_graph(;
-        xs,
-        sizes,
-        counts,
-        mask,
-        names,
-        labels,
-        order,
-        highlighted,
-        matrix,
-        marks,
-        hovers,
-        cell_hovers,
-        hover_lines,
-        matrix_hover_lines,
-        selection,
-        tree,
-        polygon,
-        edges,
-        edge_styles,
-        outline_styles,
-        styles,
-        lines,
-        configuration,
+        xs::AbstractVector{<:Real},
+        sizes::Maybe{AbstractVector{<:Real}},
+        counts::AbstractVector{<:Integer},
+        mask::Maybe{AbstractVector{<:Bool}},
+        names::Maybe{AbstractVector{<:AbstractString}},
+        labels::Maybe{AbstractVector{<:Maybe{AbstractString}}},
+        order::AbstractVector{<:Integer},
+        highlighted::Maybe{Integer},
+        matrix::AbstractMatrix{<:Real},
+        marks::Maybe{AbstractMatrix{<:AbstractString}},
+        hovers::Maybe{Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}}},
+        cell_hovers::Maybe{Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}}},
+        hover_lines::AbstractVector{<:HoverLine},
+        matrix_hover_lines::AbstractVector{<:MatrixHoverLine},
+        selection::Maybe{Box},
+        tree::Maybe{Hclust},
+        polygon::Maybe{AbstractVector{<:Point}},
+        edges::Maybe{AbstractVector{<:Edge}},
+        edge_styles::Maybe{AbstractVector{<:LineStyle}},
+        outline_styles::Maybe{AbstractVector{<:Maybe{LineStyle}}},
+        styles::AbstractVector{<:LineStyle},
+        lines::AbstractVector{<:LineData},
+        configuration::PointsGraphConfiguration,
     )::PointsGraph
 
 A [`PointsGraph`](@ref) of the fields of its [`PointsGraphData`](@ref), and its [`PointsGraphConfiguration`](@ref). A
@@ -1767,11 +1783,11 @@ function points_graph(;
     xs = Int32[0, 1],
     sizes = nothing,
     counts = Int32[1, 1],
-    mask = nothing,
+    mask::Maybe{AbstractVector{<:Bool}} = nothing,
     names = nothing,
     labels = nothing,
     order = Int32[1, 2],
-    highlighted = nothing,
+    highlighted::Maybe{Integer} = nothing,
     matrix = Float32[1 2.5],
     marks = nothing,
     hovers = nothing,
@@ -1779,12 +1795,12 @@ function points_graph(;
     hover_lines = HoverLine[],
     matrix_hover_lines = MatrixHoverLine[],
     selection = nothing,
-    tree = nothing,
+    tree::Maybe{Hclust} = nothing,
     polygon = nothing,
     edges = nothing,
-    edge_styles = nothing,
-    outline_styles = nothing,
-    styles = LineStyle[SolidLine],
+    edge_styles::Maybe{AbstractVector{<:LineStyle}} = nothing,
+    outline_styles::Maybe{AbstractVector{<:Maybe{LineStyle}}} = nothing,
+    styles::AbstractVector{<:LineStyle} = LineStyle[SolidLine],
     lines = LineData[],
     configuration = PointsGraphConfiguration(),
 )::PointsGraph
@@ -4434,6 +4450,381 @@ Base.@nospecializeinfer function read_struct(
 )::Failed
     object = read_object(json, path, ("message",), "Failed")
     return Failed(read_string(object["message"], "$(path).message"))
+end
+
+"""
+A leaf of data: a [`LineData`](@ref) or a [`Point`](@ref).
+"""
+const DataLeaf = Union{LineData, Point}
+
+"""
+A leaf of configuration.
+"""
+const ConfigurationLeaf = SizesConfiguration
+
+"""
+Any one sink: a leaf. The fixture schema has no views.
+"""
+const AnySink = Union{DataLeaf, ConfigurationLeaf}
+
+"""
+One sink, or a list of them.
+"""
+const Sinks = Union{AnySink, Tuple, AbstractVector}
+
+"""
+The pair.
+
+  - `first`: The first.
+  - `second`: The second.
+"""
+const NamedPair = NamedTuple{(:first, :second), <:Tuple{Maybe{AbstractString}, AbstractVector{<:Integer}}}
+
+"""
+The body of [`visit_data_sinks`](@ref), which the package of the language adds its method to. The front calls it with
+its checked arguments, and with a computed default only when it is given.
+"""
+function visit_data_sinks_body end
+
+"""
+    function visit_data_sinks(visitor::Function, sinks::Sinks)::Nothing
+
+Call a visitor on each data leaf of the sinks.
+
+  - `visitor`: The function to call.
+  - `sinks`: The sinks.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function visit_data_sinks(visitor::Function, sinks::Sinks)::Nothing
+    visit_data_sinks_body(visitor, sinks)
+    return nothing
+end
+
+"""
+The body of [`visit_configuration_sinks`](@ref), which the package of the language adds its method to. The front calls
+it with its checked arguments, and with a computed default only when it is given.
+"""
+function visit_configuration_sinks_body end
+
+"""
+    function visit_configuration_sinks(visitor::Function, sinks::Sinks)::Nothing
+
+Call a visitor on each configuration leaf of the sinks.
+
+  - `visitor`: The function to call.
+  - `sinks`: The sinks.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function visit_configuration_sinks(visitor::Function, sinks::Sinks)::Nothing
+    visit_configuration_sinks_body(visitor, sinks)
+    return nothing
+end
+
+"""
+The body of [`visit_graph_parts`](@ref), which the package of the language adds its method to. The front calls it with
+its checked arguments, and with a computed default only when it is given.
+"""
+function visit_graph_parts_body end
+
+"""
+    function visit_graph_parts(visitor::Function, target::Union{Sinks, Graph})::Nothing
+
+Call a visitor on each part of a graph or of some sinks.
+
+  - `visitor`: The function to call.
+  - `target`: A graph, or some sinks.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function visit_graph_parts(visitor::Function, target::Union{Sinks, Graph})::Nothing
+    visit_graph_parts_body(visitor, target)
+    return nothing
+end
+
+"""
+The body of [`put_values!`](@ref), which the package of the language adds its method to. The front calls it with its
+checked arguments, and with a computed default only when it is given.
+"""
+function put_values_body! end
+
+"""
+    function put_values!(
+        sinks::Sinks,
+        values::Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}};
+        title::Maybe{AbstractString} = nothing,
+        mode::Mode = slow,
+        size::Real = 1.5,
+        count::Integer = 2,
+        name::AbstractString = "values",
+        is_shown::Bool = false,
+        point::Maybe{Point} = nothing,
+        hover_format::Maybe{HoverFormat} = nothing,
+        hover_title::Maybe{AbstractString},
+    )::Nothing
+
+Put values into the sinks.
+
+  - `sinks`: The sinks.
+  - `values`: The values.
+  - `title`: The title. `nothing` gives none. The default is `nothing`.
+  - `hover_title`: The title of the hovers. The default is the `title`.
+  - `mode`: The mode. The default is `slow`.
+  - `size`: The size. The default is `1.5`.
+  - `count`: The count. The default is `2`.
+  - `name`: The name. The default is `"values"`.
+  - `is_shown`: Whether they are shown. The default is `false`.
+  - `point`: A point. The default is `nothing`.
+  - `hover_format`: The format of the hovers. The default is `nothing`.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function put_values!(
+    sinks::Sinks,
+    values;
+    title::Maybe{AbstractString} = nothing,
+    mode::Mode = slow,
+    size::Real = 1.5,
+    count::Integer = 2,
+    name::AbstractString = "values",
+    is_shown::Bool = false,
+    point = nothing,
+    hover_format = nothing,
+    computed...,
+)::Nothing
+    checked_computed = Pair{Symbol, Any}[]
+    for (computed_name, computed_value) in computed
+        if computed_name === :hover_title
+            push!(checked_computed, :hover_title => convert(Maybe{AbstractString}, computed_value))
+        else
+            throw(ArgumentError("put_values!: unsupported keyword argument $(computed_name)"))
+        end
+    end
+    put_values_body!(
+        sinks,
+        convert(
+            Union{AbstractVector{<:Real}, AbstractVector{<:AbstractString}},
+            checked_numbers(checked_strings(values), "put_values!.values"),
+        );
+        title = title,
+        mode = mode,
+        size = checked_number(size, "put_values!.size"),
+        count = checked_integer(count, "put_values!.count"),
+        name = name,
+        is_shown = is_shown,
+        point = (point === nothing ? nothing : convert(Point, point)),
+        hover_format = (hover_format === nothing ? nothing : convert(HoverFormat, hover_format)),
+        checked_computed...,
+    )
+    return nothing
+end
+
+"""
+The body of [`put_matrix!`](@ref), which the package of the language adds its method to. The front calls it with its
+checked arguments, and with a computed default only when it is given.
+"""
+function put_matrix_body! end
+
+"""
+    function put_matrix!(
+        sinks::Sinks,
+        matrix::Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}},
+        texts::Maybe{AbstractMatrix{<:AbstractString}} = nothing,
+    )::Nothing
+
+Put a matrix into the sinks.
+
+  - `sinks`: The sinks.
+  - `matrix`: The matrix.
+  - `texts`: The texts. The default is `nothing`.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function put_matrix!(sinks::Sinks, matrix, texts = nothing)::Nothing
+    put_matrix_body!(
+        sinks,
+        convert(
+            Union{AbstractMatrix{<:Real}, AbstractMatrix{<:AbstractString}},
+            checked_numbers(checked_strings(matrix), "put_matrix!.matrix"),
+        ),
+        convert(Maybe{AbstractMatrix{<:AbstractString}}, (texts === nothing ? nothing : checked_strings(texts))),
+    )
+    return nothing
+end
+
+"""
+The body of [`put_lists!`](@ref), which the package of the language adds its method to. The front calls it with its
+checked arguments, and with a computed default only when it is given.
+"""
+function put_lists_body! end
+
+"""
+    function put_lists!(
+        sinks::Sinks,
+        names::AbstractVector{<:AbstractString},
+        mask::AbstractVector{<:Bool},
+        order::AbstractVector{<:Integer},
+        numbers::AbstractMatrix{<:Real};
+        style::LineStyle,
+    )::Nothing
+
+Put lists into the sinks.
+
+  - `sinks`: The sinks.
+  - `names`: The names.
+  - `mask`: The mask.
+  - `order`: The order.
+  - `numbers`: The numbers.
+  - `style`: The style, which is required.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function put_lists!(sinks::Sinks, names, mask::AbstractVector{<:Bool}, order, numbers; style::LineStyle)::Nothing
+    put_lists_body!(
+        sinks,
+        convert(AbstractVector{<:AbstractString}, checked_strings(names)),
+        mask,
+        convert(AbstractVector{<:Integer}, checked_integers(order, "put_lists!.order")),
+        convert(AbstractMatrix{<:Real}, checked_numbers(numbers, "put_lists!.numbers"));
+        style = style,
+    )
+    return nothing
+end
+
+"""
+The body of [`put_tree!`](@ref), which the package of the language adds its method to. The front calls it with its
+checked arguments, and with a computed default only when it is given.
+"""
+function put_tree_body! end
+
+"""
+    function put_tree!(sinks::Sinks, tree::Maybe{Hclust})::Nothing
+
+Put a tree into the sinks.
+
+  - `sinks`: The sinks.
+  - `tree`: The tree, or `nothing`.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function put_tree!(sinks::Sinks, tree::Maybe{Hclust})::Nothing
+    put_tree_body!(sinks, tree)
+    return nothing
+end
+
+"""
+The body of [`copy_point!`](@ref), which the package of the language adds its method to. The front calls it with its
+checked arguments, and with a computed default only when it is given.
+"""
+function copy_point_body! end
+
+"""
+    function copy_point!(; destination::Sinks, source::Point, line::Maybe{LineData} = nothing)::Nothing
+
+Copy a point into the sinks.
+
+  - `destination`: The sinks to copy into.
+  - `source`: The point to copy from.
+  - `line`: A line. The default is `nothing`.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function copy_point!(; destination::Sinks, source, line = nothing)::Nothing
+    copy_point_body!(;
+        destination = destination,
+        source = convert(Point, source),
+        line = (line === nothing ? nothing : convert(LineData, line)),
+    )
+    return nothing
+end
+
+"""
+The body of [`get_names`](@ref), which the package of the language adds its method to. The front calls it with its
+checked arguments, and with a computed default only when it is given.
+"""
+function get_names_body end
+
+"""
+    function get_names(sinks::Sinks)::Maybe{AbstractVector{<:AbstractString}}
+
+The names of the sinks.
+
+  - `sinks`: The sinks.
+
+Returns the names, or `nothing`.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function get_names(sinks::Sinks)::Maybe{AbstractVector{<:AbstractString}}
+    return get_names_body(sinks)
+end
+
+"""
+The body of [`get_pair`](@ref), which the package of the language adds its method to. The front calls it with its
+checked arguments, and with a computed default only when it is given.
+"""
+function get_pair_body end
+
+"""
+    function get_pair(sinks::Sinks)::NamedPair
+
+A pair of the sinks.
+
+  - `sinks`: The sinks.
+
+Returns a [`NamedPair`](@ref): the pair.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function get_pair(sinks::Sinks)::NamedTuple
+    return get_pair_body(sinks)::NamedPair
+end
+
+"""
+The body of [`scaled`](@ref), which the package of the language adds its method to. The front calls it with its checked
+arguments, and with a computed default only when it is given.
+"""
+function scaled_body end
+
+"""
+    function scaled(value::Real, factor::Real = 2; offset::Real)::Real
+
+A value, scaled.
+
+  - `value`: The value.
+  - `factor`: The factor. The default is `2`.
+  - `offset`: The offset. The default is the `value`.
+
+Returns the scaled value.
+
+Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a wrong type
+throws Julia's own `MethodError` or `TypeError`.
+"""
+function scaled(value::Real, factor::Real = 2; computed...)::Real
+    checked_computed = Pair{Symbol, Any}[]
+    for (computed_name, computed_value) in computed
+        if computed_name === :offset
+            push!(checked_computed, :offset => checked_number(convert(Real, computed_value), "scaled.offset"))
+        else
+            throw(ArgumentError("scaled: unsupported keyword argument $(computed_name)"))
+        end
+    end
+    return scaled_body(
+        checked_number(value, "scaled.value"),
+        checked_number(factor, "scaled.factor");
+        checked_computed...,
+    )
 end
 
 """

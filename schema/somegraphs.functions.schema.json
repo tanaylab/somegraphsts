@@ -1,0 +1,233 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "version": "1.0",
+    "title": "SomeGraphs functions file",
+    "description": "The format of `somegraphs.functions.json`. It declares the functions of the one API, and the sink types they take. The generator writes each function's front in each language: it applies the literal defaults, checks the arguments, and calls the function's body, which the package registers.",
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["$schema", "version", "title", "description", "sink_types", "functions"],
+    "properties": {
+        "$schema": {
+            "type": "string"
+        },
+        "version": {
+            "type": "string"
+        },
+        "title": {
+            "type": "string"
+        },
+        "description": {
+            "type": "string"
+        },
+        "sink_types": {
+            "description": "The sink types, by name, in the order the generator writes them. A sink type names only the ones before it.",
+            "type": "object",
+            "propertyNames": {
+                "$ref": "#/$defs/TypeName"
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/SinkType"
+            }
+        },
+        "functions": {
+            "description": "The functions, by name, in lower snake case, in the order the generator writes them. Julia adds `!` to the name of a function which changes its arguments.",
+            "type": "object",
+            "propertyNames": {
+                "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+            },
+            "additionalProperties": {
+                "$ref": "#/$defs/Function"
+            }
+        }
+    },
+    "$defs": {
+        "TypeName": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Za-z0-9]*$"
+        },
+        "Doc": {
+            "description": "A doc, in Markdown, with `{Name}` references to definitions.",
+            "type": "string",
+            "minLength": 1
+        },
+        "SinkType": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["doc", "names"],
+            "properties": {
+                "doc": {
+                    "$ref": "#/$defs/Doc"
+                },
+                "names": {
+                    "description": "The types it takes: structs of the schema, `HeatmapSide`, or sink types before it.",
+                    "type": "array",
+                    "minItems": 1,
+                    "uniqueItems": true,
+                    "items": {
+                        "$ref": "#/$defs/TypeName"
+                    }
+                },
+                "or_list": {
+                    "description": "Whether it also takes a list of any sinks.",
+                    "type": "boolean"
+                }
+            }
+        },
+        "Function": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["doc", "parameters"],
+            "properties": {
+                "doc": {
+                    "$ref": "#/$defs/Doc"
+                },
+                "changes_arguments": {
+                    "description": "Whether it changes its arguments, so Julia's name ends with `!`.",
+                    "type": "boolean"
+                },
+                "parameters": {
+                    "description": "The parameters, in order. The positional ones come first.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/$defs/Parameter"
+                    }
+                },
+                "result": {
+                    "description": "What it returns. A function which returns nothing has none.",
+                    "oneOf": [
+                        {
+                            "$ref": "#/$defs/Value"
+                        },
+                        {
+                            "$ref": "#/$defs/NamedResult"
+                        }
+                    ]
+                }
+            }
+        },
+        "Type": {
+            "description": "A type name, or a list of type names, any of which it takes. A name is a struct, enum or union of the schema, a sink type, `HeatmapSide`, `Graph`, or a plain argument type (see `PlainType`).",
+            "oneOf": [
+                {
+                    "$ref": "#/$defs/TypeName"
+                },
+                {
+                    "type": "array",
+                    "minItems": 2,
+                    "uniqueItems": true,
+                    "items": {
+                        "$ref": "#/$defs/TypeName"
+                    }
+                }
+            ]
+        },
+        "PlainType": {
+            "description": "The plain argument types. Each language spells them its own way. The 3 visitors are callbacks, which get a data leaf, a configuration leaf, or any part.",
+            "enum": [
+                "String",
+                "Integer",
+                "Number",
+                "Boolean",
+                "Strings",
+                "Integers",
+                "Numbers",
+                "Booleans",
+                "NumberMatrix",
+                "StringMatrix",
+                "DataVisitor",
+                "ConfigurationVisitor",
+                "PartVisitor"
+            ]
+        },
+        "Value": {
+            "description": "A value: its type, whether it may be null, and its doc.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type", "doc"],
+            "properties": {
+                "type": {
+                    "$ref": "#/$defs/Type"
+                },
+                "nullable": {
+                    "type": "boolean"
+                },
+                "doc": {
+                    "$ref": "#/$defs/Doc"
+                }
+            }
+        },
+        "NamedResult": {
+            "description": "A result of named fields: an object in TS, a `NamedTuple` in Python and Julia, and a named list in R.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "doc", "fields"],
+            "properties": {
+                "name": {
+                    "description": "The name of its type, in every language.",
+                    "$ref": "#/$defs/TypeName"
+                },
+                "doc": {
+                    "$ref": "#/$defs/Doc"
+                },
+                "fields": {
+                    "type": "array",
+                    "minItems": 2,
+                    "items": {
+                        "$ref": "#/$defs/Field"
+                    }
+                }
+            }
+        },
+        "Field": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "type", "doc"],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+                },
+                "type": {
+                    "$ref": "#/$defs/Type"
+                },
+                "nullable": {
+                    "type": "boolean"
+                },
+                "doc": {
+                    "$ref": "#/$defs/Doc"
+                }
+            }
+        },
+        "Parameter": {
+            "description": "A parameter. With neither `default` nor `computed`, it is required. A `default` is a literal JSON value. A `computed` default is a sentence, which says what the body computes when the parameter is left out.",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "form", "type", "doc"],
+            "properties": {
+                "name": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(_[a-z0-9]+)*$"
+                },
+                "form": {
+                    "description": "Positional, or keyword: an options object in TS, after `*` in Python, after `;` in Julia, and named in R.",
+                    "enum": ["positional", "keyword"]
+                },
+                "type": {
+                    "$ref": "#/$defs/Type"
+                },
+                "nullable": {
+                    "type": "boolean"
+                },
+                "doc": {
+                    "$ref": "#/$defs/Doc"
+                },
+                "default": {
+                    "description": "The literal default, as JSON."
+                },
+                "computed": {
+                    "$ref": "#/$defs/Doc"
+                }
+            }
+        }
+    }
+}

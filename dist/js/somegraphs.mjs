@@ -6780,6 +6780,18 @@ function check_instance(value, path, type, name) {
   }
   return value;
 }
+function check_given(value, path) {
+  if (value === void 0) {
+    throw new InvalidGraphError(null, `${path}: expected an argument`);
+  }
+  return value;
+}
+function check_function(value, path) {
+  if (typeof value !== "function") {
+    throw type_error(path, "a function", value);
+  }
+  return value;
+}
 function check_maybe(value, path, check) {
   return value === null ? null : check(value, path);
 }
@@ -79218,6 +79230,192 @@ var DistributionPartFields = class extends PartFields {
     this.data.color = value;
   }
 };
+function visit_data_sinks(visitor, sinks) {
+  function_bodies().visit_data_sinks(
+    check_function(visitor, "visit_data_sinks.visitor"),
+    check_given(sinks, "visit_data_sinks.sinks")
+  );
+}
+function visit_configuration_sinks(visitor, sinks) {
+  function_bodies().visit_configuration_sinks(
+    check_function(visitor, "visit_configuration_sinks.visitor"),
+    check_given(sinks, "visit_configuration_sinks.sinks")
+  );
+}
+function visit_graph_parts(visitor, target) {
+  function_bodies().visit_graph_parts(
+    check_function(visitor, "visit_graph_parts.visitor"),
+    check_given(target, "visit_graph_parts.target")
+  );
+}
+function put_vector_data(sinks, value_per_entry, options = {}) {
+  check_options(options, "put_vector_data", ["title", "hover_title", "hover_format", "is_hovered"]);
+  function_bodies().put_vector_data(
+    check_given(sinks, "put_vector_data.sinks"),
+    to_numbers_or_strings(value_per_entry, "put_vector_data.value_per_entry"),
+    {
+      title: options.title === void 0 ? null : check_maybe(
+        options.title,
+        "put_vector_data.title",
+        (value_0, path_0) => check_string(value_0, path_0)
+      ),
+      ...options.hover_title === void 0 ? {} : {
+        hover_title: check_maybe(
+          options.hover_title,
+          "put_vector_data.hover_title",
+          (value_0, path_0) => check_string(value_0, path_0)
+        )
+      },
+      hover_format: options.hover_format === void 0 ? null : check_maybe(
+        options.hover_format,
+        "put_vector_data.hover_format",
+        (value_0, path_0) => to_union(value_0, path_0, HOVER_FORMAT_UNION)
+      ),
+      is_hovered: options.is_hovered === void 0 ? true : check_boolean(options.is_hovered, "put_vector_data.is_hovered")
+    }
+  );
+}
+function put_vector_names_data(sinks, name_per_entry) {
+  function_bodies().put_vector_names_data(
+    check_given(sinks, "put_vector_names_data.sinks"),
+    check_array(
+      name_per_entry,
+      "put_vector_names_data.name_per_entry",
+      (value_0, path_0) => check_string(value_0, path_0)
+    )
+  );
+}
+function get_vector_names_data(sinks) {
+  return function_bodies().get_vector_names_data(check_given(sinks, "get_vector_names_data.sinks"));
+}
+function put_vector_mask_data(sinks, is_shown_per_entry) {
+  function_bodies().put_vector_mask_data(
+    check_given(sinks, "put_vector_mask_data.sinks"),
+    check_array(
+      is_shown_per_entry,
+      "put_vector_mask_data.is_shown_per_entry",
+      (value_0, path_0) => check_boolean(value_0, path_0)
+    )
+  );
+}
+function put_vector_order_data(sinks, order) {
+  function_bodies().put_vector_order_data(
+    check_given(sinks, "put_vector_order_data.sinks"),
+    to_integers(order, "put_vector_order_data.order")
+  );
+}
+function put_vector_tree_data(sinks, hclust) {
+  function_bodies().put_vector_tree_data(
+    check_given(sinks, "put_vector_tree_data.sinks"),
+    check_maybe(
+      hclust,
+      "put_vector_tree_data.hclust",
+      (value_0, path_0) => check_instance(value_0, path_0, Tree, "Tree")
+    )
+  );
+}
+function put_matrix_data(sinks, value_per_row_per_column, options = {}) {
+  check_options(options, "put_matrix_data", ["title", "hover_title", "hover_format"]);
+  function_bodies().put_matrix_data(
+    check_given(sinks, "put_matrix_data.sinks"),
+    to_number_matrix(value_per_row_per_column, "put_matrix_data.value_per_row_per_column"),
+    {
+      title: options.title === void 0 ? null : check_maybe(
+        options.title,
+        "put_matrix_data.title",
+        (value_0, path_0) => check_string(value_0, path_0)
+      ),
+      ...options.hover_title === void 0 ? {} : {
+        hover_title: check_maybe(
+          options.hover_title,
+          "put_matrix_data.hover_title",
+          (value_0, path_0) => check_string(value_0, path_0)
+        )
+      },
+      hover_format: options.hover_format === void 0 ? null : check_maybe(
+        options.hover_format,
+        "put_matrix_data.hover_format",
+        (value_0, path_0) => to_union(value_0, path_0, HOVER_FORMAT_UNION)
+      )
+    }
+  );
+}
+function put_matrix_names_data(sinks, options) {
+  check_options(options, "put_matrix_names_data", ["name_per_row", "name_per_column"]);
+  function_bodies().put_matrix_names_data(check_given(sinks, "put_matrix_names_data.sinks"), {
+    name_per_row: check_array(
+      options.name_per_row,
+      "put_matrix_names_data.name_per_row",
+      (value_0, path_0) => check_string(value_0, path_0)
+    ),
+    name_per_column: check_array(
+      options.name_per_column,
+      "put_matrix_names_data.name_per_column",
+      (value_0, path_0) => check_string(value_0, path_0)
+    )
+  });
+}
+function get_matrix_names_data(sinks) {
+  return function_bodies().get_matrix_names_data(check_given(sinks, "get_matrix_names_data.sinks"));
+}
+function put_entities_data(sinks, source) {
+  function_bodies().put_entities_data(
+    check_given(sinks, "put_entities_data.sinks"),
+    to_struct(source, "put_entities_data.source", VECTOR_ENTITIES_DATA_STRUCT)
+  );
+}
+function put_arrangement_data(sinks, source) {
+  function_bodies().put_arrangement_data(
+    check_given(sinks, "put_arrangement_data.sinks"),
+    to_struct(source, "put_arrangement_data.source", ARRANGEMENT_DATA_STRUCT)
+  );
+}
+function put_placement(target, placement) {
+  function_bodies().put_placement(
+    check_instance(target, "put_placement.target", HeatmapSide, "HeatmapSide"),
+    to_struct(placement, "put_placement.placement", SIDE_PLACEMENT_STRUCT)
+  );
+}
+function copy_entities(options) {
+  check_options(options, "copy_entities", ["destination", "source"]);
+  function_bodies().copy_entities({
+    destination: check_given(options.destination, "copy_entities.destination"),
+    source: check_instance(options.source, "copy_entities.source", HeatmapSide, "HeatmapSide")
+  });
+}
+function copy_arrangement(options) {
+  check_options(options, "copy_arrangement", ["destination", "source"]);
+  function_bodies().copy_arrangement({
+    destination: check_given(options.destination, "copy_arrangement.destination"),
+    source: check_instance(options.source, "copy_arrangement.source", HeatmapSide, "HeatmapSide")
+  });
+}
+function copy_annotations(options) {
+  check_options(options, "copy_annotations", ["destination", "source"]);
+  function_bodies().copy_annotations({
+    destination: check_instance(options.destination, "copy_annotations.destination", HeatmapSide, "HeatmapSide"),
+    source: check_instance(options.source, "copy_annotations.source", HeatmapSide, "HeatmapSide")
+  });
+}
+function copy_configuration(options) {
+  check_options(options, "copy_configuration", ["destination", "source"]);
+  function_bodies().copy_configuration({
+    destination: check_instance(options.destination, "copy_configuration.destination", HeatmapSide, "HeatmapSide"),
+    source: check_instance(options.source, "copy_configuration.source", HeatmapSide, "HeatmapSide")
+  });
+}
+function copy_side(options) {
+  check_options(options, "copy_side", ["destination", "source", "placement"]);
+  function_bodies().copy_side({
+    destination: check_instance(options.destination, "copy_side.destination", HeatmapSide, "HeatmapSide"),
+    source: check_instance(options.source, "copy_side.source", HeatmapSide, "HeatmapSide"),
+    placement: to_struct(options.placement, "copy_side.placement", SIDE_PLACEMENT_STRUCT)
+  });
+}
+function function_bodies() {
+  const operations = graph_operations();
+  return operations;
+}
 
 // src/schema/keys.ts
 function write_tree_key(value, builder) {
@@ -94629,37 +94827,35 @@ function struct_parts(value) {
 }
 
 // src/sources.ts
-function visit_data_sinks(visitor, sinks) {
+function visit_data_sinks2(visitor, sinks) {
   for (const leaf of sinks_leaves(sinks)) {
     if (is_data_leaf(leaf)) {
       visitor(leaf);
     }
   }
 }
-function visit_configuration_sinks(visitor, sinks) {
+function visit_configuration_sinks2(visitor, sinks) {
   for (const leaf of sinks_leaves(sinks)) {
     if (!is_data_leaf(leaf)) {
       visitor(leaf);
     }
   }
 }
-function visit_graph_parts(visitor, target) {
+function visit_graph_parts2(visitor, target) {
   const visited = /* @__PURE__ */ new Set();
   for (const part of is_sinks_array(target) ? target : [target]) {
     visit_part(visitor, part, visited);
   }
 }
-function put_vector_data(sinks, value_per_entry, options = {}) {
-  const values = to_numbers_or_strings(value_per_entry, "put_vector_data.value_per_entry");
-  const title = options.title ?? null;
+function put_vector_data2(sinks, values, options) {
+  const { title, hover_format } = options;
   const hover_title = options.hover_title === void 0 ? title : options.hover_title;
-  const hover_format = options.hover_format ?? null;
-  visit_data_sinks((leaf) => {
+  visit_data_sinks2((leaf) => {
     if (leaf instanceof VectorValuesData) {
       leaf.vector = values;
       leaf.title = title;
     } else if (leaf instanceof VectorEntitiesData) {
-      if (options.is_hovered ?? true) {
+      if (options.is_hovered) {
         add_vector_hover_line(leaf, new VectorHoverValues({ values, title: hover_title, hover_format }));
       }
     } else if (!(leaf instanceof ArrangementData)) {
@@ -94667,8 +94863,8 @@ function put_vector_data(sinks, value_per_entry, options = {}) {
     }
   }, sinks);
 }
-function put_vector_names_data(sinks, name_per_entry) {
-  visit_data_sinks((leaf) => {
+function put_vector_names_data2(sinks, name_per_entry) {
+  visit_data_sinks2((leaf) => {
     if (leaf instanceof VectorEntitiesData) {
       put_entities_names(leaf, name_per_entry);
     } else if (is_matrix_data_leaf(leaf)) {
@@ -94676,7 +94872,7 @@ function put_vector_names_data(sinks, name_per_entry) {
     }
   }, sinks);
 }
-function get_vector_names_data(sinks) {
+function get_vector_names_data2(sinks) {
   let names = null;
   for (const leaf of sinks_leaves(sinks)) {
     if (leaf instanceof VectorEntitiesData) {
@@ -94685,9 +94881,9 @@ function get_vector_names_data(sinks) {
   }
   return names;
 }
-function put_vector_mask_data(sinks, is_shown_per_entry) {
+function put_vector_mask_data2(sinks, is_shown_per_entry) {
   const mask = [...is_shown_per_entry];
-  visit_data_sinks((leaf) => {
+  visit_data_sinks2((leaf) => {
     if (leaf instanceof VectorEntitiesData) {
       leaf.mask = mask;
     } else if (is_matrix_data_leaf(leaf)) {
@@ -94695,9 +94891,9 @@ function put_vector_mask_data(sinks, is_shown_per_entry) {
     }
   }, sinks);
 }
-function put_vector_order_data(sinks, order) {
+function put_vector_order_data2(sinks, order) {
   const indices = to_indices(order, "put_vector_order_data.order");
-  visit_data_sinks((leaf) => {
+  visit_data_sinks2((leaf) => {
     if (leaf instanceof VectorEntitiesData) {
       leaf.order = indices;
     } else if (is_matrix_data_leaf(leaf)) {
@@ -94705,8 +94901,8 @@ function put_vector_order_data(sinks, order) {
     }
   }, sinks);
 }
-function put_vector_tree_data(sinks, hclust) {
-  visit_data_sinks((leaf) => {
+function put_vector_tree_data2(sinks, hclust) {
+  visit_data_sinks2((leaf) => {
     if (leaf instanceof ArrangementData) {
       leaf.hclust = hclust;
     } else if (is_matrix_data_leaf(leaf)) {
@@ -94714,12 +94910,10 @@ function put_vector_tree_data(sinks, hclust) {
     }
   }, sinks);
 }
-function put_matrix_data(sinks, value_per_row_per_column, options = {}) {
-  const matrix = to_number_matrix(value_per_row_per_column, "put_matrix_data.value_per_row_per_column");
-  const title = options.title ?? null;
+function put_matrix_data2(sinks, matrix, options) {
+  const { title, hover_format } = options;
   const hover_title = options.hover_title === void 0 ? title : options.hover_title;
-  const hover_format = options.hover_format ?? null;
-  visit_data_sinks((leaf) => {
+  visit_data_sinks2((leaf) => {
     if (leaf instanceof MatrixValuesData) {
       leaf.matrix = matrix;
       leaf.title = title;
@@ -94730,14 +94924,14 @@ function put_matrix_data(sinks, value_per_row_per_column, options = {}) {
     }
   }, sinks);
 }
-function put_matrix_names_data(sinks, options) {
+function put_matrix_names_data2(sinks, options) {
   const { name_per_row, name_per_column } = options;
   for (const data_fields of matrix_data_fields(sinks, "name")) {
     put_entities_names(data_fields.rows_entities, name_per_row);
     put_entities_names(data_fields.columns_entities, name_per_column);
   }
 }
-function get_matrix_names_data(sinks) {
+function get_matrix_names_data2(sinks) {
   let name_per_row = null;
   let name_per_column = null;
   for (const data_fields of matrix_data_fields(sinks, "get the names of")) {
@@ -94765,8 +94959,8 @@ function add_hovers(entities, hovers, options = {}) {
     add_matrix_hover_line(entities, new MatrixHoverTexts({ texts: titled_texts }));
   }
 }
-function put_entities_data(sinks, source) {
-  visit_data_sinks((leaf) => {
+function put_entities_data2(sinks, source) {
+  visit_data_sinks2((leaf) => {
     if (leaf instanceof VectorEntitiesData) {
       leaf.names = source.names;
       leaf.hover_lines = source.hover_lines.map((line) => clone_sharing_data(line));
@@ -94777,8 +94971,8 @@ function put_entities_data(sinks, source) {
     }
   }, sinks);
 }
-function put_arrangement_data(sinks, source) {
-  visit_data_sinks((leaf) => {
+function put_arrangement_data2(sinks, source) {
+  visit_data_sinks2((leaf) => {
     if (leaf instanceof ArrangementData) {
       leaf.hclust = source.hclust;
       leaf.groups = clone_sharing_data(source.groups);
@@ -94790,8 +94984,7 @@ function put_arrangement_data(sinks, source) {
     }
   }, sinks);
 }
-function put_placement(target, placement) {
-  check_heatmap_side(target, "can't put a placement into anything but a heatmap side");
+function put_placement2(target, placement) {
   const data = target.data();
   data.entities.order = placement.order;
   const arrangement = data.arrangement;
@@ -94810,25 +95003,20 @@ function put_placement(target, placement) {
     arrangement.subgroups.vector = null;
   }
 }
-function copy_entities({ destination, source }) {
-  check_heatmap_side(source, "can't copy entities from anything but a heatmap side");
-  put_entities_data(destination, source.data().entities);
+function copy_entities2(options) {
+  put_entities_data2(options.destination, options.source.data().entities);
 }
-function copy_arrangement({ destination, source }) {
-  check_heatmap_side(source, "can't copy an arrangement from anything but a heatmap side");
-  put_arrangement_data(destination, source.data().arrangement);
+function copy_arrangement2(options) {
+  put_arrangement_data2(options.destination, options.source.data().arrangement);
 }
-function copy_annotations({ destination, source }) {
-  check_heatmap_side(destination, "can't copy annotations into anything but a heatmap side");
-  check_heatmap_side(source, "can't copy annotations from anything but a heatmap side");
-  const destination_data = destination.data();
-  const source_data = source.data();
+function copy_annotations2(options) {
+  const destination_data = options.destination.data();
+  const source_data = options.source.data();
   destination_data.annotations = source_data.annotations.map((annotation) => clone_sharing_data(annotation));
   destination_data.annotations_order = source_data.annotations_order;
 }
-function copy_configuration({ destination, source }) {
-  check_heatmap_side(destination, "can't copy a configuration into anything but a heatmap side");
-  check_heatmap_side(source, "can't copy a configuration from anything but a heatmap side");
+function copy_configuration2(options) {
+  const { destination, source } = options;
   const configuration = clone_sharing_data(source.configuration());
   if (destination.is_rows) {
     destination.graph.configuration.rows = configuration;
@@ -94836,20 +95024,36 @@ function copy_configuration({ destination, source }) {
     destination.graph.configuration.columns = configuration;
   }
 }
-function copy_side({ destination, source, placement }) {
-  check_heatmap_side(destination, "can't copy a side into anything but a heatmap side");
-  check_heatmap_side(source, "can't copy a side from anything but a heatmap side");
-  copy_entities({ destination, source });
-  copy_arrangement({ destination, source });
-  copy_annotations({ destination, source });
-  copy_configuration({ destination, source });
-  put_placement(destination, placement);
+function copy_side2(options) {
+  const { destination, source, placement } = options;
+  copy_entities2({ destination, source });
+  copy_arrangement2({ destination, source });
+  copy_annotations2({ destination, source });
+  copy_configuration2({ destination, source });
+  put_placement2(destination, placement);
 }
-function check_heatmap_side(value, message) {
-  if (!(value instanceof HeatmapSide)) {
-    throw new InvalidGraphError(null, `${message}: ${sink_name(value)}`);
-  }
-}
+var FUNCTION_BODIES = {
+  visit_data_sinks: visit_data_sinks2,
+  visit_configuration_sinks: visit_configuration_sinks2,
+  visit_graph_parts: visit_graph_parts2,
+  put_vector_data: put_vector_data2,
+  put_vector_names_data: put_vector_names_data2,
+  get_vector_names_data: get_vector_names_data2,
+  put_vector_mask_data: put_vector_mask_data2,
+  put_vector_order_data: put_vector_order_data2,
+  put_vector_tree_data: put_vector_tree_data2,
+  put_matrix_data: put_matrix_data2,
+  put_matrix_names_data: put_matrix_names_data2,
+  get_matrix_names_data: get_matrix_names_data2,
+  put_entities_data: put_entities_data2,
+  put_arrangement_data: put_arrangement_data2,
+  put_placement: put_placement2,
+  copy_entities: copy_entities2,
+  copy_arrangement: copy_arrangement2,
+  copy_annotations: copy_annotations2,
+  copy_configuration: copy_configuration2,
+  copy_side: copy_side2
+};
 function sinks_leaves(sinks) {
   const leaves = /* @__PURE__ */ new Set();
   for (const sink of sinks_collection(sinks)) {
@@ -95251,6 +95455,7 @@ function names_text(names, form) {
 // src/index.ts
 var VERSION = "0.1.0-dev";
 set_graph_operations({
+  ...FUNCTION_BODIES,
   validate: validate_graph_object,
   compile: compile_graph,
   render: render_graph,

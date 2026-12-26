@@ -24,6 +24,7 @@ import pytest
 import somegraphs_schema
 from scipy.cluster import hierarchy  # type: ignore[import-untyped]
 
+from .utilities import Recorder
 from .utilities import round_trip
 
 if TYPE_CHECKING:
@@ -322,20 +323,13 @@ def test_driver_and_page_messages() -> None:
 # `set_graph_operations` sets. The code here records each call, and returns the object it works on.
 def test_graph_operations() -> None:
     graph = schema.PointsGraph()
-    with pytest.raises(
-        RuntimeError, match=r"^no code is set to do the graph operation flip_axes \(import somegraphspy\)$"
-    ):
+    with pytest.raises(RuntimeError, match=r"^no code is set to do the graph operations \(import somegraphspy\)$"):
         graph.flip_axes()
-    calls: list[tuple[str, Any, dict[str, Any]]] = []
-
     # The same code is set in the fixture's module and in the real one, whose structs are of different classes.
-    def operations(operation_name: str, value: Any, arguments: dict[str, Any]) -> Any:
-        calls.append((operation_name, value, arguments))
-        return value
-
+    recorder = Recorder(lambda _name, arguments: arguments[0])
     entities = somegraphs_schema.VectorEntitiesData()
-    schema.set_graph_operations(operations)
-    somegraphs_schema.set_graph_operations(operations)
+    schema.set_graph_operations(cast(schema.GraphOperations, recorder))
+    somegraphs_schema.set_graph_operations(cast(somegraphs_schema.GraphOperations, recorder))
     try:
         assert graph.flip_axes() is graph
         assert graph.flip_axes_in_place() is graph
@@ -344,13 +338,13 @@ def test_graph_operations() -> None:
     finally:
         schema.set_graph_operations(None)
         somegraphs_schema.set_graph_operations(None)
-    assert calls == [
-        ("flip_axes", graph, {}),
-        ("flip_axes_in_place", graph, {}),
-        ("clone_sharing_data", graph, {}),
-        ("add_hovers", entities, {"hovers": ["a"], "title": "T"}),
+    assert recorder.calls == [
+        ("flip_axes", (graph,), {}),
+        ("flip_axes_in_place", (graph,), {}),
+        ("clone_sharing_data", (graph,), {}),
+        ("add_hovers", (entities, ["a"]), {"title": "T"}),
     ]
-    with pytest.raises(RuntimeError, match=r"^no code is set to do the graph operation add_hovers"):
+    with pytest.raises(RuntimeError, match=r"^no code is set to do the graph operations"):
         entities.add_hovers(["a"])
 
 
@@ -358,14 +352,9 @@ def test_graph_operations() -> None:
 # left out (`...`). Their results have the types which somegraphspy writes, and mypy checks them by its stub.
 def test_drawing_operations() -> None:
     graph = somegraphs_schema.PointsGraph()
-    calls: list[tuple[str, Any, dict[str, Any]]] = []
-
-    def operations(operation_name: str, value: Any, arguments: dict[str, Any]) -> Any:
-        calls.append((operation_name, value, arguments))
-        return operation_name
-
+    recorder = Recorder(lambda name, _arguments: name)
     png = somegraphs_schema.DrawingFormat.PngFormat
-    somegraphs_schema.set_graph_operations(operations)
+    somegraphs_schema.set_graph_operations(cast(somegraphs_schema.GraphOperations, recorder))
     try:
         graph.validate()
         figure = assert_type(graph.compile(), "GraphFigure")
@@ -376,12 +365,12 @@ def test_drawing_operations() -> None:
         graph.save(format=png, directory=None, base_path="points")
     finally:
         somegraphs_schema.set_graph_operations(None)
-    assert calls == [
-        ("validate", graph, {}),
-        ("compile", graph, {"size": ...}),
-        ("render", graph, {"format": png, "size": (800, None)}),
-        ("show", graph, {"format": ..., "directory": ..., "base_path": ..., "size": ...}),
-        ("save", graph, {"format": png, "directory": None, "base_path": "points", "size": ...}),
+    assert recorder.calls == [
+        ("validate", (graph,), {}),
+        ("compile", (graph,), {"size": ...}),
+        ("render", (graph,), {"format": png, "size": (800, None)}),
+        ("show", (graph,), {"format": ..., "directory": ..., "base_path": ..., "size": ...}),
+        ("save", (graph,), {"format": png, "directory": None, "base_path": "points", "size": ...}),
     ]
     assert not hasattr(schema.PointsGraph(), "compile")
 

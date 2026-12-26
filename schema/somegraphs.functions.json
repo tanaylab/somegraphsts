@@ -1,0 +1,510 @@
+{
+    "$schema": "./somegraphs.functions.schema.json",
+    "version": "1.0",
+    "title": "SomeGraphs functions",
+    "description": "The functions of the one API, and the sink types they take, so every language has the same names, parameters, defaults and results. The generator writes each function's front into each language's module.",
+    "sink_types": {
+        "VectorDataLeaf": {
+            "doc": "A leaf which holds a value per entity: the values of a role, the entities they belong to, or the arrangement of the entities of a heatmap side.",
+            "names": ["VectorValuesData", "VectorEntitiesData", "ArrangementData"]
+        },
+        "MatrixDataLeaf": {
+            "doc": "A leaf which holds a value per entry of a matrix: the entries of a heatmap, or the cells they belong to.",
+            "names": ["MatrixValuesData", "MatrixEntitiesData"]
+        },
+        "DataLeaf": {
+            "doc": "A leaf which holds graph data: a `VectorDataLeaf` or a `MatrixDataLeaf`.",
+            "names": ["VectorDataLeaf", "MatrixDataLeaf"]
+        },
+        "ConfigurationLeaf": {
+            "doc": "A leaf which holds graph configuration: how a role is shown.",
+            "names": ["AxisConfiguration", "ScaleConfiguration", "ColorsConfiguration", "SizesConfiguration"]
+        },
+        "AnyLeaf": {
+            "doc": "A `DataLeaf` or a `ConfigurationLeaf`.",
+            "names": ["DataLeaf", "ConfigurationLeaf"]
+        },
+        "DataContainer": {
+            "doc": "Anything which may hold graph data: a view, the data half of one, or a side of a heatmap. `visit_data_sinks` reaches the `DataLeaf` objects inside.",
+            "names": ["VectorFields", "MatrixFields", "VectorDataFields", "MatrixDataFields", "HeatmapSide"]
+        },
+        "ConfigurationContainer": {
+            "doc": "Anything which may hold graph configuration: a view, or the configuration half of one. `visit_configuration_sinks` reaches the `ConfigurationLeaf` objects inside.",
+            "names": [
+                "VectorFields",
+                "MatrixFields",
+                "AxisConfigurationFields",
+                "ColorsConfigurationFields",
+                "SizesConfigurationFields",
+                "MatrixConfigurationFields"
+            ]
+        },
+        "AnyContainer": {
+            "doc": "A `DataContainer` or a `ConfigurationContainer`.",
+            "names": ["DataContainer", "ConfigurationContainer"]
+        },
+        "DataSink": {
+            "doc": "One object which a put writes data into: a `DataContainer` or a `DataLeaf`.",
+            "names": ["DataContainer", "DataLeaf"]
+        },
+        "ConfigurationSink": {
+            "doc": "One object which a put writes configuration into: a `ConfigurationContainer` or a `ConfigurationLeaf`.",
+            "names": ["ConfigurationContainer", "ConfigurationLeaf"]
+        },
+        "AnySink": {
+            "doc": "Any one object which a put writes into: an `AnyContainer` or an `AnyLeaf`. A part of a graph (a `PartFields`) isn't a sink, since it may play several roles. A put is given one of its roles (e.g. `part.x`) or its `entities` instead.",
+            "names": ["AnyContainer", "AnyLeaf"]
+        },
+        "Sinks": {
+            "doc": "What a put takes: one `AnySink`, or a list of them, so one set of data can feed several places in the graph. A put writes only the leaves of the half it writes, and ignores the rest. So a mixed list is fine, and either half may match nothing at all.",
+            "names": ["AnySink"],
+            "or_list": true
+        },
+        "VectorDataSinks": {
+            "doc": "What a put which writes a value per entity takes: every `Sinks` but a `MatrixDataLeaf`, which has no place for such a value.",
+            "names": ["AnyContainer", "ConfigurationLeaf", "VectorDataLeaf"],
+            "or_list": true
+        },
+        "MatrixDataSinks": {
+            "doc": "What a put which writes a value per entry of a matrix takes: every `Sinks` but a `VectorDataLeaf`, which has no place for such a value.",
+            "names": ["AnyContainer", "ConfigurationLeaf", "MatrixDataLeaf"],
+            "or_list": true
+        }
+    },
+    "functions": {
+        "visit_data_sinks": {
+            "doc": "Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit. It refuses a sink which isn't an `AnySink`.",
+            "parameters": [
+                {
+                    "name": "visitor",
+                    "form": "positional",
+                    "type": "DataVisitor",
+                    "doc": "The function to call on each leaf."
+                },
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                }
+            ]
+        },
+        "visit_configuration_sinks": {
+            "doc": "Call a visitor on each configuration leaf which the sinks reach, once (see `visit_data_sinks`). It refuses a sink which isn't an `AnySink`.",
+            "parameters": [
+                {
+                    "name": "visitor",
+                    "form": "positional",
+                    "type": "ConfigurationVisitor",
+                    "doc": "The function to call on each leaf."
+                },
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                }
+            ]
+        },
+        "visit_graph_parts": {
+            "doc": "Call a visitor on every struct which the target reaches: a whole graph, or some sinks. Each is visited once, however many reach it, before the structs it holds. A view, and a half of one, are visited too. The walk doesn't go into a leaf, the struct of a role (such as an {AxisConfiguration}), which the visitor handles whole. A put uses `visit_data_sinks` or `visit_configuration_sinks` instead. These call the visitor only on the leaves of their half. It refuses a target which isn't a graph or `Sinks`.",
+            "parameters": [
+                {
+                    "name": "visitor",
+                    "form": "positional",
+                    "type": "PartVisitor",
+                    "doc": "The function to call on each struct."
+                },
+                {
+                    "name": "target",
+                    "form": "positional",
+                    "type": ["Sinks", "Graph"],
+                    "doc": "A graph, or some sinks."
+                }
+            ]
+        },
+        "put_vector_data": {
+            "doc": "Put a value per entry into the sinks: as the values of a role, with the `title`, and as a hover line of the entities, unless it isn't `is_hovered`. The values are stored as they are: their configuration put says how to show them. That put should match the `hover_format` (e.g. a percent axis and a percent hover). It refuses a sink of a matrix, which has no place for a value per entity, and entities which already have hover lines of another size.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "value_per_entry",
+                    "form": "positional",
+                    "type": ["Numbers", "Strings"],
+                    "doc": "The value of each entry: numbers or strings."
+                },
+                {
+                    "name": "title",
+                    "form": "keyword",
+                    "type": "String",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "The title of the values, and the prefix of their hover line. {null} gives no title."
+                },
+                {
+                    "name": "hover_title",
+                    "form": "keyword",
+                    "type": "String",
+                    "nullable": true,
+                    "computed": "the `title`",
+                    "doc": "The prefix of the hover line, instead of the `title`. {null} gives no prefix."
+                },
+                {
+                    "name": "hover_format",
+                    "form": "keyword",
+                    "type": "HoverFormat",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "How to show each value in the hover line (e.g. as a percent). It doesn't change the values. {null} shows a floating point number with 3 significant digits, and any other value as it is."
+                },
+                {
+                    "name": "is_hovered",
+                    "form": "keyword",
+                    "type": "Boolean",
+                    "default": true,
+                    "doc": "Whether the values are also a hover line of the entities. Values which only arrange the entries, whose numbers mean nothing to the viewer, aren't."
+                }
+            ]
+        },
+        "put_vector_names_data": {
+            "doc": "Name the entities of the sinks. Where the graph has room to label the entities, the names are their tick labels. They are also the first line of the hover of each entity. Entities which already have names must have the same names, in the same order, so the values written so far stay under their names. It refuses a sink of a matrix, which has no place for a value per entity, and entities which already have other names.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "name_per_entry",
+                    "form": "positional",
+                    "type": "Strings",
+                    "doc": "The name of each entity."
+                }
+            ]
+        },
+        "get_vector_names_data": {
+            "doc": "The names of the entities of the sinks, as `put_vector_names_data` gave them. This lets a fill get the data of the entities which were already named, without being told again which entries they are. Entities with no names don't count. It refuses sinks which reach entities with different names.",
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks."
+                }
+            ],
+            "result": {
+                "type": "Strings",
+                "nullable": true,
+                "doc": "The name of each entity, or {null} if none of the entities have names."
+            }
+        },
+        "put_vector_mask_data": {
+            "doc": "Hide the entities of the sinks which the mask doesn't show. Hidden entities are still part of the data, so they take part in whatever is computed from it, unless the configuration says otherwise. It refuses a sink of a matrix, which has no place for a value per entity.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "is_shown_per_entry",
+                    "form": "positional",
+                    "type": "Booleans",
+                    "doc": "Whether each entity is shown."
+                }
+            ]
+        },
+        "put_vector_order_data": {
+            "doc": "Give the entities of the sinks an order: a permutation of their indices. What the order means depends on the graph: the order the points are drawn in, the order of the bars, or the layout of a heatmap side. It refuses a sink of a matrix, which has no place for a value per entity.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "order",
+                    "form": "positional",
+                    "type": "Integers",
+                    "doc": "The order."
+                }
+            ]
+        },
+        "put_vector_tree_data": {
+            "doc": "Give the arrangement of the sinks (of the sides of a heatmap among them) a clustering tree of its entries, or none. It refuses a sink of a matrix, which has no place for a value per entity.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "hclust",
+                    "form": "positional",
+                    "type": "Tree",
+                    "nullable": true,
+                    "doc": "The tree, or {null} for none."
+                }
+            ]
+        },
+        "put_matrix_data": {
+            "doc": "Put a value per entry of a matrix into the sinks: as the values of the entries, with the `title`, and as a hover line of the cells. The twin of `put_vector_data`. The entities of the rows and of the columns aren't written. Each of them is sized by one side, so they are named by `put_matrix_names_data`. It refuses a sink of a vector, which has no place for a value per entry of a matrix, and cells which already have hover lines of another size.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "MatrixDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "value_per_row_per_column",
+                    "form": "positional",
+                    "type": "NumberMatrix",
+                    "doc": "The value of each entry."
+                },
+                {
+                    "name": "title",
+                    "form": "keyword",
+                    "type": "String",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "The title of the values, and the prefix of their hover line. {null} gives no title."
+                },
+                {
+                    "name": "hover_title",
+                    "form": "keyword",
+                    "type": "String",
+                    "nullable": true,
+                    "computed": "the `title`",
+                    "doc": "The prefix of the hover line, instead of the `title`. {null} gives no prefix."
+                },
+                {
+                    "name": "hover_format",
+                    "form": "keyword",
+                    "type": "HoverFormat",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "How to show each value in the hover line (e.g. as a percent). It doesn't change the values. {null} shows a floating point number with 3 significant digits."
+                }
+            ]
+        },
+        "put_matrix_names_data": {
+            "doc": "Name the rows and the columns of the matrix sinks. The twin of `put_vector_names_data`, with the same check of the names the entities already have. The rows and the columns are named together. A matrix is walked into its entries only, so this is what reaches the entities of its sides. A configuration has no rows or columns, so it is ignored. It refuses a sink of a vector, which has no rows or columns, and rows or columns which already have other names.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "MatrixDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "name_per_row",
+                    "form": "keyword",
+                    "type": "Strings",
+                    "doc": "The name of each row."
+                },
+                {
+                    "name": "name_per_column",
+                    "form": "keyword",
+                    "type": "Strings",
+                    "doc": "The name of each column."
+                }
+            ]
+        },
+        "get_matrix_names_data": {
+            "doc": "The names of the rows and of the columns of the matrix sinks, as `put_matrix_names_data` gave them. The twin of `get_vector_names_data`. It refuses a sink of a vector, which has no rows or columns, and sinks which reach rows, or columns, with different names.",
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "MatrixDataSinks",
+                    "doc": "The sinks."
+                }
+            ],
+            "result": {
+                "name": "MatrixNames",
+                "doc": "The names of the rows and of the columns.",
+                "fields": [
+                    {
+                        "name": "name_per_row",
+                        "type": "Strings",
+                        "nullable": true,
+                        "doc": "The name of each row, or {null} if they have none."
+                    },
+                    {
+                        "name": "name_per_column",
+                        "type": "Strings",
+                        "nullable": true,
+                        "doc": "The name of each column, or {null} if they have none."
+                    }
+                ]
+            }
+        },
+        "put_entities_data": {
+            "doc": "Put the entities of a source into the entities of the sinks: its names, hover lines, mask and order. Each hover line is a new line, which shares the arrays of the source's line. It refuses a sink of a matrix, which has no place for a value per entity.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "source",
+                    "form": "positional",
+                    "type": "VectorEntitiesData",
+                    "doc": "The entities to put."
+                }
+            ]
+        },
+        "put_arrangement_data": {
+            "doc": "Put an arrangement into the arrangement of the sinks (of the sides of a heatmap among them): its tree, groups, subgroups, `order_by` values and `arrange_by` matrix. The tree is the source's. The groups, subgroups and `order_by` values are new structs, which share the arrays of the source's. It refuses a sink of a matrix, which has no place for a value per entity.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "source",
+                    "form": "positional",
+                    "type": "ArrangementData",
+                    "doc": "The arrangement to put."
+                }
+            ]
+        },
+        "put_placement": {
+            "doc": "Put a computed placement into a side of a heatmap. The side is then placed exactly as the placement says, without clustering or slanting anything. The placement's order becomes the `order` of the entities, and the placement's tree becomes the `hclust` of the arrangement. The inputs of the side which computed its own placement then have no effect, and giving an input with no effect is an error (see {HeatmapSideConfiguration}). So this also clears them: the `tree_source`, `order_source`, `linkage` and `metric` of its configuration, the `arrange_by` matrix and the `order_by` values of its arrangement (their title stays), and its groups if its `groups_gap` is 0, and likewise its subgroups if its `subgroups_gap` is 0. What is cleared depends on the configuration of the side, so put a configuration into it first.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "target",
+                    "form": "positional",
+                    "type": "HeatmapSide",
+                    "doc": "The side of a heatmap."
+                },
+                {
+                    "name": "placement",
+                    "form": "positional",
+                    "type": "SidePlacement",
+                    "doc": "The placement."
+                }
+            ]
+        },
+        "copy_entities": {
+            "doc": "Copy the entities of a side of a heatmap into the entities of the sinks: its names, hover lines, mask and order. This is `put_entities_data` of the entities of the `source`. It refuses a sink of a matrix, which has no place for a value per entity.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "destination",
+                    "form": "keyword",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks to copy into."
+                },
+                {
+                    "name": "source",
+                    "form": "keyword",
+                    "type": "HeatmapSide",
+                    "doc": "The side to copy from."
+                }
+            ]
+        },
+        "copy_arrangement": {
+            "doc": "Copy the arrangement of a side of a heatmap into the arrangement of the sinks (of the sides of a heatmap among them): its tree, groups, subgroups, `order_by` values and `arrange_by` matrix. This is `put_arrangement_data` of the arrangement of the `source`. It refuses a sink of a matrix, which has no place for a value per entity.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "destination",
+                    "form": "keyword",
+                    "type": "VectorDataSinks",
+                    "doc": "The sinks to copy into."
+                },
+                {
+                    "name": "source",
+                    "form": "keyword",
+                    "type": "HeatmapSide",
+                    "doc": "The side to copy from."
+                }
+            ]
+        },
+        "copy_annotations": {
+            "doc": "Copy the annotations of a side of a heatmap into another side, and the order they are shown in. Each annotation is a new struct, which shares the arrays of the source's.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "destination",
+                    "form": "keyword",
+                    "type": "HeatmapSide",
+                    "doc": "The side to copy into."
+                },
+                {
+                    "name": "source",
+                    "form": "keyword",
+                    "type": "HeatmapSide",
+                    "doc": "The side to copy from."
+                }
+            ]
+        },
+        "copy_configuration": {
+            "doc": "Copy the configuration of a side of a heatmap into another side. The side's configuration becomes a new struct, which is a clone of the source's.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "destination",
+                    "form": "keyword",
+                    "type": "HeatmapSide",
+                    "doc": "The side to copy into."
+                },
+                {
+                    "name": "source",
+                    "form": "keyword",
+                    "type": "HeatmapSide",
+                    "doc": "The side to copy from."
+                }
+            ]
+        },
+        "copy_side": {
+            "doc": "Copy everything about a side of a heatmap into another side: its entities, arrangement, annotations and configuration, then its placement (`put_placement`). The `destination` is then laid out exactly as the `source`, even when the data of their graphs differ. The `placement` is the source's, as it was before the copy. When both sides are in one graph, the copy changes the source's graph too, so take its placement first.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "destination",
+                    "form": "keyword",
+                    "type": "HeatmapSide",
+                    "doc": "The side to copy into."
+                },
+                {
+                    "name": "source",
+                    "form": "keyword",
+                    "type": "HeatmapSide",
+                    "doc": "The side to copy from."
+                },
+                {
+                    "name": "placement",
+                    "form": "keyword",
+                    "type": "SidePlacement",
+                    "doc": "The placement of the side to copy from."
+                }
+            ]
+        }
+    }
+}

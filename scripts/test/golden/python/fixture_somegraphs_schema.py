@@ -23,6 +23,8 @@ from types import EllipsisType
 from typing import Any
 from typing import ClassVar
 from typing import Literal
+from typing import NamedTuple
+from typing import Protocol
 from typing import Self
 from typing import TypeAlias
 from typing import TypeVar
@@ -34,22 +36,26 @@ import numpy.typing as npt
 __all__ = [
     "AbstractGraphConfiguration",
     "AbstractGraphData",
+    "AnySink",
     "AutomaticColors",
     "BaseHoverFormat",
     "Box",
     "CategoricalPalette",
     "Circle",
+    "ConfigurationLeaf",
     "ContinuousPalette",
     "DEFAULT_BASE_PATHS",
     "DEFAULT_COLOR",
     "DEFAULT_FORMAT",
     "DEFAULT_SIZE",
+    "DataLeaf",
     "DistributionStyle",
     "Drawn",
     "Edge",
     "FILE_SUFFIXES",
     "Failed",
     "Graph",
+    "GraphOperations",
     "HoverFormat",
     "HoverLine",
     "HoverTexts",
@@ -61,6 +67,7 @@ __all__ = [
     "MatrixHoverTexts",
     "MatrixHoverValues",
     "Mode",
+    "NamedPair",
     "NamedPalette",
     "NumberFormat",
     "Outcome",
@@ -77,17 +84,29 @@ __all__ = [
     "SchemaEnum",
     "SchemaStruct",
     "Shape",
+    "Sinks",
     "Size",
     "SizesConfiguration",
     "Square",
     "Status",
     "Tree",
     "Triangle",
+    "copy_point",
     "from_wire",
+    "get_names",
+    "get_pair",
     "points_graph",
+    "put_lists",
+    "put_matrix",
+    "put_tree",
+    "put_values",
+    "scaled",
     "set_driver",
     "set_graph_operations",
     "to_wire",
+    "visit_configuration_sinks",
+    "visit_data_sinks",
+    "visit_graph_parts",
 ]
 
 
@@ -291,6 +310,12 @@ def _check_index(value: Any, path: str) -> int:
     if index < 0:
         raise _type_error(path, "a (0-based) index", value)
     return index
+
+
+def _check_callable(value: Value, path: str) -> Value:
+    if not callable(value):
+        raise _type_error(path, "a callable", value)
+    return value
 
 
 def _check_instance(value_type: type[Value]) -> Callable[[Any, str], Value]:
@@ -738,28 +763,6 @@ def _call_driver(call_name: str, call_arguments: list[Any]) -> Any:
             f"no driver is set to make the call {call_name} of the SomeGraphs page (import somegraphspy)"
         )
     return _DRIVER(call_name, call_arguments)
-
-
-# The code which does the graph operations of the package of the language (see ``set_graph_operations``), or ``None``
-# before one is set.
-_GRAPH_OPERATIONS: Callable[[str, SchemaStruct, dict[str, Any]], Any] | None = None
-
-
-def set_graph_operations(operations: Callable[[str, SchemaStruct, dict[str, Any]], Any] | None) -> None:
-    """
-    Set the code which does the graph operations which the package of the language writes by hand, or clear it with
-    ``None``. ``somegraphspy`` sets it when it is imported. The code takes the name of an operation (the name of the
-    method which calls it), the object it works on, and its keyword arguments, and returns its result.
-    """
-    global _GRAPH_OPERATIONS  # pylint: disable=global-statement
-    _GRAPH_OPERATIONS = operations
-
-
-# The result of a graph operation, which the code of the package does. Fail if no code is set.
-def _call_graph_operation(operation_name: str, value: SchemaStruct, arguments: dict[str, Any]) -> Any:
-    if _GRAPH_OPERATIONS is None:
-        raise RuntimeError(f"no code is set to do the graph operation {operation_name} (import somegraphspy)")
-    return _GRAPH_OPERATIONS(operation_name, value, arguments)
 
 
 # The parsed message of a page of a value: ``{"message": <wire JSON>, "buffers": [<base64>, ...]}``.
@@ -2042,7 +2045,7 @@ class Graph(SchemaStruct):
         which has no axes to flip. The package of the language does it, by the code it sets with
         :py:obj:`set_graph_operations`.
         """
-        return cast("Self", _call_graph_operation("flip_axes", self, {}))
+        return cast(Self, _graph_operations().flip_axes(self))
 
     def flip_axes_in_place(self) -> Self:
         """
@@ -2050,7 +2053,7 @@ class Graph(SchemaStruct):
         ``ValueError`` if the graph is of a kind which has no axes to flip. The package of the language does it, by the
         code it sets with :py:obj:`set_graph_operations`.
         """
-        return cast("Self", _call_graph_operation("flip_axes_in_place", self, {}))
+        return cast(Self, _graph_operations().flip_axes_in_place(self))
 
     def clone_sharing_data(self) -> Self:
         """
@@ -2058,7 +2061,7 @@ class Graph(SchemaStruct):
         the clone, or of a struct it holds, leaves this graph as it is. The package of the language does it, by the code
         it sets with :py:obj:`set_graph_operations`.
         """
-        return cast("Self", _call_graph_operation("clone_sharing_data", self, {}))
+        return cast(Self, _graph_operations().clone_sharing_data(self))
 
 
 class Outcome(SchemaStruct):
@@ -2093,8 +2096,8 @@ class Circle(Shape):
     The radius.
     """
 
-    def __init__(self, *, radius: float = 1) -> None:
-        setattr(self, "radius", radius)
+    def __init__(self, *, radius: float | EllipsisType = ...) -> None:
+        setattr(self, "radius", 1 if isinstance(radius, EllipsisType) else radius)
 
 
 class Square(Polygon):
@@ -2130,9 +2133,9 @@ class Square(Polygon):
     The rotation angle.
     """
 
-    def __init__(self, *, side: float = 1, angle: float = 0) -> None:
-        setattr(self, "side", side)
-        setattr(self, "angle", angle)
+    def __init__(self, *, side: float | EllipsisType = ..., angle: float | EllipsisType = ...) -> None:
+        setattr(self, "side", 1 if isinstance(side, EllipsisType) else side)
+        setattr(self, "angle", 0 if isinstance(angle, EllipsisType) else angle)
 
 
 class Triangle(Polygon):
@@ -2225,9 +2228,11 @@ class ContinuousPalette(Palette):
         ("colors", _write_array(_STRINGS), _read_array(_STRINGS)),
     )
 
-    def __init__(self, *, values: npt.ArrayLike = (0, 1), colors: npt.ArrayLike = ("white", "red")) -> None:
-        setattr(self, "values", values)
-        setattr(self, "colors", colors)
+    def __init__(
+        self, *, values: npt.ArrayLike | EllipsisType = ..., colors: npt.ArrayLike | EllipsisType = ...
+    ) -> None:
+        setattr(self, "values", (0, 1) if isinstance(values, EllipsisType) else values)
+        setattr(self, "colors", ("white", "red") if isinstance(colors, EllipsisType) else colors)
 
     @property
     def values(self) -> npt.NDArray[np.number[Any]]:
@@ -2278,9 +2283,9 @@ class CategoricalPalette(Palette):
         ("colors", _write_array(_STRINGS), _read_array(_STRINGS)),
     )
 
-    def __init__(self, *, keys: npt.ArrayLike = ("a",), colors: npt.ArrayLike = ("red",)) -> None:
-        setattr(self, "keys", keys)
-        setattr(self, "colors", colors)
+    def __init__(self, *, keys: npt.ArrayLike | EllipsisType = ..., colors: npt.ArrayLike | EllipsisType = ...) -> None:
+        setattr(self, "keys", ("a",) if isinstance(keys, EllipsisType) else keys)
+        setattr(self, "colors", ("red",) if isinstance(colors, EllipsisType) else colors)
 
     @property
     def keys(self) -> npt.NDArray[Any]:
@@ -2394,9 +2399,9 @@ class Box(SchemaStruct):
     The high x.
     """
 
-    def __init__(self, *, x0: float = 0, x1: float = 1) -> None:
-        setattr(self, "x0", x0)
-        setattr(self, "x1", x1)
+    def __init__(self, *, x0: float | EllipsisType = ..., x1: float | EllipsisType = ...) -> None:
+        setattr(self, "x0", 0 if isinstance(x0, EllipsisType) else x0)
+        setattr(self, "x1", 1 if isinstance(x1, EllipsisType) else x1)
 
 
 class HoverTexts(HoverLine):
@@ -2463,9 +2468,9 @@ class HoverValues(HoverLine):
     The title of the values.
     """
 
-    def __init__(self, *, values: npt.ArrayLike, title: str = "") -> None:
+    def __init__(self, *, values: npt.ArrayLike, title: str | EllipsisType = ...) -> None:
         setattr(self, "values", values)
-        setattr(self, "title", title)
+        setattr(self, "title", "" if isinstance(title, EllipsisType) else title)
 
     @property
     def values(self) -> npt.NDArray[Any]:
@@ -2546,9 +2551,9 @@ class MatrixHoverValues(MatrixHoverLine):
     The title of the values.
     """
 
-    def __init__(self, *, values: npt.ArrayLike, title: str = "") -> None:
+    def __init__(self, *, values: npt.ArrayLike, title: str | EllipsisType = ...) -> None:
         setattr(self, "values", values)
-        setattr(self, "title", title)
+        setattr(self, "title", "" if isinstance(title, EllipsisType) else title)
 
     @property
     def values(self) -> npt.NDArray[Any]:
@@ -2591,8 +2596,8 @@ class NumberFormat(BaseHoverFormat):
     The number of digits after the point, if fixed.
     """
 
-    def __init__(self, *, digits: int | None = None) -> None:
-        setattr(self, "digits", digits)
+    def __init__(self, *, digits: int | None | EllipsisType = ...) -> None:
+        setattr(self, "digits", None if isinstance(digits, EllipsisType) else digits)
 
 
 class PercentFormat(BaseHoverFormat):
@@ -2621,8 +2626,8 @@ class PercentFormat(BaseHoverFormat):
     The number of digits after the point, if fixed.
     """
 
-    def __init__(self, *, digits: int | None = None) -> None:
-        setattr(self, "digits", digits)
+    def __init__(self, *, digits: int | None | EllipsisType = ...) -> None:
+        setattr(self, "digits", None if isinstance(digits, EllipsisType) else digits)
 
 
 class LogFormat(HoverFormat):
@@ -2652,9 +2657,9 @@ class LogFormat(HoverFormat):
     The base of the log.
     """
 
-    def __init__(self, *, format: BaseHoverFormat, log_base: float = 10) -> None:
+    def __init__(self, *, format: BaseHoverFormat, log_base: float | EllipsisType = ...) -> None:
         setattr(self, "format", format)
-        setattr(self, "log_base", log_base)
+        setattr(self, "log_base", 10 if isinstance(log_base, EllipsisType) else log_base)
 
     @property
     def format(self) -> BaseHoverFormat:
@@ -2798,17 +2803,25 @@ class LineData(SchemaStruct):
     def __init__(
         self,
         *,
-        ys: npt.ArrayLike = (0, 1),
-        name: str | None = None,
-        distribution: DistributionStyle = DistributionStyle.CurveDistribution,
-        distributions: Sequence[DistributionStyle] = (DistributionStyle.CurveDistribution,),
-        style: LineStyle | None = None,
+        ys: npt.ArrayLike | EllipsisType = ...,
+        name: str | None | EllipsisType = ...,
+        distribution: DistributionStyle | EllipsisType = ...,
+        distributions: Sequence[DistributionStyle] | EllipsisType = ...,
+        style: LineStyle | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "ys", ys)
-        setattr(self, "name", name)
-        setattr(self, "distribution", distribution)
-        setattr(self, "distributions", distributions)
-        setattr(self, "style", style)
+        setattr(self, "ys", (0, 1) if isinstance(ys, EllipsisType) else ys)
+        setattr(self, "name", None if isinstance(name, EllipsisType) else name)
+        setattr(
+            self,
+            "distribution",
+            DistributionStyle.CurveDistribution if isinstance(distribution, EllipsisType) else distribution,
+        )
+        setattr(
+            self,
+            "distributions",
+            (DistributionStyle.CurveDistribution,) if isinstance(distributions, EllipsisType) else distributions,
+        )
+        setattr(self, "style", None if isinstance(style, EllipsisType) else style)
 
     @property
     def ys(self) -> npt.NDArray[np.number[Any]]:
@@ -2863,10 +2876,16 @@ class SizesConfiguration(SchemaStruct):
     The title of the sizes, if any.
     """
 
-    def __init__(self, *, smallest: float = 6, span: float = 12, title: str | None = None) -> None:
-        setattr(self, "smallest", smallest)
-        setattr(self, "span", span)
-        setattr(self, "title", title)
+    def __init__(
+        self,
+        *,
+        smallest: float | EllipsisType = ...,
+        span: float | EllipsisType = ...,
+        title: str | None | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "smallest", 6 if isinstance(smallest, EllipsisType) else smallest)
+        setattr(self, "span", 12 if isinstance(span, EllipsisType) else span)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
 
 
 class ScattersConfiguration(SchemaStruct):
@@ -2895,10 +2914,13 @@ class ScattersConfiguration(SchemaStruct):
     """
 
     def __init__(
-        self, *, sizes: SizesConfiguration | tuple[Any, ...] | EllipsisType = ..., outline_width: float = 1
+        self,
+        *,
+        sizes: SizesConfiguration | tuple[Any, ...] | EllipsisType = ...,
+        outline_width: float | EllipsisType = ...,
     ) -> None:
         setattr(self, "sizes", SizesConfiguration() if isinstance(sizes, EllipsisType) else sizes)
-        setattr(self, "outline_width", outline_width)
+        setattr(self, "outline_width", 1 if isinstance(outline_width, EllipsisType) else outline_width)
 
     @property
     def sizes(self) -> SizesConfiguration:
@@ -3059,51 +3081,51 @@ class PointsGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        xs: npt.ArrayLike = (0, 1),
-        sizes: npt.ArrayLike | None = None,
-        counts: npt.ArrayLike = (1, 1),
-        mask: npt.ArrayLike | None = None,
-        names: npt.ArrayLike | None = None,
-        labels: Sequence[str | None] | npt.ArrayLike | None = None,
-        order: npt.ArrayLike = (0, 1),
-        highlighted: int | None = None,
-        matrix: npt.ArrayLike = ((1, 2.5),),
-        marks: npt.ArrayLike | None = None,
-        hovers: npt.ArrayLike | None = None,
-        cell_hovers: npt.ArrayLike | None = None,
-        hover_lines: Sequence[HoverLine | npt.ArrayLike] = (),
-        matrix_hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] = (),
-        selection: Box | tuple[Any, ...] | None = None,
-        tree: Tree | None = None,
-        polygon: Sequence[Point | tuple[Any, ...]] | None = None,
-        edges: Sequence[Edge | tuple[Any, ...]] | None = None,
-        edge_styles: Sequence[LineStyle] | None = None,
-        outline_styles: Sequence[LineStyle | None] | None = None,
-        styles: Sequence[LineStyle] = (LineStyle.SolidLine,),
-        lines: Sequence[LineData | tuple[Any, ...]] = (),
+        xs: npt.ArrayLike | EllipsisType = ...,
+        sizes: npt.ArrayLike | None | EllipsisType = ...,
+        counts: npt.ArrayLike | EllipsisType = ...,
+        mask: npt.ArrayLike | None | EllipsisType = ...,
+        names: npt.ArrayLike | None | EllipsisType = ...,
+        labels: Sequence[str | None] | npt.ArrayLike | None | EllipsisType = ...,
+        order: npt.ArrayLike | EllipsisType = ...,
+        highlighted: int | None | EllipsisType = ...,
+        matrix: npt.ArrayLike | EllipsisType = ...,
+        marks: npt.ArrayLike | None | EllipsisType = ...,
+        hovers: npt.ArrayLike | None | EllipsisType = ...,
+        cell_hovers: npt.ArrayLike | None | EllipsisType = ...,
+        hover_lines: Sequence[HoverLine | npt.ArrayLike] | EllipsisType = ...,
+        matrix_hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] | EllipsisType = ...,
+        selection: Box | tuple[Any, ...] | None | EllipsisType = ...,
+        tree: Tree | None | EllipsisType = ...,
+        polygon: Sequence[Point | tuple[Any, ...]] | None | EllipsisType = ...,
+        edges: Sequence[Edge | tuple[Any, ...]] | None | EllipsisType = ...,
+        edge_styles: Sequence[LineStyle] | None | EllipsisType = ...,
+        outline_styles: Sequence[LineStyle | None] | None | EllipsisType = ...,
+        styles: Sequence[LineStyle] | EllipsisType = ...,
+        lines: Sequence[LineData | tuple[Any, ...]] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "xs", xs)
-        setattr(self, "sizes", sizes)
-        setattr(self, "counts", counts)
-        setattr(self, "mask", mask)
-        setattr(self, "names", names)
-        setattr(self, "labels", labels)
-        setattr(self, "order", order)
-        setattr(self, "highlighted", highlighted)
-        setattr(self, "matrix", matrix)
-        setattr(self, "marks", marks)
-        setattr(self, "hovers", hovers)
-        setattr(self, "cell_hovers", cell_hovers)
-        setattr(self, "hover_lines", hover_lines)
-        setattr(self, "matrix_hover_lines", matrix_hover_lines)
-        setattr(self, "selection", selection)
-        setattr(self, "tree", tree)
-        setattr(self, "polygon", polygon)
-        setattr(self, "edges", edges)
-        setattr(self, "edge_styles", edge_styles)
-        setattr(self, "outline_styles", outline_styles)
-        setattr(self, "styles", styles)
-        setattr(self, "lines", lines)
+        setattr(self, "xs", (0, 1) if isinstance(xs, EllipsisType) else xs)
+        setattr(self, "sizes", None if isinstance(sizes, EllipsisType) else sizes)
+        setattr(self, "counts", (1, 1) if isinstance(counts, EllipsisType) else counts)
+        setattr(self, "mask", None if isinstance(mask, EllipsisType) else mask)
+        setattr(self, "names", None if isinstance(names, EllipsisType) else names)
+        setattr(self, "labels", None if isinstance(labels, EllipsisType) else labels)
+        setattr(self, "order", (0, 1) if isinstance(order, EllipsisType) else order)
+        setattr(self, "highlighted", None if isinstance(highlighted, EllipsisType) else highlighted)
+        setattr(self, "matrix", ((1, 2.5),) if isinstance(matrix, EllipsisType) else matrix)
+        setattr(self, "marks", None if isinstance(marks, EllipsisType) else marks)
+        setattr(self, "hovers", None if isinstance(hovers, EllipsisType) else hovers)
+        setattr(self, "cell_hovers", None if isinstance(cell_hovers, EllipsisType) else cell_hovers)
+        setattr(self, "hover_lines", () if isinstance(hover_lines, EllipsisType) else hover_lines)
+        setattr(self, "matrix_hover_lines", () if isinstance(matrix_hover_lines, EllipsisType) else matrix_hover_lines)
+        setattr(self, "selection", None if isinstance(selection, EllipsisType) else selection)
+        setattr(self, "tree", None if isinstance(tree, EllipsisType) else tree)
+        setattr(self, "polygon", None if isinstance(polygon, EllipsisType) else polygon)
+        setattr(self, "edges", None if isinstance(edges, EllipsisType) else edges)
+        setattr(self, "edge_styles", None if isinstance(edge_styles, EllipsisType) else edge_styles)
+        setattr(self, "outline_styles", None if isinstance(outline_styles, EllipsisType) else outline_styles)
+        setattr(self, "styles", (LineStyle.SolidLine,) if isinstance(styles, EllipsisType) else styles)
+        setattr(self, "lines", () if isinstance(lines, EllipsisType) else lines)
 
     @property
     def xs(self) -> npt.NDArray[np.number[Any]]:
@@ -3438,25 +3460,25 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
     def __init__(
         self,
         *,
-        mode: Mode = Mode.fast,
+        mode: Mode | EllipsisType = ...,
         shape: Shape | float | EllipsisType = ...,
         palette: Palette | str | dict[Any, Any] | Sequence[tuple[Any, Any]] | EllipsisType = ...,
         box: Box | tuple[Any, ...] | EllipsisType = ...,
         size: Size | tuple[Any, ...] | EllipsisType = ...,
-        width: int | None = None,
-        is_shown: bool = True,
-        title: str = 'Points of "$x"',
+        width: int | None | EllipsisType = ...,
+        is_shown: bool | EllipsisType = ...,
+        title: str | EllipsisType = ...,
         hover_format: HoverFormat | EllipsisType = ...,
         borders: ScattersConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "mode", mode)
+        setattr(self, "mode", Mode.fast if isinstance(mode, EllipsisType) else mode)
         setattr(self, "shape", Square() if isinstance(shape, EllipsisType) else shape)
         setattr(self, "palette", AutomaticColors() if isinstance(palette, EllipsisType) else palette)
         setattr(self, "box", Box(x1=5) if isinstance(box, EllipsisType) else box)
         setattr(self, "size", Size(width=400, height=300) if isinstance(size, EllipsisType) else size)
-        setattr(self, "width", width)
-        setattr(self, "is_shown", is_shown)
-        setattr(self, "title", title)
+        setattr(self, "width", None if isinstance(width, EllipsisType) else width)
+        setattr(self, "is_shown", True if isinstance(is_shown, EllipsisType) else is_shown)
+        setattr(self, "title", 'Points of "$x"' if isinstance(title, EllipsisType) else title)
         setattr(self, "hover_format", NumberFormat() if isinstance(hover_format, EllipsisType) else hover_format)
         setattr(
             self,
@@ -3811,28 +3833,28 @@ _UNION_MEMBERS[Outcome] = {"Drawn": Drawn, "Failed": Failed}
 
 def points_graph(
     *,
-    xs: npt.ArrayLike = (0, 1),
-    sizes: npt.ArrayLike | None = None,
-    counts: npt.ArrayLike = (1, 1),
-    mask: npt.ArrayLike | None = None,
-    names: npt.ArrayLike | None = None,
-    labels: Sequence[str | None] | npt.ArrayLike | None = None,
-    order: npt.ArrayLike = (0, 1),
-    highlighted: int | None = None,
-    matrix: npt.ArrayLike = ((1, 2.5),),
-    marks: npt.ArrayLike | None = None,
-    hovers: npt.ArrayLike | None = None,
-    cell_hovers: npt.ArrayLike | None = None,
-    hover_lines: Sequence[HoverLine | npt.ArrayLike] = (),
-    matrix_hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] = (),
-    selection: Box | tuple[Any, ...] | None = None,
-    tree: Tree | None = None,
-    polygon: Sequence[Point | tuple[Any, ...]] | None = None,
-    edges: Sequence[Edge | tuple[Any, ...]] | None = None,
-    edge_styles: Sequence[LineStyle] | None = None,
-    outline_styles: Sequence[LineStyle | None] | None = None,
-    styles: Sequence[LineStyle] = (LineStyle.SolidLine,),
-    lines: Sequence[LineData | tuple[Any, ...]] = (),
+    xs: npt.ArrayLike | EllipsisType = ...,
+    sizes: npt.ArrayLike | None | EllipsisType = ...,
+    counts: npt.ArrayLike | EllipsisType = ...,
+    mask: npt.ArrayLike | None | EllipsisType = ...,
+    names: npt.ArrayLike | None | EllipsisType = ...,
+    labels: Sequence[str | None] | npt.ArrayLike | None | EllipsisType = ...,
+    order: npt.ArrayLike | EllipsisType = ...,
+    highlighted: int | None | EllipsisType = ...,
+    matrix: npt.ArrayLike | EllipsisType = ...,
+    marks: npt.ArrayLike | None | EllipsisType = ...,
+    hovers: npt.ArrayLike | None | EllipsisType = ...,
+    cell_hovers: npt.ArrayLike | None | EllipsisType = ...,
+    hover_lines: Sequence[HoverLine | npt.ArrayLike] | EllipsisType = ...,
+    matrix_hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] | EllipsisType = ...,
+    selection: Box | tuple[Any, ...] | None | EllipsisType = ...,
+    tree: Tree | None | EllipsisType = ...,
+    polygon: Sequence[Point | tuple[Any, ...]] | None | EllipsisType = ...,
+    edges: Sequence[Edge | tuple[Any, ...]] | None | EllipsisType = ...,
+    edge_styles: Sequence[LineStyle] | None | EllipsisType = ...,
+    outline_styles: Sequence[LineStyle | None] | None | EllipsisType = ...,
+    styles: Sequence[LineStyle] | EllipsisType = ...,
+    lines: Sequence[LineData | tuple[Any, ...]] | EllipsisType = ...,
     configuration: PointsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
 ) -> PointsGraph:
     """
@@ -3865,6 +3887,396 @@ def points_graph(
             lines=lines,
         ),
         configuration=configuration,
+    )
+
+
+DataLeaf: TypeAlias = LineData | Point
+"""
+A leaf of data: a :py:obj:`LineData` or a :py:obj:`Point`.
+"""
+
+
+ConfigurationLeaf: TypeAlias = SizesConfiguration
+"""
+A leaf of configuration.
+"""
+
+
+AnySink: TypeAlias = DataLeaf | ConfigurationLeaf
+"""
+Any one sink: a leaf. The fixture schema has no views.
+"""
+
+
+Sinks: TypeAlias = AnySink | Sequence[AnySink]
+"""
+One sink, or a list of them.
+"""
+
+
+class NamedPair(NamedTuple):
+    """
+    The pair.
+    """
+
+    first: str | None
+    """
+    The first.
+    """
+
+    second: npt.NDArray[np.integer[Any]]
+    """
+    The second.
+    """
+
+
+class GraphOperations(Protocol):
+    """
+    The code of the package of the language which does the graph operations it writes by hand, and the bodies of the
+    functions. A function's front checks its arguments, and calls its body with all of them. A computed default which is
+    left out reaches the body as ``...``, and the body computes it.
+    """
+
+    def flip_axes(self, graph: Graph) -> Graph:
+        """The body of :py:meth:`Graph.flip_axes`."""
+
+    def flip_axes_in_place(self, graph: Graph) -> Graph:
+        """The body of :py:meth:`Graph.flip_axes_in_place`."""
+
+    def clone_sharing_data(self, graph: Graph) -> Graph:
+        """The body of :py:meth:`Graph.clone_sharing_data`."""
+
+    def visit_data_sinks(self, visitor: Callable[[DataLeaf], None], sinks: Sinks) -> None:
+        """The body of :py:func:`visit_data_sinks`."""
+
+    def visit_configuration_sinks(self, visitor: Callable[[ConfigurationLeaf], None], sinks: Sinks) -> None:
+        """The body of :py:func:`visit_configuration_sinks`."""
+
+    def visit_graph_parts(self, visitor: Callable[[Any], None], target: Sinks | Graph) -> None:
+        """The body of :py:func:`visit_graph_parts`."""
+
+    def put_values(
+        self,
+        sinks: Sinks,
+        values: npt.NDArray[Any],
+        *,
+        title: str | None,
+        hover_title: str | None | EllipsisType,
+        mode: Mode,
+        size: float,
+        count: int,
+        name: str,
+        is_shown: bool,
+        point: Point | None,
+        hover_format: HoverFormat | None,
+    ) -> None:
+        """The body of :py:func:`put_values`."""
+
+    def put_matrix(self, sinks: Sinks, matrix: npt.NDArray[Any], texts: npt.NDArray[Any] | None) -> None:
+        """The body of :py:func:`put_matrix`."""
+
+    def put_lists(
+        self,
+        sinks: Sinks,
+        names: npt.NDArray[Any],
+        mask: npt.NDArray[np.bool_],
+        order: npt.NDArray[np.integer[Any]],
+        numbers: npt.NDArray[np.number[Any]],
+        *,
+        style: LineStyle,
+    ) -> None:
+        """The body of :py:func:`put_lists`."""
+
+    def put_tree(self, sinks: Sinks, tree: Tree | None) -> None:
+        """The body of :py:func:`put_tree`."""
+
+    def copy_point(self, *, destination: Sinks, source: Point, line: LineData | None) -> None:
+        """The body of :py:func:`copy_point`."""
+
+    def get_names(self, sinks: Sinks) -> npt.NDArray[Any] | None:
+        """The body of :py:func:`get_names`."""
+
+    def get_pair(self, sinks: Sinks) -> NamedPair:
+        """The body of :py:func:`get_pair`."""
+
+    def scaled(self, value: float, factor: float, *, offset: float | EllipsisType) -> float:
+        """The body of :py:func:`scaled`."""
+
+
+# The code of the package of the language (see ``set_graph_operations``), or ``None`` before one is set.
+_GRAPH_OPERATIONS: GraphOperations | None = None
+
+
+def set_graph_operations(operations: GraphOperations | None) -> None:
+    """
+    Set the code of the package of the language, which does the graph operations it writes by hand and the bodies of the
+    functions (see :py:obj:`GraphOperations`), or clear it with ``None``. ``somegraphspy`` sets it when it is imported.
+    """
+    global _GRAPH_OPERATIONS  # pylint: disable=global-statement
+    _GRAPH_OPERATIONS = operations
+
+
+# The code of the package of the language. Fail if none is set.
+def _graph_operations() -> GraphOperations:
+    if _GRAPH_OPERATIONS is None:
+        raise RuntimeError("no code is set to do the graph operations (import somegraphspy)")
+    return _GRAPH_OPERATIONS
+
+
+def visit_data_sinks(visitor: Callable[[DataLeaf], None], sinks: Sinks) -> None:
+    """
+    Call a visitor on each data leaf of the sinks.
+
+    ``visitor``: The function to call.
+
+    ``sinks``: The sinks.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().visit_data_sinks(_check_callable(visitor, "visit_data_sinks.visitor"), sinks)
+
+
+def visit_configuration_sinks(visitor: Callable[[ConfigurationLeaf], None], sinks: Sinks) -> None:
+    """
+    Call a visitor on each configuration leaf of the sinks.
+
+    ``visitor``: The function to call.
+
+    ``sinks``: The sinks.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().visit_configuration_sinks(_check_callable(visitor, "visit_configuration_sinks.visitor"), sinks)
+
+
+def visit_graph_parts(visitor: Callable[[Any], None], target: Sinks | Graph) -> None:
+    """
+    Call a visitor on each part of a graph or of some sinks.
+
+    ``visitor``: The function to call.
+
+    ``target``: A graph, or some sinks.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().visit_graph_parts(_check_callable(visitor, "visit_graph_parts.visitor"), target)
+
+
+def put_values(
+    sinks: Sinks,
+    values: npt.ArrayLike,
+    *,
+    title: str | None | EllipsisType = ...,
+    hover_title: str | None | EllipsisType = ...,
+    mode: Mode | EllipsisType = ...,
+    size: float | EllipsisType = ...,
+    count: int | EllipsisType = ...,
+    name: str | EllipsisType = ...,
+    is_shown: bool | EllipsisType = ...,
+    point: Point | tuple[Any, ...] | None | EllipsisType = ...,
+    hover_format: HoverFormat | None | EllipsisType = ...,
+) -> None:
+    """
+    Put values into the sinks.
+
+    ``sinks``: The sinks.
+
+    ``values``: The values.
+
+    ``title``: The title. ``None`` gives none. The default is ``None``.
+
+    ``hover_title``: The title of the hovers. The default is the ``title``.
+
+    ``mode``: The mode. The default is ``Mode.slow``.
+
+    ``size``: The size. The default is ``1.5``.
+
+    ``count``: The count. The default is ``2``.
+
+    ``name``: The name. The default is ``"values"``.
+
+    ``is_shown``: Whether they are shown. The default is ``False``.
+
+    ``point``: A point. The default is ``None``.
+
+    ``hover_format``: The format of the hovers. The default is ``None``.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_values(
+        sinks,
+        _to_array(values, "put_values.values", _NUMBERS_OR_STRINGS),
+        title=None if isinstance(title, EllipsisType) else _check_maybe_str(title, "put_values.title"),
+        hover_title=(
+            hover_title
+            if isinstance(hover_title, EllipsisType)
+            else _check_maybe_str(hover_title, "put_values.hover_title")
+        ),
+        mode=Mode.slow if isinstance(mode, EllipsisType) else _check_instance(Mode)(mode, "put_values.mode"),
+        size=1.5 if isinstance(size, EllipsisType) else _check_scalar_float(size, "put_values.size"),
+        count=2 if isinstance(count, EllipsisType) else _check_scalar_int(count, "put_values.count"),
+        name="values" if isinstance(name, EllipsisType) else _check_str(name, "put_values.name"),
+        is_shown=False if isinstance(is_shown, EllipsisType) else _check_bool(is_shown, "put_values.is_shown"),
+        point=(
+            None
+            if isinstance(point, EllipsisType)
+            else None if point is None else _to_struct(point, "put_values.point", Point)
+        ),
+        hover_format=(
+            None
+            if isinstance(hover_format, EllipsisType)
+            else (
+                None
+                if hover_format is None
+                else _check_union(HoverFormat, (), array_members=(), map_member=None, pairs_member=None)(
+                    hover_format, "put_values.hover_format"
+                )
+            )
+        ),
+    )
+
+
+def put_matrix(sinks: Sinks, matrix: npt.ArrayLike, texts: npt.ArrayLike | None | EllipsisType = ...) -> None:
+    """
+    Put a matrix into the sinks.
+
+    ``sinks``: The sinks.
+
+    ``matrix``: The matrix.
+
+    ``texts``: The texts. The default is ``None``.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_matrix(
+        sinks,
+        _to_matrix(matrix, "put_matrix.matrix", _NUMBERS_OR_STRINGS),
+        (
+            None
+            if isinstance(texts, EllipsisType)
+            else None if texts is None else _to_matrix(texts, "put_matrix.texts", _STRINGS)
+        ),
+    )
+
+
+def put_lists(
+    sinks: Sinks,
+    names: npt.ArrayLike,
+    mask: npt.ArrayLike,
+    order: npt.ArrayLike,
+    numbers: npt.ArrayLike,
+    *,
+    style: LineStyle,
+) -> None:
+    """
+    Put lists into the sinks.
+
+    ``sinks``: The sinks.
+
+    ``names``: The names.
+
+    ``mask``: The mask.
+
+    ``order``: The order.
+
+    ``numbers``: The numbers.
+
+    ``style``: The style, which is required.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_lists(
+        sinks,
+        _to_array(names, "put_lists.names", _STRINGS),
+        _to_array(mask, "put_lists.mask", _BOOLEANS),
+        _to_array(order, "put_lists.order", _INTEGERS),
+        _to_matrix(numbers, "put_lists.numbers", _NUMBERS),
+        style=_check_instance(LineStyle)(style, "put_lists.style"),
+    )
+
+
+def put_tree(sinks: Sinks, tree: Tree | None) -> None:
+    """
+    Put a tree into the sinks.
+
+    ``sinks``: The sinks.
+
+    ``tree``: The tree, or ``None``.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_tree(sinks, _check_maybe(_check_instance(Tree))(tree, "put_tree.tree"))
+
+
+def copy_point(
+    *, destination: Sinks, source: Point | tuple[Any, ...], line: LineData | tuple[Any, ...] | None | EllipsisType = ...
+) -> None:
+    """
+    Copy a point into the sinks.
+
+    ``destination``: The sinks to copy into.
+
+    ``source``: The point to copy from.
+
+    ``line``: A line. The default is ``None``.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().copy_point(
+        destination=destination,
+        source=_to_struct(source, "copy_point.source", Point),
+        line=(
+            None
+            if isinstance(line, EllipsisType)
+            else None if line is None else _to_struct(line, "copy_point.line", LineData)
+        ),
+    )
+
+
+def get_names(sinks: Sinks) -> npt.NDArray[Any] | None:
+    """
+    The names of the sinks.
+
+    ``sinks``: The sinks.
+
+    Returns the names, or ``None``.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    return _graph_operations().get_names(sinks)
+
+
+def get_pair(sinks: Sinks) -> NamedPair:
+    """
+    A pair of the sinks.
+
+    ``sinks``: The sinks.
+
+    Returns a :py:obj:`NamedPair`: the pair.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    return _graph_operations().get_pair(sinks)
+
+
+def scaled(value: float, factor: float | EllipsisType = ..., *, offset: float | EllipsisType = ...) -> float:
+    """
+    A value, scaled.
+
+    ``value``: The value.
+
+    ``factor``: The factor. The default is ``2``.
+
+    ``offset``: The offset. The default is the ``value``.
+
+    Returns the scaled value.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    return _graph_operations().scaled(
+        _check_scalar_float(value, "scaled.value"),
+        2 if isinstance(factor, EllipsisType) else _check_scalar_float(factor, "scaled.factor"),
+        offset=offset if isinstance(offset, EllipsisType) else _check_scalar_float(offset, "scaled.offset"),
     )
 
 

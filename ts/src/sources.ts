@@ -1,5 +1,8 @@
-// Writing data into graph objects: the sinks which a put writes, and the kind-neutral puts of data. A put takes data
-// in hand and writes it into its sinks. It never reads a data source.
+// Writing data into graph objects: the bodies of the kind-neutral puts, gets, copies and visits of data. A put takes
+// data in hand and writes it into its sinks. It never reads a data source. The functions file
+// (`schema/somegraphs.functions.json`) declares them and their sink types, and their generated fronts (in
+// `schema/types.ts`) check the arguments, apply the literal defaults, and call these bodies through the graph
+// operations (see `FUNCTION_BODIES`). A body computes the defaults which the functions file says it computes.
 //
 // A graph object doesn't own its arrays. No array is changed in place once it's given to a put, or read from a graph:
 // changing data means writing a new array. The renderer's keys (`render/keys.ts`) rely on this, since they hash an
@@ -9,22 +12,31 @@
 // arrays. Every language holds this rule.
 import { struct_parts } from "./schema/parts.ts";
 import {
+    type AnySink,
     ArrangementData,
     AxisConfiguration,
     clone_sharing_data,
     ColorsConfiguration,
+    type ConfigurationLeaf,
+    type DataLeaf,
+    type FunctionBodies,
     type Graph,
     type HoverFormat,
     LegendConfiguration,
+    type MatrixDataLeaf,
+    type MatrixDataSinks,
     MatrixEntitiesData,
     type MatrixHoverLine,
     MatrixHoverTexts,
     MatrixHoverValues,
+    type MatrixNames,
     MatrixValuesData,
     ScaleConfiguration,
     type SidePlacement,
+    type Sinks,
     SizesConfiguration,
     type Tree,
+    type VectorDataSinks,
     VectorEntitiesData,
     type VectorHoverLine,
     VectorHoverTexts,
@@ -32,13 +44,11 @@ import {
     VectorValuesData,
 } from "./schema/types.ts";
 import {
+    type IntegerArray,
     InvalidGraphError,
     Matrix,
     type NumberArray,
-    type NumbersInput,
     to_indices,
-    to_number_matrix,
-    to_numbers_or_strings,
     to_string_matrix,
 } from "./schema_support.ts";
 import {
@@ -55,165 +65,8 @@ import {
     type VectorFields,
 } from "./views.ts";
 
-/**
- * A leaf which holds a value per entity: the values of a role, the entities they belong to, or the arrangement of the
- * entities of a heatmap side.
- */
-export type VectorDataLeaf = VectorValuesData | VectorEntitiesData | ArrangementData;
-
-/** A leaf which holds a value per entry of a matrix: the entries of a heatmap, or the cells they belong to. */
-export type MatrixDataLeaf = MatrixValuesData | MatrixEntitiesData;
-
-/** A leaf which holds graph data: a {@link VectorDataLeaf} or a {@link MatrixDataLeaf}. */
-export type DataLeaf = VectorDataLeaf | MatrixDataLeaf;
-
-/** A leaf which holds graph configuration: how a role is shown. */
-export type ConfigurationLeaf = AxisConfiguration | ScaleConfiguration | ColorsConfiguration | SizesConfiguration;
-
-/** A {@link DataLeaf} or a {@link ConfigurationLeaf}. */
-export type AnyLeaf = DataLeaf | ConfigurationLeaf;
-
-/**
- * Anything which may hold graph data: a view, the data half of one, or a side of a heatmap. {@link visit_data_sinks}
- * reaches the {@link DataLeaf} objects inside.
- */
-export type DataContainer =
-    VectorFields<VectorConfigurationFields> | MatrixFields | VectorDataFields | MatrixDataFields | HeatmapSide;
-
-/**
- * Anything which may hold graph configuration: a view, or the configuration half of one.
- * {@link visit_configuration_sinks} reaches the {@link ConfigurationLeaf} objects inside.
- */
-export type ConfigurationContainer =
-    VectorFields<VectorConfigurationFields> | MatrixFields | VectorConfigurationFields | MatrixConfigurationFields;
-
-/** A {@link DataContainer} or a {@link ConfigurationContainer}. */
-export type AnyContainer = DataContainer | ConfigurationContainer;
-
-/** One object which a put writes data into: a {@link DataContainer} or a {@link DataLeaf}. */
-export type DataSink = DataContainer | DataLeaf;
-
-/**
- * One object which a put writes configuration into: a {@link ConfigurationContainer} or a {@link ConfigurationLeaf}.
- */
-export type ConfigurationSink = ConfigurationContainer | ConfigurationLeaf;
-
-/**
- * Any one object which a put writes into: an {@link AnyContainer} or an {@link AnyLeaf}. A part of a graph (a
- * {@link PartFields}) isn't a sink, since it may play several roles. A put is given one of its roles (e.g. `part.x`)
- * or its `entities` instead.
- */
-export type AnySink = AnyContainer | AnyLeaf;
-
-/**
- * What a put takes: one {@link AnySink}, or an array of them, so one set of data can feed several places in the graph.
- * A put writes only the leaves of the half it writes, and ignores the rest. So a mixed array is fine, and either half
- * may match nothing at all.
- */
-export type Sinks = AnySink | readonly AnySink[];
-
-/**
- * What a put which writes a value per entity takes: every {@link Sinks} but a {@link MatrixDataLeaf}, which has no
- * place for such a value.
- */
-export type VectorDataSinks = AnyContainer | ConfigurationLeaf | VectorDataLeaf | readonly AnySink[];
-
-/**
- * What a put which writes a value per entry of a matrix takes: every {@link Sinks} but a {@link VectorDataLeaf}, which
- * has no place for such a value.
- */
-export type MatrixDataSinks = AnyContainer | ConfigurationLeaf | MatrixDataLeaf | readonly AnySink[];
-
-/** The options of {@link put_matrix_data}, and of {@link put_vector_data}. */
-export interface DataOptions {
-    /** The title of the values, and the prefix of their hover line. The default is no title. */
-    readonly title?: string | null;
-    /** The prefix of the hover line, instead of the `title`. `null` gives no prefix. The default is the `title`. */
-    readonly hover_title?: string | null;
-    /**
-     * How to show each value in the hover line (e.g. as a percent). It doesn't change the values. The default shows a
-     * floating point number with 3 significant digits, and any other value as it is.
-     */
-    readonly hover_format?: HoverFormat | null;
-}
-
-/** The options of {@link put_vector_data}. */
-export interface VectorDataOptions extends DataOptions {
-    /**
-     * Whether the values are also a hover line of the entities. The default is `true`. Values which only arrange the
-     * entries, whose numbers mean nothing to the viewer, aren't.
-     */
-    readonly is_hovered?: boolean;
-}
-
-/** The options of {@link put_matrix_names_data}. */
-export interface PutMatrixNamesDataOptions {
-    /** The name of each row. */
-    readonly name_per_row: readonly string[];
-    /** The name of each column. */
-    readonly name_per_column: readonly string[];
-}
-
-/** The names of the rows and of the columns of some matrix sinks, as {@link get_matrix_names_data} gives them. */
-export interface MatrixNames {
-    /** The name of each row, or `null` if the rows have no names. */
-    readonly name_per_row: string[] | null;
-    /** The name of each column, or `null` if the columns have no names. */
-    readonly name_per_column: string[] | null;
-}
-
-/** The options of {@link copy_entities}. */
-export interface CopyEntitiesOptions {
-    /** The sinks to copy into. */
-    readonly destination: VectorDataSinks;
-    /** The side of a heatmap to copy from. */
-    readonly source: HeatmapSide;
-}
-
-/** The options of {@link copy_arrangement}. */
-export interface CopyArrangementOptions {
-    /** The sinks to copy into. */
-    readonly destination: VectorDataSinks;
-    /** The side of a heatmap to copy from. */
-    readonly source: HeatmapSide;
-}
-
-/** The options of {@link copy_annotations}. */
-export interface CopyAnnotationsOptions {
-    /** The side of a heatmap to copy into. */
-    readonly destination: HeatmapSide;
-    /** The side of a heatmap to copy from. */
-    readonly source: HeatmapSide;
-}
-
-/** The options of {@link copy_configuration}. */
-export interface CopyConfigurationOptions {
-    /** The side of a heatmap to copy into. */
-    readonly destination: HeatmapSide;
-    /** The side of a heatmap to copy from. */
-    readonly source: HeatmapSide;
-}
-
-/** The options of {@link copy_side}. */
-export interface CopySideOptions {
-    /** The side of a heatmap to copy into. */
-    readonly destination: HeatmapSide;
-    /** The side of a heatmap to copy from. */
-    readonly source: HeatmapSide;
-    /** The computed placement of the `source`, as `await source.placement()` gives it, taken before the copy. */
-    readonly placement: SidePlacement;
-}
-
-/**
- * Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
- * roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
- * into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit.
- *
- * @param visitor The function to call on each leaf.
- * @param sinks The sinks.
- * @throws {InvalidGraphError} If a sink isn't a {@link AnySink}.
- */
-export function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void {
+// The body of `visit_data_sinks`: the visitor gets each data leaf which the sinks reach, once.
+function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void {
     for (const leaf of sinks_leaves(sinks)) {
         if (is_data_leaf(leaf)) {
             visitor(leaf);
@@ -221,14 +74,8 @@ export function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks
     }
 }
 
-/**
- * Call a visitor on each configuration leaf which the sinks reach, once (see {@link visit_data_sinks}).
- *
- * @param visitor The function to call on each leaf.
- * @param sinks The sinks.
- * @throws {InvalidGraphError} If a sink isn't a {@link AnySink}.
- */
-export function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void {
+// The body of `visit_configuration_sinks`: the visitor gets each configuration leaf which the sinks reach, once.
+function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void {
     for (const leaf of sinks_leaves(sinks)) {
         if (!is_data_leaf(leaf)) {
             visitor(leaf);
@@ -236,60 +83,34 @@ export function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => 
     }
 }
 
-/**
- * Call a visitor on every struct which the target reaches: a whole graph, or some sinks. Each is visited once, however
- * many reach it, before the structs it holds. A view, and a half of one, are visited too. The walk doesn't go into a
- * leaf, the struct of a role (such as an {@link AxisConfiguration}), which the visitor handles whole. For example, this
- * hides every legend of a graph:
- *
- * ```ts
- * visit_graph_parts((part) => {
- *     if ("legend" in part) {
- *         part.legend = new LegendConfiguration();
- *     }
- * }, graph);
- * ```
- *
- * A put uses {@link visit_data_sinks} or {@link visit_configuration_sinks} instead. These call the visitor only on the
- * leaves of their half.
- *
- * @param visitor The function to call on each struct.
- * @param target A graph, or some sinks.
- * @throws {InvalidGraphError} If the target isn't a graph or {@link Sinks}.
- */
-export function visit_graph_parts(visitor: (part: object) => void, target: Sinks | Graph): void {
+// The body of `visit_graph_parts`: the visitor gets every struct which the target reaches, once, before the structs it
+// holds.
+function visit_graph_parts(visitor: (part: object) => void, target: Sinks | Graph): void {
     const visited = new Set<object>();
     for (const part of is_sinks_array(target) ? target : [target]) {
         visit_part(visitor, part, visited);
     }
 }
 
-/**
- * Put a value per entry into the sinks: as the values of a role, with the `title`, and as a hover line of the
- * entities, unless it isn't `is_hovered`. The values are stored as they are: their configuration put says how to show
- * them. That put should match the `hover_format` (e.g. a percent axis and a percent hover).
- *
- * @param sinks The sinks.
- * @param value_per_entry The value of each entry: numbers or strings.
- * @param options The title, the hover title, the hover format, and whether the values are hovered.
- * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
- * @throws {InvalidGraphError} If the entities already have hover lines of another size.
- */
-export function put_vector_data(
+// The body of `put_vector_data`. The `hover_title` is the `title` if it is left out.
+function put_vector_data(
     sinks: VectorDataSinks,
-    value_per_entry: NumbersInput | readonly string[],
-    options: VectorDataOptions = {},
+    values: NumberArray | string[],
+    options: {
+        readonly title: string | null;
+        readonly hover_title?: string | null;
+        readonly hover_format: HoverFormat | null;
+        readonly is_hovered: boolean;
+    },
 ): void {
-    const values = to_numbers_or_strings(value_per_entry, "put_vector_data.value_per_entry");
-    const title = options.title ?? null;
+    const { title, hover_format } = options;
     const hover_title = options.hover_title === undefined ? title : options.hover_title;
-    const hover_format = options.hover_format ?? null;
     visit_data_sinks((leaf) => {
         if (leaf instanceof VectorValuesData) {
             leaf.vector = values;
             leaf.title = title;
         } else if (leaf instanceof VectorEntitiesData) {
-            if (options.is_hovered ?? true) {
+            if (options.is_hovered) {
                 add_vector_hover_line(leaf, new VectorHoverValues({ values, title: hover_title, hover_format }));
             }
         } else if (!(leaf instanceof ArrangementData)) {
@@ -299,17 +120,8 @@ export function put_vector_data(
     }, sinks);
 }
 
-/**
- * Name the entities of the sinks. Where the graph has room to label the entities, the names are their tick labels.
- * They are also the first line of the hover of each entity. Entities which already have names must have the same
- * names, in the same order, so the values written so far stay under their names.
- *
- * @param sinks The sinks.
- * @param name_per_entry The name of each entity.
- * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity, or if some entities
- * already have other names.
- */
-export function put_vector_names_data(sinks: VectorDataSinks, name_per_entry: readonly string[]): void {
+// The body of `put_vector_names_data`.
+function put_vector_names_data(sinks: VectorDataSinks, name_per_entry: readonly string[]): void {
     visit_data_sinks((leaf) => {
         if (leaf instanceof VectorEntitiesData) {
             put_entities_names(leaf, name_per_entry);
@@ -319,16 +131,8 @@ export function put_vector_names_data(sinks: VectorDataSinks, name_per_entry: re
     }, sinks);
 }
 
-/**
- * The names of the entities of the sinks, as {@link put_vector_names_data} gave them. This lets a fill get the data of
- * the entities which were already named, without being told again which entries they are. Entities with no names
- * don't count.
- *
- * @param sinks The sinks.
- * @returns The name of each entity, or `null` if none of the entities have names.
- * @throws {InvalidGraphError} If the sinks reach entities with different names.
- */
-export function get_vector_names_data(sinks: VectorDataSinks): string[] | null {
+// The body of `get_vector_names_data`.
+function get_vector_names_data(sinks: VectorDataSinks): string[] | null {
     let names: string[] | null = null;
     for (const leaf of sinks_leaves(sinks)) {
         if (leaf instanceof VectorEntitiesData) {
@@ -338,15 +142,8 @@ export function get_vector_names_data(sinks: VectorDataSinks): string[] | null {
     return names;
 }
 
-/**
- * Hide the entities of the sinks which the mask doesn't show. Hidden entities are still part of the data, so they take
- * part in whatever is computed from it, unless the configuration says otherwise.
- *
- * @param sinks The sinks.
- * @param is_shown_per_entry Whether each entity is shown.
- * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
- */
-export function put_vector_mask_data(sinks: VectorDataSinks, is_shown_per_entry: readonly boolean[]): void {
+// The body of `put_vector_mask_data`. The mask is copied.
+function put_vector_mask_data(sinks: VectorDataSinks, is_shown_per_entry: readonly boolean[]): void {
     const mask = [...is_shown_per_entry];
     visit_data_sinks((leaf) => {
         if (leaf instanceof VectorEntitiesData) {
@@ -357,15 +154,8 @@ export function put_vector_mask_data(sinks: VectorDataSinks, is_shown_per_entry:
     }, sinks);
 }
 
-/**
- * Give the entities of the sinks an order: a permutation of their (0-based) indices. What the order means depends on
- * the graph: the order the points are drawn in, the order of the bars, or the layout of a heatmap side.
- *
- * @param sinks The sinks.
- * @param order The order.
- * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
- */
-export function put_vector_order_data(sinks: VectorDataSinks, order: NumbersInput): void {
+// The body of `put_vector_order_data`. The order is of (0-based) indices.
+function put_vector_order_data(sinks: VectorDataSinks, order: IntegerArray): void {
     const indices = to_indices(order, "put_vector_order_data.order");
     visit_data_sinks((leaf) => {
         if (leaf instanceof VectorEntitiesData) {
@@ -376,14 +166,8 @@ export function put_vector_order_data(sinks: VectorDataSinks, order: NumbersInpu
     }, sinks);
 }
 
-/**
- * Give the arrangement of the sinks (of the sides of a heatmap among them) a clustering tree of its entries, or none.
- *
- * @param sinks The sinks.
- * @param hclust The tree, with (0-based) indices, or `null` for none.
- * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
- */
-export function put_vector_tree_data(sinks: VectorDataSinks, hclust: Tree | null): void {
+// The body of `put_vector_tree_data`. The tree is of (0-based) indices.
+function put_vector_tree_data(sinks: VectorDataSinks, hclust: Tree | null): void {
     visit_data_sinks((leaf) => {
         if (leaf instanceof ArrangementData) {
             leaf.hclust = hclust;
@@ -393,26 +177,18 @@ export function put_vector_tree_data(sinks: VectorDataSinks, hclust: Tree | null
     }, sinks);
 }
 
-/**
- * Put a value per entry of a matrix into the sinks: as the values of the entries, with the `title`, and as a hover line
- * of the cells. The twin of {@link put_vector_data}. The entities of the rows and of the columns aren't written. Each
- * of them is sized by one side, so they are named by {@link put_matrix_names_data}.
- *
- * @param sinks The sinks.
- * @param value_per_row_per_column The value of each entry: a {@link Matrix}, or an array of rows.
- * @param options The title, the hover title and the hover format.
- * @throws {InvalidGraphError} If a sink is of a vector, which has no place for a value per entry of a matrix.
- * @throws {InvalidGraphError} If the cells already have hover lines of another size.
- */
-export function put_matrix_data(
+// The body of `put_matrix_data`. The `hover_title` is the `title` if it is left out.
+function put_matrix_data(
     sinks: MatrixDataSinks,
-    value_per_row_per_column: Matrix<NumberArray> | readonly ArrayLike<number>[],
-    options: DataOptions = {},
+    matrix: Matrix<NumberArray>,
+    options: {
+        readonly title: string | null;
+        readonly hover_title?: string | null;
+        readonly hover_format: HoverFormat | null;
+    },
 ): void {
-    const matrix = to_number_matrix(value_per_row_per_column, "put_matrix_data.value_per_row_per_column");
-    const title = options.title ?? null;
+    const { title, hover_format } = options;
     const hover_title = options.hover_title === undefined ? title : options.hover_title;
-    const hover_format = options.hover_format ?? null;
     visit_data_sinks((leaf) => {
         if (leaf instanceof MatrixValuesData) {
             leaf.matrix = matrix;
@@ -425,18 +201,12 @@ export function put_matrix_data(
     }, sinks);
 }
 
-/**
- * Name the rows and the columns of the matrix sinks. The twin of {@link put_vector_names_data}, with the same check of
- * the names the entities already have. The rows and the columns are named together. A matrix is walked into its
- * entries only, so this is what reaches the entities of its sides. A configuration has no rows or columns, so it is
- * ignored.
- *
- * @param sinks The sinks.
- * @param options The name of each row and the name of each column.
- * @throws {InvalidGraphError} If a sink is of a vector, which has no rows or columns, or if some rows or columns
- * already have other names.
- */
-export function put_matrix_names_data(sinks: MatrixDataSinks, options: PutMatrixNamesDataOptions): void {
+// The body of `put_matrix_names_data`. A matrix is walked into its entries only, so this reaches the entities of its
+// sides through its data half.
+function put_matrix_names_data(
+    sinks: MatrixDataSinks,
+    options: { readonly name_per_row: readonly string[]; readonly name_per_column: readonly string[] },
+): void {
     const { name_per_row, name_per_column } = options;
     for (const data_fields of matrix_data_fields(sinks, "name")) {
         put_entities_names(data_fields.rows_entities, name_per_row);
@@ -444,16 +214,8 @@ export function put_matrix_names_data(sinks: MatrixDataSinks, options: PutMatrix
     }
 }
 
-/**
- * The names of the rows and of the columns of the matrix sinks, as {@link put_matrix_names_data} gave them. The twin of
- * {@link get_vector_names_data}.
- *
- * @param sinks The sinks.
- * @returns The names of the rows and of the columns. Each is `null` if they have none.
- * @throws {InvalidGraphError} If a sink is of a vector, which has no rows or columns, or if the sinks reach rows, or
- * columns, with different names.
- */
-export function get_matrix_names_data(sinks: MatrixDataSinks): MatrixNames {
+// The body of `get_matrix_names_data`.
+function get_matrix_names_data(sinks: MatrixDataSinks): MatrixNames {
     let name_per_row: string[] | null = null;
     let name_per_column: string[] | null = null;
     for (const data_fields of matrix_data_fields(sinks, "get the names of")) {
@@ -498,15 +260,8 @@ export function add_hovers(
     }
 }
 
-/**
- * Put the entities of a source into the entities of the sinks: its names, hover lines, mask and order. Each hover line
- * is a new line, which shares the arrays of the source's line.
- *
- * @param sinks The sinks.
- * @param source The entities to put.
- * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
- */
-export function put_entities_data(sinks: VectorDataSinks, source: VectorEntitiesData): void {
+// The body of `put_entities_data`. Each hover line is a new line, which shares the arrays of the source's line.
+function put_entities_data(sinks: VectorDataSinks, source: VectorEntitiesData): void {
     visit_data_sinks((leaf) => {
         if (leaf instanceof VectorEntitiesData) {
             leaf.names = source.names;
@@ -519,16 +274,9 @@ export function put_entities_data(sinks: VectorDataSinks, source: VectorEntities
     }, sinks);
 }
 
-/**
- * Put an arrangement into the arrangement of the sinks (of the sides of a heatmap among them): its tree, groups,
- * subgroups, `order_by` values and `arrange_by` matrix. The tree is the source's. The groups, subgroups and `order_by`
- * values are new structs, which share the arrays of the source's.
- *
- * @param sinks The sinks.
- * @param source The arrangement to put.
- * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
- */
-export function put_arrangement_data(sinks: VectorDataSinks, source: ArrangementData): void {
+// The body of `put_arrangement_data`. The groups, subgroups and `order_by` values are new structs, which share the
+// arrays of the source's.
+function put_arrangement_data(sinks: VectorDataSinks, source: ArrangementData): void {
     visit_data_sinks((leaf) => {
         if (leaf instanceof ArrangementData) {
             leaf.hclust = source.hclust;
@@ -542,30 +290,8 @@ export function put_arrangement_data(sinks: VectorDataSinks, source: Arrangement
     }, sinks);
 }
 
-/**
- * Put a computed placement into a side of a heatmap. The side is then placed exactly as the placement says, without
- * clustering or slanting anything. The placement's order becomes the `order` of the entities, and the placement's tree
- * becomes the `hclust` of the arrangement. The placement of another side is `await side.placement()`.
- *
- * The inputs of the side which computed its own placement then have no effect, and giving an input with no effect is
- * an error (see `HeatmapSideConfiguration`). So this also clears them:
- *
- * - The `tree_source`, `order_source`, `linkage` and `metric` of its configuration. The sources are inferred from the
- *   given order and tree instead.
- * - The `arrange_by` matrix of its arrangement, which nothing is clustered by.
- * - The `order_by` values of its arrangement, which the order replaces. Their title stays.
- * - The groups of its arrangement if its `groups_gap` is 0, and likewise the subgroups if its `subgroups_gap` is 0.
- *   Groups which are drawn as gaps are kept. The titles stay.
- *
- * What is cleared depends on the configuration of the side, so put a configuration into it first.
- *
- * @param target The side of a heatmap.
- * @param placement The placement, with (0-based) indices.
- * @throws {InvalidGraphError} If the `target` isn't a {@link HeatmapSide}.
- */
-export function put_placement(target: HeatmapSide, placement: SidePlacement): void {
-    check_heatmap_side(target, "can't put a placement into anything but a heatmap side");
-
+// The body of `put_placement`. It also clears the inputs of the side which the placement makes have no effect.
+function put_placement(target: HeatmapSide, placement: SidePlacement): void {
     const data = target.data();
     data.entities.order = placement.order;
 
@@ -587,59 +313,27 @@ export function put_placement(target: HeatmapSide, placement: SidePlacement): vo
     }
 }
 
-/**
- * Copy the entities of a side of a heatmap into the entities of the sinks: its names, hover lines, mask and order. This
- * is {@link put_entities_data} of the entities of the `source`.
- *
- * @param options The sinks to copy into, and the side to copy from.
- * @throws {InvalidGraphError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place
- * for a value per entity.
- */
-export function copy_entities({ destination, source }: CopyEntitiesOptions): void {
-    check_heatmap_side(source, "can't copy entities from anything but a heatmap side");
-    put_entities_data(destination, source.data().entities);
+// The body of `copy_entities`.
+function copy_entities(options: { readonly destination: VectorDataSinks; readonly source: HeatmapSide }): void {
+    put_entities_data(options.destination, options.source.data().entities);
 }
 
-/**
- * Copy the arrangement of a side of a heatmap into the arrangement of the sinks (of the sides of a heatmap among them):
- * its tree, groups, subgroups, `order_by` values and `arrange_by` matrix. This is {@link put_arrangement_data} of the
- * arrangement of the `source`.
- *
- * @param options The sinks to copy into, and the side to copy from.
- * @throws {InvalidGraphError} If the `source` isn't a {@link HeatmapSide}, or a sink is of a matrix, which has no place
- * for a value per entity.
- */
-export function copy_arrangement({ destination, source }: CopyArrangementOptions): void {
-    check_heatmap_side(source, "can't copy an arrangement from anything but a heatmap side");
-    put_arrangement_data(destination, source.data().arrangement);
+// The body of `copy_arrangement`.
+function copy_arrangement(options: { readonly destination: VectorDataSinks; readonly source: HeatmapSide }): void {
+    put_arrangement_data(options.destination, options.source.data().arrangement);
 }
 
-/**
- * Copy the annotations of a side of a heatmap into another side, and the order they are shown in. Each annotation is a
- * new struct, which shares the arrays of the source's.
- *
- * @param options The side to copy into, and the side to copy from.
- * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
- */
-export function copy_annotations({ destination, source }: CopyAnnotationsOptions): void {
-    check_heatmap_side(destination, "can't copy annotations into anything but a heatmap side");
-    check_heatmap_side(source, "can't copy annotations from anything but a heatmap side");
-    const destination_data = destination.data();
-    const source_data = source.data();
+// The body of `copy_annotations`. Each annotation is a new struct, which shares the arrays of the source's.
+function copy_annotations(options: { readonly destination: HeatmapSide; readonly source: HeatmapSide }): void {
+    const destination_data = options.destination.data();
+    const source_data = options.source.data();
     destination_data.annotations = source_data.annotations.map((annotation) => clone_sharing_data(annotation));
     destination_data.annotations_order = source_data.annotations_order;
 }
 
-/**
- * Copy the configuration of a side of a heatmap into another side. The side's configuration becomes a new struct,
- * which is a clone of the source's.
- *
- * @param options The side to copy into, and the side to copy from.
- * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
- */
-export function copy_configuration({ destination, source }: CopyConfigurationOptions): void {
-    check_heatmap_side(destination, "can't copy a configuration into anything but a heatmap side");
-    check_heatmap_side(source, "can't copy a configuration from anything but a heatmap side");
+// The body of `copy_configuration`. The configuration is a clone of the source's.
+function copy_configuration(options: { readonly destination: HeatmapSide; readonly source: HeatmapSide }): void {
+    const { destination, source } = options;
     const configuration = clone_sharing_data(source.configuration());
     if (destination.is_rows) {
         destination.graph.configuration.rows = configuration;
@@ -648,20 +342,13 @@ export function copy_configuration({ destination, source }: CopyConfigurationOpt
     }
 }
 
-/**
- * Copy everything about a side of a heatmap into another side: its entities, arrangement, annotations and
- * configuration, then its placement ({@link put_placement}). The `destination` is then laid out exactly as the
- * `source`, even when the data of their graphs differ.
- *
- * The `placement` is the source's, as it was before the copy. When both sides are in one graph, the copy changes the
- * source's graph too, so take its placement first.
- *
- * @param options The side to copy into, the side to copy from, and the placement of the side to copy from.
- * @throws {InvalidGraphError} If the `destination` or the `source` isn't a {@link HeatmapSide}.
- */
-export function copy_side({ destination, source, placement }: CopySideOptions): void {
-    check_heatmap_side(destination, "can't copy a side into anything but a heatmap side");
-    check_heatmap_side(source, "can't copy a side from anything but a heatmap side");
+// The body of `copy_side`: the other copies, then the put of the placement.
+function copy_side(options: {
+    readonly destination: HeatmapSide;
+    readonly source: HeatmapSide;
+    readonly placement: SidePlacement;
+}): void {
+    const { destination, source, placement } = options;
     copy_entities({ destination, source });
     copy_arrangement({ destination, source });
     copy_annotations({ destination, source });
@@ -669,13 +356,29 @@ export function copy_side({ destination, source, placement }: CopySideOptions): 
     put_placement(destination, placement);
 }
 
-// Throw an `InvalidGraphError` with a message, followed by the kind of the value, unless the value is a side of a
-// heatmap.
-function check_heatmap_side(value: unknown, message: string): asserts value is HeatmapSide {
-    if (!(value instanceof HeatmapSide)) {
-        throw new InvalidGraphError(null, `${message}: ${sink_name(value)}`);
-    }
-}
+/** The bodies of the functions, which the package registers among its graph operations (see index.ts). */
+export const FUNCTION_BODIES: FunctionBodies = {
+    visit_data_sinks,
+    visit_configuration_sinks,
+    visit_graph_parts,
+    put_vector_data,
+    put_vector_names_data,
+    get_vector_names_data,
+    put_vector_mask_data,
+    put_vector_order_data,
+    put_vector_tree_data,
+    put_matrix_data,
+    put_matrix_names_data,
+    get_matrix_names_data,
+    put_entities_data,
+    put_arrangement_data,
+    put_placement,
+    copy_entities,
+    copy_arrangement,
+    copy_annotations,
+    copy_configuration,
+    copy_side,
+};
 
 // Each leaf which the `sinks` reach, once, in the order they are reached.
 function sinks_leaves(sinks: Sinks): (DataLeaf | ConfigurationLeaf)[] {

@@ -40,7 +40,8 @@ SCRIPTS = $(shell git ls-files --cached --others --exclude-standard scripts)
 TS_CONFIGS = ts/package.json ts/tsconfig.json ts/eslint.config.js ts/.prettierrc.json ts/playwright.config.ts
 # The schema files, in the order of the generator's parameters.
 SCHEMAS = schema/somegraphs.schema.json schema/somegraphs.outputs.schema.json schema/somegraphs.views.json \
-    schema/somegraphs.views.schema.json schema/somegraphs.constants.json schema/somegraphs.constants.schema.json
+    schema/somegraphs.views.schema.json schema/somegraphs.constants.json schema/somegraphs.constants.schema.json \
+    schema/somegraphs.functions.json schema/somegraphs.functions.schema.json
 WASM_TS = ts/src/generated/somegraphs_wasm.ts
 # The page templates, which the bundle holds for its downloads of a graph as a page.
 PAGE_TEMPLATES_TS = ts/src/generated/page_templates.ts

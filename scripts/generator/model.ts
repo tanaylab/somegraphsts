@@ -373,7 +373,138 @@ export interface Constant {
     readonly value: JsonValue;
 }
 
-/** Both schema files, the views file and the constants file. */
+/** The plain argument types of the functions file. Each language spells them its own way. */
+export const PLAIN_TYPES = [
+    "String",
+    "Integer",
+    "Number",
+    "Boolean",
+    "Strings",
+    "Integers",
+    "Numbers",
+    "Booleans",
+    "NumberMatrix",
+    "StringMatrix",
+    "DataVisitor",
+    "ConfigurationVisitor",
+    "PartVisitor",
+] as const;
+
+/** A plain argument type of the functions file. */
+export type PlainType = (typeof PLAIN_TYPES)[number];
+
+/** The plain argument types which are callbacks. A callback is only a positional parameter. */
+export const VISITOR_TYPES: readonly PlainType[] = ["DataVisitor", "ConfigurationVisitor", "PartVisitor"];
+
+/** The sink type of the leaves which each visitor of leaves gets. The `PartVisitor` gets any part. */
+export const VISITOR_LEAVES: ReadonlyMap<string, string> = new Map([
+    ["DataVisitor", "DataLeaf"],
+    ["ConfigurationVisitor", "ConfigurationLeaf"],
+]);
+
+/** The name of the sink type of any one sink, of which a sink type which also takes a list of sinks takes a list. */
+export const ANY_SINK_NAME = "AnySink";
+
+/**
+ * The types of the views' code, which every language's module has, and which a sink type may name. A `VectorFields`
+ * holds any of the 3 configuration fields of a vector.
+ */
+export const VIEW_TYPES = [
+    "VectorFields",
+    "MatrixFields",
+    "VectorDataFields",
+    "MatrixDataFields",
+    "AxisConfigurationFields",
+    "ColorsConfigurationFields",
+    "SizesConfigurationFields",
+    "MatrixConfigurationFields",
+    "HeatmapSide",
+] as const;
+
+/** A type of the views' code. */
+export type ViewType = (typeof VIEW_TYPES)[number];
+
+/** The name of the view type of a side of a heatmap, which a function's parameter may name. */
+export const HEATMAP_SIDE_NAME = "HeatmapSide";
+
+/** The name of any graph, which a function's parameter may name. */
+export const GRAPH_NAME = "Graph";
+
+/**
+ * A type which a sink type names: a struct of the inputs (a leaf), a type of the views' code, or a sink type before
+ * it.
+ */
+export type SinkMember =
+    | { readonly kind: "struct"; readonly name: string }
+    | { readonly kind: "view"; readonly name: ViewType }
+    | { readonly kind: "sink"; readonly name: string };
+
+/** A sink type of the functions file: the types it takes, and whether it also takes a list of any sinks. */
+export interface SinkType {
+    readonly name: string;
+    readonly doc: Doc;
+    readonly members: readonly SinkMember[];
+    readonly is_or_list: boolean;
+}
+
+/**
+ * A type which a function's parameter or result names: a plain argument type, a struct, union or enum of the schema
+ * (a `definition`), the `Tree`, a sink type, the side of a heatmap, or any graph.
+ */
+export type FunctionType =
+    | { readonly kind: "plain"; readonly name: PlainType }
+    | { readonly kind: "definition"; readonly name: string }
+    | { readonly kind: "tree" }
+    | { readonly kind: "sink"; readonly name: string }
+    | { readonly kind: "heatmap_side" }
+    | { readonly kind: "graph" };
+
+/** A value of a function: any of its types, whether it may be null, and its doc. */
+export interface FunctionValue {
+    readonly types: readonly FunctionType[];
+    readonly is_nullable: boolean;
+    readonly doc: Doc;
+}
+
+/**
+ * The default of a parameter: none (it is required), a literal JSON value, or computed by the body (with the sentence
+ * which says what it computes). A computed default reaches the body left out.
+ */
+export type FunctionDefault =
+    | { readonly kind: "required" }
+    | { readonly kind: "literal"; readonly value: JsonValue }
+    | { readonly kind: "computed"; readonly doc: Doc };
+
+/** A parameter of a function. */
+export interface FunctionParameter extends FunctionValue {
+    readonly name: string;
+    readonly form: "positional" | "keyword";
+    readonly default: FunctionDefault;
+}
+
+/** A named field of a function's result. */
+export interface FunctionField extends FunctionValue {
+    readonly name: string;
+}
+
+/** What a function returns: one value, or named fields (an object in TS, a `NamedTuple` in Python and Julia). */
+export type FunctionResult =
+    | { readonly kind: "value"; readonly value: FunctionValue }
+    | { readonly kind: "named"; readonly name: string; readonly doc: Doc; readonly fields: readonly FunctionField[] };
+
+/** A function of the one API, whose front each language's module holds. */
+export interface SchemaFunction {
+    /** The name, in lower snake case. Julia adds `!` if it {@link SchemaFunction.changes_arguments}. */
+    readonly name: string;
+    readonly doc: Doc;
+    readonly changes_arguments: boolean;
+    /** The parameters, in order: the positional ones, then the keyword ones. */
+    readonly parameters: readonly FunctionParameter[];
+    /** What it returns, or `null` if it returns nothing. */
+    readonly result: FunctionResult | null;
+}
+
+/** Both schema files, the views file, the constants file and the functions file. */
 export interface Model {
     /**
      * The `major.minor` version of the schema. Every message on the wire is `{"version": ..., "value": ...}`. Readers
@@ -395,4 +526,8 @@ export interface Model {
     readonly views: ReadonlyMap<string, readonly View[]>;
     /** The constants, in the order of the constants file. Empty without a constants file. */
     readonly constants: readonly Constant[];
+    /** The sink types, in the order of the functions file. Empty without a functions file. */
+    readonly sink_types: readonly SinkType[];
+    /** The functions, in the order of the functions file. Empty without a functions file. */
+    readonly functions: readonly SchemaFunction[];
 }

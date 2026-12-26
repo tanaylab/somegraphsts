@@ -6,29 +6,27 @@ import { describe, it } from "node:test";
 // The package sets the graph operations, which a heatmap side's placement calls. Its exports are checked too.
 import * as package_exports from "../src/index.ts";
 import {
-    HeatmapGraph,
-    LinesGraph,
-    PointsGraph,
-    SidePlacement,
-    Tree,
-    VectorEntitiesData,
-    VectorHoverTexts,
-} from "../src/schema/types.ts";
-import {
     copy_annotations,
     copy_configuration,
     copy_side,
     type DataLeaf,
+    HeatmapGraph,
+    LinesGraph,
+    PointsGraph,
     put_entities_data,
     put_matrix_data,
     put_placement,
     put_vector_data,
+    SidePlacement,
     type Sinks,
+    Tree,
     type VectorDataSinks,
+    VectorEntitiesData,
+    VectorHoverTexts,
     visit_configuration_sinks,
     visit_data_sinks,
     visit_graph_parts,
-} from "../src/sources.ts";
+} from "../src/schema/types.ts";
 import { fixture_file_text, fixture_names, is_fixture_ascii, read_fixture, refusal_kind } from "./fixture_files.ts";
 import {
     puts_and_copies_cases,
@@ -113,6 +111,16 @@ describe("the puts", () => {
         const configurations: unknown[] = [];
         visit_configuration_sinks((leaf) => configurations.push(leaf), graph.entries_matrix_fields());
         assert.deepEqual(configurations, [graph.configuration.entries.colors]);
+    });
+
+    it("refuse a missing argument, and a visitor which isn't a function", () => {
+        const graph = new HeatmapGraph();
+        assert.throws(() => {
+            visit_data_sinks(() => undefined, undefined as unknown as Parameters<typeof visit_data_sinks>[1]);
+        }, /^InvalidGraphError: visit_data_sinks\.sinks: expected an argument$/);
+        assert.throws(() => {
+            visit_data_sinks(1 as unknown as Parameters<typeof visit_data_sinks>[0], graph.rows_side());
+        }, /^InvalidGraphError: visit_data_sinks\.visitor: expected a function, got /);
     });
 
     it("add hovers by a method of the entities, which the package doesn't export as a function", () => {

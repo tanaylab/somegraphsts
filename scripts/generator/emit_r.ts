@@ -7,6 +7,10 @@
 // the wire and read it back, which `to_wire` and `from_wire` use, and each union lists its leaves. The helpers are the
 // same for every schema, so they are R code (r_schema.R and r_wire.R) which the file includes as is. R has no formatter
 // in the gate, so the emitter writes the final layout.
+//
+// The file has no fronts of the functions file (`somegraphs.functions.json`) and no view accessors yet. R's puts,
+// fills and copies take the graph and a view name, and return the new graph. How that covers the copies, the sink
+// paths, the visits and the gets isn't decided yet.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 

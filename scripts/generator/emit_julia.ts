@@ -10,12 +10,19 @@
 // `write_struct` and a `read_struct` method.
 //
 // When the schema has views, the module includes the view types (julia_views.jl) as is, after all the structs.
+//
+// The functions file declares the functions of the one API (the puts, gets, copies and visits), and the sink types
+// they take. Each function is a front, which checks its arguments, then calls its body: a function with no methods
+// here, which the package of the language adds its method to. So JET reports a front whose body has no method for its
+// arguments. A function which changes its arguments has a `!`, and so does its body. A computed default reaches the
+// body only when it is given, as a keyword, so the body's own default computes it.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
 import { ascii_quoted, constant_struct } from "./constant_values.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
+import { value_check } from "./function_types.ts";
 import { resolved_type, view_method_names } from "./load_views.ts";
 import {
     builder_name,
@@ -27,12 +34,17 @@ import {
     type Field,
     type FieldType,
     FILE_SUFFIXES,
+    type FunctionParameter,
+    type FunctionValue,
     type GraphKind,
+    HEATMAP_SIDE_NAME,
     INDEX_NAME,
     is_int32_literal,
     type JsonValue,
     type Model,
     type ScalarName,
+    type SchemaFunction,
+    type SinkType,
     type StructDefinition,
     TREE_NAME,
     type UnionDefinition,
@@ -348,6 +360,7 @@ export function julia_module(model: Model): string {
                 unreachable(definition);
         }
     }
+    blocks.push(...function_blocks(model));
     blocks.push(...model.constants.map((constant) => constant_code(constant, model)));
     blocks.push(workloads_module(model));
     blocks.push("end");
@@ -727,6 +740,39 @@ function check_names(model: Model, layout: GraphLayout | null): void {
                 unreachable(definition);
         }
     }
+    for (const graph of model.graphs) {
+        taken.set(builder_name(graph), `the builder ${builder_name(graph)}`);
+    }
+    for (const sink_type of model.sink_types) {
+        take(sink_type.name, `the sink type ${sink_type.name}`);
+    }
+    for (const schema_function of model.functions) {
+        take(schema_function.name, `the function ${schema_function.name}`);
+        take(`${schema_function.name}_body`, `the body of the function ${schema_function.name}`);
+        for (const parameter of schema_function.parameters) {
+            if (KEYWORDS.has(parameter.name)) {
+                throw new Error(
+                    `cannot generate Julia: the parameter ${schema_function.name}.${parameter.name} is a keyword`,
+                );
+            }
+            if (COMPUTED_NAMES.includes(parameter.name)) {
+                throw new Error(
+                    `cannot generate Julia: the parameter ${schema_function.name}.${parameter.name} has the name ` +
+                        "of a local of the front",
+                );
+            }
+        }
+        if (schema_function.result?.kind === "named") {
+            take(schema_function.result.name, `the result ${schema_function.result.name}`);
+            for (const field of schema_function.result.fields) {
+                if (KEYWORDS.has(field.name)) {
+                    throw new Error(
+                        `cannot generate Julia: the field ${schema_function.result.name}.${field.name} is a keyword`,
+                    );
+                }
+            }
+        }
+    }
 }
 
 // The exported names, sorted: the types, the enum values, and `Graph` with the graph kinds' aliases.
@@ -761,6 +807,13 @@ function exported_names(model: Model, layout: GraphLayout | null): string[] {
         }
     }
     names.push("SCHEMA_VERSION", "from_wire", "precompile_wire", "set_driver", "to_wire");
+    names.push(...model.sink_types.map((sink_type) => sink_type.name));
+    for (const schema_function of model.functions) {
+        names.push(front_name(schema_function));
+        if (schema_function.result?.kind === "named") {
+            names.push(schema_function.result.name);
+        }
+    }
     names.push(...model.constants.filter((constant) => constant.is_public).map((constant) => constant.name));
     return [...new Set(names)].sort();
 }
@@ -1077,7 +1130,9 @@ function graph_declaration(layout: GraphLayout): string {
 }
 
 // The builder of the graphs of a graph kind (e.g. `points_graph`), which takes the fields of the graph's data and its
-// `configuration`, each as a keyword, with the defaults of their constructors.
+// `configuration`, each as a keyword, with the defaults of their constructors. A keyword takes what its field takes, as
+// a front's parameter does: the documentation types each keyword, and the code leaves untyped those whose field
+// converts a shorthand or a partly checked value (see `is_converted_field`).
 function builder_function(graph: GraphKind, model: Model): string {
     const data_fields = struct_named(model, graph.data).fields;
     const configuration = struct_named(model, graph.name).fields.find((field) => field.name === "configuration");
@@ -1085,15 +1140,21 @@ function builder_function(graph: GraphKind, model: Model): string {
         throw new Error(`internal error: ${graph.name} has no configuration`); // UNTESTED
     }
     const fields = [...data_fields, configuration];
+    const declared = (field: Field, is_documented: boolean) =>
+        is_documented || !is_converted_field(field.type)
+            ? `${field.name}::${julia_type(field.type, true)}`
+            : field.name;
     const parameters = fields.map((field) =>
-        "default" in field ? `${field.name} = ${julia_value(field.type, field.default, model)}` : field.name,
+        "default" in field
+            ? `${declared(field, false)} = ${julia_value(field.type, field.default, model)}`
+            : declared(field, false),
     );
     const name = builder_name(graph);
     const signature = julia_call(
         INDENT,
         name,
         true,
-        fields.map((field) => field.name),
+        fields.map((field) => declared(field, true)),
         `::${graph.name}`,
     );
     const text = wrapped_lines(
@@ -1154,7 +1215,7 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
         ...field_docstring(field),
         `${INDENT}${field_declaration(field, model)}`,
     ]);
-    const checks = fields.map((field) => field_check(field, field.name, `"${name}.${field.name}"`));
+    const checks = fields.map((field) => field_check(field.type, field.name, `"${name}.${field.name}"`));
     if (checks.every((check) => check === null)) {
         return `${documented}${[header, ...documented_field_lines, "end"].join("\n")}`;
     }
@@ -1171,7 +1232,7 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
         `${INDENT}end`,
     ];
     const branches = fields.flatMap((field) => {
-        const check = field_check(field, "field_value", `"${name}.${field.name}"`);
+        const check = field_check(field.type, "field_value", `"${name}.${field.name}"`);
         if (check === null) {
             return [];
         }
@@ -1201,9 +1262,9 @@ function struct_declaration(definition: StructDefinition, model: Model): string 
 // index field if R's integers can't hold it. A vector or matrix field of numbers, integers or indices converts 64-bit
 // integers. A vector or matrix field of strings converts a categorical array to strings, and one of numbers or strings
 // does both. A vector field of a union or a struct converts each element, which may be a shorthand.
-function field_check(field: Field, value: string, path: string): string | null {
-    const is_nullable = field.type.kind === "nullable";
-    const type = field.type.kind === "nullable" ? field.type.inner : field.type;
+function field_check(field_type: FieldType, value: string, path: string): string | null {
+    const is_nullable = field_type.kind === "nullable";
+    const type = field_type.kind === "nullable" ? field_type.inner : field_type;
     let check: string;
     if (type.kind === "index" || (type.kind === "scalar" && type.scalar === "integer")) {
         check = `checked_integer(${value}, ${path})`;
@@ -1269,8 +1330,8 @@ function field_declaration(field: Field, model: Model): string {
     return "default" in field ? `${declaration} = ${julia_value(field.type, field.default, model)}` : declaration;
 }
 
-// The bullet items documenting the fields of a struct.
-function field_items(fields: readonly Field[]): string[] {
+// The bullet items documenting the fields of a struct (or of a named result).
+function field_items(fields: readonly { readonly name: string; readonly doc: Doc }[]): string[] {
     return fields.map((field) =>
         julia_doc_text(field.doc)
             .split("\n")
@@ -1561,6 +1622,322 @@ function field_docstring(field: Field): string[] {
 // The text of a docstring, escaped for a Julia string literal.
 function docstring_text(text: string): string {
     return text.replaceAll("\\", "\\\\").replaceAll("$", "\\$").replaceAll('"""', '\\"""');
+}
+
+// A docstring (ending with a newline) of paragraphs of text, each wrapped.
+function text_docstring(paragraphs: readonly string[]): string {
+    const text = paragraphs.map((paragraph) => wrapped_lines(paragraph, LINE_WIDTH).join("\n")).join("\n\n");
+    return `"""\n${docstring_text(text)}\n"""\n`;
+}
+
+// The name of the front of a function: its name, with a `!` if it changes its arguments.
+function front_name(schema_function: SchemaFunction): string {
+    return schema_function.changes_arguments ? `${schema_function.name}!` : schema_function.name;
+}
+
+// The name of the body of a function (e.g. `put_vector_data_body!`), which the package of the language adds its method
+// to.
+function body_name(schema_function: SchemaFunction): string {
+    return schema_function.changes_arguments ? `${schema_function.name}_body!` : `${schema_function.name}_body`;
+}
+
+// The blocks of the functions file: its sink types, its named results, and the body and the front of each function.
+// The view types come only with views, so without them a sink type can't name one, and a function can't take a side of
+// a heatmap.
+function function_blocks(model: Model): string[] {
+    if (model.views.size === 0) {
+        for (const sink_type of model.sink_types) {
+            const view = sink_type.members.find((member) => member.kind === "view");
+            if (view !== undefined) {
+                throw new Error(
+                    `cannot generate Julia: the sink type ${sink_type.name} names the view ${view.name}, but the ` +
+                        "schema has no views",
+                );
+            }
+        }
+        for (const schema_function of model.functions) {
+            for (const parameter of schema_function.parameters) {
+                if (parameter.types.some((type) => type.kind === "heatmap_side")) {
+                    throw new Error(
+                        `cannot generate Julia: ${schema_function.name}.${parameter.name} takes a ` +
+                            `${HEATMAP_SIDE_NAME}, but the schema has no views`,
+                    );
+                }
+            }
+        }
+    }
+    return [
+        ...model.sink_types.map(sink_type_block),
+        ...model.functions.flatMap((schema_function) =>
+            schema_function.result?.kind === "named" ? [named_result_block(schema_function, model)] : [],
+        ),
+        ...model.functions.flatMap((schema_function) => [
+            body_block(schema_function),
+            front_block(schema_function, model),
+        ]),
+    ];
+}
+
+// The alias of a sink type. A list of sinks is a tuple or a vector of them.
+function sink_type_block(sink_type: SinkType): string {
+    const names = sink_type.members.map((member) => member.name);
+    if (sink_type.is_or_list) {
+        names.push("Tuple", "AbstractVector");
+    }
+    const [only] = names;
+    const type = names.length === 1 && only !== undefined ? only : `Union{${names.join(", ")}}`;
+    return `${text_docstring([julia_doc_text(sink_type.doc)])}const ${sink_type.name} = ${type}`;
+}
+
+// The alias of the `NamedTuple` of the named result of a function, of any types of its fields.
+function named_result_block(schema_function: SchemaFunction, model: Model): string {
+    const { result } = schema_function;
+    if (result?.kind !== "named") {
+        throw new Error(`internal error: ${schema_function.name} has no named result`); // UNTESTED
+    }
+    const names = result.fields.map((field) => `:${field.name}`).join(", ");
+    const types = result.fields.map((field) => value_type(field, model, `${result.name}.${field.name}`)).join(", ");
+    return (
+        text_docstring([julia_doc_text(result.doc), field_items(result.fields).join("\n")]) +
+        `const ${result.name} = NamedTuple{(${names}), <:Tuple{${types}}}`
+    );
+}
+
+// The body of a function: a function with no methods, which the package of the language adds its method to.
+function body_block(schema_function: SchemaFunction): string {
+    return (
+        text_docstring([
+            `The body of [\`${front_name(schema_function)}\`](@ref), which the package of the language adds its ` +
+                "method to. The front calls it with its checked arguments, and with a computed default only when it " +
+                "is given.",
+        ]) + `function ${body_name(schema_function)} end`
+    );
+}
+
+// The front of a function: it checks its arguments, applies its literal defaults, and calls its body. A computed
+// default is a keyword which it takes only splatted (`computed...`), and passes on only when it is given.
+function front_block(schema_function: SchemaFunction, model: Model): string {
+    const name = front_name(schema_function);
+    const where = (parameter: FunctionParameter) => `${name}.${parameter.name}`;
+    const positional = schema_function.parameters.filter((parameter) => parameter.form === "positional");
+    const keywords = schema_function.parameters.filter(
+        (parameter) => parameter.form === "keyword" && parameter.default.kind !== "computed",
+    );
+    const computed = schema_function.parameters.filter((parameter) => parameter.default.kind === "computed");
+    // The documentation types each parameter, and the code leaves untyped those it converts (from a shorthand).
+    const declared = (parameter: FunctionParameter, is_documented: boolean) => {
+        const declaration =
+            is_documented || converted_type(parameter, model, where(parameter)) === null
+                ? `${parameter.name}::${value_type(parameter, model, where(parameter))}`
+                : parameter.name;
+        return parameter.default.kind === "literal"
+            ? `${declaration} = ${julia_default(parameter, model, where(parameter))}`
+            : declaration;
+    };
+    // A named result is an alias of a `NamedTuple` of abstract types. So the code asserts the body returns one, rather
+    // than converting to it, which JET can't follow.
+    const result = result_type(schema_function, model);
+    const is_named = schema_function.result?.kind === "named";
+    const signature = (is_documented: boolean, computed_keywords: readonly string[]) =>
+        julia_call(
+            "",
+            `function ${name}`,
+            false,
+            positional.map((parameter) => declared(parameter, is_documented)),
+            is_named && !is_documented ? "::NamedTuple" : `::${result}`,
+            "",
+            [...keywords.map((parameter) => declared(parameter, is_documented)), ...computed_keywords],
+        );
+    const items = schema_function.parameters.map(
+        (parameter) => `  - \`${parameter.name}\`: ${parameter_doc(parameter, model, where(parameter))}`,
+    );
+    const paragraphs = [julia_doc_text(schema_function.doc), items.join("\n")];
+    const function_result = schema_function.result;
+    if (function_result?.kind === "value") {
+        paragraphs.push(`Returns ${lower_first(julia_doc_text(function_result.value.doc))}`);
+    } else if (function_result?.kind === "named") {
+        paragraphs.push(
+            `Returns a [\`${function_result.name}\`](@ref): ${lower_first(julia_doc_text(function_result.doc))}`,
+        );
+    }
+    paragraphs.push(
+        "Throws an `ArgumentError` if an argument has an invalid value, or as the body refuses it. An argument of a " +
+            "wrong type throws Julia's own `MethodError` or `TypeError`.",
+    );
+    const documented_signature = signature(
+        true,
+        computed.map((parameter) => `${parameter.name}::${value_type(parameter, model, where(parameter))}`),
+    )
+        .split("\n")
+        .map((line) => `${INDENT}${line}`)
+        .join("\n");
+    const call = julia_call(
+        INDENT,
+        result === "Nothing" ? body_name(schema_function) : `return ${body_name(schema_function)}`,
+        false,
+        positional.map((parameter) => argument(parameter, model, where(parameter))),
+        is_named ? `::${result}` : "",
+        "",
+        [
+            ...keywords.map((parameter) => `${parameter.name} = ${argument(parameter, model, where(parameter))}`),
+            ...(computed.length > 0 ? ["checked_computed..."] : []),
+        ],
+    );
+    const wrapped = paragraphs.map((paragraph) => wrapped_lines(paragraph, LINE_WIDTH).join("\n")).join("\n\n");
+    return [
+        `"""\n${documented_signature}\n\n${docstring_text(wrapped)}\n"""`,
+        signature(false, computed.length > 0 ? ["computed..."] : []),
+        ...computed_checks(computed, name, model),
+        call,
+        ...(result === "Nothing" ? [`${INDENT}return nothing`] : []),
+        "end",
+    ].join("\n");
+}
+
+// A text with its first letter in lower case, to follow a word of a sentence.
+function lower_first(text: string): string {
+    return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+// The local names of the front of a function with computed keywords, which no parameter may have.
+const COMPUTED_NAMES: readonly string[] = ["computed", "checked_computed", "computed_name", "computed_value"];
+
+// The checks of the computed keywords of a function (named `name`), which it takes splatted (`computed`): each given
+// one must be of its type, and pass the check of a field of its type, and no other keyword may be given. The checked
+// ones are in `checked_computed`, for the body.
+function computed_checks(computed: readonly FunctionParameter[], name: string, model: Model): string[] {
+    if (computed.length === 0) {
+        return [];
+    }
+    const lines = [
+        `${INDENT}checked_computed = Pair{Symbol, Any}[]`,
+        `${INDENT}for (computed_name, computed_value) in computed`,
+    ];
+    computed.forEach((parameter, index) => {
+        const where = `${name}.${parameter.name}`;
+        // A typed parameter refuses a wrong type by its method, and so does the conversion of a computed one.
+        const value =
+            converted_type(parameter, model, where) === null
+                ? `convert(${value_type(parameter, model, where)}, computed_value)`
+                : "computed_value";
+        const checked = argument({ ...parameter, name: value }, model, where);
+        lines.push(
+            `${INDENT}${INDENT}${index === 0 ? "if" : "elseif"} computed_name === :${parameter.name}`,
+            `${INDENT}${INDENT}${INDENT}push!(checked_computed, :${parameter.name} => ${checked})`,
+        );
+    });
+    lines.push(
+        `${INDENT}${INDENT}else`,
+        `${INDENT}${INDENT}${INDENT}throw(ArgumentError("${name}: unsupported keyword argument $(computed_name)"))`,
+        `${INDENT}${INDENT}end`,
+        `${INDENT}end`,
+    );
+    return lines;
+}
+
+// The Julia type of a value of a function: as a field of its type is (abstractly) typed, if it is one.
+function value_type(value: FunctionValue, model: Model, where: string): string {
+    const check = value_check(value, model, where);
+    let type: string;
+    switch (check.kind) {
+        case "field":
+            return julia_type(check.type, true);
+        case "sinks": {
+            const names = value.types.map((each) => (each.kind === "sink" ? each.name : GRAPH));
+            const [only] = names;
+            type = names.length === 1 && only !== undefined ? only : `Union{${names.join(", ")}}`;
+            break;
+        }
+        case "visitor":
+            type = "Function";
+            break;
+        case "heatmap_side":
+            type = HEATMAP_SIDE_NAME;
+            break;
+        default:
+            return unreachable(check);
+    }
+    return value.is_nullable ? `Maybe{${type}}` : type;
+}
+
+// The Julia type of the result of a function (`Nothing` if it returns nothing).
+function result_type(schema_function: SchemaFunction, model: Model): string {
+    const { result } = schema_function;
+    if (result === null) {
+        return "Nothing";
+    }
+    return result.kind === "named" ? result.name : value_type(result.value, model, `${schema_function.name}.result`);
+}
+
+// The literal default of a parameter, in Julia.
+function julia_default(parameter: FunctionParameter, model: Model, where: string): string {
+    if (parameter.default.kind !== "literal") {
+        throw new Error(`internal error: ${where} has no literal default`); // UNTESTED
+    }
+    if (parameter.default.value === null) {
+        return "nothing";
+    }
+    const check = value_check(parameter, model, where);
+    if (check.kind !== "field") {
+        throw new Error(`internal error: ${where} has a default which isn't a field's`); // UNTESTED
+    }
+    return julia_value(check.type, parameter.default.value, model);
+}
+
+// The documentation of a parameter, with its default (if it has one).
+function parameter_doc(parameter: FunctionParameter, model: Model, where: string): string {
+    const text = julia_doc_text(parameter.doc);
+    switch (parameter.default.kind) {
+        case "required":
+            return text;
+        case "literal":
+            return `${text} The default is \`${julia_default(parameter, model, where)}\`.`;
+        case "computed":
+            return `${text} The default is ${julia_doc_text(parameter.default.doc)}.`;
+        default:
+            return unreachable(parameter.default);
+    }
+}
+
+// The type which a parameter converts its argument to, as a field of its type does, or null if it is typed. A struct or
+// a union converts a shorthand. A vector or a matrix which its field partly checks (see `is_partly_checked`) converts
+// the checked value, so it takes what the field takes (e.g. a categorical vector of strings).
+function converted_type(parameter: FunctionParameter, model: Model, where: string): string | null {
+    const check = value_check(parameter, model, where);
+    if (check.kind !== "field" || !is_converted_field(check.type)) {
+        return null;
+    }
+    if (is_partly_checked(check.type)) {
+        return julia_type(check.type);
+    }
+    return julia_type(check.type.kind === "nullable" ? check.type.inner : check.type);
+}
+
+// Whether a field of a type converts the value it is given, so a parameter or a builder's keyword of the type takes
+// what the field takes untyped. A struct or a union converts a shorthand, and a vector or a matrix which its field
+// partly checks (see `is_partly_checked`) converts the checked value (e.g. a categorical vector of strings).
+function is_converted_field(type: FieldType): boolean {
+    const inner = type.kind === "nullable" ? type.inner : type;
+    return is_partly_checked(type) || inner.kind === "struct" || inner.kind === "union";
+}
+
+// The Julia expression of the checked argument of a parameter (as a field of its type checks and converts it), at a
+// `where`.
+function argument(parameter: FunctionParameter, model: Model, where: string): string {
+    const check = value_check(parameter, model, where);
+    if (check.kind !== "field") {
+        return parameter.name;
+    }
+    const checked = field_check(check.type, parameter.name, JSON.stringify(where));
+    const converted = converted_type(parameter, model, where);
+    if (converted === null) {
+        return checked ?? parameter.name;
+    }
+    if (checked !== null) {
+        return `convert(${converted}, ${checked})`;
+    }
+    const conversion = `convert(${converted}, ${parameter.name})`;
+    return parameter.is_nullable ? `(${parameter.name} === nothing ? nothing : ${conversion})` : conversion;
 }
 
 // The Julia type of a field, or of the elements of a vector. A scalar field has a concrete type, which the constructor

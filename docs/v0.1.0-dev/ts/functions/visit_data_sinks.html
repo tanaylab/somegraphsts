@@ -17,7 +17,8 @@
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
 roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
-into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit.</p>
+into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit. It refuses
+a sink which isn't an <code>AnySink</code>.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -31,7 +32,7 @@ into its entries only, not into the entities of its rows and columns, which a va
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a sink isn't a <a href="../types/AnySink.html" class="tsd-kind-type-alias">AnySink</a>.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

@@ -17,13 +17,9 @@
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Call a visitor on every struct which the target reaches: a whole graph, or some sinks. Each is visited once, however
 many reach it, before the structs it holds. A view, and a half of one, are visited too. The walk doesn't go into a
-leaf, the struct of a role (such as an <a href="../classes/AxisConfiguration.html" class="tsd-kind-class">AxisConfiguration</a>), which the visitor handles whole. For example, this
-hides every legend of a graph:</p>
-<pre><code class="ts"><span class="hl-7">visit_graph_parts</span><span class="hl-1">((</span><span class="hl-2">part</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-0">if</span><span class="hl-1"> (</span><span class="hl-3">&quot;legend&quot;</span><span class="hl-1"> </span><span class="hl-5">in</span><span class="hl-1"> </span><span class="hl-2">part</span><span class="hl-1">) {</span><br/><span class="hl-1">        </span><span class="hl-2">part</span><span class="hl-1">.</span><span class="hl-2">legend</span><span class="hl-1"> = </span><span class="hl-5">new</span><span class="hl-1"> </span><span class="hl-7">LegendConfiguration</span><span class="hl-1">();</span><br/><span class="hl-1">    }</span><br/><span class="hl-1">}, </span><span class="hl-2">graph</span><span class="hl-1">);</span>
-</code><button type="button">Copy</button></pre>
-
-<p>A put uses <a href="visit_data_sinks.html" class="tsd-kind-function">visit_data_sinks</a> or <a href="visit_configuration_sinks.html" class="tsd-kind-function">visit_configuration_sinks</a> instead. These call the visitor only on the
-leaves of their half.</p>
+leaf, the struct of a role (such as an <a href="../classes/AxisConfiguration.html" class="tsd-kind-class">AxisConfiguration</a>), which the visitor handles whole. A put uses
+<code>visit_data_sinks</code> or <code>visit_configuration_sinks</code> instead. These call the visitor only on the leaves of their half.
+It refuses a target which isn't a graph or <code>Sinks</code>.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -37,7 +33,7 @@ leaves of their half.</p>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the target isn't a graph or <a href="../types/Sinks.html" class="tsd-kind-type-alias">Sinks</a>.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

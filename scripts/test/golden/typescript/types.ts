@@ -15,6 +15,8 @@ import {
     check_array,
     check_boolean,
     check_enum,
+    check_function,
+    check_given,
     check_index,
     check_instance,
     check_integer,
@@ -4194,3 +4196,385 @@ const PLACEMENT_STRUCT: StructShape<Placement> = {
     fields: ["order", "tree", "bounds", "mode", "scales", "status"],
     build: (fields) => new Placement(options_of(fields)),
 };
+
+/** A leaf of data: a {@link LineData} or a {@link Point}. */
+export type DataLeaf = LineData | Point;
+
+/** A leaf of configuration. */
+export type ConfigurationLeaf = SizesConfiguration;
+
+/** Any one sink: a leaf. The fixture schema has no views. */
+export type AnySink = DataLeaf | ConfigurationLeaf;
+
+/** One sink, or a list of them. */
+export type Sinks = AnySink | readonly AnySink[];
+
+/**
+ * Call a visitor on each data leaf of the sinks.
+ *
+ * @param visitor The function to call.
+ *
+ * @param sinks The sinks.
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void {
+    function_bodies().visit_data_sinks(
+        check_function(visitor, "visit_data_sinks.visitor"),
+        check_given(sinks, "visit_data_sinks.sinks"),
+    );
+}
+
+/**
+ * Call a visitor on each configuration leaf of the sinks.
+ *
+ * @param visitor The function to call.
+ *
+ * @param sinks The sinks.
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void {
+    function_bodies().visit_configuration_sinks(
+        check_function(visitor, "visit_configuration_sinks.visitor"),
+        check_given(sinks, "visit_configuration_sinks.sinks"),
+    );
+}
+
+/**
+ * Call a visitor on each part of a graph or of some sinks.
+ *
+ * @param visitor The function to call.
+ *
+ * @param target A graph, or some sinks.
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function visit_graph_parts(visitor: (part: object) => void, target: Sinks | Graph): void {
+    function_bodies().visit_graph_parts(
+        check_function(visitor, "visit_graph_parts.visitor"),
+        check_given(target, "visit_graph_parts.target"),
+    );
+}
+
+/** The keyword parameters of {@link put_values}. */
+export interface PutValuesOptions {
+    /** The title. `null` gives none. The default is `null`. */
+    readonly title?: string | null;
+    /** The title of the hovers. The default is the `title`. */
+    readonly hover_title?: string | null;
+    /** The mode. The default is `"slow"`. */
+    readonly mode?: Mode;
+    /** The size. The default is `1.5`. */
+    readonly size?: number;
+    /** The count. The default is `2`. */
+    readonly count?: number;
+    /** The name. The default is `"values"`. */
+    readonly name?: string;
+    /** Whether they are shown. The default is `false`. */
+    readonly is_shown?: boolean;
+    /** A point. The default is `null`. */
+    readonly point?: PointInput | null;
+    /** The format of the hovers. The default is `null`. */
+    readonly hover_format?: HoverFormatInput | null;
+}
+
+/**
+ * Put values into the sinks.
+ *
+ * @param sinks The sinks.
+ *
+ * @param values The values.
+ *
+ * @param options The keyword parameters (see {@link PutValuesOptions}).
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function put_values(
+    sinks: Sinks,
+    values: NumbersInput | readonly string[],
+    options: PutValuesOptions = {},
+): void {
+    check_options(options, "put_values", [
+        "title",
+        "hover_title",
+        "mode",
+        "size",
+        "count",
+        "name",
+        "is_shown",
+        "point",
+        "hover_format",
+    ]);
+    function_bodies().put_values(
+        check_given(sinks, "put_values.sinks"),
+        to_numbers_or_strings(values, "put_values.values"),
+        {
+            title:
+                options.title === undefined
+                    ? null
+                    : check_maybe(options.title, "put_values.title", (value_0, path_0) =>
+                          check_string(value_0, path_0),
+                      ),
+            ...(options.hover_title === undefined
+                ? {}
+                : {
+                      hover_title: check_maybe(options.hover_title, "put_values.hover_title", (value_0, path_0) =>
+                          check_string(value_0, path_0),
+                      ),
+                  }),
+            mode:
+                options.mode === undefined ? "slow" : check_enum(options.mode, "put_values.mode", MODE_VALUES, "Mode"),
+            size: options.size === undefined ? 1.5 : check_number(options.size, "put_values.size"),
+            count: options.count === undefined ? 2 : check_integer(options.count, "put_values.count"),
+            name: options.name === undefined ? "values" : check_string(options.name, "put_values.name"),
+            is_shown: options.is_shown === undefined ? false : check_boolean(options.is_shown, "put_values.is_shown"),
+            point:
+                options.point === undefined
+                    ? null
+                    : check_maybe(options.point, "put_values.point", (value_0, path_0) =>
+                          to_struct(value_0, path_0, POINT_STRUCT),
+                      ),
+            hover_format:
+                options.hover_format === undefined
+                    ? null
+                    : check_maybe(options.hover_format, "put_values.hover_format", (value_0, path_0) =>
+                          to_union(value_0, path_0, HOVER_FORMAT_UNION),
+                      ),
+        },
+    );
+}
+
+/**
+ * Put a matrix into the sinks.
+ *
+ * @param sinks The sinks.
+ *
+ * @param matrix The matrix.
+ *
+ * @param texts The texts. The default is `null`.
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function put_matrix(
+    sinks: Sinks,
+    matrix: Matrix<NumberArray> | readonly ArrayLike<number>[] | Matrix<string[]> | readonly (readonly string[])[],
+    texts?: Matrix<string[]> | readonly (readonly string[])[] | null,
+): void {
+    function_bodies().put_matrix(
+        check_given(sinks, "put_matrix.sinks"),
+        to_number_or_string_matrix(matrix, "put_matrix.matrix"),
+        texts === undefined
+            ? null
+            : check_maybe(texts, "put_matrix.texts", (value_0, path_0) => to_string_matrix(value_0, path_0)),
+    );
+}
+
+/** The keyword parameters of {@link put_lists}. */
+export interface PutListsOptions {
+    /** The style, which is required. */
+    readonly style: LineStyle;
+}
+
+/**
+ * Put lists into the sinks.
+ *
+ * @param sinks The sinks.
+ *
+ * @param names The names.
+ *
+ * @param mask The mask.
+ *
+ * @param order The order.
+ *
+ * @param numbers The numbers.
+ *
+ * @param options The keyword parameters (see {@link PutListsOptions}).
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function put_lists(
+    sinks: Sinks,
+    names: string[],
+    mask: boolean[],
+    order: NumbersInput,
+    numbers: Matrix<NumberArray> | readonly ArrayLike<number>[],
+    options: PutListsOptions,
+): void {
+    check_options(options, "put_lists", ["style"]);
+    function_bodies().put_lists(
+        check_given(sinks, "put_lists.sinks"),
+        check_array(names, "put_lists.names", (value_0, path_0) => check_string(value_0, path_0)),
+        check_array(mask, "put_lists.mask", (value_0, path_0) => check_boolean(value_0, path_0)),
+        to_integers(order, "put_lists.order"),
+        to_number_matrix(numbers, "put_lists.numbers"),
+        { style: check_enum(options.style, "put_lists.style", LINE_STYLE_VALUES, "LineStyle") },
+    );
+}
+
+/**
+ * Put a tree into the sinks.
+ *
+ * @param sinks The sinks.
+ *
+ * @param tree The tree, or `null`.
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function put_tree(sinks: Sinks, tree: Tree | null): void {
+    function_bodies().put_tree(
+        check_given(sinks, "put_tree.sinks"),
+        check_maybe(tree, "put_tree.tree", (value_0, path_0) => check_instance(value_0, path_0, Tree, "Tree")),
+    );
+}
+
+/** The keyword parameters of {@link copy_point}. */
+export interface CopyPointOptions {
+    /** The sinks to copy into. */
+    readonly destination: Sinks;
+    /** The point to copy from. */
+    readonly source: PointInput;
+    /** A line. The default is `null`. */
+    readonly line?: LineDataInput | null;
+}
+
+/**
+ * Copy a point into the sinks.
+ *
+ * @param options The keyword parameters (see {@link CopyPointOptions}).
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function copy_point(options: CopyPointOptions): void {
+    check_options(options, "copy_point", ["destination", "source", "line"]);
+    function_bodies().copy_point({
+        destination: check_given(options.destination, "copy_point.destination"),
+        source: to_struct(options.source, "copy_point.source", POINT_STRUCT),
+        line:
+            options.line === undefined
+                ? null
+                : check_maybe(options.line, "copy_point.line", (value_0, path_0) =>
+                      to_struct(value_0, path_0, LINE_DATA_STRUCT),
+                  ),
+    });
+}
+
+/**
+ * The names of the sinks.
+ *
+ * @param sinks The sinks.
+ *
+ * @returns The names, or `null`.
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function get_names(sinks: Sinks): string[] | null {
+    return function_bodies().get_names(check_given(sinks, "get_names.sinks"));
+}
+
+/** The pair. */
+export interface NamedPair {
+    /** The first. */
+    readonly first: string | null;
+    /** The second. */
+    readonly second: IntegerArray;
+}
+
+/**
+ * A pair of the sinks.
+ *
+ * @param sinks The sinks.
+ *
+ * @returns The pair.
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function get_pair(sinks: Sinks): NamedPair {
+    return function_bodies().get_pair(check_given(sinks, "get_pair.sinks"));
+}
+
+/** The keyword parameters of {@link scaled}. */
+export interface ScaledOptions {
+    /** The offset. The default is the `value`. */
+    readonly offset?: number;
+}
+
+/**
+ * A value, scaled.
+ *
+ * @param value The value.
+ *
+ * @param factor The factor. The default is `2`.
+ *
+ * @param options The keyword parameters (see {@link ScaledOptions}).
+ *
+ * @returns The scaled value.
+ *
+ * @throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.
+ */
+export function scaled(value: number, factor?: number, options: ScaledOptions = {}): number {
+    check_options(options, "scaled", ["offset"]);
+    return function_bodies().scaled(
+        check_number(value, "scaled.value"),
+        factor === undefined ? 2 : check_number(factor, "scaled.factor"),
+        { ...(options.offset === undefined ? {} : { offset: check_number(options.offset, "scaled.offset") }) },
+    );
+}
+
+/**
+ * The bodies of the functions, which the package registers among its graph operations. A front calls its body with
+ * checked arguments, and with every parameter but a computed default which was left out.
+ */
+export interface FunctionBodies {
+    /** The body of {@link visit_data_sinks}. */
+    visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void;
+    /** The body of {@link visit_configuration_sinks}. */
+    visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void;
+    /** The body of {@link visit_graph_parts}. */
+    visit_graph_parts(visitor: (part: object) => void, target: Sinks | Graph): void;
+    /** The body of {@link put_values}. */
+    put_values(
+        sinks: Sinks,
+        values: NumberArray | string[],
+        options: {
+            readonly title: string | null;
+            readonly hover_title?: string | null;
+            readonly mode: Mode;
+            readonly size: number;
+            readonly count: number;
+            readonly name: string;
+            readonly is_shown: boolean;
+            readonly point: Point | null;
+            readonly hover_format: HoverFormat | null;
+        },
+    ): void;
+    /** The body of {@link put_matrix}. */
+    put_matrix(sinks: Sinks, matrix: Matrix<NumberArray> | Matrix<string[]>, texts: Matrix<string[]> | null): void;
+    /** The body of {@link put_lists}. */
+    put_lists(
+        sinks: Sinks,
+        names: string[],
+        mask: boolean[],
+        order: IntegerArray,
+        numbers: Matrix<NumberArray>,
+        options: { readonly style: LineStyle },
+    ): void;
+    /** The body of {@link put_tree}. */
+    put_tree(sinks: Sinks, tree: Tree | null): void;
+    /** The body of {@link copy_point}. */
+    copy_point(options: { readonly destination: Sinks; readonly source: Point; readonly line: LineData | null }): void;
+    /** The body of {@link get_names}. */
+    get_names(sinks: Sinks): string[] | null;
+    /** The body of {@link get_pair}. */
+    get_pair(sinks: Sinks): NamedPair;
+    /** The body of {@link scaled}. */
+    scaled(value: number, factor: number, options: { readonly offset?: number }): number;
+}
+
+// The bodies of the functions, among the graph operations. The package's graph operations extend its
+// `FunctionBodies`, and its `set_graph_operations` checks it registers them. The cast from `unknown` lets
+// the module of any schema compile.
+function function_bodies(): FunctionBodies {
+    const operations: unknown = graph_operations();
+    return operations as FunctionBodies;
+}

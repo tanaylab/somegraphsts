@@ -13,10 +13,11 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="put_vector_mask_data"><span class="tsd-kind-call-signature">put_vector_mask_data</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/VectorDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">VectorDataSinks</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">is_shown_per_entry</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_vector_mask_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="put_vector_mask_data"><span class="tsd-kind-call-signature">put_vector_mask_data</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/VectorDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">VectorDataSinks</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">is_shown_per_entry</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">[]</span><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_vector_mask_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Hide the entities of the sinks which the mask doesn't show. Hidden entities are still part of the data, so they take
-part in whatever is computed from it, unless the configuration says otherwise.</p>
+part in whatever is computed from it, unless the configuration says otherwise. It refuses a sink of a matrix, which
+has no place for a value per entity.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -24,13 +25,13 @@ part in whatever is computed from it, unless the configuration says otherwise.</
 <li><span><span class="tsd-kind-parameter">sinks</span>: <a href="../types/VectorDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">VectorDataSinks</a></span>
 <div class="tsd-comment tsd-typography"><p>The sinks.</p>
 </div></li>
-<li><span><span class="tsd-kind-parameter">is_shown_per_entry</span>: <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">[]</span></span>
+<li><span><span class="tsd-kind-parameter">is_shown_per_entry</span>: <span class="tsd-signature-type">boolean</span><span class="tsd-signature-symbol">[]</span></span>
 <div class="tsd-comment tsd-typography"><p>Whether each entity is shown.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a sink is of a matrix, which has no place for a value per entity.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

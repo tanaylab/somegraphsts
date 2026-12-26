@@ -1,11 +1,12 @@
-// The graph operations, as the graph objects reach them: the renderer's, and the adds of hovers. The modules of these
-// operations import the generated classes, so the classes can't import them back. The package sets the operations when
-// it loads (see index.ts).
+// The graph operations, as the graph objects and the generated fronts of the functions reach them: the renderer's, the
+// adds of hovers, and the bodies of the functions. The modules of these operations import the generated classes, so
+// the classes can't import them back. The package sets the operations when it loads (see index.ts).
 import type { Drawing, GraphFigure } from "./render/results.ts";
 import type { ShownGraph, ShowOptions } from "./render/show_graph.ts";
 import type {
     DrawingFormat,
     FloatSize,
+    FunctionBodies,
     HeatmapGraph,
     HeatmapGraphPlacement,
     MatrixEntitiesData,
@@ -92,8 +93,11 @@ export interface AddHoversOptions {
     title?: string | null;
 }
 
-/** What the graph objects call of the graph operations. */
-export interface GraphOperations {
+/**
+ * What the graph objects call of the graph operations, and the bodies of the functions, which their generated fronts
+ * call.
+ */
+export interface GraphOperations extends FunctionBodies {
     /**
      * Validate a graph: the values it holds, then its data against its configuration. A graph is known by its `kind`.
      *

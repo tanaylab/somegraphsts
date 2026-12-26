@@ -1,0 +1,349 @@
+{
+    "$schema": "../../../schema/somegraphs.functions.schema.json",
+    "version": "1.0",
+    "title": "Fixture functions",
+    "description": "The functions of the fixture schema, which use every kind of type, of default and of result.",
+    "sink_types": {
+        "DataLeaf": {
+            "doc": "A leaf of data: a {LineData} or a {Point}.",
+            "names": ["LineData", "Point"]
+        },
+        "ConfigurationLeaf": {
+            "doc": "A leaf of configuration.",
+            "names": ["SizesConfiguration"]
+        },
+        "AnySink": {
+            "doc": "Any one sink: a leaf. The fixture schema has no views.",
+            "names": ["DataLeaf", "ConfigurationLeaf"]
+        },
+        "Sinks": {
+            "doc": "One sink, or a list of them.",
+            "names": ["AnySink"],
+            "or_list": true
+        }
+    },
+    "functions": {
+        "visit_data_sinks": {
+            "doc": "Call a visitor on each data leaf of the sinks.",
+            "parameters": [
+                {
+                    "name": "visitor",
+                    "form": "positional",
+                    "type": "DataVisitor",
+                    "doc": "The function to call."
+                },
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                }
+            ]
+        },
+        "visit_configuration_sinks": {
+            "doc": "Call a visitor on each configuration leaf of the sinks.",
+            "parameters": [
+                {
+                    "name": "visitor",
+                    "form": "positional",
+                    "type": "ConfigurationVisitor",
+                    "doc": "The function to call."
+                },
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                }
+            ]
+        },
+        "visit_graph_parts": {
+            "doc": "Call a visitor on each part of a graph or of some sinks.",
+            "parameters": [
+                {
+                    "name": "visitor",
+                    "form": "positional",
+                    "type": "PartVisitor",
+                    "doc": "The function to call."
+                },
+                {
+                    "name": "target",
+                    "form": "positional",
+                    "type": ["Sinks", "Graph"],
+                    "doc": "A graph, or some sinks."
+                }
+            ]
+        },
+        "put_values": {
+            "doc": "Put values into the sinks.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "values",
+                    "form": "positional",
+                    "type": ["Numbers", "Strings"],
+                    "doc": "The values."
+                },
+                {
+                    "name": "title",
+                    "form": "keyword",
+                    "type": "String",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "The title. {null} gives none."
+                },
+                {
+                    "name": "hover_title",
+                    "form": "keyword",
+                    "type": "String",
+                    "nullable": true,
+                    "computed": "the `title`",
+                    "doc": "The title of the hovers."
+                },
+                {
+                    "name": "mode",
+                    "form": "keyword",
+                    "type": "Mode",
+                    "default": "slow",
+                    "doc": "The mode."
+                },
+                {
+                    "name": "size",
+                    "form": "keyword",
+                    "type": "Number",
+                    "default": 1.5,
+                    "doc": "The size."
+                },
+                {
+                    "name": "count",
+                    "form": "keyword",
+                    "type": "Integer",
+                    "default": 2,
+                    "doc": "The count."
+                },
+                {
+                    "name": "name",
+                    "form": "keyword",
+                    "type": "String",
+                    "default": "values",
+                    "doc": "The name."
+                },
+                {
+                    "name": "is_shown",
+                    "form": "keyword",
+                    "type": "Boolean",
+                    "default": false,
+                    "doc": "Whether they are shown."
+                },
+                {
+                    "name": "point",
+                    "form": "keyword",
+                    "type": "Point",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "A point."
+                },
+                {
+                    "name": "hover_format",
+                    "form": "keyword",
+                    "type": "HoverFormat",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "The format of the hovers."
+                }
+            ]
+        },
+        "put_matrix": {
+            "doc": "Put a matrix into the sinks.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "matrix",
+                    "form": "positional",
+                    "type": ["NumberMatrix", "StringMatrix"],
+                    "doc": "The matrix."
+                },
+                {
+                    "name": "texts",
+                    "form": "positional",
+                    "type": "StringMatrix",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "The texts."
+                }
+            ]
+        },
+        "put_lists": {
+            "doc": "Put lists into the sinks.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "names",
+                    "form": "positional",
+                    "type": "Strings",
+                    "doc": "The names."
+                },
+                {
+                    "name": "mask",
+                    "form": "positional",
+                    "type": "Booleans",
+                    "doc": "The mask."
+                },
+                {
+                    "name": "order",
+                    "form": "positional",
+                    "type": "Integers",
+                    "doc": "The order."
+                },
+                {
+                    "name": "numbers",
+                    "form": "positional",
+                    "type": "NumberMatrix",
+                    "doc": "The numbers."
+                },
+                {
+                    "name": "style",
+                    "form": "keyword",
+                    "type": "LineStyle",
+                    "doc": "The style, which is required."
+                }
+            ]
+        },
+        "put_tree": {
+            "doc": "Put a tree into the sinks.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                },
+                {
+                    "name": "tree",
+                    "form": "positional",
+                    "type": "Tree",
+                    "nullable": true,
+                    "doc": "The tree, or {null}."
+                }
+            ]
+        },
+        "copy_point": {
+            "doc": "Copy a point into the sinks.",
+            "changes_arguments": true,
+            "parameters": [
+                {
+                    "name": "destination",
+                    "form": "keyword",
+                    "type": "Sinks",
+                    "doc": "The sinks to copy into."
+                },
+                {
+                    "name": "source",
+                    "form": "keyword",
+                    "type": "Point",
+                    "doc": "The point to copy from."
+                },
+                {
+                    "name": "line",
+                    "form": "keyword",
+                    "type": "LineData",
+                    "nullable": true,
+                    "default": null,
+                    "doc": "A line."
+                }
+            ]
+        },
+        "get_names": {
+            "doc": "The names of the sinks.",
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                }
+            ],
+            "result": {
+                "type": "Strings",
+                "nullable": true,
+                "doc": "The names, or {null}."
+            }
+        },
+        "get_pair": {
+            "doc": "A pair of the sinks.",
+            "parameters": [
+                {
+                    "name": "sinks",
+                    "form": "positional",
+                    "type": "Sinks",
+                    "doc": "The sinks."
+                }
+            ],
+            "result": {
+                "name": "NamedPair",
+                "doc": "The pair.",
+                "fields": [
+                    {
+                        "name": "first",
+                        "type": "String",
+                        "nullable": true,
+                        "doc": "The first."
+                    },
+                    {
+                        "name": "second",
+                        "type": "Integers",
+                        "doc": "The second."
+                    }
+                ]
+            }
+        },
+        "scaled": {
+            "doc": "A value, scaled.",
+            "parameters": [
+                {
+                    "name": "value",
+                    "form": "positional",
+                    "type": "Number",
+                    "doc": "The value."
+                },
+                {
+                    "name": "factor",
+                    "form": "positional",
+                    "type": "Number",
+                    "default": 2,
+                    "doc": "The factor."
+                },
+                {
+                    "name": "offset",
+                    "form": "keyword",
+                    "type": "Number",
+                    "computed": "the `value`",
+                    "doc": "The offset."
+                }
+            ],
+            "result": {
+                "type": "Number",
+                "doc": "The scaled value."
+            }
+        }
+    }
+}

@@ -219,7 +219,7 @@ describe("julia_module emits", () => {
         assert.doesNotMatch(julia_of({ Box: struct({ x0: field(NUMBER, 0) }) }), /FILE_SUFFIXES/);
     });
 
-    it("defines and exports the builder of each graph kind, of the fields of its data and its configuration", () => {
+    it("defines and exports the builder of each graph kind, typing each keyword which it doesn't convert", () => {
         const graphs = julia_of({
             ...graph_kind("Points"),
             PointsGraphData: member("PointsGraphData", { x: field(NUMBER, 0) }),
@@ -228,13 +228,13 @@ describe("julia_module emits", () => {
         });
         const builder = [
             '"""',
-            "    points_graph(; x, configuration)::PointsGraph",
+            "    points_graph(; x::Real, configuration::PointsGraphConfiguration)::PointsGraph",
             "",
             "A [`PointsGraph`](@ref) of the fields of its [`PointsGraphData`](@ref), and its " +
                 "[`PointsGraphConfiguration`](@ref). A",
             "field which isn't given has its default.",
             '"""',
-            "function points_graph(; x = 0, configuration = PointsGraphConfiguration())::PointsGraph",
+            "function points_graph(; x::Real = 0, configuration = PointsGraphConfiguration())::PointsGraph",
             "    return PointsGraph(; data = PointsGraphData(; x), configuration)",
             "end",
         ].join("\n");

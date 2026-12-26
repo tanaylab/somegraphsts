@@ -13,11 +13,12 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="put_vector_data"><span class="tsd-kind-call-signature">put_vector_data</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/VectorDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">VectorDataSinks</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">value_per_entry</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span> <span class="tsd-signature-symbol">|</span> <a href="../types/NumbersInput.html" class="tsd-signature-type tsd-kind-type-alias">NumbersInput</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/VectorDataOptions.html" class="tsd-signature-type tsd-kind-interface">VectorDataOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_vector_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="put_vector_data"><span class="tsd-kind-call-signature">put_vector_data</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/VectorDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">VectorDataSinks</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">value_per_entry</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span> <span class="tsd-signature-symbol">|</span> <a href="../types/NumbersInput.html" class="tsd-signature-type tsd-kind-type-alias">NumbersInput</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">?:</span> <a href="../interfaces/PutVectorDataOptions.html" class="tsd-signature-type tsd-kind-interface">PutVectorDataOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_vector_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Put a value per entry into the sinks: as the values of a role, with the <code>title</code>, and as a hover line of the
-entities, unless it isn't <code>is_hovered</code>. The values are stored as they are: their configuration put says how to show
-them. That put should match the <code>hover_format</code> (e.g. a percent axis and a percent hover).</p>
+<div class="tsd-comment tsd-typography"><p>Put a value per entry into the sinks: as the values of a role, with the <code>title</code>, and as a hover line of the entities,
+unless it isn't <code>is_hovered</code>. The values are stored as they are: their configuration put says how to show them. That
+put should match the <code>hover_format</code> (e.g. a percent axis and a percent hover). It refuses a sink of a matrix, which
+has no place for a value per entity, and entities which already have hover lines of another size.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -28,16 +29,13 @@ them. That put should match the <code>hover_format</code> (e.g. a percent axis a
 <li><span><span class="tsd-kind-parameter">value_per_entry</span>: <span class="tsd-signature-keyword">readonly</span> <span class="tsd-signature-type">string</span><span class="tsd-signature-symbol">[]</span> <span class="tsd-signature-symbol">|</span> <a href="../types/NumbersInput.html" class="tsd-signature-type tsd-kind-type-alias">NumbersInput</a></span>
 <div class="tsd-comment tsd-typography"><p>The value of each entry: numbers or strings.</p>
 </div></li>
-<li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/VectorDataOptions.html" class="tsd-signature-type tsd-kind-interface">VectorDataOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
-<div class="tsd-comment tsd-typography"><p>The title, the hover title, the hover format, and whether the values are hovered.</p>
+<li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/PutVectorDataOptions.html" class="tsd-signature-type tsd-kind-interface">PutVectorDataOptions</a><span class="tsd-signature-symbol"> = {}</span></span>
+<div class="tsd-comment tsd-typography"><p>The keyword parameters (see <a href="../interfaces/PutVectorDataOptions.html" class="tsd-kind-interface">PutVectorDataOptions</a>).</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a sink is of a matrix, which has no place for a value per entity.</p>
-</div>
-<div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws-1">Throws<a href="#throws-1" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the entities already have hover lines of another size.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

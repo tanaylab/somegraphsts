@@ -15,8 +15,9 @@
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="get_matrix_names_data"><span class="tsd-kind-call-signature">get_matrix_names_data</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/MatrixDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">MatrixDataSinks</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/MatrixNames.html" class="tsd-signature-type tsd-kind-interface">MatrixNames</a><a href="#get_matrix_names_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>The names of the rows and of the columns of the matrix sinks, as <a href="put_matrix_names_data.html" class="tsd-kind-function">put_matrix_names_data</a> gave them. The twin of
-<a href="get_vector_names_data.html" class="tsd-kind-function">get_vector_names_data</a>.</p>
+<div class="tsd-comment tsd-typography"><p>The names of the rows and of the columns of the matrix sinks, as <code>put_matrix_names_data</code> gave them. The twin of
+<code>get_vector_names_data</code>. It refuses a sink of a vector, which has no rows or columns, and sinks which reach rows, or
+columns, with different names.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -24,12 +25,11 @@
 <li><span><span class="tsd-kind-parameter">sinks</span>: <a href="../types/MatrixDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">MatrixDataSinks</a></span>
 <div class="tsd-comment tsd-typography"><p>The sinks.</p>
 </div></li></ul></div>
-<h4 class="tsd-returns-title">Returns <a href="../interfaces/MatrixNames.html" class="tsd-signature-type tsd-kind-interface">MatrixNames</a></h4><p>The names of the rows and of the columns. Each is <code>null</code> if they have none.</p>
+<h4 class="tsd-returns-title">Returns <a href="../interfaces/MatrixNames.html" class="tsd-signature-type tsd-kind-interface">MatrixNames</a></h4><p>The names of the rows and of the columns.</p>
 
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a sink is of a vector, which has no rows or columns, or if the sinks reach rows, or
-columns, with different names.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

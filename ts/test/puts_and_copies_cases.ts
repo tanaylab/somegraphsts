@@ -17,36 +17,26 @@ import { view_method_names } from "../../scripts/generator/load_views.ts";
 import type { View } from "../../scripts/generator/model.ts";
 import { struct_parts } from "../src/schema/parts.ts";
 import {
+    type AnySink,
     ArrangementData,
     BarsGraph,
-    DistributionGraph,
-    DistributionsGraph,
-    from_wire,
-    HeatmapGraph,
-    LineGraph,
-    LinesGraph,
-    MatrixEntitiesData,
-    PercentFormat,
-    PointsGraph,
-    SCHEMA_VERSION,
-    type SchemaTypes,
-    SeriesBarsGraph,
-    SidePlacement,
-    to_wire,
-    Tree,
-    VectorEntitiesData,
-} from "../src/schema/types.ts";
-import { type Matrix, matrix_entry } from "../src/schema_support.ts";
-import {
-    type AnySink,
     copy_annotations,
     copy_arrangement,
     copy_configuration,
     copy_entities,
     copy_side,
+    DistributionGraph,
+    DistributionsGraph,
+    from_wire,
     get_matrix_names_data,
     get_vector_names_data,
+    HeatmapGraph,
+    LineGraph,
+    LinesGraph,
     type MatrixDataSinks,
+    MatrixEntitiesData,
+    PercentFormat,
+    PointsGraph,
     put_arrangement_data,
     put_entities_data,
     put_matrix_data,
@@ -57,11 +47,19 @@ import {
     put_vector_names_data,
     put_vector_order_data,
     put_vector_tree_data,
+    type PutVectorDataOptions,
+    SCHEMA_VERSION,
+    type SchemaTypes,
+    SeriesBarsGraph,
+    SidePlacement,
     type Sinks,
-    type VectorDataOptions,
+    to_wire,
+    Tree,
     type VectorDataSinks,
+    VectorEntitiesData,
     visit_graph_parts,
-} from "../src/sources.ts";
+} from "../src/schema/types.ts";
+import { type Matrix, matrix_entry } from "../src/schema_support.ts";
 import { HeatmapSide, type IndexOptions, PartFields, type PartRole } from "../src/views.ts";
 import { type Json, WireReader } from "../src/wire.ts";
 import { fixture_directory, type FixtureFile } from "./fixture_files.ts";
@@ -769,7 +767,7 @@ function refusal_cases(): PutsCase[] {
             named_heatmap(),
             { view: "rows_arrangement" },
             { placement: inline_wire_value(new SidePlacement({ order: [0, 1, 2], hclust: null })) },
-            "can't put a placement into anything but a heatmap side: ArrangementData",
+            "put_placement.target: expected a HeatmapSide, got ArrangementData: {...}",
         ),
         copy_case(
             "refuses.copy_entities.matrix",
@@ -786,7 +784,7 @@ function refusal_cases(): PutsCase[] {
             { view: "rows" },
             { view: "columns" },
             {
-                error: "can't copy entities from anything but a heatmap side: VectorEntitiesData",
+                error: "copy_entities.source: expected a HeatmapSide, got VectorEntitiesData: {...}",
             },
         ),
         copy_case(
@@ -794,21 +792,21 @@ function refusal_cases(): PutsCase[] {
             sided_heatmap(),
             { view: "rows_side" },
             { view: "columns_arrangement" },
-            { error: "can't copy an arrangement from anything but a heatmap side: ArrangementData" },
+            { error: "copy_arrangement.source: expected a HeatmapSide, got ArrangementData: {...}" },
         ),
         copy_case(
             "refuses.copy_annotations.into_arrangement",
             sided_heatmap(),
             { view: "rows_arrangement" },
             { view: "columns_side" },
-            { error: "can't copy annotations into anything but a heatmap side: ArrangementData" },
+            { error: "copy_annotations.destination: expected a HeatmapSide, got ArrangementData: {...}" },
         ),
         copy_case(
             "refuses.copy_configuration.into_entities",
             sided_heatmap(),
             { view: "rows" },
             { view: "columns_side" },
-            { error: "can't copy a configuration into anything but a heatmap side: VectorEntitiesData" },
+            { error: "copy_configuration.destination: expected a HeatmapSide, got VectorEntitiesData: {...}" },
         ),
         copy_case(
             "refuses.copy_side.from_entities",
@@ -817,7 +815,7 @@ function refusal_cases(): PutsCase[] {
             { view: "columns" },
             {
                 placement: new SidePlacement({ order: [1, 0], hclust: null }),
-                error: "can't copy a side from anything but a heatmap side: VectorEntitiesData",
+                error: "copy_side.source: expected a HeatmapSide, got VectorEntitiesData: {...}",
             },
         ),
         ...matrix_refusal_cases(),
@@ -1114,7 +1112,7 @@ function missing(what: string): never {
 }
 
 // The options of a data put, from the arguments of a case.
-function data_options(given: Readonly<Record<string, Json>>): VectorDataOptions {
+function data_options(given: Readonly<Record<string, Json>>): PutVectorDataOptions {
     return {
         ...(given.title === undefined ? {} : { title: given.title as string | null }),
         ...(given.hover_title === undefined ? {} : { hover_title: given.hover_title as string | null }),

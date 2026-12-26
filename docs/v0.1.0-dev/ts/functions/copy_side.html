@@ -16,21 +16,20 @@
 <div class="tsd-signature tsd-anchor-link" id="copy_side"><span class="tsd-kind-call-signature">copy_side</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/CopySideOptions.html" class="tsd-signature-type tsd-kind-interface">CopySideOptions</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#copy_side" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Copy everything about a side of a heatmap into another side: its entities, arrangement, annotations and
-configuration, then its placement (<a href="put_placement.html" class="tsd-kind-function">put_placement</a>). The <code>destination</code> is then laid out exactly as the
-<code>source</code>, even when the data of their graphs differ.</p>
-<p>The <code>placement</code> is the source's, as it was before the copy. When both sides are in one graph, the copy changes the
-source's graph too, so take its placement first.</p>
+configuration, then its placement (<code>put_placement</code>). The <code>destination</code> is then laid out exactly as the <code>source</code>, even
+when the data of their graphs differ. The <code>placement</code> is the source's, as it was before the copy. When both sides are
+in one graph, the copy changes the source's graph too, so take its placement first.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
 <ul class="tsd-parameter-list">
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/CopySideOptions.html" class="tsd-signature-type tsd-kind-interface">CopySideOptions</a></span>
-<div class="tsd-comment tsd-typography"><p>The side to copy into, the side to copy from, and the placement of the side to copy from.</p>
+<div class="tsd-comment tsd-typography"><p>The keyword parameters (see <a href="../interfaces/CopySideOptions.html" class="tsd-kind-interface">CopySideOptions</a>).</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If the <code>destination</code> or the <code>source</code> isn't a <a href="../interfaces/HeatmapSide.html" class="tsd-kind-interface">HeatmapSide</a>.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

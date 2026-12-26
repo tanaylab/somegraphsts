@@ -15,10 +15,10 @@
 <li class="">
 <div class="tsd-signature tsd-anchor-link" id="put_matrix_names_data"><span class="tsd-kind-call-signature">put_matrix_names_data</span><span class="tsd-signature-symbol">(</span><br/>    <span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/MatrixDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">MatrixDataSinks</a><span class="tsd-signature-symbol">,</span><br/>    <span class="tsd-kind-parameter">options</span><span class="tsd-signature-symbol">:</span> <a href="../interfaces/PutMatrixNamesDataOptions.html" class="tsd-signature-type tsd-kind-interface">PutMatrixNamesDataOptions</a><span class="tsd-signature-symbol">,</span><br/><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_matrix_names_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
-<div class="tsd-comment tsd-typography"><p>Name the rows and the columns of the matrix sinks. The twin of <a href="put_vector_names_data.html" class="tsd-kind-function">put_vector_names_data</a>, with the same check of
-the names the entities already have. The rows and the columns are named together. A matrix is walked into its
-entries only, so this is what reaches the entities of its sides. A configuration has no rows or columns, so it is
-ignored.</p>
+<div class="tsd-comment tsd-typography"><p>Name the rows and the columns of the matrix sinks. The twin of <code>put_vector_names_data</code>, with the same check of the
+names the entities already have. The rows and the columns are named together. A matrix is walked into its entries
+only, so this is what reaches the entities of its sides. A configuration has no rows or columns, so it is ignored. It
+refuses a sink of a vector, which has no rows or columns, and rows or columns which already have other names.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -27,13 +27,12 @@ ignored.</p>
 <div class="tsd-comment tsd-typography"><p>The sinks.</p>
 </div></li>
 <li><span><span class="tsd-kind-parameter">options</span>: <a href="../interfaces/PutMatrixNamesDataOptions.html" class="tsd-signature-type tsd-kind-interface">PutMatrixNamesDataOptions</a></span>
-<div class="tsd-comment tsd-typography"><p>The name of each row and the name of each column.</p>
+<div class="tsd-comment tsd-typography"><p>The keyword parameters (see <a href="../interfaces/PutMatrixNamesDataOptions.html" class="tsd-kind-interface">PutMatrixNamesDataOptions</a>).</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a sink is of a vector, which has no rows or columns, or if some rows or columns
-already have other names.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

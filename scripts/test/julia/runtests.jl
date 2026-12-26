@@ -1195,6 +1195,114 @@ end
         @test_throws no_driver schema.call_driver("some_call", Any[])
     end
 
+    # Each front checks its arguments, applies its literal defaults, and calls its body (which the harness records) with
+    # all of them, and with a computed default only when it is given.
+    @testset "functions" begin
+        calls = SomeGraphsSchemaHarness.BODY_CALLS
+        results = SomeGraphsSchemaHarness.BODY_RESULTS
+        point = Point(; x = 0, y = 0)
+        empty!(calls)
+
+        @testset "visits" begin
+            visitor = (_) -> nothing
+            @test visit_data_sinks(visitor, point) === nothing
+            @test visit_configuration_sinks(visitor, [point]) === nothing
+            graph = PointsGraph()
+            @test visit_graph_parts(visitor, graph) === nothing
+            @test calls == [
+                (:visit_data_sinks_body, (visitor, point), NamedTuple()),
+                (:visit_configuration_sinks_body, (visitor, [point]), NamedTuple()),
+                (:visit_graph_parts_body, (visitor, graph), NamedTuple()),
+            ]
+            @test_throws MethodError visit_data_sinks(1, point)
+            empty!(calls)
+        end
+
+        @testset "defaults" begin
+            @test put_values!(point, [1, 2]) === nothing
+            @test put_values!(point, ["a"]; title = "T", hover_title = nothing, point = (1.5, 2.5)) === nothing
+            (first_name, first_arguments, first_keywords), (_, second_arguments, second_keywords) = calls
+            @test first_name === :put_values_body!
+            @test first_arguments[1] === point
+            @test first_arguments[2] == Int32[1, 2]
+            @test first_keywords == (;
+                title = nothing,
+                mode = slow,
+                size = 1.5f0,
+                count = 2,
+                name = "values",
+                is_shown = false,
+                point = nothing,
+                hover_format = nothing,
+            )
+            @test second_arguments[2] == ["a"]
+            @test second_keywords.title == "T"
+            @test second_keywords.hover_title === nothing
+            @test second_keywords.point isa Point
+            @test (second_keywords.point.x, second_keywords.point.y) == (1.5f0, 2.5f0)
+            empty!(calls)
+            # A vector takes what its field takes, so a categorical vector of strings becomes its strings.
+            @test put_values!(point, CategoricalArrays.categorical(["a", "b"])) === nothing
+            @test only(calls)[2][2] isa Vector{String}
+            @test only(calls)[2][2] == ["a", "b"]
+            empty!(calls)
+        end
+
+        @testset "arrays and matrices" begin
+            @test put_matrix!(point, [1 2; 3 4]) === nothing
+            @test put_matrix!(point, fill("a", 1, 1), fill("b", 1, 1)) === nothing
+            @test put_lists!(point, ["a"], [true], [0], fill(1.5, 1, 1); style = SolidLine) === nothing
+            @test put_tree!(point, nothing) === nothing
+            (_, first, _), (_, second, _), (_, lists, lists_keywords), (_, tree, _) = calls
+            @test first[2] == Int32[1 2; 3 4]
+            @test first[3] === nothing
+            @test second[3] == fill("b", 1, 1)
+            @test collect(lists[2:end]) == [["a"], [true], Int32[0], fill(1.5, 1, 1)]
+            @test lists_keywords == (; style = SolidLine)
+            @test tree == (point, nothing)
+            empty!(calls)
+        end
+
+        @testset "keywords and results" begin
+            @test copy_point!(; destination = point, source = (1, 2)) === nothing
+            _, arguments, keywords = only(calls)
+            @test arguments == ()
+            @test keywords.destination === point
+            @test (keywords.source.x, keywords.source.y) == (1.0f0, 2.0f0)
+            @test keywords.line === nothing
+            @test get_names(point) === nothing
+            results[:get_pair_body] = (; first = "a", second = [1, 2])
+            results[:scaled_body] = 3.0
+            try
+                @test get_pair(point) == (; first = "a", second = [1, 2])
+                @test scaled(1) == 3.0
+                @test calls[end] == (:scaled_body, (1.0f0, 2.0f0), NamedTuple())
+                @test scaled(1; offset = 4) == 3.0
+                @test calls[end] == (:scaled_body, (1.0f0, 2.0f0), (; offset = 4.0f0))
+            finally
+                empty!(results)
+            end
+            empty!(calls)
+        end
+
+        @testset "refusals" begin
+            @test_throws TypeError put_values!(point, [1]; title = 1)
+            @test_throws TypeError put_values!(point, [1]; count = 1.5)
+            @test_throws TypeError put_values!(point, [1]; mode = "fast")
+            @test_throws MethodError put_values!(point, [1]; hover_title = 1)
+            @test_throws MethodError put_values!(point, 1)
+            @test_throws MethodError put_lists!(point, [1], [true], [0], fill(1.5, 1, 1); style = SolidLine)
+            @test_throws "put_values!: unsupported keyword argument other" put_values!(point, [1]; other = 1)
+            @test_throws "put_values!.count: does not fit in an int32" put_values!(point, [1]; count = 2^40)
+            @test_throws MethodError put_values!(point, [1]; point = "here")
+            @test_throws MethodError put_tree!(point, 1)
+            @test_throws MethodError scaled("1")
+            @test_throws "scaled.offset: does not fit in a float32" scaled(1; offset = 1e300)
+            @test_throws "scaled: unsupported keyword argument other" scaled(1; other = 1)
+            @test isempty(calls)
+        end
+    end
+
     @testset "page messages" begin
         schema = SomeGraphsSchemaHarness.SomeGraphsSchema
         data = PointsGraphData(; xs = Float64[1, 2])

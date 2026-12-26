@@ -23,7 +23,7 @@ import { compile_graph, validate_graph_object } from "./render/graphs.ts";
 import { place_heatmap } from "./render/heatmap_placement.ts";
 import { heatmap_cell_size, heatmap_data_size } from "./render/heatmap_sizes.ts";
 import { render_figure, render_graph, save_graph, show_graph_object } from "./render/rendering.ts";
-import { add_hovers } from "./sources.ts";
+import { add_hovers, FUNCTION_BODIES } from "./sources.ts";
 
 export {
     type AddHoversOptions,
@@ -96,51 +96,6 @@ export {
     type Where,
 } from "./schema_support.ts";
 export {
-    type AnyContainer,
-    type AnyLeaf,
-    type AnySink,
-    type ConfigurationContainer,
-    type ConfigurationLeaf,
-    type ConfigurationSink,
-    copy_annotations,
-    copy_arrangement,
-    copy_configuration,
-    copy_entities,
-    copy_side,
-    type CopyAnnotationsOptions,
-    type CopyArrangementOptions,
-    type CopyConfigurationOptions,
-    type CopyEntitiesOptions,
-    type CopySideOptions,
-    type DataContainer,
-    type DataLeaf,
-    type DataOptions,
-    type DataSink,
-    get_matrix_names_data,
-    get_vector_names_data,
-    type MatrixDataLeaf,
-    type MatrixDataSinks,
-    type MatrixNames,
-    put_arrangement_data,
-    put_entities_data,
-    put_matrix_data,
-    put_matrix_names_data,
-    put_placement,
-    put_vector_data,
-    put_vector_mask_data,
-    put_vector_names_data,
-    put_vector_order_data,
-    put_vector_tree_data,
-    type PutMatrixNamesDataOptions,
-    type Sinks,
-    type VectorDataLeaf,
-    type VectorDataOptions,
-    type VectorDataSinks,
-    visit_configuration_sinks,
-    visit_data_sinks,
-    visit_graph_parts,
-} from "./sources.ts";
-export {
     fill_template,
     type FillTemplateOptions,
     TemplateError,
@@ -174,8 +129,9 @@ export { type Wire, type WireOptions } from "./wire.ts";
 /** The version of the somegraphsts package. */
 export const VERSION = "0.1.0-dev";
 
-// The graph objects call the graph operations through the graph operations module.
+// The graph objects, and the fronts of the functions, call the graph operations through the graph operations module.
 set_graph_operations({
+    ...FUNCTION_BODIES,
     validate: validate_graph_object,
     compile: compile_graph,
     render: render_graph,

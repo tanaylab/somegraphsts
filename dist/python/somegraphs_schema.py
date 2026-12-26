@@ -27,6 +27,8 @@ from typing import Any
 from typing import ClassVar
 from typing import Generic
 from typing import Literal
+from typing import NamedTuple
+from typing import Protocol
 from typing import Self
 from typing import TypeAlias
 from typing import TypeVar
@@ -46,6 +48,9 @@ __all__ = [
     "AbstractPartData",
     "AnnotationData",
     "AnnotationSize",
+    "AnyContainer",
+    "AnyLeaf",
+    "AnySink",
     "ArrangementData",
     "AutomaticColors",
     "AxisConfiguration",
@@ -68,9 +73,15 @@ __all__ = [
     "ColorsConfigurationFields",
     "ColorsVectorFields",
     "ComputedCategoricalPalette",
+    "ConfigurationContainer",
+    "ConfigurationLeaf",
+    "ConfigurationSink",
     "ContinuousPalette",
     "DEFAULT_BASE_PATHS",
     "DEFAULT_HOVER_FORMAT",
+    "DataContainer",
+    "DataLeaf",
+    "DataSink",
     "DistributionConfiguration",
     "DistributionData",
     "DistributionGraph",
@@ -91,6 +102,7 @@ __all__ = [
     "FloatSize",
     "FontConfiguration",
     "Graph",
+    "GraphOperations",
     "GraphSizes",
     "HeatmapGraph",
     "HeatmapGraphConfiguration",
@@ -121,11 +133,14 @@ __all__ = [
     "MarginsConfiguration",
     "MatrixConfigurationFields",
     "MatrixDataFields",
+    "MatrixDataLeaf",
+    "MatrixDataSinks",
     "MatrixEntitiesData",
     "MatrixFields",
     "MatrixHoverLine",
     "MatrixHoverTexts",
     "MatrixHoverValues",
+    "MatrixNames",
     "MatrixValuesData",
     "MaybeFloatSize",
     "MaybePixelSize",
@@ -159,6 +174,7 @@ __all__ = [
     "SeriesData",
     "SeriesPartFields",
     "SidePlacement",
+    "Sinks",
     "SizesConfiguration",
     "SizesConfigurationFields",
     "SizesVectorFields",
@@ -170,6 +186,8 @@ __all__ = [
     "ValuesOrientation",
     "VectorConfigurationFields",
     "VectorDataFields",
+    "VectorDataLeaf",
+    "VectorDataSinks",
     "VectorEntitiesData",
     "VectorFields",
     "VectorHoverLine",
@@ -177,17 +195,37 @@ __all__ = [
     "VectorHoverValues",
     "VectorValuesData",
     "bars_graph",
+    "copy_annotations",
+    "copy_arrangement",
+    "copy_configuration",
+    "copy_entities",
+    "copy_side",
     "distribution_graph",
     "distributions_graph",
     "from_wire",
+    "get_matrix_names_data",
+    "get_vector_names_data",
     "heatmap_graph",
     "line_graph",
     "lines_graph",
     "points_graph",
+    "put_arrangement_data",
+    "put_entities_data",
+    "put_matrix_data",
+    "put_matrix_names_data",
+    "put_placement",
+    "put_vector_data",
+    "put_vector_mask_data",
+    "put_vector_names_data",
+    "put_vector_order_data",
+    "put_vector_tree_data",
     "series_bars_graph",
     "set_driver",
     "set_graph_operations",
     "to_wire",
+    "visit_configuration_sinks",
+    "visit_data_sinks",
+    "visit_graph_parts",
 ]
 
 
@@ -400,6 +438,12 @@ def _check_index(value: Any, path: str) -> int:
     if index < 0:
         raise _type_error(path, "a (0-based) index", value)
     return index
+
+
+def _check_callable(value: Value, path: str) -> Value:
+    if not callable(value):
+        raise _type_error(path, "a callable", value)
+    return value
 
 
 def _check_instance(value_type: type[Value]) -> Callable[[Any, str], Value]:
@@ -847,28 +891,6 @@ def _call_driver(call_name: str, call_arguments: list[Any]) -> Any:
             f"no driver is set to make the call {call_name} of the SomeGraphs page (import somegraphspy)"
         )
     return _DRIVER(call_name, call_arguments)
-
-
-# The code which does the graph operations of the package of the language (see ``set_graph_operations``), or ``None``
-# before one is set.
-_GRAPH_OPERATIONS: Callable[[str, SchemaStruct, dict[str, Any]], Any] | None = None
-
-
-def set_graph_operations(operations: Callable[[str, SchemaStruct, dict[str, Any]], Any] | None) -> None:
-    """
-    Set the code which does the graph operations which the package of the language writes by hand, or clear it with
-    ``None``. ``somegraphspy`` sets it when it is imported. The code takes the name of an operation (the name of the
-    method which calls it), the object it works on, and its keyword arguments, and returns its result.
-    """
-    global _GRAPH_OPERATIONS  # pylint: disable=global-statement
-    _GRAPH_OPERATIONS = operations
-
-
-# The result of a graph operation, which the code of the package does. Fail if no code is set.
-def _call_graph_operation(operation_name: str, value: SchemaStruct, arguments: dict[str, Any]) -> Any:
-    if _GRAPH_OPERATIONS is None:
-        raise RuntimeError(f"no code is set to do the graph operation {operation_name} (import somegraphspy)")
-    return _GRAPH_OPERATIONS(operation_name, value, arguments)
 
 
 # The parsed message of a page of a value: ``{"message": <wire JSON>, "buffers": [<base64>, ...]}``.
@@ -2010,7 +2032,7 @@ class Graph(SchemaStruct):
         which has no axes to flip. The package of the language does it, by the code it sets with
         :py:obj:`set_graph_operations`.
         """
-        return cast("Self", _call_graph_operation("flip_axes", self, {}))
+        return cast(Self, _graph_operations().flip_axes(self))
 
     def flip_axes_in_place(self) -> Self:
         """
@@ -2018,7 +2040,7 @@ class Graph(SchemaStruct):
         ``ValueError`` if the graph is of a kind which has no axes to flip. The package of the language does it, by the
         code it sets with :py:obj:`set_graph_operations`.
         """
-        return cast("Self", _call_graph_operation("flip_axes_in_place", self, {}))
+        return cast(Self, _graph_operations().flip_axes_in_place(self))
 
     def clone_sharing_data(self) -> Self:
         """
@@ -2026,7 +2048,7 @@ class Graph(SchemaStruct):
         the clone, or of a struct it holds, leaves this graph as it is. The package of the language does it, by the code
         it sets with :py:obj:`set_graph_operations`.
         """
-        return cast("Self", _call_graph_operation("clone_sharing_data", self, {}))
+        return cast(Self, _graph_operations().clone_sharing_data(self))
 
     def validate(self) -> None:
         """
@@ -2034,7 +2056,7 @@ class Graph(SchemaStruct):
         It lays nothing out. The paths in the errors start with ``graph``. Raises a ``ValueError`` if the graph can't be
         drawn. The package of the language does it, by the code it sets with :py:obj:`set_graph_operations`.
         """
-        _call_graph_operation("validate", self, {})
+        _graph_operations().validate(self)
 
     def compile(self, *, size: MaybePixelSize | tuple[Any, ...] | EllipsisType = ...) -> GraphFigure:
         """
@@ -2044,7 +2066,7 @@ class Graph(SchemaStruct):
         Raises a ``ValueError`` for a given length of a dimension which the configuration fixes. The package of the
         language does it, by the code it sets with :py:obj:`set_graph_operations`.
         """
-        return cast("GraphFigure", _call_graph_operation("compile", self, {"size": size}))
+        return _graph_operations().compile(self, size=size)
 
     def render(self, *, format: DrawingFormat, size: MaybePixelSize | tuple[Any, ...] | EllipsisType = ...) -> Drawing:
         """
@@ -2052,7 +2074,7 @@ class Graph(SchemaStruct):
         ``ValueError`` for any given length of an HTML page, since the page lays out the graph at each size it is shown
         at. The package of the language does it, by the code it sets with :py:obj:`set_graph_operations`.
         """
-        return cast("Drawing", _call_graph_operation("render", self, {"format": format, "size": size}))
+        return _graph_operations().render(self, format=format, size=size)
 
     def show(
         self,
@@ -2071,12 +2093,7 @@ class Graph(SchemaStruct):
         ``DEFAULT_BASE_PATHS``). The package of the language does it, by the code it sets with
         :py:obj:`set_graph_operations`.
         """
-        return cast(
-            "Drawing",
-            _call_graph_operation(
-                "show", self, {"format": format, "directory": directory, "base_path": base_path, "size": size}
-            ),
-        )
+        return _graph_operations().show(self, format=format, directory=directory, base_path=base_path, size=size)
 
     def save(
         self,
@@ -2093,9 +2110,7 @@ class Graph(SchemaStruct):
         ``DEFAULT_BASE_PATHS``). The package of the language does it, by the code it sets with
         :py:obj:`set_graph_operations`.
         """
-        _call_graph_operation(
-            "save", self, {"format": format, "directory": directory, "base_path": base_path, "size": size}
-        )
+        _graph_operations().save(self, format=format, directory=directory, base_path=base_path, size=size)
 
     def __repr__(self) -> str:
         """
@@ -2241,9 +2256,9 @@ class MaybePixelSize(SchemaStruct):
     The height, if given.
     """
 
-    def __init__(self, *, width: int | None = None, height: int | None = None) -> None:
-        setattr(self, "width", width)
-        setattr(self, "height", height)
+    def __init__(self, *, width: int | None | EllipsisType = ..., height: int | None | EllipsisType = ...) -> None:
+        setattr(self, "width", None if isinstance(width, EllipsisType) else width)
+        setattr(self, "height", None if isinstance(height, EllipsisType) else height)
 
 
 class FloatSize(SchemaStruct):
@@ -2314,9 +2329,9 @@ class MaybeFloatSize(SchemaStruct):
     The height, if given.
     """
 
-    def __init__(self, *, width: float | None = None, height: float | None = None) -> None:
-        setattr(self, "width", width)
-        setattr(self, "height", height)
+    def __init__(self, *, width: float | None | EllipsisType = ..., height: float | None | EllipsisType = ...) -> None:
+        setattr(self, "width", None if isinstance(width, EllipsisType) else width)
+        setattr(self, "height", None if isinstance(height, EllipsisType) else height)
 
 
 class MarginsConfiguration(SchemaStruct):
@@ -2367,11 +2382,18 @@ class MarginsConfiguration(SchemaStruct):
     The top margin.
     """
 
-    def __init__(self, *, left: int = 10, bottom: int = 10, right: int = 10, top: int = 10) -> None:
-        setattr(self, "left", left)
-        setattr(self, "bottom", bottom)
-        setattr(self, "right", right)
-        setattr(self, "top", top)
+    def __init__(
+        self,
+        *,
+        left: int | EllipsisType = ...,
+        bottom: int | EllipsisType = ...,
+        right: int | EllipsisType = ...,
+        top: int | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "left", 10 if isinstance(left, EllipsisType) else left)
+        setattr(self, "bottom", 10 if isinstance(bottom, EllipsisType) else bottom)
+        setattr(self, "right", 10 if isinstance(right, EllipsisType) else right)
+        setattr(self, "top", 10 if isinstance(top, EllipsisType) else top)
 
 
 class FontConfiguration(SchemaStruct):
@@ -2416,10 +2438,16 @@ class FontConfiguration(SchemaStruct):
     Whether the text is italic.
     """
 
-    def __init__(self, *, size: int = 12, is_bold: bool = False, is_italic: bool = False) -> None:
-        setattr(self, "size", size)
-        setattr(self, "is_bold", is_bold)
-        setattr(self, "is_italic", is_italic)
+    def __init__(
+        self,
+        *,
+        size: int | EllipsisType = ...,
+        is_bold: bool | EllipsisType = ...,
+        is_italic: bool | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "size", 12 if isinstance(size, EllipsisType) else size)
+        setattr(self, "is_bold", False if isinstance(is_bold, EllipsisType) else is_bold)
+        setattr(self, "is_italic", False if isinstance(is_italic, EllipsisType) else is_italic)
 
 
 class BundledFont(SchemaStruct):
@@ -2484,13 +2512,19 @@ class BundledFont(SchemaStruct):
     """
 
     def __init__(
-        self, *, family: str, url: str, integrity: str, is_bold: bool = False, is_italic: bool = False
+        self,
+        *,
+        family: str,
+        url: str,
+        integrity: str,
+        is_bold: bool | EllipsisType = ...,
+        is_italic: bool | EllipsisType = ...,
     ) -> None:
         setattr(self, "family", family)
         setattr(self, "url", url)
         setattr(self, "integrity", integrity)
-        setattr(self, "is_bold", is_bold)
-        setattr(self, "is_italic", is_italic)
+        setattr(self, "is_bold", False if isinstance(is_bold, EllipsisType) else is_bold)
+        setattr(self, "is_italic", False if isinstance(is_italic, EllipsisType) else is_italic)
 
 
 class FigureConfiguration(SchemaStruct):
@@ -2615,12 +2649,12 @@ class FigureConfiguration(SchemaStruct):
         size: MaybePixelSize | tuple[Any, ...] | EllipsisType = ...,
         data_size: MaybePixelSize | tuple[Any, ...] | EllipsisType = ...,
         minimal_net_data_size: PixelSize | tuple[Any, ...] | EllipsisType = ...,
-        background_color: str = "white",
-        paper_color: str = "white",
+        background_color: str | EllipsisType = ...,
+        paper_color: str | EllipsisType = ...,
         title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        legends_gap: int = 10,
-        font_family: str = 'Arial, "Liberation Sans", Arimo, Helvetica, "Nimbus Sans", sans-serif',
-        fonts: Sequence[BundledFont | tuple[Any, ...]] = (),
+        legends_gap: int | EllipsisType = ...,
+        font_family: str | EllipsisType = ...,
+        fonts: Sequence[BundledFont | tuple[Any, ...]] | EllipsisType = ...,
     ) -> None:
         setattr(self, "margins", MarginsConfiguration() if isinstance(margins, EllipsisType) else margins)
         setattr(self, "size", MaybePixelSize() if isinstance(size, EllipsisType) else size)
@@ -2634,16 +2668,24 @@ class FigureConfiguration(SchemaStruct):
                 else minimal_net_data_size
             ),
         )
-        setattr(self, "background_color", background_color)
-        setattr(self, "paper_color", paper_color)
+        setattr(self, "background_color", "white" if isinstance(background_color, EllipsisType) else background_color)
+        setattr(self, "paper_color", "white" if isinstance(paper_color, EllipsisType) else paper_color)
         setattr(
             self,
             "title_font",
             FontConfiguration(size=17, is_bold=True) if isinstance(title_font, EllipsisType) else title_font,
         )
-        setattr(self, "legends_gap", legends_gap)
-        setattr(self, "font_family", font_family)
-        setattr(self, "fonts", fonts)
+        setattr(self, "legends_gap", 10 if isinstance(legends_gap, EllipsisType) else legends_gap)
+        setattr(
+            self,
+            "font_family",
+            (
+                'Arial, "Liberation Sans", Arimo, Helvetica, "Nimbus Sans", sans-serif'
+                if isinstance(font_family, EllipsisType)
+                else font_family
+            ),
+        )
+        setattr(self, "fonts", () if isinstance(fonts, EllipsisType) else fonts)
 
     @property
     def margins(self) -> MarginsConfiguration:
@@ -2827,21 +2869,21 @@ class ScaleConfiguration(SchemaStruct):
     def __init__(
         self,
         *,
-        minimum: float | None = None,
-        maximum: float | None = None,
-        include_hidden: bool = True,
-        log_base: LogBase | None = None,
-        log_regularization: float = 0,
-        percent: bool = False,
-        ticks_digits: int | None = None,
+        minimum: float | None | EllipsisType = ...,
+        maximum: float | None | EllipsisType = ...,
+        include_hidden: bool | EllipsisType = ...,
+        log_base: LogBase | None | EllipsisType = ...,
+        log_regularization: float | EllipsisType = ...,
+        percent: bool | EllipsisType = ...,
+        ticks_digits: int | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "minimum", minimum)
-        setattr(self, "maximum", maximum)
-        setattr(self, "include_hidden", include_hidden)
-        setattr(self, "log_base", log_base)
-        setattr(self, "log_regularization", log_regularization)
-        setattr(self, "percent", percent)
-        setattr(self, "ticks_digits", ticks_digits)
+        setattr(self, "minimum", None if isinstance(minimum, EllipsisType) else minimum)
+        setattr(self, "maximum", None if isinstance(maximum, EllipsisType) else maximum)
+        setattr(self, "include_hidden", True if isinstance(include_hidden, EllipsisType) else include_hidden)
+        setattr(self, "log_base", None if isinstance(log_base, EllipsisType) else log_base)
+        setattr(self, "log_regularization", 0 if isinstance(log_regularization, EllipsisType) else log_regularization)
+        setattr(self, "percent", False if isinstance(percent, EllipsisType) else percent)
+        setattr(self, "ticks_digits", None if isinstance(ticks_digits, EllipsisType) else ticks_digits)
 
 
 class AxisConfiguration(SchemaStruct):
@@ -2967,25 +3009,25 @@ class AxisConfiguration(SchemaStruct):
         self,
         *,
         scale: ScaleConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        position: AxisPosition = AxisPosition.EdgePosition,
-        position_value: float | None = None,
-        show_ticks: bool = True,
-        ticks_angle: float | None = None,
+        position: AxisPosition | EllipsisType = ...,
+        position_value: float | None | EllipsisType = ...,
+        show_ticks: bool | EllipsisType = ...,
+        ticks_angle: float | None | EllipsisType = ...,
         ticks_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        show_grid: bool = True,
-        grid_color: str = "lightgrey",
-        title: str | None = None,
+        show_grid: bool | EllipsisType = ...,
+        grid_color: str | EllipsisType = ...,
+        title: str | None | EllipsisType = ...,
         title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "scale", ScaleConfiguration() if isinstance(scale, EllipsisType) else scale)
-        setattr(self, "position", position)
-        setattr(self, "position_value", position_value)
-        setattr(self, "show_ticks", show_ticks)
-        setattr(self, "ticks_angle", ticks_angle)
+        setattr(self, "position", AxisPosition.EdgePosition if isinstance(position, EllipsisType) else position)
+        setattr(self, "position_value", None if isinstance(position_value, EllipsisType) else position_value)
+        setattr(self, "show_ticks", True if isinstance(show_ticks, EllipsisType) else show_ticks)
+        setattr(self, "ticks_angle", None if isinstance(ticks_angle, EllipsisType) else ticks_angle)
         setattr(self, "ticks_font", FontConfiguration(size=12) if isinstance(ticks_font, EllipsisType) else ticks_font)
-        setattr(self, "show_grid", show_grid)
-        setattr(self, "grid_color", grid_color)
-        setattr(self, "title", title)
+        setattr(self, "show_grid", True if isinstance(show_grid, EllipsisType) else show_grid)
+        setattr(self, "grid_color", "lightgrey" if isinstance(grid_color, EllipsisType) else grid_color)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
         setattr(
             self,
             "title_font",
@@ -3089,15 +3131,15 @@ class LineConfiguration(SchemaStruct):
     def __init__(
         self,
         *,
-        width: float | None = None,
-        style: LineStyle | None = LineStyle.SolidLine,
-        is_filled: bool = False,
-        color: str | None = None,
+        width: float | None | EllipsisType = ...,
+        style: LineStyle | None | EllipsisType = ...,
+        is_filled: bool | EllipsisType = ...,
+        color: str | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "width", width)
-        setattr(self, "style", style)
-        setattr(self, "is_filled", is_filled)
-        setattr(self, "color", color)
+        setattr(self, "width", None if isinstance(width, EllipsisType) else width)
+        setattr(self, "style", LineStyle.SolidLine if isinstance(style, EllipsisType) else style)
+        setattr(self, "is_filled", False if isinstance(is_filled, EllipsisType) else is_filled)
+        setattr(self, "color", None if isinstance(color, EllipsisType) else color)
 
 
 class BandConfiguration(SchemaStruct):
@@ -3132,9 +3174,12 @@ class BandConfiguration(SchemaStruct):
     """
 
     def __init__(
-        self, *, offset: float | None = None, line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...
+        self,
+        *,
+        offset: float | None | EllipsisType = ...,
+        line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "offset", offset)
+        setattr(self, "offset", None if isinstance(offset, EllipsisType) else offset)
         setattr(self, "line", LineConfiguration() if isinstance(line, EllipsisType) else line)
 
     @property
@@ -3282,11 +3327,15 @@ class BandsData(SchemaStruct):
     """
 
     def __init__(
-        self, *, low_offset: float | None = None, middle_offset: float | None = None, high_offset: float | None = None
+        self,
+        *,
+        low_offset: float | None | EllipsisType = ...,
+        middle_offset: float | None | EllipsisType = ...,
+        high_offset: float | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "low_offset", low_offset)
-        setattr(self, "middle_offset", middle_offset)
-        setattr(self, "high_offset", high_offset)
+        setattr(self, "low_offset", None if isinstance(low_offset, EllipsisType) else low_offset)
+        setattr(self, "middle_offset", None if isinstance(middle_offset, EllipsisType) else middle_offset)
+        setattr(self, "high_offset", None if isinstance(high_offset, EllipsisType) else high_offset)
 
 
 class AutomaticColors(Palette):
@@ -3320,8 +3369,8 @@ class AutomaticColors(Palette):
     ``None``, the value of a shown entity can't be empty.
     """
 
-    def __init__(self, *, empty_color: str | None = "grey") -> None:
-        setattr(self, "empty_color", empty_color)
+    def __init__(self, *, empty_color: str | None | EllipsisType = ...) -> None:
+        setattr(self, "empty_color", "grey" if isinstance(empty_color, EllipsisType) else empty_color)
 
 
 class NamedPalette(NumericPalette):
@@ -3525,11 +3574,11 @@ class ComputedCategoricalPalette(Palette):
         *,
         categories: npt.ArrayLike,
         palette: NumericPalette | str | Sequence[tuple[Any, Any]] | EllipsisType = ...,
-        empty_color: str | None = "grey",
+        empty_color: str | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "categories", categories)
         setattr(self, "palette", NamedPalette(name="HSV") if isinstance(palette, EllipsisType) else palette)
-        setattr(self, "empty_color", empty_color)
+        setattr(self, "empty_color", "grey" if isinstance(empty_color, EllipsisType) else empty_color)
 
     @property
     def categories(self) -> npt.NDArray[Any]:
@@ -3639,19 +3688,19 @@ class LegendConfiguration(SchemaStruct):
     def __init__(
         self,
         *,
-        show: bool = False,
-        width: int | None = None,
-        height: float | None = None,
-        column: int | None = None,
-        order: float | None = None,
+        show: bool | EllipsisType = ...,
+        width: int | None | EllipsisType = ...,
+        height: float | None | EllipsisType = ...,
+        column: int | None | EllipsisType = ...,
+        order: float | None | EllipsisType = ...,
         font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "show", show)
-        setattr(self, "width", width)
-        setattr(self, "height", height)
-        setattr(self, "column", column)
-        setattr(self, "order", order)
+        setattr(self, "show", False if isinstance(show, EllipsisType) else show)
+        setattr(self, "width", None if isinstance(width, EllipsisType) else width)
+        setattr(self, "height", None if isinstance(height, EllipsisType) else height)
+        setattr(self, "column", None if isinstance(column, EllipsisType) else column)
+        setattr(self, "order", None if isinstance(order, EllipsisType) else order)
         setattr(self, "font", FontConfiguration(size=12) if isinstance(font, EllipsisType) else font)
         setattr(
             self,
@@ -3753,19 +3802,19 @@ class SizesConfiguration(SchemaStruct):
     def __init__(
         self,
         *,
-        fixed: float | None = None,
+        fixed: float | None | EllipsisType = ...,
         scale: ScaleConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        smallest: float = 6,
-        span: float = 12,
+        smallest: float | EllipsisType = ...,
+        span: float | EllipsisType = ...,
         legend: LegendConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        title: str | None = None,
+        title: str | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "fixed", fixed)
+        setattr(self, "fixed", None if isinstance(fixed, EllipsisType) else fixed)
         setattr(self, "scale", ScaleConfiguration() if isinstance(scale, EllipsisType) else scale)
-        setattr(self, "smallest", smallest)
-        setattr(self, "span", span)
+        setattr(self, "smallest", 6 if isinstance(smallest, EllipsisType) else smallest)
+        setattr(self, "span", 12 if isinstance(span, EllipsisType) else span)
         setattr(self, "legend", LegendConfiguration() if isinstance(legend, EllipsisType) else legend)
-        setattr(self, "title", title)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
 
     @property
     def scale(self) -> ScaleConfiguration:
@@ -3959,19 +4008,19 @@ class ColorsConfiguration(SchemaStruct):
     def __init__(
         self,
         *,
-        palette: Palette | str | dict[Any, Any] | Sequence[tuple[Any, Any]] | None = None,
-        fixed: str | None = None,
-        by_density: bool = False,
+        palette: Palette | str | dict[Any, Any] | Sequence[tuple[Any, Any]] | None | EllipsisType = ...,
+        fixed: str | None | EllipsisType = ...,
+        by_density: bool | EllipsisType = ...,
         scale: ScaleConfiguration | tuple[Any, ...] | EllipsisType = ...,
         legend: LegendConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        title: str | None = None,
+        title: str | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "palette", palette)
-        setattr(self, "fixed", fixed)
-        setattr(self, "by_density", by_density)
+        setattr(self, "palette", None if isinstance(palette, EllipsisType) else palette)
+        setattr(self, "fixed", None if isinstance(fixed, EllipsisType) else fixed)
+        setattr(self, "by_density", False if isinstance(by_density, EllipsisType) else by_density)
         setattr(self, "scale", ScaleConfiguration() if isinstance(scale, EllipsisType) else scale)
         setattr(self, "legend", LegendConfiguration() if isinstance(legend, EllipsisType) else legend)
-        setattr(self, "title", title)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
 
     @property
     def palette(self) -> Palette | None:
@@ -4053,9 +4102,11 @@ class VectorValuesData(SchemaStruct):
     The title of the values.
     """
 
-    def __init__(self, *, vector: npt.ArrayLike | None = None, title: str | None = None) -> None:
-        setattr(self, "vector", vector)
-        setattr(self, "title", title)
+    def __init__(
+        self, *, vector: npt.ArrayLike | None | EllipsisType = ..., title: str | None | EllipsisType = ...
+    ) -> None:
+        setattr(self, "vector", None if isinstance(vector, EllipsisType) else vector)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
 
     @property
     def vector(self) -> npt.NDArray[Any] | None:
@@ -4114,10 +4165,16 @@ class NumberFormat(BaseHoverFormat):
     Group the digits by 3, with a narrow no-break space.
     """
 
-    def __init__(self, *, digits: int | None = None, sigdigits: int | None = None, separated: bool = True) -> None:
-        setattr(self, "digits", digits)
-        setattr(self, "sigdigits", sigdigits)
-        setattr(self, "separated", separated)
+    def __init__(
+        self,
+        *,
+        digits: int | None | EllipsisType = ...,
+        sigdigits: int | None | EllipsisType = ...,
+        separated: bool | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "digits", None if isinstance(digits, EllipsisType) else digits)
+        setattr(self, "sigdigits", None if isinstance(sigdigits, EllipsisType) else sigdigits)
+        setattr(self, "separated", True if isinstance(separated, EllipsisType) else separated)
 
 
 class PercentFormat(BaseHoverFormat):
@@ -4161,10 +4218,16 @@ class PercentFormat(BaseHoverFormat):
     Group the digits by 3, with a narrow no-break space.
     """
 
-    def __init__(self, *, digits: int | None = None, sigdigits: int | None = None, separated: bool = True) -> None:
-        setattr(self, "digits", digits)
-        setattr(self, "sigdigits", sigdigits)
-        setattr(self, "separated", separated)
+    def __init__(
+        self,
+        *,
+        digits: int | None | EllipsisType = ...,
+        sigdigits: int | None | EllipsisType = ...,
+        separated: bool | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "digits", None if isinstance(digits, EllipsisType) else digits)
+        setattr(self, "sigdigits", None if isinstance(sigdigits, EllipsisType) else sigdigits)
+        setattr(self, "separated", True if isinstance(separated, EllipsisType) else separated)
 
 
 class ScientificFormat(BaseHoverFormat):
@@ -4200,9 +4263,9 @@ class ScientificFormat(BaseHoverFormat):
     Group the digits by 3, with a narrow no-break space.
     """
 
-    def __init__(self, *, digits: int, separated: bool = True) -> None:
+    def __init__(self, *, digits: int, separated: bool | EllipsisType = ...) -> None:
         setattr(self, "digits", digits)
-        setattr(self, "separated", separated)
+        setattr(self, "separated", True if isinstance(separated, EllipsisType) else separated)
 
 
 class LogFormat(HoverFormat):
@@ -4243,10 +4306,12 @@ class LogFormat(HoverFormat):
     Show the exponent of the percent.
     """
 
-    def __init__(self, *, format: BaseHoverFormat, log_base: LogBase | None, percent: bool = False) -> None:
+    def __init__(
+        self, *, format: BaseHoverFormat, log_base: LogBase | None, percent: bool | EllipsisType = ...
+    ) -> None:
         setattr(self, "format", format)
         setattr(self, "log_base", log_base)
-        setattr(self, "percent", percent)
+        setattr(self, "percent", False if isinstance(percent, EllipsisType) else percent)
 
     @property
     def format(self) -> BaseHoverFormat:
@@ -4334,11 +4399,15 @@ class VectorHoverValues(VectorHoverLine):
     """
 
     def __init__(
-        self, *, values: npt.ArrayLike, title: str | None = None, hover_format: HoverFormat | None = None
+        self,
+        *,
+        values: npt.ArrayLike,
+        title: str | None | EllipsisType = ...,
+        hover_format: HoverFormat | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "values", values)
-        setattr(self, "title", title)
-        setattr(self, "hover_format", hover_format)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
+        setattr(self, "hover_format", None if isinstance(hover_format, EllipsisType) else hover_format)
 
     @property
     def values(self) -> npt.NDArray[Any]:
@@ -4442,11 +4511,15 @@ class MatrixHoverValues(MatrixHoverLine):
     """
 
     def __init__(
-        self, *, values: npt.ArrayLike, title: str | None = None, hover_format: HoverFormat | None = None
+        self,
+        *,
+        values: npt.ArrayLike,
+        title: str | None | EllipsisType = ...,
+        hover_format: HoverFormat | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "values", values)
-        setattr(self, "title", title)
-        setattr(self, "hover_format", hover_format)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
+        setattr(self, "hover_format", None if isinstance(hover_format, EllipsisType) else hover_format)
 
     @property
     def values(self) -> npt.NDArray[Any]:
@@ -4528,15 +4601,15 @@ class VectorEntitiesData(SchemaStruct):
     def __init__(
         self,
         *,
-        names: npt.ArrayLike | None = None,
-        hover_lines: Sequence[VectorHoverLine | npt.ArrayLike] = (),
-        mask: npt.ArrayLike | None = None,
-        order: npt.ArrayLike | None = None,
+        names: npt.ArrayLike | None | EllipsisType = ...,
+        hover_lines: Sequence[VectorHoverLine | npt.ArrayLike] | EllipsisType = ...,
+        mask: npt.ArrayLike | None | EllipsisType = ...,
+        order: npt.ArrayLike | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "names", names)
-        setattr(self, "hover_lines", hover_lines)
-        setattr(self, "mask", mask)
-        setattr(self, "order", order)
+        setattr(self, "names", None if isinstance(names, EllipsisType) else names)
+        setattr(self, "hover_lines", () if isinstance(hover_lines, EllipsisType) else hover_lines)
+        setattr(self, "mask", None if isinstance(mask, EllipsisType) else mask)
+        setattr(self, "order", None if isinstance(order, EllipsisType) else order)
 
     @property
     def names(self) -> npt.NDArray[Any] | None:
@@ -4611,7 +4684,7 @@ class VectorEntitiesData(SchemaStruct):
         the texts don't fit the entities, or if the entities already have hover lines of another size. The package of
         the language does it, by the code it sets with :py:obj:`set_graph_operations`.
         """
-        _call_graph_operation("add_hovers", self, {"hovers": hovers, "title": title})
+        _graph_operations().add_hovers(self, hovers, title=title)
 
 
 class ArrangementData(SchemaStruct):
@@ -4673,17 +4746,17 @@ class ArrangementData(SchemaStruct):
     def __init__(
         self,
         *,
-        hclust: Tree | None = None,
+        hclust: Tree | None | EllipsisType = ...,
         groups: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         subgroups: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         order_by: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
-        arrange_by: npt.ArrayLike | None = None,
+        arrange_by: npt.ArrayLike | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "hclust", hclust)
+        setattr(self, "hclust", None if isinstance(hclust, EllipsisType) else hclust)
         setattr(self, "groups", VectorValuesData() if isinstance(groups, EllipsisType) else groups)
         setattr(self, "subgroups", VectorValuesData() if isinstance(subgroups, EllipsisType) else subgroups)
         setattr(self, "order_by", VectorValuesData() if isinstance(order_by, EllipsisType) else order_by)
-        setattr(self, "arrange_by", arrange_by)
+        setattr(self, "arrange_by", None if isinstance(arrange_by, EllipsisType) else arrange_by)
 
     @property
     def groups(self) -> VectorValuesData:
@@ -4776,9 +4849,11 @@ class MatrixValuesData(SchemaStruct):
     The title of the values.
     """
 
-    def __init__(self, *, matrix: npt.ArrayLike | None = None, title: str | None = None) -> None:
-        setattr(self, "matrix", matrix)
-        setattr(self, "title", title)
+    def __init__(
+        self, *, matrix: npt.ArrayLike | None | EllipsisType = ..., title: str | None | EllipsisType = ...
+    ) -> None:
+        setattr(self, "matrix", None if isinstance(matrix, EllipsisType) else matrix)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
 
     @property
     def matrix(self) -> npt.NDArray[np.number[Any]] | None:
@@ -4817,8 +4892,8 @@ class MatrixEntitiesData(SchemaStruct):
         ("hover_lines", _write_sequence(_write_struct(MatrixHoverLine)), _read_sequence(_read_union(MatrixHoverLine))),
     )
 
-    def __init__(self, *, hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] = ()) -> None:
-        setattr(self, "hover_lines", hover_lines)
+    def __init__(self, *, hover_lines: Sequence[MatrixHoverLine | npt.ArrayLike] | EllipsisType = ...) -> None:
+        setattr(self, "hover_lines", () if isinstance(hover_lines, EllipsisType) else hover_lines)
 
     @property
     def hover_lines(self) -> Sequence[MatrixHoverLine]:
@@ -4849,7 +4924,7 @@ class MatrixEntitiesData(SchemaStruct):
         the texts don't fit the entities, or if the entities already have hover lines of another size. The package of
         the language does it, by the code it sets with :py:obj:`set_graph_operations`.
         """
-        _call_graph_operation("add_hovers", self, {"hovers": hovers, "title": title})
+        _graph_operations().add_hovers(self, hovers, title=title)
 
 
 class AnnotationData(SchemaStruct):
@@ -4896,11 +4971,11 @@ class AnnotationData(SchemaStruct):
         *,
         values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         colors: ColorsConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        is_shown: bool = True,
+        is_shown: bool | EllipsisType = ...,
     ) -> None:
         setattr(self, "values", VectorValuesData() if isinstance(values, EllipsisType) else values)
         setattr(self, "colors", ColorsConfiguration() if isinstance(colors, EllipsisType) else colors)
-        setattr(self, "is_shown", is_shown)
+        setattr(self, "is_shown", True if isinstance(is_shown, EllipsisType) else is_shown)
 
     @property
     def values(self) -> VectorValuesData:
@@ -4964,9 +5039,9 @@ class AnnotationSize(SchemaStruct):
     The gap between annotations, in pixels.
     """
 
-    def __init__(self, *, size: int = 16, gap: int = 2) -> None:
-        setattr(self, "size", size)
-        setattr(self, "gap", gap)
+    def __init__(self, *, size: int | EllipsisType = ..., gap: int | EllipsisType = ...) -> None:
+        setattr(self, "size", 16 if isinstance(size, EllipsisType) else size)
+        setattr(self, "gap", 2 if isinstance(gap, EllipsisType) else gap)
 
 
 class SubGraphsConfiguration(SchemaStruct):
@@ -5011,10 +5086,16 @@ class SubGraphsConfiguration(SchemaStruct):
     The least size of each sub-graph, in pixels, along the axis the sub-graphs are placed along.
     """
 
-    def __init__(self, *, separate: bool = False, gap: int = 10, minimal_size: int = 10) -> None:
-        setattr(self, "separate", separate)
-        setattr(self, "gap", gap)
-        setattr(self, "minimal_size", minimal_size)
+    def __init__(
+        self,
+        *,
+        separate: bool | EllipsisType = ...,
+        gap: int | EllipsisType = ...,
+        minimal_size: int | EllipsisType = ...,
+    ) -> None:
+        setattr(self, "separate", False if isinstance(separate, EllipsisType) else separate)
+        setattr(self, "gap", 10 if isinstance(gap, EllipsisType) else gap)
+        setattr(self, "minimal_size", 10 if isinstance(minimal_size, EllipsisType) else minimal_size)
 
 
 class ScattersConfiguration(SchemaStruct):
@@ -5062,13 +5143,13 @@ class ScattersConfiguration(SchemaStruct):
         *,
         colors: ColorsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         sizes: SizesConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        outline_width: float = 1,
-        outline_color: str = "white",
+        outline_width: float | EllipsisType = ...,
+        outline_color: str | EllipsisType = ...,
     ) -> None:
         setattr(self, "colors", ColorsConfiguration() if isinstance(colors, EllipsisType) else colors)
         setattr(self, "sizes", SizesConfiguration() if isinstance(sizes, EllipsisType) else sizes)
-        setattr(self, "outline_width", outline_width)
-        setattr(self, "outline_color", outline_color)
+        setattr(self, "outline_width", 1 if isinstance(outline_width, EllipsisType) else outline_width)
+        setattr(self, "outline_color", "white" if isinstance(outline_color, EllipsisType) else outline_color)
 
     @property
     def colors(self) -> ColorsConfiguration:
@@ -5151,14 +5232,14 @@ class LabelsConfiguration(SchemaStruct):
         self,
         *,
         font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        color: str | None = "black",
-        background_color: str | None = None,
+        color: str | None | EllipsisType = ...,
+        background_color: str | None | EllipsisType = ...,
         border: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
         line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
         setattr(self, "font", FontConfiguration(size=12, is_bold=True) if isinstance(font, EllipsisType) else font)
-        setattr(self, "color", color)
-        setattr(self, "background_color", background_color)
+        setattr(self, "color", "black" if isinstance(color, EllipsisType) else color)
+        setattr(self, "background_color", None if isinstance(background_color, EllipsisType) else background_color)
         setattr(self, "border", LineConfiguration(style=None) if isinstance(border, EllipsisType) else border)
         setattr(self, "line", LineConfiguration(width=1, color="grey") if isinstance(line, EllipsisType) else line)
 
@@ -5345,14 +5426,14 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
         figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
         x_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
         y_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        same_scale: bool = False,
+        same_scale: bool | EllipsisType = ...,
         points: ScattersConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        points_title: str | None = None,
+        points_title: str | None | EllipsisType = ...,
         labels: LabelsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         borders: ScattersConfiguration | tuple[Any, ...] | EllipsisType = ...,
         edges: ScattersConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        edges_style: LineStyle = LineStyle.SolidLine,
-        edges_over_points: bool = True,
+        edges_style: LineStyle | EllipsisType = ...,
+        edges_over_points: bool | EllipsisType = ...,
         vertical_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         horizontal_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         diagonal_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
@@ -5368,9 +5449,9 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
             "y_axis",
             AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(y_axis, EllipsisType) else y_axis,
         )
-        setattr(self, "same_scale", same_scale)
+        setattr(self, "same_scale", False if isinstance(same_scale, EllipsisType) else same_scale)
         setattr(self, "points", ScattersConfiguration() if isinstance(points, EllipsisType) else points)
-        setattr(self, "points_title", points_title)
+        setattr(self, "points_title", None if isinstance(points_title, EllipsisType) else points_title)
         setattr(self, "labels", LabelsConfiguration() if isinstance(labels, EllipsisType) else labels)
         setattr(
             self,
@@ -5390,8 +5471,8 @@ class PointsGraphConfiguration(AbstractGraphConfiguration):
                 else edges
             ),
         )
-        setattr(self, "edges_style", edges_style)
-        setattr(self, "edges_over_points", edges_over_points)
+        setattr(self, "edges_style", LineStyle.SolidLine if isinstance(edges_style, EllipsisType) else edges_style)
+        setattr(self, "edges_over_points", True if isinstance(edges_over_points, EllipsisType) else edges_over_points)
         setattr(
             self, "vertical_bands", BandsConfiguration() if isinstance(vertical_bands, EllipsisType) else vertical_bands
         )
@@ -5592,12 +5673,12 @@ class PointsData(SchemaStruct):
         colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         sizes: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         entities: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
-        label_directions: Sequence[LabelDirection | None] | None = None,
+        label_directions: Sequence[LabelDirection | None] | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "colors", VectorValuesData() if isinstance(colors, EllipsisType) else colors)
         setattr(self, "sizes", VectorValuesData() if isinstance(sizes, EllipsisType) else sizes)
         setattr(self, "entities", VectorEntitiesData() if isinstance(entities, EllipsisType) else entities)
-        setattr(self, "label_directions", label_directions)
+        setattr(self, "label_directions", None if isinstance(label_directions, EllipsisType) else label_directions)
 
     @property
     def colors(self) -> VectorValuesData:
@@ -5668,11 +5749,11 @@ class BordersData(SchemaStruct):
         *,
         colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         sizes: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
-        mask: npt.ArrayLike | None = None,
+        mask: npt.ArrayLike | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "colors", VectorValuesData() if isinstance(colors, EllipsisType) else colors)
         setattr(self, "sizes", VectorValuesData() if isinstance(sizes, EllipsisType) else sizes)
-        setattr(self, "mask", mask)
+        setattr(self, "mask", None if isinstance(mask, EllipsisType) else mask)
 
     @property
     def colors(self) -> VectorValuesData:
@@ -5795,16 +5876,16 @@ class EdgesData(SchemaStruct):
     def __init__(
         self,
         *,
-        points: Sequence[Edge | tuple[Any, ...]] | None = None,
+        points: Sequence[Edge | tuple[Any, ...]] | None | EllipsisType = ...,
         colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         sizes: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
-        styles: Sequence[LineStyle] | None = None,
+        styles: Sequence[LineStyle] | None | EllipsisType = ...,
         entities: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "points", points)
+        setattr(self, "points", None if isinstance(points, EllipsisType) else points)
         setattr(self, "colors", VectorValuesData() if isinstance(colors, EllipsisType) else colors)
         setattr(self, "sizes", VectorValuesData() if isinstance(sizes, EllipsisType) else sizes)
-        setattr(self, "styles", styles)
+        setattr(self, "styles", None if isinstance(styles, EllipsisType) else styles)
         setattr(self, "entities", VectorEntitiesData() if isinstance(entities, EllipsisType) else entities)
 
     @property
@@ -5985,10 +6066,13 @@ class SelectionData(SchemaStruct):
     )
 
     def __init__(
-        self, *, box: Box | tuple[Any, ...] | None = None, polygon: Sequence[Point | tuple[Any, ...]] | None = None
+        self,
+        *,
+        box: Box | tuple[Any, ...] | None | EllipsisType = ...,
+        polygon: Sequence[Point | tuple[Any, ...]] | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "box", box)
-        setattr(self, "polygon", polygon)
+        setattr(self, "box", None if isinstance(box, EllipsisType) else box)
+        setattr(self, "polygon", None if isinstance(polygon, EllipsisType) else polygon)
 
     @property
     def box(self) -> Box | None:
@@ -6104,7 +6188,7 @@ class PointsGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        figure_title: str | None = None,
+        figure_title: str | None | EllipsisType = ...,
         x: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         y: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         points: PointsData | tuple[Any, ...] | EllipsisType = ...,
@@ -6115,7 +6199,7 @@ class PointsGraphData(AbstractGraphData):
         diagonal_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
         selection: SelectionData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "figure_title", figure_title)
+        setattr(self, "figure_title", None if isinstance(figure_title, EllipsisType) else figure_title)
         setattr(self, "x", VectorValuesData() if isinstance(x, EllipsisType) else x)
         setattr(self, "y", VectorValuesData() if isinstance(y, EllipsisType) else y)
         setattr(self, "points", PointsData() if isinstance(points, EllipsisType) else points)
@@ -6504,12 +6588,12 @@ class LineGraphConfiguration(AbstractGraphConfiguration):
         figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
         x_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
         y_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        same_scale: bool = False,
+        same_scale: bool | EllipsisType = ...,
         line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        show_points: bool = False,
-        points_size: float | None = None,
-        points_color: str | None = None,
-        points_title: str | None = None,
+        show_points: bool | EllipsisType = ...,
+        points_size: float | None | EllipsisType = ...,
+        points_color: str | None | EllipsisType = ...,
+        points_title: str | None | EllipsisType = ...,
         vertical_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         horizontal_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         diagonal_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
@@ -6525,12 +6609,12 @@ class LineGraphConfiguration(AbstractGraphConfiguration):
             "y_axis",
             AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(y_axis, EllipsisType) else y_axis,
         )
-        setattr(self, "same_scale", same_scale)
+        setattr(self, "same_scale", False if isinstance(same_scale, EllipsisType) else same_scale)
         setattr(self, "line", LineConfiguration() if isinstance(line, EllipsisType) else line)
-        setattr(self, "show_points", show_points)
-        setattr(self, "points_size", points_size)
-        setattr(self, "points_color", points_color)
-        setattr(self, "points_title", points_title)
+        setattr(self, "show_points", False if isinstance(show_points, EllipsisType) else show_points)
+        setattr(self, "points_size", None if isinstance(points_size, EllipsisType) else points_size)
+        setattr(self, "points_color", None if isinstance(points_color, EllipsisType) else points_color)
+        setattr(self, "points_title", None if isinstance(points_title, EllipsisType) else points_title)
         setattr(
             self, "vertical_bands", BandsConfiguration() if isinstance(vertical_bands, EllipsisType) else vertical_bands
         )
@@ -6681,7 +6765,7 @@ class LineGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        figure_title: str | None = None,
+        figure_title: str | None | EllipsisType = ...,
         x: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         y: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         points: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
@@ -6689,7 +6773,7 @@ class LineGraphData(AbstractGraphData):
         horizontal_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
         diagonal_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "figure_title", figure_title)
+        setattr(self, "figure_title", None if isinstance(figure_title, EllipsisType) else figure_title)
         setattr(self, "x", VectorValuesData() if isinstance(x, EllipsisType) else x)
         setattr(self, "y", VectorValuesData() if isinstance(y, EllipsisType) else y)
         setattr(self, "points", VectorEntitiesData() if isinstance(points, EllipsisType) else points)
@@ -6978,17 +7062,17 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
         figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
         x_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
         y_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        same_scale: bool = False,
+        same_scale: bool | EllipsisType = ...,
         line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        show_points: bool = False,
-        points_size: float | None = None,
-        points_color: str | None = None,
-        points_title: str | None = None,
+        show_points: bool | EllipsisType = ...,
+        points_size: float | None | EllipsisType = ...,
+        points_color: str | None | EllipsisType = ...,
+        points_title: str | None | EllipsisType = ...,
         vertical_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         horizontal_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         diagonal_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         legend: LegendConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        stacking: Stacking | None = None,
+        stacking: Stacking | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
         setattr(
@@ -7001,12 +7085,12 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
             "y_axis",
             AxisConfiguration(position=AxisPosition.MinimumPosition) if isinstance(y_axis, EllipsisType) else y_axis,
         )
-        setattr(self, "same_scale", same_scale)
+        setattr(self, "same_scale", False if isinstance(same_scale, EllipsisType) else same_scale)
         setattr(self, "line", LineConfiguration() if isinstance(line, EllipsisType) else line)
-        setattr(self, "show_points", show_points)
-        setattr(self, "points_size", points_size)
-        setattr(self, "points_color", points_color)
-        setattr(self, "points_title", points_title)
+        setattr(self, "show_points", False if isinstance(show_points, EllipsisType) else show_points)
+        setattr(self, "points_size", None if isinstance(points_size, EllipsisType) else points_size)
+        setattr(self, "points_color", None if isinstance(points_color, EllipsisType) else points_color)
+        setattr(self, "points_title", None if isinstance(points_title, EllipsisType) else points_title)
         setattr(
             self, "vertical_bands", BandsConfiguration() if isinstance(vertical_bands, EllipsisType) else vertical_bands
         )
@@ -7019,7 +7103,7 @@ class LinesGraphConfiguration(AbstractGraphConfiguration):
             self, "diagonal_bands", BandsConfiguration() if isinstance(diagonal_bands, EllipsisType) else diagonal_bands
         )
         setattr(self, "legend", LegendConfiguration() if isinstance(legend, EllipsisType) else legend)
-        setattr(self, "stacking", stacking)
+        setattr(self, "stacking", None if isinstance(stacking, EllipsisType) else stacking)
 
     @property
     def figure(self) -> FigureConfiguration:
@@ -7247,26 +7331,26 @@ class LineData(AbstractPartData):
         x: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         y: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         points: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
-        name: str | None = None,
-        hover: str | None = None,
-        is_shown: bool = True,
-        color: str | None = None,
-        width: float | None = None,
-        style: LineStyle | None = None,
-        points_size: float | None = None,
-        points_color: str | None = None,
+        name: str | None | EllipsisType = ...,
+        hover: str | None | EllipsisType = ...,
+        is_shown: bool | EllipsisType = ...,
+        color: str | None | EllipsisType = ...,
+        width: float | None | EllipsisType = ...,
+        style: LineStyle | None | EllipsisType = ...,
+        points_size: float | None | EllipsisType = ...,
+        points_color: str | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "x", VectorValuesData() if isinstance(x, EllipsisType) else x)
         setattr(self, "y", VectorValuesData() if isinstance(y, EllipsisType) else y)
         setattr(self, "points", VectorEntitiesData() if isinstance(points, EllipsisType) else points)
-        setattr(self, "name", name)
-        setattr(self, "hover", hover)
-        setattr(self, "is_shown", is_shown)
-        setattr(self, "color", color)
-        setattr(self, "width", width)
-        setattr(self, "style", style)
-        setattr(self, "points_size", points_size)
-        setattr(self, "points_color", points_color)
+        setattr(self, "name", None if isinstance(name, EllipsisType) else name)
+        setattr(self, "hover", None if isinstance(hover, EllipsisType) else hover)
+        setattr(self, "is_shown", True if isinstance(is_shown, EllipsisType) else is_shown)
+        setattr(self, "color", None if isinstance(color, EllipsisType) else color)
+        setattr(self, "width", None if isinstance(width, EllipsisType) else width)
+        setattr(self, "style", None if isinstance(style, EllipsisType) else style)
+        setattr(self, "points_size", None if isinstance(points_size, EllipsisType) else points_size)
+        setattr(self, "points_color", None if isinstance(points_color, EllipsisType) else points_color)
 
     @property
     def x(self) -> VectorValuesData:
@@ -7352,16 +7436,16 @@ class LinesGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        figure_title: str | None = None,
-        lines: Sequence[LineData | tuple[Any, ...]] = (),
-        order: npt.ArrayLike | None = None,
+        figure_title: str | None | EllipsisType = ...,
+        lines: Sequence[LineData | tuple[Any, ...]] | EllipsisType = ...,
+        order: npt.ArrayLike | None | EllipsisType = ...,
         vertical_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
         horizontal_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
         diagonal_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "figure_title", figure_title)
-        setattr(self, "lines", lines)
-        setattr(self, "order", order)
+        setattr(self, "figure_title", None if isinstance(figure_title, EllipsisType) else figure_title)
+        setattr(self, "lines", () if isinstance(lines, EllipsisType) else lines)
+        setattr(self, "order", None if isinstance(order, EllipsisType) else order)
         setattr(self, "vertical_bands", BandsData() if isinstance(vertical_bands, EllipsisType) else vertical_bands)
         setattr(
             self, "horizontal_bands", BandsData() if isinstance(horizontal_bands, EllipsisType) else horizontal_bands
@@ -7550,8 +7634,8 @@ class BarsConfiguration(SchemaStruct):
     The gap between adjacent bars, in pixels.
     """
 
-    def __init__(self, *, gap: int = 2) -> None:
-        setattr(self, "gap", gap)
+    def __init__(self, *, gap: int | EllipsisType = ...) -> None:
+        setattr(self, "gap", 2 if isinstance(gap, EllipsisType) else gap)
 
 
 class BarsGraphConfiguration(AbstractGraphConfiguration):
@@ -7632,7 +7716,7 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
         value_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
         bar_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
         value_bands: BandsConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        values_orientation: ValuesOrientation = ValuesOrientation.VerticalValues,
+        values_orientation: ValuesOrientation | EllipsisType = ...,
         colors: ColorsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         bars: BarsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
@@ -7646,7 +7730,11 @@ class BarsGraphConfiguration(AbstractGraphConfiguration):
             AxisConfiguration(position=AxisPosition.ZeroPosition) if isinstance(bar_axis, EllipsisType) else bar_axis,
         )
         setattr(self, "value_bands", BandsConfiguration() if isinstance(value_bands, EllipsisType) else value_bands)
-        setattr(self, "values_orientation", values_orientation)
+        setattr(
+            self,
+            "values_orientation",
+            ValuesOrientation.VerticalValues if isinstance(values_orientation, EllipsisType) else values_orientation,
+        )
         setattr(self, "colors", ColorsConfiguration() if isinstance(colors, EllipsisType) else colors)
         setattr(self, "bars", BarsConfiguration() if isinstance(bars, EllipsisType) else bars)
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
@@ -7817,20 +7905,20 @@ class BarsGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        figure_title: str | None = None,
+        figure_title: str | None | EllipsisType = ...,
         values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
         colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
-        annotations: Sequence[AnnotationData | tuple[Any, ...]] = (),
-        annotations_order: npt.ArrayLike | None = None,
+        annotations: Sequence[AnnotationData | tuple[Any, ...]] | EllipsisType = ...,
+        annotations_order: npt.ArrayLike | None | EllipsisType = ...,
         value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "figure_title", figure_title)
+        setattr(self, "figure_title", None if isinstance(figure_title, EllipsisType) else figure_title)
         setattr(self, "values", VectorValuesData() if isinstance(values, EllipsisType) else values)
         setattr(self, "bars", VectorEntitiesData() if isinstance(bars, EllipsisType) else bars)
         setattr(self, "colors", VectorValuesData() if isinstance(colors, EllipsisType) else colors)
-        setattr(self, "annotations", annotations)
-        setattr(self, "annotations_order", annotations_order)
+        setattr(self, "annotations", () if isinstance(annotations, EllipsisType) else annotations)
+        setattr(self, "annotations_order", None if isinstance(annotations_order, EllipsisType) else annotations_order)
         setattr(self, "value_bands", BandsData() if isinstance(value_bands, EllipsisType) else value_bands)
 
     @property
@@ -8120,13 +8208,13 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
         figure: FigureConfiguration | tuple[Any, ...] | EllipsisType = ...,
         value_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
         bar_axis: AxisConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        values_orientation: ValuesOrientation = ValuesOrientation.VerticalValues,
+        values_orientation: ValuesOrientation | EllipsisType = ...,
         bars: BarsConfiguration | tuple[Any, ...] | EllipsisType = ...,
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
         annotations_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
         sub_graphs: SubGraphsConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        stacking: Stacking | None = None,
-        mirrored: bool = False,
+        stacking: Stacking | None | EllipsisType = ...,
+        mirrored: bool | EllipsisType = ...,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
         setattr(self, "value_axis", AxisConfiguration() if isinstance(value_axis, EllipsisType) else value_axis)
@@ -8135,7 +8223,11 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
             "bar_axis",
             AxisConfiguration(position=AxisPosition.ZeroPosition) if isinstance(bar_axis, EllipsisType) else bar_axis,
         )
-        setattr(self, "values_orientation", values_orientation)
+        setattr(
+            self,
+            "values_orientation",
+            ValuesOrientation.VerticalValues if isinstance(values_orientation, EllipsisType) else values_orientation,
+        )
         setattr(self, "bars", BarsConfiguration() if isinstance(bars, EllipsisType) else bars)
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
         setattr(
@@ -8148,8 +8240,8 @@ class SeriesBarsGraphConfiguration(AbstractGraphConfiguration):
             ),
         )
         setattr(self, "sub_graphs", SubGraphsConfiguration() if isinstance(sub_graphs, EllipsisType) else sub_graphs)
-        setattr(self, "stacking", stacking)
-        setattr(self, "mirrored", mirrored)
+        setattr(self, "stacking", None if isinstance(stacking, EllipsisType) else stacking)
+        setattr(self, "mirrored", False if isinstance(mirrored, EllipsisType) else mirrored)
 
     @property
     def figure(self) -> FigureConfiguration:
@@ -8309,17 +8401,17 @@ class SeriesData(AbstractPartData):
         *,
         values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
-        name: str | None = None,
-        hover: str | None = None,
-        is_shown: bool = True,
-        color: str | None = None,
+        name: str | None | EllipsisType = ...,
+        hover: str | None | EllipsisType = ...,
+        is_shown: bool | EllipsisType = ...,
+        color: str | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "values", VectorValuesData() if isinstance(values, EllipsisType) else values)
         setattr(self, "bars", VectorEntitiesData() if isinstance(bars, EllipsisType) else bars)
-        setattr(self, "name", name)
-        setattr(self, "hover", hover)
-        setattr(self, "is_shown", is_shown)
-        setattr(self, "color", color)
+        setattr(self, "name", None if isinstance(name, EllipsisType) else name)
+        setattr(self, "hover", None if isinstance(hover, EllipsisType) else hover)
+        setattr(self, "is_shown", True if isinstance(is_shown, EllipsisType) else is_shown)
+        setattr(self, "color", None if isinstance(color, EllipsisType) else color)
 
     @property
     def values(self) -> VectorValuesData:
@@ -8400,19 +8492,19 @@ class SeriesBarsGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        figure_title: str | None = None,
-        series: Sequence[SeriesData | tuple[Any, ...]] = (),
-        order: npt.ArrayLike | None = None,
+        figure_title: str | None | EllipsisType = ...,
+        series: Sequence[SeriesData | tuple[Any, ...]] | EllipsisType = ...,
+        order: npt.ArrayLike | None | EllipsisType = ...,
         bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
-        annotations: Sequence[AnnotationData | tuple[Any, ...]] = (),
-        annotations_order: npt.ArrayLike | None = None,
+        annotations: Sequence[AnnotationData | tuple[Any, ...]] | EllipsisType = ...,
+        annotations_order: npt.ArrayLike | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "figure_title", figure_title)
-        setattr(self, "series", series)
-        setattr(self, "order", order)
+        setattr(self, "figure_title", None if isinstance(figure_title, EllipsisType) else figure_title)
+        setattr(self, "series", () if isinstance(series, EllipsisType) else series)
+        setattr(self, "order", None if isinstance(order, EllipsisType) else order)
         setattr(self, "bars", VectorEntitiesData() if isinstance(bars, EllipsisType) else bars)
-        setattr(self, "annotations", annotations)
-        setattr(self, "annotations_order", annotations_order)
+        setattr(self, "annotations", () if isinstance(annotations, EllipsisType) else annotations)
+        setattr(self, "annotations_order", None if isinstance(annotations_order, EllipsisType) else annotations_order)
 
     @property
     def series(self) -> Sequence[SeriesData]:
@@ -8682,19 +8774,27 @@ class DistributionConfiguration(SchemaStruct):
     def __init__(
         self,
         *,
-        values_orientation: ValuesOrientation = ValuesOrientation.HorizontalValues,
-        style: DistributionStyle = DistributionStyle.CurveDistribution,
+        values_orientation: ValuesOrientation | EllipsisType = ...,
+        style: DistributionStyle | EllipsisType = ...,
         line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        normalize: bool = False,
-        cumulative_descending: bool = False,
-        points_title: str | None = None,
+        normalize: bool | EllipsisType = ...,
+        cumulative_descending: bool | EllipsisType = ...,
+        points_title: str | None | EllipsisType = ...,
     ) -> None:
-        setattr(self, "values_orientation", values_orientation)
-        setattr(self, "style", style)
+        setattr(
+            self,
+            "values_orientation",
+            ValuesOrientation.HorizontalValues if isinstance(values_orientation, EllipsisType) else values_orientation,
+        )
+        setattr(self, "style", DistributionStyle.CurveDistribution if isinstance(style, EllipsisType) else style)
         setattr(self, "line", LineConfiguration(is_filled=True) if isinstance(line, EllipsisType) else line)
-        setattr(self, "normalize", normalize)
-        setattr(self, "cumulative_descending", cumulative_descending)
-        setattr(self, "points_title", points_title)
+        setattr(self, "normalize", False if isinstance(normalize, EllipsisType) else normalize)
+        setattr(
+            self,
+            "cumulative_descending",
+            False if isinstance(cumulative_descending, EllipsisType) else cumulative_descending,
+        )
+        setattr(self, "points_title", None if isinstance(points_title, EllipsisType) else points_title)
 
     @property
     def line(self) -> LineConfiguration:
@@ -9109,17 +9209,17 @@ class DistributionData(AbstractPartData):
         *,
         values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
         points: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
-        name: str | None = None,
-        hover: str | None = None,
-        is_shown: bool = True,
-        color: str | None = None,
+        name: str | None | EllipsisType = ...,
+        hover: str | None | EllipsisType = ...,
+        is_shown: bool | EllipsisType = ...,
+        color: str | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "values", VectorValuesData() if isinstance(values, EllipsisType) else values)
         setattr(self, "points", VectorEntitiesData() if isinstance(points, EllipsisType) else points)
-        setattr(self, "name", name)
-        setattr(self, "hover", hover)
-        setattr(self, "is_shown", is_shown)
-        setattr(self, "color", color)
+        setattr(self, "name", None if isinstance(name, EllipsisType) else name)
+        setattr(self, "hover", None if isinstance(hover, EllipsisType) else hover)
+        setattr(self, "is_shown", True if isinstance(is_shown, EllipsisType) else is_shown)
+        setattr(self, "color", None if isinstance(color, EllipsisType) else color)
 
     @property
     def values(self) -> VectorValuesData:
@@ -9188,12 +9288,12 @@ class DistributionGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        figure_title: str | None = None,
+        figure_title: str | None | EllipsisType = ...,
         distribution: DistributionData | tuple[Any, ...] | EllipsisType = ...,
         value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
         cumulative_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "figure_title", figure_title)
+        setattr(self, "figure_title", None if isinstance(figure_title, EllipsisType) else figure_title)
         setattr(self, "distribution", DistributionData() if isinstance(distribution, EllipsisType) else distribution)
         setattr(self, "value_bands", BandsData() if isinstance(value_bands, EllipsisType) else value_bands)
         setattr(
@@ -9309,18 +9409,20 @@ class DistributionsGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        figure_title: str | None = None,
-        distributions: Sequence[DistributionData | tuple[Any, ...]] = (),
-        order: npt.ArrayLike | None = None,
-        density_axis_title: str | None = None,
-        series_axis_title: str | None = None,
+        figure_title: str | None | EllipsisType = ...,
+        distributions: Sequence[DistributionData | tuple[Any, ...]] | EllipsisType = ...,
+        order: npt.ArrayLike | None | EllipsisType = ...,
+        density_axis_title: str | None | EllipsisType = ...,
+        series_axis_title: str | None | EllipsisType = ...,
         value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "figure_title", figure_title)
-        setattr(self, "distributions", distributions)
-        setattr(self, "order", order)
-        setattr(self, "density_axis_title", density_axis_title)
-        setattr(self, "series_axis_title", series_axis_title)
+        setattr(self, "figure_title", None if isinstance(figure_title, EllipsisType) else figure_title)
+        setattr(self, "distributions", () if isinstance(distributions, EllipsisType) else distributions)
+        setattr(self, "order", None if isinstance(order, EllipsisType) else order)
+        setattr(
+            self, "density_axis_title", None if isinstance(density_axis_title, EllipsisType) else density_axis_title
+        )
+        setattr(self, "series_axis_title", None if isinstance(series_axis_title, EllipsisType) else series_axis_title)
         setattr(self, "value_bands", BandsData() if isinstance(value_bands, EllipsisType) else value_bands)
 
     @property
@@ -9996,37 +10098,39 @@ class HeatmapSideConfiguration(SchemaStruct):
     def __init__(
         self,
         *,
-        title: str | None = None,
+        title: str | None | EllipsisType = ...,
         title_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        show_ticks: bool = True,
-        ticks_angle: float | None = None,
+        show_ticks: bool | EllipsisType = ...,
+        ticks_angle: float | None | EllipsisType = ...,
         ticks_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        alternate_names: bool = False,
-        ticks_source: TicksSource = TicksSource.EntriesTicks,
+        alternate_names: bool | EllipsisType = ...,
+        ticks_source: TicksSource | EllipsisType = ...,
         annotations: AnnotationSize | tuple[Any, ...] | EllipsisType = ...,
         annotations_font: FontConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        tree_source: TreeSource | None = None,
-        order_source: OrderSource | None = None,
-        linkage: HeatmapLinkage | None = None,
-        metric: HeatmapMetric | None = None,
-        include_hidden: bool = True,
-        groups_gap: int = 5,
-        subgroups_gap: int = 0,
-        dendogram_size: int = 0,
+        tree_source: TreeSource | None | EllipsisType = ...,
+        order_source: OrderSource | None | EllipsisType = ...,
+        linkage: HeatmapLinkage | None | EllipsisType = ...,
+        metric: HeatmapMetric | None | EllipsisType = ...,
+        include_hidden: bool | EllipsisType = ...,
+        groups_gap: int | EllipsisType = ...,
+        subgroups_gap: int | EllipsisType = ...,
+        dendogram_size: int | EllipsisType = ...,
         dendogram_line: LineConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        max_entries_per_pixel: int = 10,
+        max_entries_per_pixel: int | EllipsisType = ...,
     ) -> None:
-        setattr(self, "title", title)
+        setattr(self, "title", None if isinstance(title, EllipsisType) else title)
         setattr(
             self,
             "title_font",
             FontConfiguration(size=14, is_bold=True) if isinstance(title_font, EllipsisType) else title_font,
         )
-        setattr(self, "show_ticks", show_ticks)
-        setattr(self, "ticks_angle", ticks_angle)
+        setattr(self, "show_ticks", True if isinstance(show_ticks, EllipsisType) else show_ticks)
+        setattr(self, "ticks_angle", None if isinstance(ticks_angle, EllipsisType) else ticks_angle)
         setattr(self, "ticks_font", FontConfiguration(size=12) if isinstance(ticks_font, EllipsisType) else ticks_font)
-        setattr(self, "alternate_names", alternate_names)
-        setattr(self, "ticks_source", ticks_source)
+        setattr(self, "alternate_names", False if isinstance(alternate_names, EllipsisType) else alternate_names)
+        setattr(
+            self, "ticks_source", TicksSource.EntriesTicks if isinstance(ticks_source, EllipsisType) else ticks_source
+        )
         setattr(self, "annotations", AnnotationSize() if isinstance(annotations, EllipsisType) else annotations)
         setattr(
             self,
@@ -10037,18 +10141,22 @@ class HeatmapSideConfiguration(SchemaStruct):
                 else annotations_font
             ),
         )
-        setattr(self, "tree_source", tree_source)
-        setattr(self, "order_source", order_source)
-        setattr(self, "linkage", linkage)
-        setattr(self, "metric", metric)
-        setattr(self, "include_hidden", include_hidden)
-        setattr(self, "groups_gap", groups_gap)
-        setattr(self, "subgroups_gap", subgroups_gap)
-        setattr(self, "dendogram_size", dendogram_size)
+        setattr(self, "tree_source", None if isinstance(tree_source, EllipsisType) else tree_source)
+        setattr(self, "order_source", None if isinstance(order_source, EllipsisType) else order_source)
+        setattr(self, "linkage", None if isinstance(linkage, EllipsisType) else linkage)
+        setattr(self, "metric", None if isinstance(metric, EllipsisType) else metric)
+        setattr(self, "include_hidden", True if isinstance(include_hidden, EllipsisType) else include_hidden)
+        setattr(self, "groups_gap", 5 if isinstance(groups_gap, EllipsisType) else groups_gap)
+        setattr(self, "subgroups_gap", 0 if isinstance(subgroups_gap, EllipsisType) else subgroups_gap)
+        setattr(self, "dendogram_size", 0 if isinstance(dendogram_size, EllipsisType) else dendogram_size)
         setattr(
             self, "dendogram_line", LineConfiguration() if isinstance(dendogram_line, EllipsisType) else dendogram_line
         )
-        setattr(self, "max_entries_per_pixel", max_entries_per_pixel)
+        setattr(
+            self,
+            "max_entries_per_pixel",
+            10 if isinstance(max_entries_per_pixel, EllipsisType) else max_entries_per_pixel,
+        )
 
     @property
     def title_font(self) -> FontConfiguration:
@@ -10201,13 +10309,13 @@ class HeatmapGraphConfiguration(AbstractGraphConfiguration):
         entries: EntriesConfiguration | tuple[Any, ...] | EllipsisType = ...,
         rows: HeatmapSideConfiguration | tuple[Any, ...] | EllipsisType = ...,
         columns: HeatmapSideConfiguration | tuple[Any, ...] | EllipsisType = ...,
-        origin: HeatmapOrigin = HeatmapOrigin.HeatmapBottomLeft,
+        origin: HeatmapOrigin | EllipsisType = ...,
     ) -> None:
         setattr(self, "figure", FigureConfiguration() if isinstance(figure, EllipsisType) else figure)
         setattr(self, "entries", EntriesConfiguration() if isinstance(entries, EllipsisType) else entries)
         setattr(self, "rows", HeatmapSideConfiguration() if isinstance(rows, EllipsisType) else rows)
         setattr(self, "columns", HeatmapSideConfiguration() if isinstance(columns, EllipsisType) else columns)
-        setattr(self, "origin", origin)
+        setattr(self, "origin", HeatmapOrigin.HeatmapBottomLeft if isinstance(origin, EllipsisType) else origin)
 
     @property
     def figure(self) -> FigureConfiguration:
@@ -10302,13 +10410,13 @@ class HeatmapSideData(SchemaStruct):
         *,
         entities: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
         arrangement: ArrangementData | tuple[Any, ...] | EllipsisType = ...,
-        annotations: Sequence[AnnotationData | tuple[Any, ...]] = (),
-        annotations_order: npt.ArrayLike | None = None,
+        annotations: Sequence[AnnotationData | tuple[Any, ...]] | EllipsisType = ...,
+        annotations_order: npt.ArrayLike | None | EllipsisType = ...,
     ) -> None:
         setattr(self, "entities", VectorEntitiesData() if isinstance(entities, EllipsisType) else entities)
         setattr(self, "arrangement", ArrangementData() if isinstance(arrangement, EllipsisType) else arrangement)
-        setattr(self, "annotations", annotations)
-        setattr(self, "annotations_order", annotations_order)
+        setattr(self, "annotations", () if isinstance(annotations, EllipsisType) else annotations)
+        setattr(self, "annotations_order", None if isinstance(annotations_order, EllipsisType) else annotations_order)
 
     @property
     def entities(self) -> VectorEntitiesData:
@@ -10417,13 +10525,13 @@ class HeatmapGraphData(AbstractGraphData):
     def __init__(
         self,
         *,
-        figure_title: str | None = None,
+        figure_title: str | None | EllipsisType = ...,
         entries: MatrixValuesData | tuple[Any, ...] | EllipsisType = ...,
         cells: MatrixEntitiesData | tuple[Any, ...] | EllipsisType = ...,
         rows: HeatmapSideData | tuple[Any, ...] | EllipsisType = ...,
         columns: HeatmapSideData | tuple[Any, ...] | EllipsisType = ...,
     ) -> None:
-        setattr(self, "figure_title", figure_title)
+        setattr(self, "figure_title", None if isinstance(figure_title, EllipsisType) else figure_title)
         setattr(self, "entries", MatrixValuesData() if isinstance(entries, EllipsisType) else entries)
         setattr(self, "cells", MatrixEntitiesData() if isinstance(cells, EllipsisType) else cells)
         setattr(self, "rows", HeatmapSideData() if isinstance(rows, EllipsisType) else rows)
@@ -10699,7 +10807,7 @@ class HeatmapGraph(Graph):
         or their groups change. Raises a ``ValueError`` if the graph can't be drawn or placed, or a cell size isn't
         above zero. The package of the language does it, by the code it sets with :py:obj:`set_graph_operations`.
         """
-        return cast("MaybePixelSize", _call_graph_operation("data_size", self, {"cell_size": cell_size}))
+        return _graph_operations().data_size(self, cell_size=cell_size)
 
     def cell_size(self, *, data_size: PixelSize | tuple[Any, ...]) -> FloatSize:
         """
@@ -10709,7 +10817,7 @@ class HeatmapGraph(Graph):
         Raises a ``ValueError`` if the graph can't be drawn or placed, or the data size isn't above the gaps. The
         package of the language does it, by the code it sets with :py:obj:`set_graph_operations`.
         """
-        return cast("FloatSize", _call_graph_operation("cell_size", self, {"data_size": data_size}))
+        return _graph_operations().cell_size(self, data_size=data_size)
 
 
 class PixelRectangle(SchemaStruct):
@@ -11071,7 +11179,7 @@ _UNION_MEMBERS[MatrixHoverLine] = {"MatrixHoverTexts": MatrixHoverTexts, "Matrix
 
 def points_graph(
     *,
-    figure_title: str | None = None,
+    figure_title: str | None | EllipsisType = ...,
     x: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
     y: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
     points: PointsData | tuple[Any, ...] | EllipsisType = ...,
@@ -11106,7 +11214,7 @@ def points_graph(
 
 def line_graph(
     *,
-    figure_title: str | None = None,
+    figure_title: str | None | EllipsisType = ...,
     x: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
     y: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
     points: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
@@ -11135,9 +11243,9 @@ def line_graph(
 
 def lines_graph(
     *,
-    figure_title: str | None = None,
-    lines: Sequence[LineData | tuple[Any, ...]] = (),
-    order: npt.ArrayLike | None = None,
+    figure_title: str | None | EllipsisType = ...,
+    lines: Sequence[LineData | tuple[Any, ...]] | EllipsisType = ...,
+    order: npt.ArrayLike | None | EllipsisType = ...,
     vertical_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     horizontal_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     diagonal_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
@@ -11162,12 +11270,12 @@ def lines_graph(
 
 def bars_graph(
     *,
-    figure_title: str | None = None,
+    figure_title: str | None | EllipsisType = ...,
     values: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
     bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
     colors: VectorValuesData | tuple[Any, ...] | EllipsisType = ...,
-    annotations: Sequence[AnnotationData | tuple[Any, ...]] = (),
-    annotations_order: npt.ArrayLike | None = None,
+    annotations: Sequence[AnnotationData | tuple[Any, ...]] | EllipsisType = ...,
+    annotations_order: npt.ArrayLike | None | EllipsisType = ...,
     value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     configuration: BarsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
 ) -> BarsGraph:
@@ -11191,12 +11299,12 @@ def bars_graph(
 
 def series_bars_graph(
     *,
-    figure_title: str | None = None,
-    series: Sequence[SeriesData | tuple[Any, ...]] = (),
-    order: npt.ArrayLike | None = None,
+    figure_title: str | None | EllipsisType = ...,
+    series: Sequence[SeriesData | tuple[Any, ...]] | EllipsisType = ...,
+    order: npt.ArrayLike | None | EllipsisType = ...,
     bars: VectorEntitiesData | tuple[Any, ...] | EllipsisType = ...,
-    annotations: Sequence[AnnotationData | tuple[Any, ...]] = (),
-    annotations_order: npt.ArrayLike | None = None,
+    annotations: Sequence[AnnotationData | tuple[Any, ...]] | EllipsisType = ...,
+    annotations_order: npt.ArrayLike | None | EllipsisType = ...,
     configuration: SeriesBarsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
 ) -> SeriesBarsGraph:
     """
@@ -11218,7 +11326,7 @@ def series_bars_graph(
 
 def distribution_graph(
     *,
-    figure_title: str | None = None,
+    figure_title: str | None | EllipsisType = ...,
     distribution: DistributionData | tuple[Any, ...] | EllipsisType = ...,
     value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     cumulative_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
@@ -11241,11 +11349,11 @@ def distribution_graph(
 
 def distributions_graph(
     *,
-    figure_title: str | None = None,
-    distributions: Sequence[DistributionData | tuple[Any, ...]] = (),
-    order: npt.ArrayLike | None = None,
-    density_axis_title: str | None = None,
-    series_axis_title: str | None = None,
+    figure_title: str | None | EllipsisType = ...,
+    distributions: Sequence[DistributionData | tuple[Any, ...]] | EllipsisType = ...,
+    order: npt.ArrayLike | None | EllipsisType = ...,
+    density_axis_title: str | None | EllipsisType = ...,
+    series_axis_title: str | None | EllipsisType = ...,
     value_bands: BandsData | tuple[Any, ...] | EllipsisType = ...,
     configuration: DistributionsGraphConfiguration | tuple[Any, ...] | EllipsisType = ...,
 ) -> DistributionsGraph:
@@ -11268,7 +11376,7 @@ def distributions_graph(
 
 def heatmap_graph(
     *,
-    figure_title: str | None = None,
+    figure_title: str | None | EllipsisType = ...,
     entries: MatrixValuesData | tuple[Any, ...] | EllipsisType = ...,
     cells: MatrixEntitiesData | tuple[Any, ...] | EllipsisType = ...,
     rows: HeatmapSideData | tuple[Any, ...] | EllipsisType = ...,
@@ -12065,6 +12173,707 @@ class DistributionPartFields(PartFields[DistributionsGraph, DistributionData]):
         The color of the distribution.
         """
         self.data.color = value
+
+
+VectorDataLeaf: TypeAlias = VectorValuesData | VectorEntitiesData | ArrangementData
+"""
+A leaf which holds a value per entity: the values of a role, the entities they belong to, or the arrangement of the
+entities of a heatmap side.
+"""
+
+
+MatrixDataLeaf: TypeAlias = MatrixValuesData | MatrixEntitiesData
+"""
+A leaf which holds a value per entry of a matrix: the entries of a heatmap, or the cells they belong to.
+"""
+
+
+DataLeaf: TypeAlias = VectorDataLeaf | MatrixDataLeaf
+"""
+A leaf which holds graph data: a ``VectorDataLeaf`` or a ``MatrixDataLeaf``.
+"""
+
+
+ConfigurationLeaf: TypeAlias = AxisConfiguration | ScaleConfiguration | ColorsConfiguration | SizesConfiguration
+"""
+A leaf which holds graph configuration: how a role is shown.
+"""
+
+
+AnyLeaf: TypeAlias = DataLeaf | ConfigurationLeaf
+"""
+A ``DataLeaf`` or a ``ConfigurationLeaf``.
+"""
+
+
+DataContainer: TypeAlias = (
+    VectorFields[VectorConfigurationFields] | MatrixFields | VectorDataFields | MatrixDataFields | HeatmapSide
+)
+"""
+Anything which may hold graph data: a view, the data half of one, or a side of a heatmap. ``visit_data_sinks`` reaches
+the ``DataLeaf`` objects inside.
+"""
+
+
+ConfigurationContainer: TypeAlias = (
+    VectorFields[VectorConfigurationFields]
+    | MatrixFields
+    | AxisConfigurationFields
+    | ColorsConfigurationFields
+    | SizesConfigurationFields
+    | MatrixConfigurationFields
+)
+"""
+Anything which may hold graph configuration: a view, or the configuration half of one. ``visit_configuration_sinks``
+reaches the ``ConfigurationLeaf`` objects inside.
+"""
+
+
+AnyContainer: TypeAlias = DataContainer | ConfigurationContainer
+"""
+A ``DataContainer`` or a ``ConfigurationContainer``.
+"""
+
+
+DataSink: TypeAlias = DataContainer | DataLeaf
+"""
+One object which a put writes data into: a ``DataContainer`` or a ``DataLeaf``.
+"""
+
+
+ConfigurationSink: TypeAlias = ConfigurationContainer | ConfigurationLeaf
+"""
+One object which a put writes configuration into: a ``ConfigurationContainer`` or a ``ConfigurationLeaf``.
+"""
+
+
+AnySink: TypeAlias = AnyContainer | AnyLeaf
+"""
+Any one object which a put writes into: an ``AnyContainer`` or an ``AnyLeaf``. A part of a graph (a ``PartFields``)
+isn't a sink, since it may play several roles. A put is given one of its roles (e.g. ``part.x``) or its ``entities``
+instead.
+"""
+
+
+Sinks: TypeAlias = AnySink | Sequence[AnySink]
+"""
+What a put takes: one ``AnySink``, or a list of them, so one set of data can feed several places in the graph. A put
+writes only the leaves of the half it writes, and ignores the rest. So a mixed list is fine, and either half may match
+nothing at all.
+"""
+
+
+VectorDataSinks: TypeAlias = AnyContainer | ConfigurationLeaf | VectorDataLeaf | Sequence[AnySink]
+"""
+What a put which writes a value per entity takes: every ``Sinks`` but a ``MatrixDataLeaf``, which has no place for such
+a value.
+"""
+
+
+MatrixDataSinks: TypeAlias = AnyContainer | ConfigurationLeaf | MatrixDataLeaf | Sequence[AnySink]
+"""
+What a put which writes a value per entry of a matrix takes: every ``Sinks`` but a ``VectorDataLeaf``, which has no
+place for such a value.
+"""
+
+
+class MatrixNames(NamedTuple):
+    """
+    The names of the rows and of the columns.
+    """
+
+    name_per_row: npt.NDArray[Any] | None
+    """
+    The name of each row, or ``None`` if they have none.
+    """
+
+    name_per_column: npt.NDArray[Any] | None
+    """
+    The name of each column, or ``None`` if they have none.
+    """
+
+
+class GraphOperations(Protocol):
+    """
+    The code of the package of the language which does the graph operations it writes by hand, and the bodies of the
+    functions. A function's front checks its arguments, and calls its body with all of them. A computed default which is
+    left out reaches the body as ``...``, and the body computes it.
+    """
+
+    def flip_axes(self, graph: Graph) -> Graph:
+        """The body of :py:meth:`Graph.flip_axes`."""
+
+    def flip_axes_in_place(self, graph: Graph) -> Graph:
+        """The body of :py:meth:`Graph.flip_axes_in_place`."""
+
+    def clone_sharing_data(self, graph: Graph) -> Graph:
+        """The body of :py:meth:`Graph.clone_sharing_data`."""
+
+    def validate(self, graph: Graph) -> None:
+        """The body of :py:meth:`Graph.validate`."""
+
+    def compile(self, graph: Graph, *, size: MaybePixelSize | tuple[Any, ...] | EllipsisType) -> GraphFigure:
+        """The body of :py:meth:`Graph.compile`."""
+
+    def render(
+        self, graph: Graph, *, format: DrawingFormat, size: MaybePixelSize | tuple[Any, ...] | EllipsisType
+    ) -> Drawing:
+        """The body of :py:meth:`Graph.render`."""
+
+    def show(
+        self,
+        graph: Graph,
+        *,
+        format: DrawingFormat | EllipsisType,
+        directory: str | PathLike[str] | None | EllipsisType,
+        base_path: str | PathLike[str] | EllipsisType,
+        size: MaybePixelSize | tuple[Any, ...] | EllipsisType,
+    ) -> Drawing:
+        """The body of :py:meth:`Graph.show`."""
+
+    def save(
+        self,
+        graph: Graph,
+        *,
+        format: DrawingFormat | EllipsisType,
+        directory: str | PathLike[str] | None | EllipsisType,
+        base_path: str | PathLike[str] | EllipsisType,
+        size: MaybePixelSize | tuple[Any, ...] | EllipsisType,
+    ) -> None:
+        """The body of :py:meth:`Graph.save`."""
+
+    def data_size(self, graph: HeatmapGraph, *, cell_size: MaybeFloatSize | tuple[Any, ...]) -> MaybePixelSize:
+        """The body of :py:meth:`HeatmapGraph.data_size`."""
+
+    def cell_size(self, graph: HeatmapGraph, *, data_size: PixelSize | tuple[Any, ...]) -> FloatSize:
+        """The body of :py:meth:`HeatmapGraph.cell_size`."""
+
+    def add_hovers(
+        self, entities: VectorEntitiesData | MatrixEntitiesData, hovers: npt.ArrayLike, *, title: str | None
+    ) -> None:
+        """The body of :py:meth:`VectorEntitiesData.add_hovers` and :py:meth:`MatrixEntitiesData.add_hovers`."""
+
+    def visit_data_sinks(self, visitor: Callable[[DataLeaf], None], sinks: Sinks) -> None:
+        """The body of :py:func:`visit_data_sinks`."""
+
+    def visit_configuration_sinks(self, visitor: Callable[[ConfigurationLeaf], None], sinks: Sinks) -> None:
+        """The body of :py:func:`visit_configuration_sinks`."""
+
+    def visit_graph_parts(self, visitor: Callable[[Any], None], target: Sinks | Graph) -> None:
+        """The body of :py:func:`visit_graph_parts`."""
+
+    def put_vector_data(
+        self,
+        sinks: VectorDataSinks,
+        value_per_entry: npt.NDArray[Any],
+        *,
+        title: str | None,
+        hover_title: str | None | EllipsisType,
+        hover_format: HoverFormat | None,
+        is_hovered: bool,
+    ) -> None:
+        """The body of :py:func:`put_vector_data`."""
+
+    def put_vector_names_data(self, sinks: VectorDataSinks, name_per_entry: npt.NDArray[Any]) -> None:
+        """The body of :py:func:`put_vector_names_data`."""
+
+    def get_vector_names_data(self, sinks: VectorDataSinks) -> npt.NDArray[Any] | None:
+        """The body of :py:func:`get_vector_names_data`."""
+
+    def put_vector_mask_data(self, sinks: VectorDataSinks, is_shown_per_entry: npt.NDArray[np.bool_]) -> None:
+        """The body of :py:func:`put_vector_mask_data`."""
+
+    def put_vector_order_data(self, sinks: VectorDataSinks, order: npt.NDArray[np.integer[Any]]) -> None:
+        """The body of :py:func:`put_vector_order_data`."""
+
+    def put_vector_tree_data(self, sinks: VectorDataSinks, hclust: Tree | None) -> None:
+        """The body of :py:func:`put_vector_tree_data`."""
+
+    def put_matrix_data(
+        self,
+        sinks: MatrixDataSinks,
+        value_per_row_per_column: npt.NDArray[np.number[Any]],
+        *,
+        title: str | None,
+        hover_title: str | None | EllipsisType,
+        hover_format: HoverFormat | None,
+    ) -> None:
+        """The body of :py:func:`put_matrix_data`."""
+
+    def put_matrix_names_data(
+        self, sinks: MatrixDataSinks, *, name_per_row: npt.NDArray[Any], name_per_column: npt.NDArray[Any]
+    ) -> None:
+        """The body of :py:func:`put_matrix_names_data`."""
+
+    def get_matrix_names_data(self, sinks: MatrixDataSinks) -> MatrixNames:
+        """The body of :py:func:`get_matrix_names_data`."""
+
+    def put_entities_data(self, sinks: VectorDataSinks, source: VectorEntitiesData) -> None:
+        """The body of :py:func:`put_entities_data`."""
+
+    def put_arrangement_data(self, sinks: VectorDataSinks, source: ArrangementData) -> None:
+        """The body of :py:func:`put_arrangement_data`."""
+
+    def put_placement(self, target: HeatmapSide, placement: SidePlacement) -> None:
+        """The body of :py:func:`put_placement`."""
+
+    def copy_entities(self, *, destination: VectorDataSinks, source: HeatmapSide) -> None:
+        """The body of :py:func:`copy_entities`."""
+
+    def copy_arrangement(self, *, destination: VectorDataSinks, source: HeatmapSide) -> None:
+        """The body of :py:func:`copy_arrangement`."""
+
+    def copy_annotations(self, *, destination: HeatmapSide, source: HeatmapSide) -> None:
+        """The body of :py:func:`copy_annotations`."""
+
+    def copy_configuration(self, *, destination: HeatmapSide, source: HeatmapSide) -> None:
+        """The body of :py:func:`copy_configuration`."""
+
+    def copy_side(self, *, destination: HeatmapSide, source: HeatmapSide, placement: SidePlacement) -> None:
+        """The body of :py:func:`copy_side`."""
+
+
+# The code of the package of the language (see ``set_graph_operations``), or ``None`` before one is set.
+_GRAPH_OPERATIONS: GraphOperations | None = None
+
+
+def set_graph_operations(operations: GraphOperations | None) -> None:
+    """
+    Set the code of the package of the language, which does the graph operations it writes by hand and the bodies of the
+    functions (see :py:obj:`GraphOperations`), or clear it with ``None``. ``somegraphspy`` sets it when it is imported.
+    """
+    global _GRAPH_OPERATIONS  # pylint: disable=global-statement
+    _GRAPH_OPERATIONS = operations
+
+
+# The code of the package of the language. Fail if none is set.
+def _graph_operations() -> GraphOperations:
+    if _GRAPH_OPERATIONS is None:
+        raise RuntimeError("no code is set to do the graph operations (import somegraphspy)")
+    return _GRAPH_OPERATIONS
+
+
+def visit_data_sinks(visitor: Callable[[DataLeaf], None], sinks: Sinks) -> None:
+    """
+    Call a visitor on each data leaf which the sinks reach. A leaf is visited once, however many sinks reach it. All the
+    roles of the same entities share them, and a hover line is added to them, so it is added once. A matrix is walked
+    into its entries only, not into the entities of its rows and columns, which a value per entry doesn't fit. It
+    refuses a sink which isn't an ``AnySink``.
+
+    ``visitor``: The function to call on each leaf.
+
+    ``sinks``: The sinks.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().visit_data_sinks(_check_callable(visitor, "visit_data_sinks.visitor"), sinks)
+
+
+def visit_configuration_sinks(visitor: Callable[[ConfigurationLeaf], None], sinks: Sinks) -> None:
+    """
+    Call a visitor on each configuration leaf which the sinks reach, once (see ``visit_data_sinks``). It refuses a sink
+    which isn't an ``AnySink``.
+
+    ``visitor``: The function to call on each leaf.
+
+    ``sinks``: The sinks.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().visit_configuration_sinks(_check_callable(visitor, "visit_configuration_sinks.visitor"), sinks)
+
+
+def visit_graph_parts(visitor: Callable[[Any], None], target: Sinks | Graph) -> None:
+    """
+    Call a visitor on every struct which the target reaches: a whole graph, or some sinks. Each is visited once, however
+    many reach it, before the structs it holds. A view, and a half of one, are visited too. The walk doesn't go into a
+    leaf, the struct of a role (such as an :py:obj:`AxisConfiguration`), which the visitor handles whole. A put uses
+    ``visit_data_sinks`` or ``visit_configuration_sinks`` instead. These call the visitor only on the leaves of their
+    half. It refuses a target which isn't a graph or ``Sinks``.
+
+    ``visitor``: The function to call on each struct.
+
+    ``target``: A graph, or some sinks.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().visit_graph_parts(_check_callable(visitor, "visit_graph_parts.visitor"), target)
+
+
+def put_vector_data(
+    sinks: VectorDataSinks,
+    value_per_entry: npt.ArrayLike,
+    *,
+    title: str | None | EllipsisType = ...,
+    hover_title: str | None | EllipsisType = ...,
+    hover_format: HoverFormat | None | EllipsisType = ...,
+    is_hovered: bool | EllipsisType = ...,
+) -> None:
+    """
+    Put a value per entry into the sinks: as the values of a role, with the ``title``, and as a hover line of the
+    entities, unless it isn't ``is_hovered``. The values are stored as they are: their configuration put says how to
+    show them. That put should match the ``hover_format`` (e.g. a percent axis and a percent hover). It refuses a sink
+    of a matrix, which has no place for a value per entity, and entities which already have hover lines of another size.
+
+    ``sinks``: The sinks.
+
+    ``value_per_entry``: The value of each entry: numbers or strings.
+
+    ``title``: The title of the values, and the prefix of their hover line. ``None`` gives no title. The default is
+    ``None``.
+
+    ``hover_title``: The prefix of the hover line, instead of the ``title``. ``None`` gives no prefix. The default is
+    the ``title``.
+
+    ``hover_format``: How to show each value in the hover line (e.g. as a percent). It doesn't change the values.
+    ``None`` shows a floating point number with 3 significant digits, and any other value as it is. The default is
+    ``None``.
+
+    ``is_hovered``: Whether the values are also a hover line of the entities. Values which only arrange the entries,
+    whose numbers mean nothing to the viewer, aren't. The default is ``True``.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_vector_data(
+        sinks,
+        _to_array(value_per_entry, "put_vector_data.value_per_entry", _NUMBERS_OR_STRINGS),
+        title=None if isinstance(title, EllipsisType) else _check_maybe_str(title, "put_vector_data.title"),
+        hover_title=(
+            hover_title
+            if isinstance(hover_title, EllipsisType)
+            else _check_maybe_str(hover_title, "put_vector_data.hover_title")
+        ),
+        hover_format=(
+            None
+            if isinstance(hover_format, EllipsisType)
+            else (
+                None
+                if hover_format is None
+                else _check_union(HoverFormat, (), array_members=(), map_member=None, pairs_member=None)(
+                    hover_format, "put_vector_data.hover_format"
+                )
+            )
+        ),
+        is_hovered=(
+            True if isinstance(is_hovered, EllipsisType) else _check_bool(is_hovered, "put_vector_data.is_hovered")
+        ),
+    )
+
+
+def put_vector_names_data(sinks: VectorDataSinks, name_per_entry: npt.ArrayLike) -> None:
+    """
+    Name the entities of the sinks. Where the graph has room to label the entities, the names are their tick labels.
+    They are also the first line of the hover of each entity. Entities which already have names must have the same
+    names, in the same order, so the values written so far stay under their names. It refuses a sink of a matrix, which
+    has no place for a value per entity, and entities which already have other names.
+
+    ``sinks``: The sinks.
+
+    ``name_per_entry``: The name of each entity.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_vector_names_data(
+        sinks, _to_array(name_per_entry, "put_vector_names_data.name_per_entry", _STRINGS)
+    )
+
+
+def get_vector_names_data(sinks: VectorDataSinks) -> npt.NDArray[Any] | None:
+    """
+    The names of the entities of the sinks, as ``put_vector_names_data`` gave them. This lets a fill get the data of the
+    entities which were already named, without being told again which entries they are. Entities with no names don't
+    count. It refuses sinks which reach entities with different names.
+
+    ``sinks``: The sinks.
+
+    Returns the name of each entity, or ``None`` if none of the entities have names.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    return _graph_operations().get_vector_names_data(sinks)
+
+
+def put_vector_mask_data(sinks: VectorDataSinks, is_shown_per_entry: npt.ArrayLike) -> None:
+    """
+    Hide the entities of the sinks which the mask doesn't show. Hidden entities are still part of the data, so they take
+    part in whatever is computed from it, unless the configuration says otherwise. It refuses a sink of a matrix, which
+    has no place for a value per entity.
+
+    ``sinks``: The sinks.
+
+    ``is_shown_per_entry``: Whether each entity is shown.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_vector_mask_data(
+        sinks, _to_array(is_shown_per_entry, "put_vector_mask_data.is_shown_per_entry", _BOOLEANS)
+    )
+
+
+def put_vector_order_data(sinks: VectorDataSinks, order: npt.ArrayLike) -> None:
+    """
+    Give the entities of the sinks an order: a permutation of their indices. What the order means depends on the graph:
+    the order the points are drawn in, the order of the bars, or the layout of a heatmap side. It refuses a sink of a
+    matrix, which has no place for a value per entity.
+
+    ``sinks``: The sinks.
+
+    ``order``: The order.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_vector_order_data(sinks, _to_array(order, "put_vector_order_data.order", _INTEGERS))
+
+
+def put_vector_tree_data(sinks: VectorDataSinks, hclust: Tree | None) -> None:
+    """
+    Give the arrangement of the sinks (of the sides of a heatmap among them) a clustering tree of its entries, or none.
+    It refuses a sink of a matrix, which has no place for a value per entity.
+
+    ``sinks``: The sinks.
+
+    ``hclust``: The tree, or ``None`` for none.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_vector_tree_data(
+        sinks, _check_maybe(_check_instance(Tree))(hclust, "put_vector_tree_data.hclust")
+    )
+
+
+def put_matrix_data(
+    sinks: MatrixDataSinks,
+    value_per_row_per_column: npt.ArrayLike,
+    *,
+    title: str | None | EllipsisType = ...,
+    hover_title: str | None | EllipsisType = ...,
+    hover_format: HoverFormat | None | EllipsisType = ...,
+) -> None:
+    """
+    Put a value per entry of a matrix into the sinks: as the values of the entries, with the ``title``, and as a hover
+    line of the cells. The twin of ``put_vector_data``. The entities of the rows and of the columns aren't written. Each
+    of them is sized by one side, so they are named by ``put_matrix_names_data``. It refuses a sink of a vector, which
+    has no place for a value per entry of a matrix, and cells which already have hover lines of another size.
+
+    ``sinks``: The sinks.
+
+    ``value_per_row_per_column``: The value of each entry.
+
+    ``title``: The title of the values, and the prefix of their hover line. ``None`` gives no title. The default is
+    ``None``.
+
+    ``hover_title``: The prefix of the hover line, instead of the ``title``. ``None`` gives no prefix. The default is
+    the ``title``.
+
+    ``hover_format``: How to show each value in the hover line (e.g. as a percent). It doesn't change the values.
+    ``None`` shows a floating point number with 3 significant digits. The default is ``None``.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_matrix_data(
+        sinks,
+        _to_matrix(value_per_row_per_column, "put_matrix_data.value_per_row_per_column", _NUMBERS),
+        title=None if isinstance(title, EllipsisType) else _check_maybe_str(title, "put_matrix_data.title"),
+        hover_title=(
+            hover_title
+            if isinstance(hover_title, EllipsisType)
+            else _check_maybe_str(hover_title, "put_matrix_data.hover_title")
+        ),
+        hover_format=(
+            None
+            if isinstance(hover_format, EllipsisType)
+            else (
+                None
+                if hover_format is None
+                else _check_union(HoverFormat, (), array_members=(), map_member=None, pairs_member=None)(
+                    hover_format, "put_matrix_data.hover_format"
+                )
+            )
+        ),
+    )
+
+
+def put_matrix_names_data(
+    sinks: MatrixDataSinks, *, name_per_row: npt.ArrayLike, name_per_column: npt.ArrayLike
+) -> None:
+    """
+    Name the rows and the columns of the matrix sinks. The twin of ``put_vector_names_data``, with the same check of the
+    names the entities already have. The rows and the columns are named together. A matrix is walked into its entries
+    only, so this is what reaches the entities of its sides. A configuration has no rows or columns, so it is ignored.
+    It refuses a sink of a vector, which has no rows or columns, and rows or columns which already have other names.
+
+    ``sinks``: The sinks.
+
+    ``name_per_row``: The name of each row.
+
+    ``name_per_column``: The name of each column.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_matrix_names_data(
+        sinks,
+        name_per_row=_to_array(name_per_row, "put_matrix_names_data.name_per_row", _STRINGS),
+        name_per_column=_to_array(name_per_column, "put_matrix_names_data.name_per_column", _STRINGS),
+    )
+
+
+def get_matrix_names_data(sinks: MatrixDataSinks) -> MatrixNames:
+    """
+    The names of the rows and of the columns of the matrix sinks, as ``put_matrix_names_data`` gave them. The twin of
+    ``get_vector_names_data``. It refuses a sink of a vector, which has no rows or columns, and sinks which reach rows,
+    or columns, with different names.
+
+    ``sinks``: The sinks.
+
+    Returns a :py:obj:`MatrixNames`: the names of the rows and of the columns.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    return _graph_operations().get_matrix_names_data(sinks)
+
+
+def put_entities_data(sinks: VectorDataSinks, source: VectorEntitiesData | tuple[Any, ...]) -> None:
+    """
+    Put the entities of a source into the entities of the sinks: its names, hover lines, mask and order. Each hover line
+    is a new line, which shares the arrays of the source's line. It refuses a sink of a matrix, which has no place for a
+    value per entity.
+
+    ``sinks``: The sinks.
+
+    ``source``: The entities to put.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_entities_data(sinks, _to_struct(source, "put_entities_data.source", VectorEntitiesData))
+
+
+def put_arrangement_data(sinks: VectorDataSinks, source: ArrangementData | tuple[Any, ...]) -> None:
+    """
+    Put an arrangement into the arrangement of the sinks (of the sides of a heatmap among them): its tree, groups,
+    subgroups, ``order_by`` values and ``arrange_by`` matrix. The tree is the source's. The groups, subgroups and
+    ``order_by`` values are new structs, which share the arrays of the source's. It refuses a sink of a matrix, which
+    has no place for a value per entity.
+
+    ``sinks``: The sinks.
+
+    ``source``: The arrangement to put.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_arrangement_data(sinks, _to_struct(source, "put_arrangement_data.source", ArrangementData))
+
+
+def put_placement(target: HeatmapSide, placement: SidePlacement | tuple[Any, ...]) -> None:
+    """
+    Put a computed placement into a side of a heatmap. The side is then placed exactly as the placement says, without
+    clustering or slanting anything. The placement's order becomes the ``order`` of the entities, and the placement's
+    tree becomes the ``hclust`` of the arrangement. The inputs of the side which computed its own placement then have no
+    effect, and giving an input with no effect is an error (see :py:obj:`HeatmapSideConfiguration`). So this also clears
+    them: the ``tree_source``, ``order_source``, ``linkage`` and ``metric`` of its configuration, the ``arrange_by``
+    matrix and the ``order_by`` values of its arrangement (their title stays), and its groups if its ``groups_gap`` is
+    0, and likewise its subgroups if its ``subgroups_gap`` is 0. What is cleared depends on the configuration of the
+    side, so put a configuration into it first.
+
+    ``target``: The side of a heatmap.
+
+    ``placement``: The placement.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().put_placement(
+        _check_instance(HeatmapSide)(target, "put_placement.target"),
+        _to_struct(placement, "put_placement.placement", SidePlacement),
+    )
+
+
+def copy_entities(*, destination: VectorDataSinks, source: HeatmapSide) -> None:
+    """
+    Copy the entities of a side of a heatmap into the entities of the sinks: its names, hover lines, mask and order.
+    This is ``put_entities_data`` of the entities of the ``source``. It refuses a sink of a matrix, which has no place
+    for a value per entity.
+
+    ``destination``: The sinks to copy into.
+
+    ``source``: The side to copy from.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().copy_entities(
+        destination=destination, source=_check_instance(HeatmapSide)(source, "copy_entities.source")
+    )
+
+
+def copy_arrangement(*, destination: VectorDataSinks, source: HeatmapSide) -> None:
+    """
+    Copy the arrangement of a side of a heatmap into the arrangement of the sinks (of the sides of a heatmap among
+    them): its tree, groups, subgroups, ``order_by`` values and ``arrange_by`` matrix. This is ``put_arrangement_data``
+    of the arrangement of the ``source``. It refuses a sink of a matrix, which has no place for a value per entity.
+
+    ``destination``: The sinks to copy into.
+
+    ``source``: The side to copy from.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().copy_arrangement(
+        destination=destination, source=_check_instance(HeatmapSide)(source, "copy_arrangement.source")
+    )
+
+
+def copy_annotations(*, destination: HeatmapSide, source: HeatmapSide) -> None:
+    """
+    Copy the annotations of a side of a heatmap into another side, and the order they are shown in. Each annotation is a
+    new struct, which shares the arrays of the source's.
+
+    ``destination``: The side to copy into.
+
+    ``source``: The side to copy from.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().copy_annotations(
+        destination=_check_instance(HeatmapSide)(destination, "copy_annotations.destination"),
+        source=_check_instance(HeatmapSide)(source, "copy_annotations.source"),
+    )
+
+
+def copy_configuration(*, destination: HeatmapSide, source: HeatmapSide) -> None:
+    """
+    Copy the configuration of a side of a heatmap into another side. The side's configuration becomes a new struct,
+    which is a clone of the source's.
+
+    ``destination``: The side to copy into.
+
+    ``source``: The side to copy from.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().copy_configuration(
+        destination=_check_instance(HeatmapSide)(destination, "copy_configuration.destination"),
+        source=_check_instance(HeatmapSide)(source, "copy_configuration.source"),
+    )
+
+
+def copy_side(*, destination: HeatmapSide, source: HeatmapSide, placement: SidePlacement | tuple[Any, ...]) -> None:
+    """
+    Copy everything about a side of a heatmap into another side: its entities, arrangement, annotations and
+    configuration, then its placement (``put_placement``). The ``destination`` is then laid out exactly as the
+    ``source``, even when the data of their graphs differ. The ``placement`` is the source's, as it was before the copy.
+    When both sides are in one graph, the copy changes the source's graph too, so take its placement first.
+
+    ``destination``: The side to copy into.
+
+    ``source``: The side to copy from.
+
+    ``placement``: The placement of the side to copy from.
+
+    Raises a ``ValueError`` if an argument is invalid, or as the body refuses it.
+    """
+    _graph_operations().copy_side(
+        destination=_check_instance(HeatmapSide)(destination, "copy_side.destination"),
+        source=_check_instance(HeatmapSide)(source, "copy_side.source"),
+        placement=_to_struct(placement, "copy_side.placement", SidePlacement),
+    )
 
 
 NAMED_COLOR_SCALES: dict[str, list[tuple[float, str]]] = {

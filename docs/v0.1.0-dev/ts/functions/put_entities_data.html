@@ -13,10 +13,11 @@
 <section class="tsd-panel">
 <ul class="tsd-signatures">
 <li class="">
-<div class="tsd-signature tsd-anchor-link" id="put_entities_data"><span class="tsd-kind-call-signature">put_entities_data</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/VectorDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">VectorDataSinks</a><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">source</span><span class="tsd-signature-symbol">:</span> <a href="../classes/VectorEntitiesData.html" class="tsd-signature-type tsd-kind-class">VectorEntitiesData</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_entities_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
+<div class="tsd-signature tsd-anchor-link" id="put_entities_data"><span class="tsd-kind-call-signature">put_entities_data</span><span class="tsd-signature-symbol">(</span><span class="tsd-kind-parameter">sinks</span><span class="tsd-signature-symbol">:</span> <a href="../types/VectorDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">VectorDataSinks</a><span class="tsd-signature-symbol">,</span> <span class="tsd-kind-parameter">source</span><span class="tsd-signature-symbol">:</span> <a href="../types/VectorEntitiesDataInput.html" class="tsd-signature-type tsd-kind-type-alias">VectorEntitiesDataInput</a><span class="tsd-signature-symbol">)</span><span class="tsd-signature-symbol">:</span> <span class="tsd-signature-type">void</span><a href="#put_entities_data" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></div>
 <div class="tsd-description">
 <div class="tsd-comment tsd-typography"><p>Put the entities of a source into the entities of the sinks: its names, hover lines, mask and order. Each hover line
-is a new line, which shares the arrays of the source's line.</p>
+is a new line, which shares the arrays of the source's line. It refuses a sink of a matrix, which has no place for a
+value per entity.</p>
 </div>
 <div class="tsd-parameters">
 <h4 class="tsd-parameters-title">Parameters</h4>
@@ -24,13 +25,13 @@ is a new line, which shares the arrays of the source's line.</p>
 <li><span><span class="tsd-kind-parameter">sinks</span>: <a href="../types/VectorDataSinks.html" class="tsd-signature-type tsd-kind-type-alias">VectorDataSinks</a></span>
 <div class="tsd-comment tsd-typography"><p>The sinks.</p>
 </div></li>
-<li><span><span class="tsd-kind-parameter">source</span>: <a href="../classes/VectorEntitiesData.html" class="tsd-signature-type tsd-kind-class">VectorEntitiesData</a></span>
+<li><span><span class="tsd-kind-parameter">source</span>: <a href="../types/VectorEntitiesDataInput.html" class="tsd-signature-type tsd-kind-type-alias">VectorEntitiesDataInput</a></span>
 <div class="tsd-comment tsd-typography"><p>The entities to put.</p>
 </div></li></ul></div>
 <h4 class="tsd-returns-title">Returns <span class="tsd-signature-type">void</span></h4>
 <div class="tsd-comment tsd-typography">
 <div class="tsd-tag-throws">
-<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If a sink is of a matrix, which has no place for a value per entity.</p>
+<h4 class="tsd-anchor-link" id="throws">Throws<a href="#throws" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h4><p>If an argument is invalid, or as the body refuses it.</p>
 </div></div></div></li></ul></section></div>
 <div class="col-sidebar">
 <div class="page-menu">

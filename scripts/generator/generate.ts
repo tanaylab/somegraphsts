@@ -1,9 +1,10 @@
-// Generate the code of one language from the schema files (the inputs and the outputs), the views file and the
-// constants file (each with its schema), formatted, into a directory. The outputs file refers to the inputs file by
-// its file name, so the two files are in the same directory.
+// Generate the code of one language from the schema files (the inputs and the outputs), the views file, the constants
+// file and the functions file (each with its schema), formatted, into a directory. The outputs file refers to the
+// inputs file by its file name, so the two files are in the same directory.
 //
 // Usage: node scripts/generator/generate.ts <inputs.schema.json> <outputs.schema.json> <views.json>
-//     <views.schema.json> <constants.json> <constants.schema.json> <language> <output directory>
+//     <views.schema.json> <constants.json> <constants.schema.json> <functions.json> <functions.schema.json> <language>
+//     <output directory>
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +22,7 @@ import {
     typescript_types,
 } from "./emit_typescript.ts";
 import { with_constants } from "./load_constants.ts";
+import { with_functions } from "./load_functions.ts";
 import { load_schema, type SchemaFile } from "./load_schema.ts";
 import { with_views } from "./load_views.ts";
 import type { Model } from "./model.ts";
@@ -156,13 +158,20 @@ export interface ConstantsFiles {
     readonly schema: SchemaFile;
 }
 
+/** The functions file, and the schema it is valid by. */
+export interface FunctionsFiles {
+    readonly functions: SchemaFile;
+    readonly schema: SchemaFile;
+}
+
 /**
- * Generate the files of one language from the schema files, the views file and the constants file.
+ * Generate the files of one language from the schema files, the views file, the constants file and the functions file.
  *
  * @param inputs The inputs schema file.
  * @param outputs The outputs schema file.
  * @param views The views file, and its schema.
  * @param constants The constants file, and its schema.
+ * @param functions The functions file, and its schema.
  * @param language The language to generate.
  * @param directory The directory the files go to (the TypeScript files import the support module relative to it).
  * @returns The formatted content of each file, by its name.
@@ -172,14 +181,19 @@ export async function generate(
     outputs: SchemaFile,
     views: ViewsFiles,
     constants: ConstantsFiles,
+    functions: FunctionsFiles,
     language: Language,
     directory: string,
 ): Promise<Map<string, string>> {
-    const model = with_constants(
-        with_views(load_schema(inputs, outputs), views.views, views.schema),
-        constants.constants,
-        constants.schema,
-        inputs,
+    const model = with_functions(
+        with_constants(
+            with_views(load_schema(inputs, outputs), views.views, views.schema),
+            constants.constants,
+            constants.schema,
+            inputs,
+        ),
+        functions.functions,
+        functions.schema,
     );
     return GENERATORS[language](inputs, outputs, model, directory);
 }
@@ -197,6 +211,8 @@ if (import.meta.main) {
         views_schema_path,
         constants_path,
         constants_schema_path,
+        functions_path,
+        functions_schema_path,
         language,
         output_directory,
         ...extra
@@ -208,14 +224,16 @@ if (import.meta.main) {
         views_schema_path === undefined ||
         constants_path === undefined ||
         constants_schema_path === undefined ||
+        functions_path === undefined ||
+        functions_schema_path === undefined ||
         !is_language(language) ||
         output_directory === undefined ||
         extra.length > 0
     ) {
         throw new Error(
             "usage: node scripts/generator/generate.ts <inputs.schema.json> <outputs.schema.json> <views.json> " +
-                `<views.schema.json> <constants.json> <constants.schema.json> <${LANGUAGES.join("|")}> ` +
-                "<output directory>",
+                "<views.schema.json> <constants.json> <constants.schema.json> <functions.json> " +
+                `<functions.schema.json> <${LANGUAGES.join("|")}> <output directory>`,
         );
     }
     const files = await generate(
@@ -223,6 +241,7 @@ if (import.meta.main) {
         read_schema_file(outputs_path),
         { views: read_schema_file(views_path), schema: read_schema_file(views_schema_path) },
         { constants: read_schema_file(constants_path), schema: read_schema_file(constants_schema_path) },
+        { functions: read_schema_file(functions_path), schema: read_schema_file(functions_schema_path) },
         language,
         output_directory,
     );

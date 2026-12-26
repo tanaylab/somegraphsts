@@ -130,7 +130,7 @@
         "language": "julia",
         "name": "ComputedCategoricalPalette",
         "aspect": "only ours",
-        "reason": "SomeGraphs.jl's categorical_palette computes the dictionary, where ours leaves it to TS (A7.74)."
+        "reason": "SomeGraphs.jl's categorical_palette computes the dictionary, where ours leaves it to TS."
     },
     {
         "language": "julia",
@@ -494,7 +494,19 @@
         "language": "python",
         "name": "ComputedCategoricalPalette",
         "aspect": "only ours",
-        "reason": "somegraphspy's categorical_palette computes the dict itself, where ours leaves it to TS (A7.74)."
+        "reason": "somegraphspy's categorical_palette computes the dict itself, where ours leaves it to TS."
+    },
+    {
+        "language": "python",
+        "name": "GraphOperations",
+        "aspect": "only ours",
+        "reason": "The protocol of the code somegraphspy sets, for the graph operations and the functions' bodies."
+    },
+    {
+        "language": "python",
+        "name": "MatrixNames",
+        "aspect": "only ours",
+        "reason": "The named result of get_matrix_names_data, which somegraphspy returns as a plain tuple."
     },
     {
         "language": "python",
@@ -937,13 +949,13 @@
         "language": "python",
         "name": "Drawing",
         "aspect": "only theirs",
-        "reason": "A result type, written by hand in each language (framework-F4-G1). Ours is in render/results.ts."
+        "reason": "A result type, written by hand in each language. Ours is in render/results.ts."
     },
     {
         "language": "python",
         "name": "GraphFigure",
         "aspect": "only theirs",
-        "reason": "A result type, written by hand in each language (framework-F4-G1). Ours is in render/results.ts."
+        "reason": "A result type, written by hand in each language. Ours is in render/results.ts."
     },
     {
         "language": "python",

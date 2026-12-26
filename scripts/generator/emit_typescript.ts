@@ -42,23 +42,33 @@ import { isDeepStrictEqual } from "node:util";
 import { Ajv2020, standalone_code } from "../typescript_tools.ts";
 import { ascii_quoted, constant_struct } from "./constant_values.ts";
 import { doc_text, wrapped_lines } from "./docs.ts";
+import { pascal_name, value_check } from "./function_types.ts";
 import type { SchemaFile } from "./load_schema.ts";
 import { part_fields_name, resolved_type, view_method_names } from "./load_views.ts";
 import {
+    ANY_SINK_NAME,
     builder_name,
     type ConstantType,
     default_base_path,
     type Doc,
+    type DocLiteral,
+    type DocPart,
     type Dtype,
     element_dtypes,
     type Field,
     type FieldType,
     FILE_SUFFIXES,
+    type FunctionParameter,
+    type FunctionValue,
+    GRAPH_NAME,
     type GraphKind,
+    HEATMAP_SIDE_NAME,
     INDEX_NAME,
     type JsonValue,
     type Model,
     type ScalarName,
+    type SchemaFunction,
+    type SinkType,
     type StructDefinition,
     TREE_FIELD_NAMES,
     TREE_NAME,
@@ -67,6 +77,7 @@ import {
     type UnionDefinition,
     type View,
     type ViewPath,
+    VISITOR_LEAVES,
 } from "./model.ts";
 import { struct_named, union_named } from "./order.ts";
 import { type PairsShorthand, union_shorthands } from "./shorthands.ts";
@@ -97,6 +108,8 @@ const SUPPORT_NAMES = [
     "check_array",
     "check_boolean",
     "check_enum",
+    "check_function",
+    "check_given",
     "check_index",
     "check_instance",
     "check_integer",
@@ -331,6 +344,8 @@ export function typescript_types(
                 unreachable(definition);
         }
     }
+    // The functions come first, since their checks use the input types and the shapes of the structs and unions.
+    const functions = function_blocks(context);
     blocks.push(
         ...input_types(context),
         ...wire_blocks(context),
@@ -338,6 +353,7 @@ export function typescript_types(
         ...context.model.graphs.map(builder_text),
         ...constants(context),
         ...context.view_blocks,
+        ...functions,
     );
     const imports = [
         ...(context.flip_imports.size > 0 ? [import_line(context.flip_imports, flips_module)] : []),
@@ -348,6 +364,274 @@ export function typescript_types(
         `import * as checks from "./check_schema.js";`,
     ].join("\n");
     return `${[GENERATED_HEADER, imports, ...blocks].join("\n\n")}\n`;
+}
+
+// The blocks of the functions: the sink types, then the type of the keyword parameters of each function and of its
+// named result, and its front, then the interface of the bodies, which the package registers among its graph
+// operations.
+function function_blocks(context: Context): string[] {
+    const { model } = context;
+    const blocks = model.sink_types.map((sink_type) => sink_type_block(sink_type, context));
+    for (const schema_function of model.functions) {
+        blocks.push(...function_type_blocks(schema_function, context), front_block(schema_function, context));
+    }
+    if (model.functions.length > 0) {
+        blocks.push(bodies_block(context));
+    }
+    return blocks;
+}
+
+// A sink type: the union of the types it takes, and of a list of any sinks if it takes one. A `VectorFields` holds any
+// of the configuration fields of a vector.
+function sink_type_block(sink_type: SinkType, context: Context): string {
+    const members = sink_type.members.map((member) => {
+        switch (member.kind) {
+            case "struct":
+            case "sink":
+                return member.name;
+            case "view":
+                if (member.name === "VectorFields") {
+                    const configuration = use_view(context, "VectorConfigurationFields", true);
+                    return `${use_view(context, member.name, true)}<${configuration}>`;
+                }
+                return use_view(context, member.name, true);
+            default:
+                return unreachable(member);
+        }
+    });
+    if (sink_type.is_or_list) {
+        members.push(`readonly ${ANY_SINK_NAME}[]`);
+    }
+    return `${doc_comment(sink_type.doc, "")}export type ${sink_type.name} = ${members.join(" | ")};`;
+}
+
+// The TypeScript types of a value of a function: what a front takes (`input`), and what its body takes, or the front
+// returns (`stored`).
+function value_types(
+    value: FunctionValue,
+    where: string,
+    context: Context,
+): { readonly input: string; readonly stored: string } {
+    const check = value_check(value, context.model, where);
+    const nullable = value.is_nullable ? " | null" : "";
+    switch (check.kind) {
+        case "field":
+            return { input: input_type(check.type, context), stored: stored_type(check.type, context) };
+        case "sinks": {
+            const names = value.types.map((type) => (type.kind === "sink" ? type.name : GRAPH_NAME));
+            const text = `${names.join(" | ")}${nullable}`;
+            return { input: text, stored: text };
+        }
+        case "visitor": {
+            if (value.is_nullable) {
+                throw new Error(`cannot generate TypeScript: ${where} is a callback which may be null`);
+            }
+            const leaf = VISITOR_LEAVES.get(check.name);
+            const text = leaf === undefined ? "(part: object) => void" : `(leaf: ${leaf}) => void`;
+            return { input: text, stored: text };
+        }
+        case "heatmap_side": {
+            const text = `${use_view(context, HEATMAP_SIDE_NAME, true)}${nullable}`;
+            return { input: text, stored: text };
+        }
+        default:
+            return unreachable(check);
+    }
+}
+
+// The expression which checks (and converts) an argument of a front, at a path (both expressions). A sink is checked
+// by the walk of the body, and only for being given.
+function argument_check(value: FunctionValue, argument: string, where: string, context: Context): string {
+    const check = value_check(value, context.model, where);
+    const path = quoted(where);
+    switch (check.kind) {
+        case "field":
+            return set_expression(check.type, argument, path, context, 0);
+        case "sinks":
+            return value.is_nullable ? argument : `${use(context, "check_given", false)}(${argument}, ${path})`;
+        case "visitor":
+            return `${use(context, "check_function", false)}(${argument}, ${path})`;
+        case "heatmap_side": {
+            const instance = (item: string, item_path: string): string =>
+                `${use(context, "check_instance", false)}(${item}, ${item_path}, ` +
+                `${use_view(context, HEATMAP_SIDE_NAME, false)}, ${quoted(HEATMAP_SIDE_NAME)})`;
+            if (!value.is_nullable) {
+                return instance(argument, path);
+            }
+            const [item, item_path] = parameters(0);
+            return (
+                `${use(context, "check_maybe", false)}(${argument}, ${path}, (${item}, ${item_path}) => ` +
+                `${instance(item, item_path)})`
+            );
+        }
+        default:
+            return unreachable(check);
+    }
+}
+
+// The expression of the argument a front passes to its body for a parameter: its checked value, or its literal default
+// if it was left out. A computed default is only a keyword's, which the front passes only when it is given.
+function body_argument(parameter: FunctionParameter, argument: string, where: string, context: Context): string {
+    const check = argument_check(parameter, argument, where, context);
+    return parameter.default.kind === "literal"
+        ? `${argument} === undefined ? ${JSON.stringify(parameter.default.value)} : ${check}`
+        : check;
+}
+
+// The doc of a parameter, with its default if it has one.
+function parameter_doc(parameter: FunctionParameter): Doc {
+    switch (parameter.default.kind) {
+        case "required":
+            return parameter.doc;
+        case "literal": {
+            const { value } = parameter.default;
+            const text: DocPart =
+                value === null || value === true || value === false
+                    ? { literal: String(value) as DocLiteral }
+                    : `\`${JSON.stringify(value)}\``;
+            return [...parameter.doc, " The default is ", text, "."];
+        }
+        case "computed":
+            return [...parameter.doc, " The default is ", ...parameter.default.doc, "."];
+        default:
+            return unreachable(parameter.default);
+    }
+}
+
+// The types of a function: of its keyword parameters (if it has any), and of its named result (if it has one).
+function function_type_blocks(schema_function: SchemaFunction, context: Context): string[] {
+    const blocks: string[] = [];
+    const keywords = schema_function.parameters.filter((parameter) => parameter.form === "keyword");
+    if (keywords.length > 0) {
+        const lines = keywords.map((parameter) => {
+            const optional = parameter.default.kind === "required" ? "" : "?";
+            const { input } = value_types(parameter, `${schema_function.name}.${parameter.name}`, context);
+            const declaration = `${INDENT}readonly ${parameter.name}${optional}: ${input};`;
+            return `${doc_comment(parameter_doc(parameter), INDENT)}${declaration}`;
+        });
+        blocks.push(
+            `/** The keyword parameters of {@link ${schema_function.name}}. */\n` +
+                `export interface ${pascal_name(schema_function.name, "Options")} {\n${lines.join("\n")}\n}`,
+        );
+    }
+    const { result } = schema_function;
+    if (result?.kind === "named") {
+        const lines = result.fields.map((field) => {
+            const { stored } = value_types(field, `${schema_function.name}.${field.name}`, context);
+            return `${doc_comment(field.doc, INDENT)}${INDENT}readonly ${field.name}: ${stored};`;
+        });
+        blocks.push(`${doc_comment(result.doc, "")}export interface ${result.name} {\n${lines.join("\n")}\n}`);
+    }
+    return blocks;
+}
+
+// The type a function returns.
+function result_type(schema_function: SchemaFunction, context: Context): string {
+    const { result } = schema_function;
+    if (result === null) {
+        return "void";
+    }
+    if (result.kind === "named") {
+        return result.name;
+    }
+    return value_types(result.value, `${schema_function.name} result`, context).stored;
+}
+
+// The front of a function: it checks its arguments, applies the literal defaults, and calls the body with every
+// parameter but a computed default which was left out. The keyword parameters are an options object.
+function front_block(schema_function: SchemaFunction, context: Context): string {
+    const { name } = schema_function;
+    const positional = schema_function.parameters.filter((parameter) => parameter.form === "positional");
+    const keywords = schema_function.parameters.filter((parameter) => parameter.form === "keyword");
+    const where = (parameter: FunctionParameter): string => `${name}.${parameter.name}`;
+    const parameters = positional.map((parameter) => {
+        const optional = parameter.default.kind === "required" ? "" : "?";
+        return `${parameter.name}${optional}: ${value_types(parameter, where(parameter), context).input}`;
+    });
+    const paragraphs = [
+        doc_markdown(schema_function.doc),
+        ...positional.map((parameter) => `@param ${parameter.name} ${doc_markdown(parameter_doc(parameter))}`),
+    ];
+    const lines: string[] = [];
+    const call_arguments = positional.map((parameter) =>
+        body_argument(parameter, parameter.name, where(parameter), context),
+    );
+    if (keywords.length > 0) {
+        const options_name = pascal_name(name, "Options");
+        const is_required = keywords.some((parameter) => parameter.default.kind === "required");
+        parameters.push(is_required ? `options: ${options_name}` : `options: ${options_name} = {}`);
+        paragraphs.push(`@param options The keyword parameters (see {@link ${options_name}}).`);
+        lines.push(
+            `${use(context, "check_options", false)}(options, ${quoted(name)}, ` +
+                `[${keywords.map((parameter) => quoted(parameter.name)).join(", ")}]);`,
+        );
+        const entries = keywords.map((parameter) => {
+            const argument = `options.${parameter.name}`;
+            if (parameter.default.kind === "computed") {
+                const check = argument_check(parameter, argument, where(parameter), context);
+                return `...(${argument} === undefined ? {} : { ${parameter.name}: ${check} })`;
+            }
+            return `${parameter.name}: ${body_argument(parameter, argument, where(parameter), context)}`;
+        });
+        call_arguments.push(`{ ${entries.join(", ")} }`);
+    }
+    const { result } = schema_function;
+    if (result !== null) {
+        paragraphs.push(`@returns ${doc_markdown(result.kind === "named" ? result.doc : result.value.doc)}`);
+    }
+    paragraphs.push("@throws {InvalidGraphError} If an argument is invalid, or as the body refuses it.");
+    const call = `function_bodies().${name}(${call_arguments.join(", ")})`;
+    lines.push(result === null ? `${call};` : `return ${call};`);
+    return (
+        `${tsdoc(paragraphs, "")}export function ${name}(${parameters.join(", ")}): ` +
+        `${result_type(schema_function, context)} {\n${body_text(lines)}\n}`
+    );
+}
+
+// The interface of the bodies of the functions, which the package registers among its graph operations. A body takes
+// checked arguments: every parameter but a computed default which was left out.
+function bodies_block(context: Context): string {
+    const methods = context.model.functions.map((schema_function) => {
+        const { name } = schema_function;
+        const where = (parameter: FunctionParameter): string => `${name}.${parameter.name}`;
+        const parameters = schema_function.parameters
+            .filter((parameter) => parameter.form === "positional")
+            .map((parameter) => {
+                const optional = parameter.default.kind === "computed" ? "?" : "";
+                return `${parameter.name}${optional}: ${value_types(parameter, where(parameter), context).stored}`;
+            });
+        const keywords = schema_function.parameters.filter((parameter) => parameter.form === "keyword");
+        if (keywords.length > 0) {
+            const fields = keywords.map((parameter) => {
+                const optional = parameter.default.kind === "computed" ? "?" : "";
+                const { stored } = value_types(parameter, where(parameter), context);
+                return `readonly ${parameter.name}${optional}: ${stored}`;
+            });
+            parameters.push(`options: { ${fields.join("; ")} }`);
+        }
+        return (
+            `${INDENT}/** The body of {@link ${name}}. */\n` +
+            `${INDENT}${name}(${parameters.join(", ")}): ${result_type(schema_function, context)};`
+        );
+    });
+    const graph_operations = use_operation(context, "graph_operations", false);
+    return (
+        tsdoc(
+            [
+                "The bodies of the functions, which the package registers among its graph operations. A front calls " +
+                    "its body with checked arguments, and with every parameter but a computed default which was left " +
+                    "out.",
+            ],
+            "",
+        ) +
+        `export interface FunctionBodies {\n${methods.join("\n")}\n}\n\n` +
+        "// The bodies of the functions, among the graph operations. The package's graph operations extend its\n" +
+        "// `FunctionBodies`, and its `set_graph_operations` checks it registers them. The cast from `unknown` lets\n" +
+        "// the module of any schema compile.\n" +
+        `function function_bodies(): FunctionBodies {\n` +
+        `${INDENT}const operations: unknown = ${graph_operations}();\n` +
+        `${INDENT}return operations as FunctionBodies;\n}`
+    );
 }
 
 // Fail unless the generated module can use the names of the definitions and of their fields.

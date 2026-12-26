@@ -479,7 +479,7 @@ export function check_enum<Value extends string>(
 }
 
 /**
- * Check a value of a class.
+ * Check a value of a class: of the schema, or of the views (such as a `HeatmapSide`).
  *
  * @param value The value.
  * @param path The path of the value.
@@ -487,14 +487,42 @@ export function check_enum<Value extends string>(
  * @param name The name of the class.
  * @returns The value.
  */
-export function check_instance<Value extends Checked>(
+export function check_instance<Value extends object>(
     value: unknown,
     path: string,
-    type: CheckedClass<Value>,
+    type: abstract new (...parameters: never[]) => Value,
     name: string,
 ): Value {
     if (!(value instanceof type)) {
         throw type_error(path, with_article(name), value);
+    }
+    return value;
+}
+
+/**
+ * Check that an argument of a function is given: a sink, which the function's walk checks.
+ *
+ * @param value The value.
+ * @param path The path of the value (the function's name and the parameter's).
+ * @returns The value.
+ */
+export function check_given<Value>(value: Value | undefined, path: string): Value {
+    if (value === undefined) {
+        throw new InvalidGraphError(null, `${path}: expected an argument`);
+    }
+    return value;
+}
+
+/**
+ * Check a callback argument of a function.
+ *
+ * @param value The value.
+ * @param path The path of the value (the function's name and the parameter's).
+ * @returns The value.
+ */
+export function check_function<Value>(value: Value, path: string): Value {
+    if (typeof value !== "function") {
+        throw type_error(path, "a function", value);
     }
     return value;
 }
