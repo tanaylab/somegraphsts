@@ -141,6 +141,30 @@ browser would.
 
 {@includeCode test/consumer/consumer.ts#figure}
 
+### The wrapper shape's fixture
+
+Every language's graph objects pass the wrapper shape's fixture. Its cases are the JSON files in
+`scripts/test/wrapper_shape/` of this package's repository, one file per case. A case has its `inputs`, and its
+`expected` result or `"error": "invalid"`. A case with `"error": "invalid"` must be refused, by an error of a caller's
+mistake whose message is the language's own.
+
+The inputs are the `function` (`compile`, `render`, `show` or `save`), the `graph` in the form of the puts' and copies'
+fixture, and the arguments which the call gives: its `format`, its `size` (a width and a height, each `null` if it
+isn't given) and its `base_path`. A show or a save may give the `default_format` which `set_figure_defaults` sets
+before the call. `is_saved_twice` calls the show or the save a second time with the same arguments.
+
+A show gives its `directory`, or the `default_directory` which `set_figure_defaults` sets before the call, so no case
+depends on whether it runs in a notebook. A `null` directory saves nothing. A show renders the graph, saves the
+drawing if the directory isn't `null`, returns the drawing, and displays nothing. A notebook displays a drawing only
+when it is the value of a cell (see "The notebook outputs' fixture" below).
+
+A compile expects the `graph_kind` and the `figure_size` of its figure. A render expects these, the `format` of its
+drawing and its `content_type`: `bytes` for a PNG or a PDF, and `text` for the other formats. The figure size of an HTML
+drawing is `null`. A save expects the `file_name` of its file, in the directory. A show expects the fields of a render,
+and the `file_name` of the file it saved, or `null` if it saved none. `make wrapper_shape_fixture` records the fixture,
+and its tests run each case. A page can't name a directory, so TS derives a show's result as the other languages' show
+gives it.
+
 ### The figure
 
 The sizes are those which the figure is laid out for. A dimension which the layout doesn't state (it is `null`) is laid
@@ -581,6 +605,28 @@ and hides the PNG. A notebook which drops scripts, such as an untrusted one, sho
 
 A `Drawings` shows as one output: the output of each of its drawings, in order. A single PDF drawing shows as its
 `somegraphs.notebook_pdf.html` output, as inside a `Drawings`.
+
+### The notebook outputs' fixture
+
+Every language's display of a drawing passes the notebook outputs' fixture. Its cases are the JSON files in
+`scripts/test/notebook_outputs/` of this package's repository, one file per case. A case's `inputs` give the value of
+a cell: a single `drawing`, or the `drawings` of a `Drawings`, in order. A drawing has:
+
+- `format`: its {@link DrawingFormat}.
+- `content`: its bytes in base64 for a PNG or a PDF, and its text for the other formats.
+- `figure_size`: the `width` and the `height` of its figure, or `null` for an HTML drawing.
+- `notebook_png`: for an HTML or a PDF drawing which was rendered in a notebook, the PNG of its graph, as its
+  `content` in base64 and its `figure_size`. Otherwise `null`.
+- `notebook_page`: for an HTML drawing which was rendered in a notebook, its page for the notebook. Otherwise `null`.
+
+The contents are short stand-ins, since a display doesn't read them. A case's `expected` is the value's one `output`,
+as its `mime_type` and its `text`, or `null`. A single PNG drawing is its `image/png` output, whose text is its bytes
+in base64. A single SVG drawing is its `image/svg+xml` output, whose text is its SVG. Any other value is one
+`text/html` output, filled from the notebook templates as above. A `Drawings` with no drawings is an empty one.
+
+An HTML or a PDF drawing which wasn't rendered in a notebook has no PNG. A value which holds one has `null` as its
+output: it shows only as its plain text, with no error. A language's plain text of a value is its own. `make
+notebook_outputs_fixture` records the fixture, and its tests fill each case's output from the templates.
 
 ### The page fixture
 

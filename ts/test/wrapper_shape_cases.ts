@@ -1,6 +1,6 @@
 // The cases of the wrapper shape's fixture, which every language's graph objects pass. Each case gives a graph, with
 // its configuration, the function to call, and its arguments. It expects the fields of the result, or the name of the
-// saved file. A case which must be refused has `"error": "invalid"` in its file.
+// saved file, or both for a show. A case which must be refused has `"error": "invalid"` in its file.
 
 import "./plotly_globals.ts";
 import "./text_measurer.ts";
@@ -31,28 +31,39 @@ export interface WrapperShapeSize {
 }
 
 /**
- * What a case gives: the function, the graph with its configuration, the format of a render or a save, and the size,
- * if the call gives one. A save may give a base path, and the default format which `set_figure_defaults` sets first.
+ * What a case gives: the function, the graph with its configuration, the format of a render, a show or a save, and the
+ * size, if the call gives one. A show or a save may give a base path, and the default format which
+ * `set_figure_defaults` sets first. A show gives its directory, or the default directory which `set_figure_defaults`
+ * sets first, so no case depends on whether it runs in a notebook.
  */
 export interface WrapperShapeInputs {
-    /** The function: a graph's `compile`, `render` or `save`. */
-    readonly function: "compile" | "render" | "save";
+    /** The function: a graph's `compile`, `render`, `show` or `save`. */
+    readonly function: "compile" | "render" | "show" | "save";
     /** The graph. */
     readonly graph: PutsGraph;
-    /** The format of a render or a save. A save without it saves in the default format. */
+    /** The format of a render, a show or a save. A show or a save without it uses the default format. */
     readonly format?: DrawingFormat;
     /** The size of the call. Without it, the call gives no size. */
     readonly size?: WrapperShapeSize;
-    /** The base path of a save. Without it, the save gives no base path. */
+    /** The base path of a show or a save. Without it, the call gives no base path. */
     readonly base_path?: string;
-    /** The default format which `set_figure_defaults` sets before a save. Without it, the default stays a PNG. */
+    /**
+     * The default format which `set_figure_defaults` sets before a show or a save. Without it, the default stays a PNG.
+     */
     readonly default_format?: DrawingFormat;
-    /** Whether the case saves the file a second time, which must be refused. */
+    /** The directory of a show, which saves nothing if it is `null`. Without it, the show gives no directory. */
+    readonly directory?: string | null;
+    /** The default directory which `set_figure_defaults` sets before a show which gives no directory. */
+    readonly default_directory?: string | null;
+    /** Whether the case shows or saves the graph a second time, which must be refused if it saves the same file. */
     readonly is_saved_twice?: boolean;
 }
 
-/** What a case expects: the fields of a compile's figure or a render's drawing, or the file of a save. */
-export type WrapperShapeExpected = WrapperShapeFields | WrapperShapeFile;
+/**
+ * What a case expects: the fields of a compile's figure or a render's drawing, the file of a save, or the fields of a
+ * show's drawing and its file.
+ */
+export type WrapperShapeExpected = WrapperShapeFields | WrapperShapeFile | WrapperShapeShown;
 
 /**
  * The fields of a compile's figure or a render's drawing: the kind of the graph and the size of the whole figure, and
@@ -76,6 +87,16 @@ export interface WrapperShapeFields {
 export interface WrapperShapeFile {
     /** The name of the file. */
     readonly file_name: string;
+}
+
+/**
+ * What a show gives: the fields of the drawing which it returns, and the name of the file which it saves in the
+ * directory, or `null` if the directory is `null` and it saves nothing. A show displays nothing. A notebook displays a
+ * drawing only when it is the value of a cell.
+ */
+export interface WrapperShapeShown extends WrapperShapeFields {
+    /** The name of the saved file, or `null` if nothing is saved. */
+    readonly file_name: string | null;
 }
 
 /** A case of the fixture: its inputs, and the message of the error which TS raises if it must be refused. */
@@ -147,6 +168,30 @@ export function wrapper_shape_cases(): WrapperShapeCase[] {
                 "can't specify the height of the size of an HTML render: 300\n" +
                 "(the page lays out the graph at each size it is shown at)",
         },
+        show_case("show.no_directory", points, { directory: null }),
+        show_case("show.directory", points, { directory: "." }),
+        show_case("show.svg_base_path", points, { format: "SvgFormat", directory: ".", base_path: "umap" }),
+        show_case("show.base_path_without_directory", points, { directory: null, base_path: "umap" }),
+        show_case("show.default_directory", points, { default_directory: "." }),
+        show_case("show.null_default_directory", points, { default_directory: null }),
+        show_case("show.directory_over_default_directory", points, { directory: null, default_directory: "." }),
+        show_case("show.default_format", points, { directory: null, default_format: "SvgFormat" }),
+        show_case("show.width", points, { directory: null, size: { width: 800, height: null } }),
+        show_case("show.html", points, { format: "HtmlFormat", directory: "." }),
+        show_case("show.twice_without_directory", points, { directory: null, is_saved_twice: true }),
+        {
+            ...show_case("show.twice", points, { directory: ".", is_saved_twice: true }),
+            error:
+                "the file was already saved by another call: points.png\n" +
+                "(pass another base_path to save another file)",
+        },
+        {
+            ...show_case("show.width_of_configured_size", sized_points, {
+                directory: null,
+                size: { width: 800, height: null },
+            }),
+            error: "can't specify the width of the size: 800\nfor graph.configuration.figure.size.width: 600",
+        },
         save_case("save.default", points, {}),
         save_case("save.svg", points, { format: "SvgFormat" }),
         save_case("save.base_path", points, { format: "PdfFormat", base_path: "umap" }),
@@ -188,6 +233,15 @@ function render_case(
     return { name, inputs: size === undefined ? inputs : { ...inputs, size } };
 }
 
+// A case which shows a graph, with the options of the call and the defaults, if it gives them.
+function show_case(
+    name: string,
+    graph: SchemaTypes["Graph"],
+    options: Omit<WrapperShapeInputs, "function" | "graph">,
+): WrapperShapeCase {
+    return { name, inputs: { function: "show", graph: puts_graph(graph, true), ...options } };
+}
+
 // A case which saves a graph, with the options of the call and the default format, if it gives them.
 function save_case(
     name: string,
@@ -216,11 +270,12 @@ export async function wrapper_shape_file(
  * Run a case: make its graph, call its function, and return the fields of the result. A static render and a save need
  * a browser. So the fields of a render are derived from the graph's compile and the format, and the file of a save
  * from its format and its base path. Tests of `browser_tests/small_page.spec.ts` check that TS's render and save give
- * them.
+ * them. TS's show draws in a page, and a page can't name a directory, so the result of a show is derived as the
+ * wrappers' show gives it: the fields of its render, and the file of its save if its directory isn't `null`.
  *
  * @param inputs The inputs of the case.
  * @returns The kind of the graph of the result and the size of the whole figure, and for a render, the format of its
- * drawing and the type of its content. Or the file of a save.
+ * drawing and the type of its content. Or the file of a save. Or both for a show.
  * @throws {InvalidGraphError} If TS refuses the call.
  */
 export async function wrapper_shape_result(inputs: WrapperShapeInputs): Promise<WrapperShapeExpected> {
@@ -238,8 +293,44 @@ export async function wrapper_shape_result(inputs: WrapperShapeInputs): Promise<
             }
             return await render_fields(graph, format, inputs.size);
         }
+        case "show":
+            return await shown_drawing(graph, inputs);
         case "save":
             return await saved_file(graph, inputs);
+    }
+}
+
+// The drawing of a show of a graph and its file, in a fresh state, as `saved_file` makes it. The show's directory is
+// the case's, or else the case's default directory. A case gives one of them, so it doesn't depend on whether it runs
+// in a notebook.
+async function shown_drawing(graph: SchemaTypes["Graph"], inputs: WrapperShapeInputs): Promise<WrapperShapeShown> {
+    const directory = inputs.directory === undefined ? inputs.default_directory : inputs.directory;
+    if (directory === undefined) {
+        throw new Error("a show case without a directory or a default directory");
+    }
+    forget_saved_file_names();
+    try {
+        if (inputs.default_format !== undefined) {
+            set_figure_defaults({ format: inputs.default_format });
+        }
+        const format = picked_format(inputs.format);
+        const fields = await render_fields(graph, format, inputs.size);
+        if (directory === null) {
+            return { ...fields, file_name: null };
+        }
+        const file_name = saved_file_name(
+            graph.kind,
+            format,
+            inputs.base_path === undefined ? {} : { base_path: inputs.base_path },
+        );
+        claim_file_name(file_name);
+        if (inputs.is_saved_twice === true) {
+            claim_file_name(file_name);
+        }
+        return { ...fields, file_name };
+    } finally {
+        forget_saved_file_names();
+        set_figure_defaults({ format: "PngFormat" });
     }
 }
 

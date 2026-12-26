@@ -126,6 +126,25 @@ browser would.</p>
 <pre><code class="ts"><span class="hl-4">// In a browser, a canvas measures the texts of the figure. Elsewhere, a measurer must be set first. This one counts</span><br/><span class="hl-4">// each character as half the font size wide. A real one would shape the texts in the figures&#39; font, in the face of the</span><br/><span class="hl-4">// text&#39;s font (bold, italic, both or neither).</span><br/><span class="hl-7">set_text_measurer</span><span class="hl-1">((</span><span class="hl-2">text</span><span class="hl-1">, </span><span class="hl-2">font</span><span class="hl-1">) </span><span class="hl-5">=&gt;</span><span class="hl-1"> (</span><span class="hl-2">text</span><span class="hl-1">.</span><span class="hl-2">length</span><span class="hl-1"> * </span><span class="hl-2">font</span><span class="hl-1">.</span><span class="hl-2">size</span><span class="hl-1">) / </span><span class="hl-8">2</span><span class="hl-1">);</span><br/><span class="hl-4">// The figure is the JSON which Plotly draws: its traces, its layout, its configuration and its frames. It comes with</span><br/><span class="hl-4">// its sizes in whole pixels, e.g. where its data area is.</span><br/><span class="hl-5">const</span><span class="hl-1"> { </span><span class="hl-6">figure</span><span class="hl-1">, </span><span class="hl-6">sizes</span><span class="hl-1"> } = </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-7">compile</span><span class="hl-1">();</span><br/><span class="hl-4">// An invalid graph throws an InvalidGraphError, whose path names the problem (if it is at a place in the graph).</span><br/><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-2">data</span><span class="hl-1">.</span><span class="hl-2">y</span><span class="hl-1">.</span><span class="hl-2">vector</span><span class="hl-1"> = [</span><span class="hl-8">4</span><span class="hl-1">, </span><span class="hl-8">5</span><span class="hl-1">];</span><br/><span class="hl-5">let</span><span class="hl-1"> </span><span class="hl-2">path</span><span class="hl-1">: </span><span class="hl-9">string</span><span class="hl-1"> | </span><span class="hl-9">null</span><span class="hl-1"> = </span><span class="hl-5">null</span><span class="hl-1">;</span><br/><span class="hl-0">try</span><span class="hl-1"> {</span><br/><span class="hl-1">    </span><span class="hl-0">await</span><span class="hl-1"> </span><span class="hl-2">graph</span><span class="hl-1">.</span><span class="hl-7">compile</span><span class="hl-1">();</span><br/><span class="hl-1">} </span><span class="hl-0">catch</span><span class="hl-1"> (</span><span class="hl-2">error</span><span class="hl-1">) {</span><br/><span class="hl-1">    </span><span class="hl-0">if</span><span class="hl-1"> (!(</span><span class="hl-2">error</span><span class="hl-1"> </span><span class="hl-5">instanceof</span><span class="hl-1"> </span><span class="hl-9">InvalidGraphError</span><span class="hl-1">)) {</span><br/><span class="hl-1">        </span><span class="hl-0">throw</span><span class="hl-1"> </span><span class="hl-2">error</span><span class="hl-1">;</span><br/><span class="hl-1">    }</span><br/><span class="hl-1">    </span><span class="hl-2">path</span><span class="hl-1"> = </span><span class="hl-2">error</span><span class="hl-1">.</span><span class="hl-2">path</span><span class="hl-1">;</span><br/><span class="hl-1">}</span>
 </code><button type="button">Copy</button></pre>
 
+<h3 id="the-wrapper-shapes-fixture" class="tsd-anchor-link">The wrapper shape's fixture<a href="#the-wrapper-shapes-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every language's graph objects pass the wrapper shape's fixture. Its cases are the JSON files in
+<code>scripts/test/wrapper_shape/</code> of this package's repository, one file per case. A case has its <code>inputs</code>, and its
+<code>expected</code> result or <code>&quot;error&quot;: &quot;invalid&quot;</code>. A case with <code>&quot;error&quot;: &quot;invalid&quot;</code> must be refused, by an error of a caller's
+mistake whose message is the language's own.</p>
+<p>The inputs are the <code>function</code> (<code>compile</code>, <code>render</code>, <code>show</code> or <code>save</code>), the <code>graph</code> in the form of the puts' and copies'
+fixture, and the arguments which the call gives: its <code>format</code>, its <code>size</code> (a width and a height, each <code>null</code> if it
+isn't given) and its <code>base_path</code>. A show or a save may give the <code>default_format</code> which <code>set_figure_defaults</code> sets
+before the call. <code>is_saved_twice</code> calls the show or the save a second time with the same arguments.</p>
+<p>A show gives its <code>directory</code>, or the <code>default_directory</code> which <code>set_figure_defaults</code> sets before the call, so no case
+depends on whether it runs in a notebook. A <code>null</code> directory saves nothing. A show renders the graph, saves the
+drawing if the directory isn't <code>null</code>, returns the drawing, and displays nothing. A notebook displays a drawing only
+when it is the value of a cell (see &quot;The notebook outputs' fixture&quot; below).</p>
+<p>A compile expects the <code>graph_kind</code> and the <code>figure_size</code> of its figure. A render expects these, the <code>format</code> of its
+drawing and its <code>content_type</code>: <code>bytes</code> for a PNG or a PDF, and <code>text</code> for the other formats. The figure size of an HTML
+drawing is <code>null</code>. A save expects the <code>file_name</code> of its file, in the directory. A show expects the fields of a render,
+and the <code>file_name</code> of the file it saved, or <code>null</code> if it saved none. <code>make wrapper_shape_fixture</code> records the fixture,
+and its tests run each case. A page can't name a directory, so TS derives a show's result as the other languages' show
+gives it.</p>
 <h3 id="the-figure" class="tsd-anchor-link">The figure<a href="#the-figure" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The sizes are those which the figure is laid out for. A dimension which the layout doesn't state (it is <code>null</code>) is laid
 out at Plotly's default size, grown if the graph needs more. Plotly draws such a dimension at its own size, but the
@@ -569,6 +588,24 @@ Equal outputs have the same id. Each output's style hides only its own PNG, so t
 and hides the PNG. A notebook which drops scripts, such as an untrusted one, shows only the PNG.</p>
 <p>A <code>Drawings</code> shows as one output: the output of each of its drawings, in order. A single PDF drawing shows as its
 <code>somegraphs.notebook_pdf.html</code> output, as inside a <code>Drawings</code>.</p>
+<h3 id="the-notebook-outputs-fixture" class="tsd-anchor-link">The notebook outputs' fixture<a href="#the-notebook-outputs-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
+<p>Every language's display of a drawing passes the notebook outputs' fixture. Its cases are the JSON files in
+<code>scripts/test/notebook_outputs/</code> of this package's repository, one file per case. A case's <code>inputs</code> give the value of
+a cell: a single <code>drawing</code>, or the <code>drawings</code> of a <code>Drawings</code>, in order. A drawing has:</p>
+<ul>
+<li><code>format</code>: its <a href="../types/DrawingFormat.html" class="tsd-kind-type-alias"> DrawingFormat</a>.</li>
+<li><code>content</code>: its bytes in base64 for a PNG or a PDF, and its text for the other formats.</li>
+<li><code>figure_size</code>: the <code>width</code> and the <code>height</code> of its figure, or <code>null</code> for an HTML drawing.</li>
+<li><code>notebook_png</code>: for an HTML or a PDF drawing which was rendered in a notebook, the PNG of its graph, as its
+<code>content</code> in base64 and its <code>figure_size</code>. Otherwise <code>null</code>.</li>
+<li><code>notebook_page</code>: for an HTML drawing which was rendered in a notebook, its page for the notebook. Otherwise <code>null</code>.</li>
+</ul>
+<p>The contents are short stand-ins, since a display doesn't read them. A case's <code>expected</code> is the value's one <code>output</code>,
+as its <code>mime_type</code> and its <code>text</code>, or <code>null</code>. A single PNG drawing is its <code>image/png</code> output, whose text is its bytes
+in base64. A single SVG drawing is its <code>image/svg+xml</code> output, whose text is its SVG. Any other value is one
+<code>text/html</code> output, filled from the notebook templates as above. A <code>Drawings</code> with no drawings is an empty one.</p>
+<p>An HTML or a PDF drawing which wasn't rendered in a notebook has no PNG. A value which holds one has <code>null</code> as its
+output: it shows only as its plain text, with no error. A language's plain text of a value is its own. <code>make notebook_outputs_fixture</code> records the fixture, and its tests fill each case's output from the templates.</p>
 <h3 id="the-page-fixture" class="tsd-anchor-link">The page fixture<a href="#the-page-fixture" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>Every language's page writer passes the page fixture. Its cases are the JSON files in <code>scripts/test/pages/</code> of this
 package's repository, one file per case. A case has its <code>inputs</code> and its <code>expected</code> page text. The inputs are:</p>
@@ -910,6 +947,7 @@ page busy in JS pauses at once. A page which waits for nothing pauses never.</p>
 <li><a href="#drawing-a-graph"><span>Drawing a graph</span></a></li>
 <li>
 <ul>
+<li><a href="#the-wrapper-shapes-fixture"><span>The wrapper shape&#39;s fixture</span></a></li>
 <li><a href="#the-figure"><span>The figure</span></a></li></ul></li>
 <li><a href="#showing-a-graph"><span>Showing a graph</span></a></li>
 <li>
@@ -924,6 +962,7 @@ page busy in JS pauses at once. A page which waits for nothing pauses never.</p>
 <li><a href="#errors"><span>Errors</span></a></li>
 <li><a href="#the-page-templates"><span>The page templates</span></a></li>
 <li><a href="#the-notebook-templates"><span>The notebook templates</span></a></li>
+<li><a href="#the-notebook-outputs-fixture"><span>The notebook outputs&#39; fixture</span></a></li>
 <li><a href="#the-page-fixture"><span>The page fixture</span></a></li></ul></li>
 <li><a href="#templates-of-names-and-titles"><span>Templates of names and titles</span></a></li>
 <li>
