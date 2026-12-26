@@ -644,6 +644,19 @@ matrix, and its groups and subgroups whose gap is 0.</li>
 </ul>
 <p>A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
 arrays. Rendering checks them.</p>
+<p>The types of the sinks are those of SomeGraphs.jl and somegraphspy:</p>
+<ul>
+<li><a href="../types/VectorDataLeaf.html" class="tsd-kind-type-alias"> VectorDataLeaf</a>, <a href="../types/MatrixDataLeaf.html" class="tsd-kind-type-alias"> MatrixDataLeaf</a>, <a href="../types/DataLeaf.html" class="tsd-kind-type-alias"> DataLeaf</a> and <a href="../types/ConfigurationLeaf.html" class="tsd-kind-type-alias"> ConfigurationLeaf</a> are the leaves, and
+<a href="../types/AnyLeaf.html" class="tsd-kind-type-alias"> AnyLeaf</a> is either.</li>
+<li><a href="../types/DataContainer.html" class="tsd-kind-type-alias"> DataContainer</a> and <a href="../types/ConfigurationContainer.html" class="tsd-kind-type-alias"> ConfigurationContainer</a> are what holds the leaves of data or of configuration: a
+view, its half, or a side of a heatmap. <a href="../types/AnyContainer.html" class="tsd-kind-type-alias"> AnyContainer</a> is either.</li>
+<li><a href="../types/DataSink.html" class="tsd-kind-type-alias"> DataSink</a>, <a href="../types/ConfigurationSink.html" class="tsd-kind-type-alias"> ConfigurationSink</a> and <a href="../types/AnySink.html" class="tsd-kind-type-alias"> AnySink</a> are one sink which a put writes data,
+configuration, or either into.</li>
+<li><a href="../types/Sinks.html" class="tsd-kind-type-alias"> Sinks</a> is one <a href="../types/AnySink.html" class="tsd-kind-type-alias"> AnySink</a>, or an array of them.</li>
+<li><a href="../types/VectorDataSinks.html" class="tsd-kind-type-alias"> VectorDataSinks</a> is what a vector put takes: every <a href="../types/Sinks.html" class="tsd-kind-type-alias"> Sinks</a> but a <a href="../types/MatrixDataLeaf.html" class="tsd-kind-type-alias"> MatrixDataLeaf</a>.
+<a href="../types/MatrixDataSinks.html" class="tsd-kind-type-alias"> MatrixDataSinks</a> is what a matrix put takes: every <a href="../types/Sinks.html" class="tsd-kind-type-alias"> Sinks</a> but a <a href="../types/VectorDataLeaf.html" class="tsd-kind-type-alias"> VectorDataLeaf</a>. So the
+types refuse a leaf of the other shape too.</li>
+</ul>
 <p>A graph doesn't own its arrays. Don't change an array in place once you give it to a put, or once you read it from a
 graph (see &quot;The dtypes&quot;): write a new array instead. The puts of values and matrices keep the arrays they are given,
 since these may be big, so you need not copy them.</p>

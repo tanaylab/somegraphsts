@@ -665,6 +665,19 @@ So entities which 2 views share get one hover line. A part isn't a sink. Give on
 A vector put refuses a matrix sink, and a matrix put refuses a vector sink. The puts don't check the lengths of the
 arrays. Rendering checks them.
 
+The types of the sinks are those of SomeGraphs.jl and somegraphspy:
+
+- {@link VectorDataLeaf}, {@link MatrixDataLeaf}, {@link DataLeaf} and {@link ConfigurationLeaf} are the leaves, and
+  {@link AnyLeaf} is either.
+- {@link DataContainer} and {@link ConfigurationContainer} are what holds the leaves of data or of configuration: a
+  view, its half, or a side of a heatmap. {@link AnyContainer} is either.
+- {@link DataSink}, {@link ConfigurationSink} and {@link AnySink} are one sink which a put writes data,
+  configuration, or either into.
+- {@link Sinks} is one {@link AnySink}, or an array of them.
+- {@link VectorDataSinks} is what a vector put takes: every {@link Sinks} but a {@link MatrixDataLeaf}.
+  {@link MatrixDataSinks} is what a matrix put takes: every {@link Sinks} but a {@link VectorDataLeaf}. So the
+  types refuse a leaf of the other shape too.
+
 A graph doesn't own its arrays. Don't change an array in place once you give it to a put, or once you read it from a
 graph (see "The dtypes"): write a new array instead. The puts of values and matrices keep the arrays they are given,
 since these may be big, so you need not copy them.

@@ -38,6 +38,7 @@ import {
 } from "../src/schema/types.ts";
 import { type Matrix, matrix_entry } from "../src/schema_support.ts";
 import {
+    type AnySink,
     copy_annotations,
     copy_arrangement,
     copy_configuration,
@@ -45,6 +46,7 @@ import {
     copy_side,
     get_matrix_names_data,
     get_vector_names_data,
+    type MatrixDataSinks,
     put_arrangement_data,
     put_entities_data,
     put_matrix_data,
@@ -55,9 +57,9 @@ import {
     put_vector_names_data,
     put_vector_order_data,
     put_vector_tree_data,
-    type Sink,
     type Sinks,
     type VectorDataOptions,
+    type VectorDataSinks,
     visit_graph_parts,
 } from "../src/sources.ts";
 import { HeatmapSide, type IndexOptions, PartFields, type PartRole } from "../src/views.ts";
@@ -993,34 +995,37 @@ export function puts_and_copies_file(puts_case: PutsCase): FixtureFile<PutsInput
 export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
     const graph = read_puts_graph(inputs.graph);
     const sinks = resolved_sinks(graph, inputs.sinks);
+    // A refused case may give a leaf of the other shape, which the put refuses when it runs.
+    const vector_sinks = sinks as VectorDataSinks;
+    const matrix_sinks = sinks as MatrixDataSinks;
     const { arguments: given } = inputs;
     switch (inputs.function) {
         case "get_vector_names_data":
-            return { names: get_vector_names_data(sinks) };
+            return { names: get_vector_names_data(vector_sinks) };
         case "get_matrix_names_data": {
-            const { name_per_row, name_per_column } = get_matrix_names_data(sinks);
+            const { name_per_row, name_per_column } = get_matrix_names_data(matrix_sinks);
             return { name_per_row, name_per_column };
         }
         case "put_vector_data":
-            put_vector_data(sinks, given.value_per_entry as number[] | string[], data_options(given));
+            put_vector_data(vector_sinks, given.value_per_entry as number[] | string[], data_options(given));
             break;
         case "put_vector_names_data":
-            put_vector_names_data(sinks, given.name_per_entry as string[]);
+            put_vector_names_data(vector_sinks, given.name_per_entry as string[]);
             break;
         case "put_vector_mask_data":
-            put_vector_mask_data(sinks, given.is_shown_per_entry as boolean[]);
+            put_vector_mask_data(vector_sinks, given.is_shown_per_entry as boolean[]);
             break;
         case "put_vector_order_data":
-            put_vector_order_data(sinks, given.order as number[]);
+            put_vector_order_data(vector_sinks, given.order as number[]);
             break;
         case "put_vector_tree_data":
-            put_vector_tree_data(sinks, read_tree(given.hclust ?? null));
+            put_vector_tree_data(vector_sinks, read_tree(given.hclust ?? null));
             break;
         case "put_matrix_data":
-            put_matrix_data(sinks, given.value_per_row_per_column as number[][], data_options(given));
+            put_matrix_data(matrix_sinks, given.value_per_row_per_column as number[][], data_options(given));
             break;
         case "put_matrix_names_data":
-            put_matrix_names_data(sinks, {
+            put_matrix_names_data(matrix_sinks, {
                 name_per_row: given.name_per_row as string[],
                 name_per_column: given.name_per_column as string[],
             });
@@ -1037,19 +1042,19 @@ export function puts_and_copies_result(inputs: PutsInputs): PutsExpected {
             break;
         }
         case "put_entities_data":
-            put_entities_data(sinks, read_wire("VectorEntitiesData", given.source ?? null));
+            put_entities_data(vector_sinks, read_wire("VectorEntitiesData", given.source ?? null));
             break;
         case "put_arrangement_data":
-            put_arrangement_data(sinks, read_wire("ArrangementData", given.source ?? null));
+            put_arrangement_data(vector_sinks, read_wire("ArrangementData", given.source ?? null));
             break;
         case "put_placement":
             put_placement(sinks as HeatmapSide, read_wire("SidePlacement", given.placement ?? null));
             break;
         case "copy_entities":
-            copy_entities({ destination: sinks, source: copy_source(graph, inputs) });
+            copy_entities({ destination: vector_sinks, source: copy_source(graph, inputs) });
             break;
         case "copy_arrangement":
-            copy_arrangement({ destination: sinks, source: copy_source(graph, inputs) });
+            copy_arrangement({ destination: vector_sinks, source: copy_source(graph, inputs) });
             break;
         case "copy_annotations":
             copy_annotations({ destination: sinks as HeatmapSide, source: copy_source(graph, inputs) });
@@ -1148,7 +1153,7 @@ function is_names_array(names: SinkName | readonly SinkName[]): names is readonl
 }
 
 // A sink of a graph, from its name: its view, then the part at its index, its role, its half and its leaf.
-function resolved_sink(graph: SchemaTypes["Graph"], name: SinkName): Sink {
+function resolved_sink(graph: SchemaTypes["Graph"], name: SinkName): AnySink {
     const { kind } = graph;
     const view = VIEWS[kind][name.view];
     if (view === undefined) {
@@ -1169,7 +1174,7 @@ function resolved_sink(graph: SchemaTypes["Graph"], name: SinkName): Sink {
     if (name.leaf !== undefined) {
         sink = leaf_of(sink, name.leaf);
     }
-    return sink as Sink;
+    return sink as AnySink;
 }
 
 // A leaf of a sink: of its data half if it is a view, of its data if it is a side, or its own.

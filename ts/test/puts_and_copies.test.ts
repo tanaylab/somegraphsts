@@ -20,9 +20,11 @@ import {
     copy_side,
     type DataLeaf,
     put_entities_data,
+    put_matrix_data,
     put_placement,
     put_vector_data,
-    type Sink,
+    type Sinks,
+    type VectorDataSinks,
     visit_configuration_sinks,
     visit_data_sinks,
     visit_graph_parts,
@@ -151,11 +153,23 @@ describe("the puts", () => {
 
     it("refuse what isn't a sink", () => {
         assert.throws(() => {
-            put_vector_data({} as unknown as Sink, [1]);
+            put_vector_data({} as unknown as VectorDataSinks, [1]);
         }, /^InvalidGraphError: not a sink: an object with no fields$/);
         assert.throws(() => {
-            put_vector_data(new PointsGraph() as unknown as Sink, [1]);
+            put_vector_data(new PointsGraph() as unknown as VectorDataSinks, [1]);
         }, /^InvalidGraphError: not a sink: PointsGraph$/);
+    });
+
+    it("refuse a leaf of the other shape in their types, and when they run", () => {
+        const graph = new HeatmapGraph();
+        assert.throws(() => {
+            // @ts-expect-error -- A matrix leaf has no place for a value per entity.
+            put_vector_data(graph.data.entries, [1]);
+        }, /^InvalidGraphError: can't put a value per entity into a matrix sink: MatrixValuesData$/);
+        assert.throws(() => {
+            // @ts-expect-error -- A vector leaf has no place for a value per entry of a matrix.
+            put_matrix_data(graph.data.rows.entities, [[1]]);
+        }, /^InvalidGraphError: can't put a value per matrix entry into a vector sink: VectorEntitiesData$/);
     });
 });
 
@@ -234,7 +248,7 @@ describe("visit_graph_parts", () => {
 
     it("refuses a target which is neither a graph nor sinks", () => {
         assert.throws(() => {
-            visit_graph_parts(() => undefined, { name: "x" } as unknown as Sink);
+            visit_graph_parts(() => undefined, { name: "x" } as unknown as Sinks);
         }, /^InvalidGraphError: not a sink: an object with name$/);
     });
 });

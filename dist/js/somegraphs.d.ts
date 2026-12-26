@@ -8049,18 +8049,48 @@ export type MatrixDataLeaf = MatrixValuesData | MatrixEntitiesData;
 export type DataLeaf = VectorDataLeaf | MatrixDataLeaf;
 /** A leaf which holds graph configuration: how a role is shown. */
 export type ConfigurationLeaf = AxisConfiguration | ScaleConfiguration | ColorsConfiguration | SizesConfiguration;
+/** A {@link DataLeaf} or a {@link ConfigurationLeaf}. */
+export type AnyLeaf = DataLeaf | ConfigurationLeaf;
 /**
- * One object which a put writes into: a view, one half of a view, a side of a heatmap, or a leaf. A part of a graph
- * (a {@link PartFields}) isn't a sink, since it may play several roles. A put is given one of its roles (e.g.
- * `part.x`) or its `entities` instead.
+ * Anything which may hold graph data: a view, the data half of one, or a side of a heatmap. {@link visit_data_sinks}
+ * reaches the {@link DataLeaf} objects inside.
  */
-export type Sink = VectorFields<VectorConfigurationFields> | MatrixFields | VectorDataFields | MatrixDataFields | VectorConfigurationFields | MatrixConfigurationFields | HeatmapSide | DataLeaf | ConfigurationLeaf;
+export type DataContainer = VectorFields<VectorConfigurationFields> | MatrixFields | VectorDataFields | MatrixDataFields | HeatmapSide;
 /**
- * What a put takes: one {@link Sink}, or an array of them, so one set of data can feed several places in the graph. A
- * put writes only the leaves of the half it writes, and ignores the rest. So a mixed array is fine, and either half
+ * Anything which may hold graph configuration: a view, or the configuration half of one.
+ * {@link visit_configuration_sinks} reaches the {@link ConfigurationLeaf} objects inside.
+ */
+export type ConfigurationContainer = VectorFields<VectorConfigurationFields> | MatrixFields | VectorConfigurationFields | MatrixConfigurationFields;
+/** A {@link DataContainer} or a {@link ConfigurationContainer}. */
+export type AnyContainer = DataContainer | ConfigurationContainer;
+/** One object which a put writes data into: a {@link DataContainer} or a {@link DataLeaf}. */
+export type DataSink = DataContainer | DataLeaf;
+/**
+ * One object which a put writes configuration into: a {@link ConfigurationContainer} or a {@link ConfigurationLeaf}.
+ */
+export type ConfigurationSink = ConfigurationContainer | ConfigurationLeaf;
+/**
+ * Any one object which a put writes into: an {@link AnyContainer} or an {@link AnyLeaf}. A part of a graph (a
+ * {@link PartFields}) isn't a sink, since it may play several roles. A put is given one of its roles (e.g. `part.x`)
+ * or its `entities` instead.
+ */
+export type AnySink = AnyContainer | AnyLeaf;
+/**
+ * What a put takes: one {@link AnySink}, or an array of them, so one set of data can feed several places in the graph.
+ * A put writes only the leaves of the half it writes, and ignores the rest. So a mixed array is fine, and either half
  * may match nothing at all.
  */
-export type Sinks = Sink | readonly Sink[];
+export type Sinks = AnySink | readonly AnySink[];
+/**
+ * What a put which writes a value per entity takes: every {@link Sinks} but a {@link MatrixDataLeaf}, which has no
+ * place for such a value.
+ */
+export type VectorDataSinks = AnyContainer | ConfigurationLeaf | VectorDataLeaf | readonly AnySink[];
+/**
+ * What a put which writes a value per entry of a matrix takes: every {@link Sinks} but a {@link VectorDataLeaf}, which
+ * has no place for such a value.
+ */
+export type MatrixDataSinks = AnyContainer | ConfigurationLeaf | MatrixDataLeaf | readonly AnySink[];
 /** The options of {@link put_matrix_data}, and of {@link put_vector_data}. */
 export interface DataOptions {
 	/** The title of the values, and the prefix of their hover line. The default is no title. */
@@ -8098,14 +8128,14 @@ export interface MatrixNames {
 /** The options of {@link copy_entities}. */
 export interface CopyEntitiesOptions {
 	/** The sinks to copy into. */
-	readonly destination: Sinks;
+	readonly destination: VectorDataSinks;
 	/** The side of a heatmap to copy from. */
 	readonly source: HeatmapSide;
 }
 /** The options of {@link copy_arrangement}. */
 export interface CopyArrangementOptions {
 	/** The sinks to copy into. */
-	readonly destination: Sinks;
+	readonly destination: VectorDataSinks;
 	/** The side of a heatmap to copy from. */
 	readonly source: HeatmapSide;
 }
@@ -8139,7 +8169,7 @@ export interface CopySideOptions {
  *
  * @param visitor The function to call on each leaf.
  * @param sinks The sinks.
- * @throws {InvalidGraphError} If a sink isn't a {@link Sink}.
+ * @throws {InvalidGraphError} If a sink isn't a {@link AnySink}.
  */
 export declare function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sinks: Sinks): void;
 /**
@@ -8147,7 +8177,7 @@ export declare function visit_data_sinks(visitor: (leaf: DataLeaf) => void, sink
  *
  * @param visitor The function to call on each leaf.
  * @param sinks The sinks.
- * @throws {InvalidGraphError} If a sink isn't a {@link Sink}.
+ * @throws {InvalidGraphError} If a sink isn't a {@link AnySink}.
  */
 export declare function visit_configuration_sinks(visitor: (leaf: ConfigurationLeaf) => void, sinks: Sinks): void;
 /**
@@ -8183,7 +8213,7 @@ export declare function visit_graph_parts(visitor: (part: object) => void, targe
  * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  * @throws {InvalidGraphError} If the entities already have hover lines of another size.
  */
-export declare function put_vector_data(sinks: Sinks, value_per_entry: NumbersInput | readonly string[], options?: VectorDataOptions): void;
+export declare function put_vector_data(sinks: VectorDataSinks, value_per_entry: NumbersInput | readonly string[], options?: VectorDataOptions): void;
 /**
  * Name the entities of the sinks. Where the graph has room to label the entities, the names are their tick labels.
  * They are also the first line of the hover of each entity. Entities which already have names must have the same
@@ -8194,7 +8224,7 @@ export declare function put_vector_data(sinks: Sinks, value_per_entry: NumbersIn
  * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity, or if some entities
  * already have other names.
  */
-export declare function put_vector_names_data(sinks: Sinks, name_per_entry: readonly string[]): void;
+export declare function put_vector_names_data(sinks: VectorDataSinks, name_per_entry: readonly string[]): void;
 /**
  * The names of the entities of the sinks, as {@link put_vector_names_data} gave them. This lets a fill get the data of
  * the entities which were already named, without being told again which entries they are. Entities with no names
@@ -8204,7 +8234,7 @@ export declare function put_vector_names_data(sinks: Sinks, name_per_entry: read
  * @returns The name of each entity, or `null` if none of the entities have names.
  * @throws {InvalidGraphError} If the sinks reach entities with different names.
  */
-export declare function get_vector_names_data(sinks: Sinks): string[] | null;
+export declare function get_vector_names_data(sinks: VectorDataSinks): string[] | null;
 /**
  * Hide the entities of the sinks which the mask doesn't show. Hidden entities are still part of the data, so they take
  * part in whatever is computed from it, unless the configuration says otherwise.
@@ -8213,7 +8243,7 @@ export declare function get_vector_names_data(sinks: Sinks): string[] | null;
  * @param is_shown_per_entry Whether each entity is shown.
  * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
-export declare function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: readonly boolean[]): void;
+export declare function put_vector_mask_data(sinks: VectorDataSinks, is_shown_per_entry: readonly boolean[]): void;
 /**
  * Give the entities of the sinks an order: a permutation of their (0-based) indices. What the order means depends on
  * the graph: the order the points are drawn in, the order of the bars, or the layout of a heatmap side.
@@ -8222,7 +8252,7 @@ export declare function put_vector_mask_data(sinks: Sinks, is_shown_per_entry: r
  * @param order The order.
  * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
-export declare function put_vector_order_data(sinks: Sinks, order: NumbersInput): void;
+export declare function put_vector_order_data(sinks: VectorDataSinks, order: NumbersInput): void;
 /**
  * Give the arrangement of the sinks (of the sides of a heatmap among them) a clustering tree of its entries, or none.
  *
@@ -8230,7 +8260,7 @@ export declare function put_vector_order_data(sinks: Sinks, order: NumbersInput)
  * @param hclust The tree, with (0-based) indices, or `null` for none.
  * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
-export declare function put_vector_tree_data(sinks: Sinks, hclust: Tree | null): void;
+export declare function put_vector_tree_data(sinks: VectorDataSinks, hclust: Tree | null): void;
 /**
  * Put a value per entry of a matrix into the sinks: as the values of the entries, with the `title`, and as a hover line
  * of the cells. The twin of {@link put_vector_data}. The entities of the rows and of the columns aren't written. Each
@@ -8242,7 +8272,7 @@ export declare function put_vector_tree_data(sinks: Sinks, hclust: Tree | null):
  * @throws {InvalidGraphError} If a sink is of a vector, which has no place for a value per entry of a matrix.
  * @throws {InvalidGraphError} If the cells already have hover lines of another size.
  */
-export declare function put_matrix_data(sinks: Sinks, value_per_row_per_column: Matrix<NumberArray> | readonly ArrayLike<number>[], options?: DataOptions): void;
+export declare function put_matrix_data(sinks: MatrixDataSinks, value_per_row_per_column: Matrix<NumberArray> | readonly ArrayLike<number>[], options?: DataOptions): void;
 /**
  * Name the rows and the columns of the matrix sinks. The twin of {@link put_vector_names_data}, with the same check of
  * the names the entities already have. The rows and the columns are named together. A matrix is walked into its
@@ -8254,7 +8284,7 @@ export declare function put_matrix_data(sinks: Sinks, value_per_row_per_column: 
  * @throws {InvalidGraphError} If a sink is of a vector, which has no rows or columns, or if some rows or columns
  * already have other names.
  */
-export declare function put_matrix_names_data(sinks: Sinks, options: PutMatrixNamesDataOptions): void;
+export declare function put_matrix_names_data(sinks: MatrixDataSinks, options: PutMatrixNamesDataOptions): void;
 /**
  * The names of the rows and of the columns of the matrix sinks, as {@link put_matrix_names_data} gave them. The twin of
  * {@link get_vector_names_data}.
@@ -8264,7 +8294,7 @@ export declare function put_matrix_names_data(sinks: Sinks, options: PutMatrixNa
  * @throws {InvalidGraphError} If a sink is of a vector, which has no rows or columns, or if the sinks reach rows, or
  * columns, with different names.
  */
-export declare function get_matrix_names_data(sinks: Sinks): MatrixNames;
+export declare function get_matrix_names_data(sinks: MatrixDataSinks): MatrixNames;
 /**
  * Put the entities of a source into the entities of the sinks: its names, hover lines, mask and order. Each hover line
  * is a new line, which shares the arrays of the source's line.
@@ -8273,7 +8303,7 @@ export declare function get_matrix_names_data(sinks: Sinks): MatrixNames;
  * @param source The entities to put.
  * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
-export declare function put_entities_data(sinks: Sinks, source: VectorEntitiesData): void;
+export declare function put_entities_data(sinks: VectorDataSinks, source: VectorEntitiesData): void;
 /**
  * Put an arrangement into the arrangement of the sinks (of the sides of a heatmap among them): its tree, groups,
  * subgroups, `order_by` values and `arrange_by` matrix. The tree is the source's. The groups, subgroups and `order_by`
@@ -8283,7 +8313,7 @@ export declare function put_entities_data(sinks: Sinks, source: VectorEntitiesDa
  * @param source The arrangement to put.
  * @throws {InvalidGraphError} If a sink is of a matrix, which has no place for a value per entity.
  */
-export declare function put_arrangement_data(sinks: Sinks, source: ArrangementData): void;
+export declare function put_arrangement_data(sinks: VectorDataSinks, source: ArrangementData): void;
 /**
  * Put a computed placement into a side of a heatmap. The side is then placed exactly as the placement says, without
  * clustering or slanting anything. The placement's order becomes the `order` of the entities, and the placement's tree
