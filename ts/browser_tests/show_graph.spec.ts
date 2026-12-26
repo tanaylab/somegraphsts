@@ -513,6 +513,29 @@ test("show keeps a dimension which the graph fixes", async ({ page }) => {
     expect(await drawn_size(page)).toEqual([900, 520]);
 });
 
+test("show draws the small digits of a percent log10 axis without the percent sign", async ({ page }) => {
+    // The values span 2 decades (100% to 10k%), so Plotly labels the small digits between the powers of 10.
+    await show_fixture(
+        page,
+        "distribution.box.horizontal.percent.log10",
+        { width: 640, height: 480 },
+        {
+            edit_input: (input) => {
+                (input.buffers[0] as unknown as { values: number[] }).values = [1, 3, 10, 30, 100];
+            },
+        },
+    );
+    const labels = await page.evaluate(() =>
+        Array.from(
+            (window as unknown as TestWindow).test_state.element.querySelectorAll('g[class$="tick"] > text'),
+            (text) => text.getAttribute("data-unformatted") ?? "",
+        ),
+    );
+    expect(labels.filter((label) => /^[2-9]$/.test(label))).not.toHaveLength(0);
+    expect(labels.filter((label) => /^[2-9]\D/.test(label))).toEqual([]);
+    expect(labels.filter((label) => label.endsWith("<sub>%</sub>"))).not.toHaveLength(0);
+});
+
 test("show draws several resizes within an animation frame once", async ({ page }) => {
     await show_fixture(page, "points", { width: 640, height: 480 });
     await page.evaluate(() => {

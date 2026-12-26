@@ -4,7 +4,7 @@ import "./text_measurer.ts";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import type { PlotlyFigure, PointHover, TraceHover } from "../src/render/common.ts";
+import type { PlotlyFigure, PlotlyObject, PointHover, TraceHover } from "../src/render/common.ts";
 import { graph_to_figure, graph_to_labeled_figure, validate_graph } from "../src/render/graphs.ts";
 import { EMPTY_CATEGORY_COLOR } from "../src/schema/constants.ts";
 import {
@@ -739,6 +739,28 @@ function changed_figure(change: (graph: BarsGraph) => void): PlotlyFigure {
 }
 
 describe("graph_to_figure of a bars graph", () => {
+    it("shows the zero of the values for a bar axis at its zero position, unless the range is explicit", () => {
+        const positive = (graph: BarsGraph): void => {
+            graph.data.values.vector = new Float64Array([1, 2, 3, 4]);
+        };
+        const zero_layout = changed_figure(positive).layout;
+        assert.deepEqual((zero_layout.yaxis as PlotlyObject).range, [0, 4]);
+        assert.equal((zero_layout.yaxis as PlotlyObject).zeroline, true);
+
+        const minimum_layout = changed_figure((graph) => {
+            positive(graph);
+            graph.configuration.bar_axis.position = "MinimumPosition";
+        }).layout;
+        assert.deepEqual((minimum_layout.yaxis as PlotlyObject).range, [1, 4]);
+        assert.equal((minimum_layout.xaxis as PlotlyObject).showline, true);
+
+        const explicit_layout = changed_figure((graph) => {
+            positive(graph);
+            graph.configuration.value_axis.scale.minimum = 2;
+        }).layout;
+        assert.deepEqual((explicit_layout.yaxis as PlotlyObject).range, [2, 4]);
+    });
+
     it("names the bars by their positions in the data", () => {
         const figure = changed_figure((graph) => {
             graph.data.bars.mask = [true, false, true, true];

@@ -514,6 +514,30 @@ describe("graph_to_figure of a points graph", () => {
         assert.ok((await work_beats(() => graph_to_figure(graph))) >= 1);
     });
 
+    it("puts 0 in the range of the other axis of an axis at its zero position", () => {
+        const layout = changed_layout((graph) => {
+            graph.data.y.vector = Array.from({ length: 11 }, (_value, index) => 1 + index / 10);
+            graph.configuration.x_axis.position = "ZeroPosition";
+        });
+        const y_range = (layout.yaxis as Record<string, unknown>).range as [number, number];
+        const x_axis = layout.xaxis as Record<string, unknown>;
+        assert.ok(y_range[0] < 0 && y_range[1] > 2);
+        assert.equal(x_axis.anchor, "free");
+        assert.ok(Math.abs((x_axis.position as number) + y_range[0] / (y_range[1] - y_range[0])) < 1e-12);
+    });
+
+    it("draws the points at the ends of the axes, also when the ends aren't Float32 values", () => {
+        const xs = [-3.741844438739224, 0, 4.1];
+        const layout = changed_layout((graph) => {
+            graph.data.x.vector = new Float64Array(xs);
+            graph.data.y.vector = new Float64Array(xs);
+        });
+        for (const axis of ["xaxis", "yaxis"]) {
+            const range = (layout[axis] as Record<string, unknown>).range as [number, number];
+            assert.ok(range[0] < (xs[0] as number) && range[1] > (xs[2] as number));
+        }
+    });
+
     it("puts every edge of a category and its outline in the category's legend group", () => {
         // The groups of the edges of each fixture, the first of which has several edges.
         for (const [name, groups] of [
@@ -1128,6 +1152,30 @@ describe("graph_to_figure of a points graph", () => {
             assert.deepEqual(annotation.hoverlabel, { bgcolor: (annotation.font as Record<string, unknown>).color });
         }
     });
+
+    it("draws the border and the line of a label in its point's color, unless they are given one", () => {
+        const graph = wire_case_value(read_graph_input("points.labels.categorical"));
+        assert.ok(graph instanceof PointsGraph);
+        graph.configuration.labels.border.style = "SolidLine";
+        const annotations = graph_to_figure(graph).figure.layout.annotations as Record<string, unknown>[];
+        const labels = annotations.filter((annotation) => annotation.bordercolor !== undefined);
+        assert.ok(labels.length > 0);
+        for (const label of labels) {
+            const point_color = (label.font as Record<string, unknown>).color;
+            assert.equal(label.bordercolor, point_color);
+            assert.equal(label.arrowcolor, point_color);
+        }
+        graph.configuration.labels.border.color = "blue";
+        graph.configuration.labels.line.color = "green";
+        const given = (graph_to_figure(graph).figure.layout.annotations as Record<string, unknown>[]).filter(
+            (annotation) => annotation.bordercolor !== undefined,
+        );
+        assert.equal(given.length, labels.length);
+        for (const label of given) {
+            assert.equal(label.bordercolor, "blue");
+            assert.equal(label.arrowcolor, "green");
+        }
+    });
 });
 
 // A valid line graph: 11 points, on a parabola.
@@ -1380,6 +1428,15 @@ describe("graph_to_figure of a lines graph", () => {
             ["xaxis title", "X"],
             ["yaxis title", "Y"],
         ]);
+    });
+
+    it("ranges the values of stacked lines over their sums, from 0", () => {
+        const graph = lines_graph();
+        (graph.data.lines[1] as LineData).y.vector = [50, 50];
+        assert.deepEqual((graph_to_figure(graph).figure.layout.yaxis as Record<string, unknown>).range, [0, 100]);
+        graph.configuration.stacking = "StackValues";
+        // At x = 90, the first line is at 81 and the second one adds its 50.
+        assert.deepEqual((graph_to_figure(graph).figure.layout.yaxis as Record<string, unknown>).range, [0, 131]);
     });
 
     it("prefixes the hover of a stacked line to each of its unified points", () => {

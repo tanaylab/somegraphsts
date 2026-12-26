@@ -384,6 +384,24 @@ describe("the hovers of the distribution graphs", () => {
 });
 
 describe("graph_to_figure of a distribution graph", () => {
+    it("computes the distribution of the values beyond an explicit range of the value axis", () => {
+        const styles = ["CurveDistribution", "BoxDistribution", "HistogramDistribution", "CumulativeDistribution"];
+        for (const style of styles as DistributionStyle[]) {
+            const figure = changed_figure(style, (graph) => {
+                graph.configuration.value_axis.scale.minimum = 1.5;
+                graph.configuration.value_axis.scale.maximum = 2.5;
+            });
+            const xs = Object.values(figure.data[0]?.x as Record<string, number>);
+            if (style === "CumulativeDistribution") {
+                assert.equal(Math.min(...xs), 1);
+                assert.equal(Math.max(...xs), 3);
+            } else {
+                assert.deepEqual(xs, [1, 2, 2, 3]);
+            }
+            assert.deepEqual((figure.layout.xaxis as PlotlyObject).range, [1.5, 2.5]);
+        }
+    });
+
     it("fills a curve, a violin or a box in the color of its line, or by Plotly's default", () => {
         for (const style of ["CurveDistribution", "ViolinDistribution", "BoxDistribution"] as const) {
             const colored = changed_figure(style, (graph) => {

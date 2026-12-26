@@ -2,8 +2,11 @@ import "./plotly_globals.ts";
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+
+import plotly_color from "plotly.js/src/components/color/index.js";
 
 import { load_schema, type SchemaFile } from "../../scripts/generator/load_schema.ts";
 import { struct_named } from "../../scripts/generator/order.ts";
@@ -121,6 +124,21 @@ describe("the named color scales", () => {
                 assert.ok(index === 0 || value >= (scale[index - 1]?.[0] ?? Infinity), name);
                 assert.ok(is_color(color), `${name}: ${color}`);
             });
+        }
+    });
+
+    it("have the stops of plotly.js's scales of the same names", () => {
+        const { scales } = createRequire(import.meta.url)("plotly.js/src/components/colorscale/scales.js") as {
+            readonly scales: Readonly<Record<string, readonly (readonly [number, string])[]>>;
+        };
+        // plotly.js rounds the stops of some scales (e.g. Cividis' 1/17 as 0.058824), where ours are exact.
+        const channels = (scale: readonly (readonly [number, string])[]): unknown[] =>
+            scale.map(([value, color]) => [Math.round(value * 1e6) / 1e6, plotly_color.parse(color)]);
+        const shared_names = Object.keys(scales).filter((name) => NAMED_COLOR_SCALES.has(name));
+        assert.ok(shared_names.length >= 18, shared_names.join(", "));
+        for (const name of shared_names) {
+            const scale = NAMED_COLOR_SCALES.get(name) as readonly (readonly [number, string])[];
+            assert.deepEqual(channels(scale), channels(scales[name] ?? []), name);
         }
     });
 });

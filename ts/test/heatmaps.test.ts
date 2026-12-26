@@ -1042,6 +1042,35 @@ describe("graph_to_figure of a heatmap graph", () => {
         assert.deepEqual(layout_object(heatmap_figure(graph), "coloraxis"), { showscale: false, cmin: 0, cmax: 11 });
     });
 
+    it("caps the colors at the range of the scale, and keeps each cell's value", () => {
+        const graph = heatmap_graph();
+        graph.configuration.entries.colors.scale.minimum = 2;
+        graph.configuration.entries.colors.scale.maximum = 8;
+        assert.deepEqual(layout_object(heatmap_figure(graph), "coloraxis"), { showscale: false, cmin: 2, cmax: 8 });
+        assert.deepEqual(heatmap_trace(graph).z, ENTRIES_ROWS);
+    });
+
+    it("draws the names of the columns beyond the last of their annotations", () => {
+        const graph = named_heatmap_graph();
+        graph.data.columns.annotations = [
+            new AnnotationData({ values: { vector: new Float32Array([1, 2, 3, 4]) } }),
+            new AnnotationData({ values: { vector: new Float32Array([4, 3, 2, 1]) } }),
+        ];
+        const layout = heatmap_figure(graph).layout;
+        const names_axis = layout.xaxis as PlotlyObject;
+        assert.deepEqual(names_axis.ticktext, ["A", "B", "C", "D"]);
+        // The names are anchored to the annotation at the bottom of the stack, which is below every other axis.
+        const anchor = names_axis.anchor as string;
+        const bottom = (axis: string): number => ((layout[axis] as PlotlyObject).domain as [number, number])[0];
+        const y_axes = Object.keys(layout).filter(
+            (field) => /^yaxis\d*$/.test(field) && (layout[field] as PlotlyObject).domain !== undefined,
+        );
+        const anchor_axis = `yaxis${anchor.slice(1)}`;
+        assert.ok(y_axes.includes(anchor_axis));
+        assert.equal(bottom(anchor_axis), Math.min(...y_axes.map(bottom)));
+        assert.ok(y_axes.filter((axis) => bottom(axis) === bottom(anchor_axis)).length === 1);
+    });
+
     it("draws no hover label for the cells, whose hovers the page shows", () => {
         const graph = named_heatmap_graph();
         graph.data.cells.hover_lines = [new MatrixHoverTexts({ texts: cells_texts((value) => `t${String(value)}`) })];
