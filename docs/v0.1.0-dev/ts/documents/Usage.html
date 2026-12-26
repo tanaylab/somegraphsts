@@ -77,6 +77,10 @@ graph which has no axes to flip. <code>make flips_fixture</code> records the fix
 <p>A graph's <code>compile(options)</code> validates the graph, then lays it out as a Plotly figure. It is async, since it places a
 heatmap graph first. A graph which can't be drawn rejects with an <a href="../classes/InvalidGraphError.html" class="tsd-kind-class"> InvalidGraphError</a>. Its message says what is
 wrong, and its <code>path</code> names the field of the problem.</p>
+<p>A graph's <code>validate()</code> validates the graph and lays nothing out. It checks the values the graph holds, as its <code>check</code>
+does, so it catches what JavaScript code put in a plain field or in an array in place. Then it checks the data against
+the configuration, as <code>compile</code> does. A problem which only the layout shows, such as a size too small for the
+margins, passes it. The paths in its errors start with <code>graph</code>.</p>
 <p>The figure comes with its sizes (a <a href="../classes/GraphSizes.html" class="tsd-kind-class"> GraphSizes</a>), in whole pixels, as it is laid out: the figure, the plot's
 area, the data area and the part of it the data is drawn in, the net data area, and the smallest figure the graph fits
 in. A figure whose configuration leaves its size free is laid out at Plotly's default size, 700 by 450 pixels. The
@@ -706,18 +710,19 @@ the puts' and copies' fixture.</p>
 <code>NAMED_COLOR_SCALES</code>. It expects the constant's value. <code>NAMED_COLOR_SCALES</code> is an object of each scale by its name. A
 scale is a list of <code>[value, color]</code> pairs. <code>make helpers_fixture</code> records the fixture, and its tests run each case.</p>
 <h2 id="static-exports" class="tsd-anchor-link">Static exports<a href="#static-exports" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
-<p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
-the page, calls the page's functions, and reads their replies. This section is the contract of every driver.</p>
+<p>A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. It validates a
+graph, and compiles it, through the same page. Its driver loads the page, calls the page's functions, and reads their
+replies. This section is the contract of every driver.</p>
 <h3 id="the-export-page" class="tsd-anchor-link">The export page<a href="#the-export-page" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h3>
 <p>The export page is <code>somegraphs.export.html</code>. It loads 4 scripts from its own directory: <code>plotly.min.js</code> (of the pinned
 <code>plotly.js-dist-min</code>), <code>somegraphs.iife.js</code>, the subsetter code <code>somegraphs.subset.js</code>, and the export entry
 <code>somegraphs.export.js</code>. The bundle loads the PDF code <code>somegraphs.pdf.js</code> from the same directory when the page first
 makes a PDF. A wrapper ships the 6 files in one directory, and the page loads them over <code>file://</code>. The npm package
 doesn't hold the export page. The page needs the network only for the fonts which a figure bundles.</p>
-<p>A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits,
-and replaces it only to recover from a crash or a hang (see &quot;Heartbeats&quot; below). Before the page loads, the driver
-defines the page's global function <code>somegraphs_beat</code> (see &quot;Heartbeats&quot; below). For example, the DevTools protocol's
-<code>Runtime.addBinding</code> defines it.</p>
+<p>A process starts Chrome on its first call of the export page, never at import. It keeps one Chrome with one tab until
+it exits, and replaces it only to recover from a crash or a hang (see &quot;Heartbeats&quot; below). Before the page loads, the
+driver defines the page's global function <code>somegraphs_beat</code> (see &quot;Heartbeats&quot; below). For example, the DevTools
+protocol's <code>Runtime.addBinding</code> defines it.</p>
 <p>The page's first script checks the features which the others need, in code which every browser runs. It sets the
 global <code>somegraphs_missing_features</code> to the names of the missing ones (e.g. <code>&quot;WebAssembly SIMD&quot;</code>). The page is ready
 once it defines the global <code>SomeGraphsExport</code>. Then the driver reads <code>somegraphs_missing_features</code>. If it isn't empty,
@@ -735,6 +740,10 @@ of a static drawing: <code>&quot;PngFormat&quot;</code>, <code>&quot;SvgFormat&q
 </tr>
 </thead>
 <tbody>
+<tr>
+<td><code>validate(graph)</code></td>
+<td><code>{}</code></td>
+</tr>
 <tr>
 <td><code>compile(graph, size)</code></td>
 <td><code>{&quot;figure&quot;: &lt;figure JSON text&gt;, &quot;sizes&quot;: &lt;sizes text&gt;}</code></td>
@@ -754,6 +763,8 @@ of a static drawing: <code>&quot;PngFormat&quot;</code>, <code>&quot;SvgFormat&q
 </tbody>
 </table>
 <ul>
+<li><code>validate</code> validates a graph, as a graph's <code>validate</code> does (see &quot;Drawing a graph&quot; above). It lays nothing out, and
+loads no font. A valid graph's reply is empty, and an invalid one's is an <code>invalid_graph</code> error.</li>
 <li><code>compile</code> lays a graph out as a Plotly figure, and gives its sizes. The size is of the figure's free dimensions, as a
 graph's <code>compile</code> takes it (see &quot;Drawing a graph&quot; above). Each of its lengths may be <code>null</code>, for Plotly's default. A
 given length for a dimension which the configuration fixes is an <code>invalid_graph</code> error. The figure's JSON writes

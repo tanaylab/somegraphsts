@@ -2102,6 +2102,16 @@ export class PointsGraph {
     }
 
     /**
+     * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+     * does). It lays nothing out. The paths in the errors start with `graph`.
+     *
+     * @throws {InvalidGraphError} If the graph can't be drawn.
+     */
+    validate(): void {
+        graph_operations().validate(this);
+    }
+
+    /**
      * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
      * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
      *

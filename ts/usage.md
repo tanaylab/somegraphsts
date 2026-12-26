@@ -85,6 +85,11 @@ A graph's `compile(options)` validates the graph, then lays it out as a Plotly f
 heatmap graph first. A graph which can't be drawn rejects with an {@link InvalidGraphError}. Its message says what is
 wrong, and its `path` names the field of the problem.
 
+A graph's `validate()` validates the graph and lays nothing out. It checks the values the graph holds, as its `check`
+does, so it catches what JavaScript code put in a plain field or in an array in place. Then it checks the data against
+the configuration, as `compile` does. A problem which only the layout shows, such as a size too small for the
+margins, passes it. The paths in its errors start with `graph`.
+
 The figure comes with its sizes (a {@link GraphSizes}), in whole pixels, as it is laid out: the figure, the plot's
 area, the data area and the part of it the data is drawn in, the net data area, and the smallest figure the graph fits
 in. A figure whose configuration leaves its size free is laid out at Plotly's default size, 700 by 450 pixels. The
@@ -744,8 +749,9 @@ scale is a list of `[value, color]` pairs. `make helpers_fixture` records the fi
 
 ## Static exports
 
-A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. Its driver loads
-the page, calls the page's functions, and reads their replies. This section is the contract of every driver.
+A language exports a graph as a PNG, an SVG or a PDF through the export page, in a headless Chrome. It validates a
+graph, and compiles it, through the same page. Its driver loads the page, calls the page's functions, and reads their
+replies. This section is the contract of every driver.
 
 ### The export page
 
@@ -755,10 +761,10 @@ The export page is `somegraphs.export.html`. It loads 4 scripts from its own dir
 makes a PDF. A wrapper ships the 6 files in one directory, and the page loads them over `file://`. The npm package
 doesn't hold the export page. The page needs the network only for the fonts which a figure bundles.
 
-A process starts Chrome on its first static export, never at import. It keeps one Chrome with one tab until it exits,
-and replaces it only to recover from a crash or a hang (see "Heartbeats" below). Before the page loads, the driver
-defines the page's global function `somegraphs_beat` (see "Heartbeats" below). For example, the DevTools protocol's
-`Runtime.addBinding` defines it.
+A process starts Chrome on its first call of the export page, never at import. It keeps one Chrome with one tab until
+it exits, and replaces it only to recover from a crash or a hang (see "Heartbeats" below). Before the page loads, the
+driver defines the page's global function `somegraphs_beat` (see "Heartbeats" below). For example, the DevTools
+protocol's `Runtime.addBinding` defines it.
 
 The page's first script checks the features which the others need, in code which every browser runs. It sets the
 global `somegraphs_missing_features` to the names of the missing ones (e.g. `"WebAssembly SIMD"`). The page is ready
@@ -774,11 +780,14 @@ of a static drawing: `"PngFormat"`, `"SvgFormat"` or `"PdfFormat"`. A graph is t
 
 | Call                                   | Reply                                                    |
 | -------------------------------------- | -------------------------------------------------------- |
+| `validate(graph)`                      | `{}`                                                     |
 | `compile(graph, size)`                 | `{"figure": <figure JSON text>, "sizes": <sizes text>}`  |
 | `render_graph(graph, format, size)`    | `{"format": ..., "content": ..., "sizes": <sizes text>}` |
 | `render_figure(figure, format, sizes)` | `{"format": ..., "content": ...}`                        |
 | `place_heatmap(graph)`                 | `{"placement": <placement text>}`                        |
 
+- `validate` validates a graph, as a graph's `validate` does (see "Drawing a graph" above). It lays nothing out, and
+  loads no font. A valid graph's reply is empty, and an invalid one's is an `invalid_graph` error.
 - `compile` lays a graph out as a Plotly figure, and gives its sizes. The size is of the figure's free dimensions, as a
   graph's `compile` takes it (see "Drawing a graph" above). Each of its lengths may be `null`, for Plotly's default. A
   given length for a dimension which the configuration fixes is an `invalid_graph` error. The figure's JSON writes

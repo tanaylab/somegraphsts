@@ -367,6 +367,7 @@ def test_drawing_operations() -> None:
     png = somegraphs_schema.DrawingFormat.PngFormat
     somegraphs_schema.set_graph_operations(operations)
     try:
+        graph.validate()
         figure = assert_type(graph.compile(), "GraphFigure")
         drawing = assert_type(graph.render(format=png, size=(800, None)), "Drawing")
         assert cast(object, figure) == "compile"
@@ -376,6 +377,7 @@ def test_drawing_operations() -> None:
     finally:
         somegraphs_schema.set_graph_operations(None)
     assert calls == [
+        ("validate", graph, {}),
         ("compile", graph, {"size": ...}),
         ("render", graph, {"format": png, "size": (800, None)}),
         ("show", graph, {"format": ..., "directory": ..., "base_path": ..., "size": ...}),

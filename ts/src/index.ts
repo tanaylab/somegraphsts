@@ -19,7 +19,7 @@
 /// <reference path="./render/harfbuzz_subset.d.ts" />
 
 import { set_graph_operations } from "./graph_operations.ts";
-import { compile_graph } from "./render/graphs.ts";
+import { compile_graph, validate_graph_object } from "./render/graphs.ts";
 import { place_heatmap } from "./render/heatmap_placement.ts";
 import { heatmap_cell_size, heatmap_data_size } from "./render/heatmap_sizes.ts";
 import { render_figure, render_graph, save_graph, show_graph_object } from "./render/rendering.ts";
@@ -168,6 +168,7 @@ export const VERSION = "0.1.0-dev";
 
 // The graph objects call the graph operations through the graph operations module.
 set_graph_operations({
+    validate: validate_graph_object,
     compile: compile_graph,
     render: render_graph,
     show: show_graph_object,

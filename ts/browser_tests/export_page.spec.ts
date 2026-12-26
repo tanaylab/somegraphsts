@@ -69,6 +69,7 @@ interface ExportWindow {
     readonly somegraphs_missing_features: readonly string[];
     // eslint-disable-next-line @typescript-eslint/naming-convention -- the page's global.
     readonly SomeGraphsExport: {
+        validate(graph_message: unknown): Promise<Record<string, never> | ErrorReply>;
         compile(graph_message: unknown, size: typeof SIZE): Promise<CompileReply | ErrorReply>;
         render_graph(graph_message: unknown, format: string, size: typeof SIZE): Promise<RenderGraphReply | ErrorReply>;
         render_figure(figure: string, format: string, sizes: string): Promise<RenderFigureReply | ErrorReply>;
@@ -702,6 +703,20 @@ test.describe("the export page", () => {
             [message, SIZE] as const,
         );
         expect(failed(reply)).toEqual({ kind: "invalid_graph", message: invalid_graph_lines(graph)[3] });
+    });
+
+    test("validates a graph, replying nothing for a valid one and the error of an invalid one", async ({ page }) => {
+        const validate = async (graph: DrawnGraph): Promise<Record<string, never> | ErrorReply> =>
+            page.evaluate(async ([message]) => (window as unknown as ExportWindow).SomeGraphsExport.validate(message), [
+                graph_message(graph),
+            ] as const);
+        expect(await validate(fixture_graph("points"))).toEqual({});
+        expect(await validate(fixture_graph("heatmap.names"))).toEqual({});
+        const graph = invalid_graph();
+        expect(failed(await validate(graph))).toEqual({
+            kind: "invalid_graph",
+            message: invalid_graph_lines(graph)[3],
+        });
     });
 
     test("replies an internal error for a malformed message", async ({ page }) => {

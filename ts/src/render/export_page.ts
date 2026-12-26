@@ -1,8 +1,8 @@
 // The export entry: the calls which a driver makes in the export page (`somegraphs.export.html`), in a headless
-// browser, to compile a graph, to render it as a static drawing, and to place a heatmap graph (see the usage page). It
-// is a classic script of its own, which defines the global `SomeGraphsExport`. It uses the renderer through the
-// bundle's global `SomeGraphs`, which the page loads before it. So users' pages never hold it. The page also loads the
-// subsetter code before it, and the bundle loads the PDF code when the page first makes a PDF.
+// browser, to validate a graph, to compile it, to render it as a static drawing, and to place a heatmap graph (see the
+// usage page). It is a classic script of its own, which defines the global `SomeGraphsExport`. It uses the renderer
+// through the bundle's global `SomeGraphs`, which the page loads before it. So users' pages never hold it. The page
+// also loads the subsetter code before it, and the bundle loads the PDF code when the page first makes a PDF.
 
 import type * as SomeGraphsModule from "../index.ts";
 import type { StaticFormat } from "./drawings.ts";
@@ -65,12 +65,22 @@ interface PlaceHeatmapReply {
     readonly placement: string;
 }
 
+/** The reply of a validation of a valid graph: an empty object. */
+type ValidateReply = Record<string, never>;
+
 /**
  * The calls of the export page. A call carries only the URLs of the fonts which a graph or a figure bundles, never
  * their bytes: the page loads each font from its URL, once in its life. It replaces a face whose font changed (see
  * `load_fonts`).
  */
 interface ExportCalls {
+    /**
+     * Validate a graph, as a graph's `validate` does: the values it holds, then its data against its configuration. It
+     * lays nothing out, and loads no font.
+     *
+     * @param graph_message The page message of the graph (see `page_message`), parsed.
+     */
+    validate(graph_message: unknown): Promise<ValidateReply | ExportError>;
     /**
      * Compile a graph to its figure, with its sizes. The graph's fonts are loaded first, and a heatmap graph is placed.
      *
@@ -118,6 +128,16 @@ interface ExportCalls {
 
 // The formats of a static drawing.
 const STATIC_FORMATS: ReadonlySet<string> = new Set<StaticFormat>(["PngFormat", "SvgFormat", "PdfFormat"]);
+
+// Validate a graph (see `ExportCalls.validate`). The validation awaits nothing, but every call replies by a promise.
+function validate(graph_message: unknown): Promise<ValidateReply | ExportError> {
+    try {
+        message_graph(graph_message).validate();
+        return Promise.resolve({});
+    } catch (error) {
+        return Promise.resolve(export_error(error));
+    }
+}
 
 // Compile a graph (see `ExportCalls.compile`).
 async function compile(
@@ -241,7 +261,15 @@ function export_error(error: unknown): ExportError {
     return { error: { kind: "internal", message } };
 }
 
-globalThis.SomeGraphsExport = { compile, render_graph, render_figure, place_heatmap };
+globalThis.SomeGraphsExport = { validate, compile, render_graph, render_figure, place_heatmap };
 
 // The types of the calls, for the test page's script.
-export type { CompileReply, ExportError, PlaceHeatmapReply, RenderFigureReply, RenderGraphReply, StaticFormat };
+export type {
+    CompileReply,
+    ExportError,
+    PlaceHeatmapReply,
+    RenderFigureReply,
+    RenderGraphReply,
+    StaticFormat,
+    ValidateReply,
+};

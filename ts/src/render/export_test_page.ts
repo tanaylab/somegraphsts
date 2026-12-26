@@ -12,6 +12,7 @@ import type {
     RenderFigureReply,
     RenderGraphReply,
     StaticFormat,
+    ValidateReply,
 } from "./export_page.ts";
 
 declare global {
@@ -23,7 +24,10 @@ declare global {
 }
 
 /** The calls of the export page which the cases make. */
-type CaseCall = "compile" | "render_graph" | "render_figure" | "place_heatmap";
+type CaseCall = "validate" | "compile" | "render_graph" | "render_figure" | "place_heatmap";
+
+// The reply of a call of the export page which succeeded.
+type CallReply = ValidateReply | CompileReply | RenderGraphReply | RenderFigureReply | PlaceHeatmapReply;
 
 /** A case of the reference test: the call which a driver makes, and its arguments, as JSON values. */
 interface ReferenceCase {
@@ -127,6 +131,8 @@ const CASE_DEFINITIONS: ReadonlyMap<string, CaseDefinition> = new Map<string, Ca
             error_kind: "font_load",
         },
     ],
+    ["validate", { call: "validate", make_arguments: async () => [await points_message()], error_kind: null }],
+    ["validate_invalid", { call: "validate", make_arguments: () => [invalid_message()], error_kind: "invalid_graph" }],
 ]);
 
 // The arguments of each case, made once in the page's life.
@@ -174,10 +180,7 @@ async function check(case_name: string, reply: unknown): Promise<string[]> {
 }
 
 // The problems of the reply of a call which succeeded, against the page's own reply.
-function reply_problems(
-    expected: CompileReply | RenderGraphReply | RenderFigureReply | PlaceHeatmapReply,
-    reply: Record<string, unknown>,
-): string[] {
+function reply_problems(expected: CallReply, reply: Record<string, unknown>): string[] {
     const problems: string[] = [];
     for (const [key, expected_value] of Object.entries(expected)) {
         const value = reply[key];
@@ -219,11 +222,10 @@ function arguments_of(name: string, definition: CaseDefinition): Promise<unknown
 }
 
 // The reply of a call of the export page, with some arguments.
-async function made_call(
-    call: CaseCall,
-    call_arguments: readonly unknown[],
-): Promise<CompileReply | RenderGraphReply | RenderFigureReply | PlaceHeatmapReply | ExportError> {
+async function made_call(call: CaseCall, call_arguments: readonly unknown[]): Promise<CallReply | ExportError> {
     switch (call) {
+        case "validate":
+            return SomeGraphsExport.validate(call_arguments[0]);
         case "compile":
             return SomeGraphsExport.compile(
                 call_arguments[0],

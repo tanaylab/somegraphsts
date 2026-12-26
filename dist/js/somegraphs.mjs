@@ -69305,6 +69305,15 @@ var PointsGraph = class {
     return to_wire(this, { name: "graph" });
   }
   /**
+   * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+   * does). It lays nothing out. The paths in the errors start with `graph`.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn.
+   */
+  validate() {
+    graph_operations().validate(this);
+  }
+  /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
    * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
    *
@@ -69785,6 +69794,15 @@ var LineGraph = class {
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
+  }
+  /**
+   * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+   * does). It lays nothing out. The paths in the errors start with `graph`.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn.
+   */
+  validate() {
+    graph_operations().validate(this);
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -70444,6 +70462,15 @@ var LinesGraph = class {
     return to_wire(this, { name: "graph" });
   }
   /**
+   * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+   * does). It lays nothing out. The paths in the errors start with `graph`.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn.
+   */
+  validate() {
+    graph_operations().validate(this);
+  }
+  /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
    * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
    *
@@ -70969,6 +70996,15 @@ var BarsGraph = class {
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
+  }
+  /**
+   * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+   * does). It lays nothing out. The paths in the errors start with `graph`.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn.
+   */
+  validate() {
+    graph_operations().validate(this);
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -71563,6 +71599,15 @@ var SeriesBarsGraph = class {
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
+  }
+  /**
+   * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+   * does). It lays nothing out. The paths in the errors start with `graph`.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn.
+   */
+  validate() {
+    graph_operations().validate(this);
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -72356,6 +72401,15 @@ var DistributionGraph = class {
     return to_wire(this, { name: "graph" });
   }
   /**
+   * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+   * does). It lays nothing out. The paths in the errors start with `graph`.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn.
+   */
+  validate() {
+    graph_operations().validate(this);
+  }
+  /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
    * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
    *
@@ -72544,6 +72598,15 @@ var DistributionsGraph = class {
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
+  }
+  /**
+   * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+   * does). It lays nothing out. The paths in the errors start with `graph`.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn.
+   */
+  validate() {
+    graph_operations().validate(this);
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -73450,6 +73513,15 @@ var HeatmapGraph = class {
    */
   to_wire() {
     return to_wire(this, { name: "graph" });
+  }
+  /**
+   * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+   * does). It lays nothing out. The paths in the errors start with `graph`.
+   *
+   * @throws {InvalidGraphError} If the graph can't be drawn.
+   */
+  validate() {
+    graph_operations().validate(this);
   }
   /**
    * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
@@ -92248,6 +92320,11 @@ function validate_graph(graph) {
     throw not_drawn_graph_error();
   }
 }
+function validate_graph_object(graph) {
+  const drawn_graph = graph;
+  drawn_graph.check("graph");
+  validate_graph(drawn_graph);
+}
 function not_drawn_graph_error() {
   return new InvalidGraphError(
     null,
@@ -95094,6 +95171,7 @@ function names_text(names, form) {
 // src/index.ts
 var VERSION = "0.1.0-dev";
 set_graph_operations({
+  validate: validate_graph_object,
   compile: compile_graph,
   render: render_graph,
   show: show_graph_object,

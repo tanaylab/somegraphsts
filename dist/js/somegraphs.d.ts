@@ -3086,6 +3086,13 @@ export declare class PointsGraph {
 	 */
 	to_wire(): Wire;
 	/**
+	 * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+	 * does). It lays nothing out. The paths in the errors start with `graph`.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn.
+	 */
+	validate(): void;
+	/**
 	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
 	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
 	 *
@@ -3374,6 +3381,13 @@ export declare class LineGraph {
 	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
+	/**
+	 * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+	 * does). It lays nothing out. The paths in the errors start with `graph`.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn.
+	 */
+	validate(): void;
 	/**
 	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
 	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
@@ -3748,6 +3762,13 @@ export declare class LinesGraph {
 	 */
 	to_wire(): Wire;
 	/**
+	 * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+	 * does). It lays nothing out. The paths in the errors start with `graph`.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn.
+	 */
+	validate(): void;
+	/**
 	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
 	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
 	 *
@@ -4084,6 +4105,13 @@ export declare class BarsGraph {
 	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
+	/**
+	 * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+	 * does). It lays nothing out. The paths in the errors start with `graph`.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn.
+	 */
+	validate(): void;
 	/**
 	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
 	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
@@ -4465,6 +4493,13 @@ export declare class SeriesBarsGraph {
 	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
+	/**
+	 * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+	 * does). It lays nothing out. The paths in the errors start with `graph`.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn.
+	 */
+	validate(): void;
 	/**
 	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
 	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
@@ -4990,6 +5025,13 @@ export declare class DistributionGraph {
 	 */
 	to_wire(): Wire;
 	/**
+	 * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+	 * does). It lays nothing out. The paths in the errors start with `graph`.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn.
+	 */
+	validate(): void;
+	/**
 	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
 	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
 	 *
@@ -5130,6 +5172,13 @@ export declare class DistributionsGraph {
 	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
+	/**
+	 * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+	 * does). It lays nothing out. The paths in the errors start with `graph`.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn.
+	 */
+	validate(): void;
 	/**
 	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
 	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.
@@ -5940,6 +5989,13 @@ export declare class HeatmapGraph {
 	 * @throws {InvalidGraphError} If a value (at the path in the message) is of the wrong kind, or out of its range.
 	 */
 	to_wire(): Wire;
+	/**
+	 * Validate this graph: the values it holds (as `check` does), then its data against its configuration (as `compile`
+	 * does). It lays nothing out. The paths in the errors start with `graph`.
+	 *
+	 * @throws {InvalidGraphError} If the graph can't be drawn.
+	 */
+	validate(): void;
 	/**
 	 * Compile this graph to its Plotly figure, with its sizes and its kind. A heatmap graph is placed first. The
 	 * renderer keeps the placements of the sides it placed last, and reuses a side which didn't change.

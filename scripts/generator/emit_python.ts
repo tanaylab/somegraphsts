@@ -15,10 +15,9 @@
 //
 // The calls of the SomeGraphs page go through one driver, which the package of the language sets with `set_driver`.
 // The package also writes some graph operations by hand: the flips of a graph's axes, its clone which shares its data,
-// its compile, render, show and save, a heatmap graph's `data_size` and `cell_size`, and `add_hovers` of the data of
-// entities. Each is a method which calls the code
-// the package sets with `set_graph_operations`. The package also writes the types of the results of compile and render,
-// which the module imports only for type checking.
+// its validate, compile, render, show and save, a heatmap graph's `data_size` and `cell_size`, and `add_hovers` of the
+// data of entities. Each is a method which calls the code the package sets with `set_graph_operations`. The package
+// also writes the types of the results of compile and render, which the module imports only for type checking.
 //
 // Each graph class has a method per view of its graph kind (see python_views.py), which builds the view from the
 // graph's own objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a
@@ -780,7 +779,7 @@ function has_drawing_types(model: Model): boolean {
 }
 
 // The methods of every graph: the flips of its axes, its clone which shares its data, and if the graphs `is_drawn`, its
-// compile, render, show and save. The package of the language writes them by hand, and registers them with
+// validate, compile, render, show and save. The package of the language writes them by hand, and registers them with
 // `set_graph_operations`.
 function graph_methods(is_drawn: boolean): string[] {
     const refusal = "Raises a ``ValueError`` if the graph is of a kind which has no axes to flip.";
@@ -802,8 +801,9 @@ function graph_methods(is_drawn: boolean): string[] {
     ];
 }
 
-// The compile, render, show and save of a graph. Each takes the size of the figure. Show and save also take where to
-// save the drawing, and each of these keywords is left out by `...`, as is the format of show and save.
+// The validate, compile, render, show and save of a graph. Each but validate takes the size of the figure. Show and
+// save also take where to save the drawing, and each of these keywords is left out by `...`, as is the format of show
+// and save.
 function drawing_methods(): string[] {
     const size = `size: ${MAYBE_PIXEL_SIZE} | tuple[Any, ...] | EllipsisType = ...`;
     const placing = [
@@ -816,6 +816,11 @@ function drawing_methods(): string[] {
         "The default ``format`` and ``directory`` are those which the package of the language sets as the figure " +
         "defaults. The default ``base_path`` is the graph kind's (see ``DEFAULT_BASE_PATHS``).";
     return [
+        ...operation_method("validate", [], "None", [
+            "Validate this graph: the values it holds, then its data against its configuration (as " +
+                ":py:meth:`compile` does). It lays nothing out. The paths in the errors start with ``graph``.",
+            "Raises a ``ValueError`` if the graph can't be drawn.",
+        ]),
         ...operation_method("compile", ["*", size], "GraphFigure", [
             "The figure of this graph, with its sizes.",
             "The ``size`` gives the length in whole pixels of each dimension which the graph's configuration leaves " +

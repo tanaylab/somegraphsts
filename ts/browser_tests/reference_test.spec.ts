@@ -111,6 +111,8 @@ test.describe("the reference test of the export drivers", () => {
                 "render_figure_png",
                 "invalid_graph",
                 "missing_font",
+                "validate",
+                "validate_invalid",
             ]);
             for (const reference_case of cases) {
                 const problems = await checked(driver, reference_case.name, await case_reply(driver, reference_case));
@@ -145,6 +147,8 @@ test.describe("the reference test of the export drivers", () => {
             expect(await checked(driver, "render_graph_pdf", { ...pdf, content: png["content"] })).toHaveLength(1);
             expect(await checked(driver, "render_graph_png", error)).toHaveLength(1);
             expect(await checked(driver, "invalid_graph", png)).toHaveLength(1);
+            expect(await checked(driver, "validate", error)).toHaveLength(1);
+            expect(await checked(driver, "validate_invalid", {})).toHaveLength(1);
             expect(
                 await checked(driver, "invalid_graph", {
                     error: { kind: "invalid_graph", message: "another message" },

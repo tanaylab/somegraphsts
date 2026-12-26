@@ -88,6 +88,20 @@ export function validate_graph(graph: DrawnGraph): void {
     }
 }
 
+/**
+ * Validate a graph, as a graph's `validate` does: the values it holds (as its `check` does), then its data against its
+ * configuration (see {@link validate_graph}). This lays nothing out. The generated graph classes call it. A graph is
+ * known by its `kind`. The paths in the errors start with `graph`.
+ *
+ * @param graph The graph.
+ * @throws {InvalidGraphError} If the graph can't be drawn.
+ */
+export function validate_graph_object(graph: { readonly kind: string }): void {
+    const drawn_graph = graph as unknown as DrawnGraph;
+    drawn_graph.check("graph");
+    validate_graph(drawn_graph);
+}
+
 // The error for a value which isn't a graph of a kind which is drawn.
 function not_drawn_graph_error(): InvalidGraphError {
     return new InvalidGraphError(

@@ -95,6 +95,12 @@ export interface AddHoversOptions {
 /** What the graph objects call of the graph operations. */
 export interface GraphOperations {
     /**
+     * Validate a graph: the values it holds, then its data against its configuration. A graph is known by its `kind`.
+     *
+     * @param graph The graph.
+     */
+    validate(graph: { readonly kind: string }): void;
+    /**
      * Compile a graph to its Plotly figure, with its sizes and the graph's kind. A graph is known by its `kind`.
      *
      * @param graph The graph.
