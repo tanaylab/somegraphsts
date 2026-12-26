@@ -14,9 +14,10 @@
 // objects. A view of a list of parts (or of annotations) also has an `add_<part>` method, which appends a part. The
 // views of the parts of a list have a class (e.g. `LinePartFields`), in which each field of the part is also a field.
 // Each graph class also has `flip_axes` and `flip_axes_in_place`, which call the hand-written flips (see flip_axes.ts),
-// `clone_sharing_data`, `to_wire`, and `validate`, `compile`, `render`, `show` and `save`, which call the graph
-// operations (see graph_operations.ts). The heatmap graph class also has `data_size` and `cell_size`, which call the
-// graph operations too. The classes of the data of entities have `add_hovers`, which calls the graph operations too.
+// `clone_sharing_data`, `to_wire`, `validate`, `compile`, `render`, `show` and `save`, which call the graph
+// operations (see graph_operations.ts), and `toString`, which is the graph's kind and a hint to show it. The heatmap
+// graph class also has `data_size` and `cell_size`, which call the graph operations too. The classes of the data of
+// entities have `add_hovers`, which calls the graph operations too.
 //
 // The module also has the wire form of the values (wire.ts has its shared part). `to_wire` writes a value through a
 // writer of each struct, which checks each field (as `check` does) while it writes it. `from_wire` checks a message
@@ -595,7 +596,8 @@ function check_text(definition: StructDefinition, context: Context, is_tree: boo
 const PART_ROLES: ReadonlySet<string> = new Set(["x", "y", "values"]);
 
 // The methods of every graph class: the flips of its axes (by the flips module), its clone which shares its data, its
-// wire message, and its validate, its compile, its render, its show and its save (by the graph operations).
+// wire message, its validate, its compile, its render, its show and its save (by the graph operations), and its
+// `toString`, which is its kind and a hint to show it.
 function graph_methods(context: Context): string[] {
     const flip = use_flip(context, "flip_graph_axes_in_place", false);
     const refusal = "@throws {InvalidGraphError} If the graph is of a kind which has no axes to flip.";
@@ -723,6 +725,18 @@ function graph_methods(context: Context): string[] {
             "Promise<void>",
             [`return ${use_operation(context, "graph_operations", false)}().save(this, options);`],
         ),
+        tsdoc(
+            [
+                "The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as " +
+                    "every language prints a graph.",
+                "@returns The text.",
+            ],
+            INDENT,
+        ) +
+            `${INDENT}// eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.\n` +
+            `${INDENT}toString(): string {\n` +
+            `${INDENT}${INDENT}return \`\${this.kind} (use .show() to show the graph)\`;\n` +
+            `${INDENT}}`,
     ];
 }
 

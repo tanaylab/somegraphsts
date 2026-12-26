@@ -30,6 +30,8 @@ is checked when it is given. A wrong one throws an <a href="../classes/InvalidGr
 data and its <code>configuration</code> in one options object, and returns the graph. So <code>points_graph({ x, y, configuration })</code>
 is <code>new PointsGraph({ data: new PointsGraphData({ x, y }), configuration })</code>. Julia and Python have the same builders,
 with the same keywords, generated from the schema.</p>
+<p>A graph's <code>toString()</code> is its kind and a hint to show it, such as <code>PointsGraph (use .show() to show the graph)</code>. Every
+language prints a graph so, and a graph which is the value of a notebook cell draws nothing.</p>
 <h2 id="and" class="tsd-anchor-link"><code>to_wire</code> and <code>from_wire</code><a href="#and" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="../assets/icons.svg#icon-anchor"></use></svg></a></h2>
 <p><a href="../functions/to_wire.html" class="tsd-kind-function"> to_wire</a> writes a value as a message: a JSON text and its binary buffers. <a href="../functions/from_wire.html" class="tsd-kind-function"> from_wire</a> reads one back, given
 its type's name. Julia, Python and R read and write the same messages. A graph's <code>to_wire()</code> writes the graph, with

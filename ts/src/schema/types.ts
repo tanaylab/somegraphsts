@@ -5654,6 +5654,17 @@ export class PointsGraph {
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
     }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
+    }
 }
 
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
@@ -6287,6 +6298,17 @@ export class LineGraph {
      */
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
+    }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
     }
 }
 
@@ -7151,6 +7173,17 @@ export class LinesGraph {
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
     }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
+    }
 }
 
 /** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
@@ -7849,6 +7882,17 @@ export class BarsGraph {
      */
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
+    }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
     }
 }
 
@@ -8638,6 +8682,17 @@ export class SeriesBarsGraph {
      */
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
+    }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
     }
 }
 
@@ -9756,6 +9811,17 @@ export class DistributionGraph {
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
     }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
+    }
 }
 
 /** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
@@ -9986,6 +10052,17 @@ export class DistributionsGraph {
      */
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
+    }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
     }
 }
 
@@ -11434,6 +11511,17 @@ export class HeatmapGraph {
      */
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
+    }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
     }
 
     /**

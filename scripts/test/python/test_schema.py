@@ -91,6 +91,13 @@ def test_graphs() -> None:
     assert titled.configuration.title == "T"
 
 
+def test_bare_graph_prints_its_kind_and_a_hint() -> None:
+    assert repr(somegraphs_schema.PointsGraph()) == "PointsGraph (use .show() to show the graph)"
+    assert repr(somegraphs_schema.HeatmapGraph()) == "HeatmapGraph (use .show() to show the graph)"
+    assert not hasattr(somegraphs_schema.PointsGraph(), "_repr_mimebundle_")
+    assert repr(somegraphs_schema.PointsGraphConfiguration()).startswith("PointsGraphConfiguration(")
+
+
 def test_builders() -> None:
     configuration = schema.PointsGraphConfiguration(title="T")
     built = schema.points_graph(xs=[1, 2], counts=[3, 4], configuration=configuration)

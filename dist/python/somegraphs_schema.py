@@ -2097,6 +2097,13 @@ class Graph(SchemaStruct):
             "save", self, {"format": format, "directory": directory, "base_path": base_path, "size": size}
         )
 
+    def __repr__(self) -> str:
+        """
+        The graph's kind and a hint to show it (e.g. ``PointsGraph (use .show() to show the graph)``). A graph which is
+        the value of a notebook cell shows this, and draws nothing.
+        """
+        return f"{type(self).__name__} (use .show() to show the graph)"
+
 
 class Palette(SchemaStruct):
     """

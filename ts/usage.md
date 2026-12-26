@@ -27,6 +27,9 @@ data and its `configuration` in one options object, and returns the graph. So `p
 is `new PointsGraph({ data: new PointsGraphData({ x, y }), configuration })`. Julia and Python have the same builders,
 with the same keywords, generated from the schema.
 
+A graph's `toString()` is its kind and a hint to show it, such as `PointsGraph (use .show() to show the graph)`. Every
+language prints a graph so, and a graph which is the value of a notebook cell draws nothing.
+
 ## `to_wire` and `from_wire`
 
 {@link to_wire} writes a value as a message: a JSON text and its binary buffers. {@link from_wire} reads one back, given

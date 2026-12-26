@@ -111,6 +111,11 @@ describe("the generated classes", () => {
         });
     });
 
+    it("print a graph as its kind and a hint to show it", () => {
+        assert.equal(String(new PointsGraph()), "PointsGraph (use .show() to show the graph)");
+        assert.equal(points_graph().toString(), "PointsGraph (use .show() to show the graph)");
+    });
+
     it("fail on an unknown field, or on options which aren't an object", () => {
         assert.throws(() => new Box({ x2: 1 } as BoxOptions), {
             name: "InvalidGraphError",

@@ -2180,6 +2180,17 @@ export class PointsGraph {
     save(options: SaveOptions = {}): Promise<void> {
         return graph_operations().save(this, options);
     }
+
+    /**
+     * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+     * prints a graph.
+     *
+     * @returns The text.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+    toString(): string {
+        return `${this.kind} (use .show() to show the graph)`;
+    }
 }
 
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */

@@ -69379,6 +69379,16 @@ var PointsGraph = class {
   save(options = {}) {
     return graph_operations().save(this, options);
   }
+  /**
+   * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+   * prints a graph.
+   *
+   * @returns The text.
+   */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+  toString() {
+    return `${this.kind} (use .show() to show the graph)`;
+  }
 };
 var LineGraphConfiguration = class {
   /** Identifies this member of {@link AbstractGraphConfiguration}. */
@@ -69869,6 +69879,16 @@ var LineGraph = class {
    */
   save(options = {}) {
     return graph_operations().save(this, options);
+  }
+  /**
+   * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+   * prints a graph.
+   *
+   * @returns The text.
+   */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+  toString() {
+    return `${this.kind} (use .show() to show the graph)`;
   }
 };
 var LinesGraphConfiguration = class {
@@ -70536,6 +70556,16 @@ var LinesGraph = class {
   save(options = {}) {
     return graph_operations().save(this, options);
   }
+  /**
+   * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+   * prints a graph.
+   *
+   * @returns The text.
+   */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+  toString() {
+    return `${this.kind} (use .show() to show the graph)`;
+  }
 };
 var BarsConfiguration = class {
   #gap;
@@ -71071,6 +71101,16 @@ var BarsGraph = class {
    */
   save(options = {}) {
     return graph_operations().save(this, options);
+  }
+  /**
+   * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+   * prints a graph.
+   *
+   * @returns The text.
+   */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+  toString() {
+    return `${this.kind} (use .show() to show the graph)`;
   }
 };
 var SeriesBarsGraphConfiguration = class {
@@ -71674,6 +71714,16 @@ var SeriesBarsGraph = class {
    */
   save(options = {}) {
     return graph_operations().save(this, options);
+  }
+  /**
+   * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+   * prints a graph.
+   *
+   * @returns The text.
+   */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+  toString() {
+    return `${this.kind} (use .show() to show the graph)`;
   }
 };
 var DistributionConfiguration = class {
@@ -72475,6 +72525,16 @@ var DistributionGraph = class {
   save(options = {}) {
     return graph_operations().save(this, options);
   }
+  /**
+   * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+   * prints a graph.
+   *
+   * @returns The text.
+   */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+  toString() {
+    return `${this.kind} (use .show() to show the graph)`;
+  }
 };
 var DistributionsGraph = class {
   /** Identifies this member of {@link Graph}. */
@@ -72673,6 +72733,16 @@ var DistributionsGraph = class {
    */
   save(options = {}) {
     return graph_operations().save(this, options);
+  }
+  /**
+   * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+   * prints a graph.
+   *
+   * @returns The text.
+   */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+  toString() {
+    return `${this.kind} (use .show() to show the graph)`;
   }
 };
 var HeatmapSideConfiguration = class {
@@ -73588,6 +73658,16 @@ var HeatmapGraph = class {
    */
   save(options = {}) {
     return graph_operations().save(this, options);
+  }
+  /**
+   * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+   * prints a graph.
+   *
+   * @returns The text.
+   */
+  // eslint-disable-next-line @typescript-eslint/naming-convention -- JavaScript's name.
+  toString() {
+    return `${this.kind} (use .show() to show the graph)`;
   }
   /**
    * The size in pixels of the data area of this graph whose cells are of a size (in pixels, possibly less than one).

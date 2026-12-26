@@ -3150,6 +3150,13 @@ export declare class PointsGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	save(options?: SaveOptions): Promise<void>;
+	/**
+	 * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+	 * prints a graph.
+	 *
+	 * @returns The text.
+	 */
+	toString(): string;
 }
 /** The fields of a new {@link PointsGraph}. A field which isn't given has its default. */
 export interface PointsGraphOptions {
@@ -3446,6 +3453,13 @@ export declare class LineGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	save(options?: SaveOptions): Promise<void>;
+	/**
+	 * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+	 * prints a graph.
+	 *
+	 * @returns The text.
+	 */
+	toString(): string;
 }
 /** The fields of a new {@link LineGraph}. A field which isn't given has its default. */
 export interface LineGraphOptions {
@@ -3826,6 +3840,13 @@ export declare class LinesGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	save(options?: SaveOptions): Promise<void>;
+	/**
+	 * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+	 * prints a graph.
+	 *
+	 * @returns The text.
+	 */
+	toString(): string;
 }
 /** The fields of a new {@link LinesGraph}. A field which isn't given has its default. */
 export interface LinesGraphOptions {
@@ -4170,6 +4191,13 @@ export declare class BarsGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	save(options?: SaveOptions): Promise<void>;
+	/**
+	 * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+	 * prints a graph.
+	 *
+	 * @returns The text.
+	 */
+	toString(): string;
 }
 /** The fields of a new {@link BarsGraph}. A field which isn't given has its default. */
 export interface BarsGraphOptions {
@@ -4558,6 +4586,13 @@ export declare class SeriesBarsGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	save(options?: SaveOptions): Promise<void>;
+	/**
+	 * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+	 * prints a graph.
+	 *
+	 * @returns The text.
+	 */
+	toString(): string;
 }
 /** The fields of a new {@link SeriesBarsGraph}. A field which isn't given has its default. */
 export interface SeriesBarsGraphOptions {
@@ -5089,6 +5124,13 @@ export declare class DistributionGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	save(options?: SaveOptions): Promise<void>;
+	/**
+	 * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+	 * prints a graph.
+	 *
+	 * @returns The text.
+	 */
+	toString(): string;
 }
 /** The fields of a new {@link DistributionGraph}. A field which isn't given has its default. */
 export interface DistributionGraphOptions {
@@ -5237,6 +5279,13 @@ export declare class DistributionsGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	save(options?: SaveOptions): Promise<void>;
+	/**
+	 * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+	 * prints a graph.
+	 *
+	 * @returns The text.
+	 */
+	toString(): string;
 }
 /** The fields of a new {@link DistributionsGraph}. A field which isn't given has its default. */
 export interface DistributionsGraphOptions {
@@ -6054,6 +6103,13 @@ export declare class HeatmapGraph {
 	 * @throws {FontLoadError} If a font can't be fetched or loaded.
 	 */
 	save(options?: SaveOptions): Promise<void>;
+	/**
+	 * The graph's kind and a hint to show it (e.g. `PointsGraph (use .show() to show the graph)`), as every language
+	 * prints a graph.
+	 *
+	 * @returns The text.
+	 */
+	toString(): string;
 	/**
 	 * The size in pixels of the data area of this graph whose cells are of a size (in pixels, possibly less than one).
 	 * The columns give the width, and the rows the height. Each is the cell's size times the number of the side's shown

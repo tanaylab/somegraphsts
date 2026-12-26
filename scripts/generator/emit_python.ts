@@ -803,7 +803,8 @@ function graph_methods(is_drawn: boolean): string[] {
 
 // The validate, compile, render, show and save of a graph. Each but validate takes the size of the figure. Show and
 // save also take where to save the drawing, and each of these keywords is left out by `...`, as is the format of show
-// and save.
+// and save. The graph's `repr` is its kind and a hint to show it, so a graph which is the value of a notebook cell
+// draws nothing.
 function drawing_methods(): string[] {
     const size = `size: ${MAYBE_PIXEL_SIZE} | tuple[Any, ...] | EllipsisType = ...`;
     const placing = [
@@ -845,6 +846,16 @@ function drawing_methods(): string[] {
                 "names it. Save always saves, and displays nothing.",
             defaults,
         ]),
+        "",
+        `${INDENT}def __repr__(self) -> str:`,
+        docstring(
+            [
+                "The graph's kind and a hint to show it (e.g. ``PointsGraph (use .show() to show the graph)``). A " +
+                    "graph which is the value of a notebook cell shows this, and draws nothing.",
+            ],
+            `${INDENT}${INDENT}`,
+        ),
+        `${INDENT}${INDENT}return f"{type(self).__name__} (use .show() to show the graph)"`,
     ];
 }
 
