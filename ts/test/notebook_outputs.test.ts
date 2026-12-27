@@ -60,9 +60,9 @@ describe("the notebook outputs", () => {
         assert.match(html, /1 &amp;lt; 2 &amp; 3 &gt; 2/);
     });
 
-    it("round the figure's size up", () => {
+    it("fill the figure's size", () => {
         const pdf = outputs.get("drawing.pdf")?.text ?? assert.fail("no PDF output");
-        assert.match(pdf, /width="701" height="451"/);
+        assert.match(pdf, /width="700" height="450"/);
     });
 
     it("give the same id to the same drawing, and another id to another PNG", () => {
