@@ -50,7 +50,8 @@ The terms used for graphs, data sources and editors, in every language, are defi
   - `julia/` is a Julia package whose source is a link to the generated Julia code in `dist/julia/`. Its `deps/` holds
     the toolchain shared by the Julia packages, which checks the code as it checks every package.
 
-  - `docs/` holds the generated documentation of the TypeScript API (with its usage page) and of the C API.
+  - `docs/v<version>/` holds the generated manual: the TypeScript API (with its usage page) and the C API. Git ignores
+    it. `make publish_docs` publishes it on the branch `gh-pages`, after main is pushed.
 
 ## Development
 

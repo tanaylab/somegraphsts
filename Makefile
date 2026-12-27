@@ -166,7 +166,8 @@ TODO_X = $(TODO)x
 
 .PHONY: ci pc reformat format text lint typecheck analyze outputs test coverage docs exports pack $(TODO_X) staged \
     clean reference parity_fixture label_placement_fixture page_fixture template_filler_fixture \
-    puts_and_copies_fixture flips_fixture helpers_fixture wrapper_shape_fixture notebook_outputs_fixture
+    puts_and_copies_fixture flips_fixture helpers_fixture wrapper_shape_fixture notebook_outputs_fixture \
+    publish_docs
 
 ci: format text lint typecheck analyze test coverage docs exports pack $(TODO_X)
 
@@ -748,13 +749,22 @@ build/.did.coverage: build/.did.test-ts build/.did.test-browser build/.did.test-
 	@touch $@
 
 # Documentation: TypeDoc for the TypeScript API and its usage page, Doxygen for the C API. Both fail on any warning.
+# The manual of the version goes in docs/v<version>, with an index of its 2 parts. Git ignores it: `make
+# publish_docs` publishes it on the branch gh-pages, after main is pushed (see scripts/publish_docs.sh).
+
+MANUAL = docs/v$(shell sed -n 's/^    "version": "\(.*\)",$$/\1/p' ts/package.json)
 
 docs: build/.did.docs
 
-build/.did.docs: $(TS_SOURCES) $(TS_DOCS) ts/typedoc.json $(GENERATED_TS) $(C_HEADERS) c/Doxyfile | build
+build/.did.docs: $(TS_SOURCES) $(TS_DOCS) ts/typedoc.json $(GENERATED_TS) $(C_HEADERS) c/Doxyfile \
+    scripts/manual_index.html | build
 	$(NPX) typedoc
 	doxygen c/Doxyfile
+	cp scripts/manual_index.html $(MANUAL)/index.html
 	@touch $@
+
+publish_docs: docs
+	scripts/publish_docs.sh
 
 # Package checks: the exports of the WebAssembly module, and the contents of the published package.
 
