@@ -14,7 +14,7 @@ import { fixture_directory, type FixtureFile } from "./fixture_files.ts";
 /** The directory of the notebook outputs' fixture. */
 export const NOTEBOOK_OUTPUTS_FIXTURE = fixture_directory("notebook_outputs");
 
-/** The width and the height of a whole figure, in pixels, which an output rounds up to integers. */
+/** The width and the height of a whole figure, in whole pixels, as the figure of a drawing's sizes. */
 export interface NotebookFigureSize {
     /** The width. */
     readonly width: number;
@@ -90,14 +90,14 @@ const NOTEBOOK_PDF_TEMPLATE = notebook_template("notebook_pdf");
 const NOTEBOOK_PAGE_TEMPLATE = notebook_template("notebook_page");
 const NOTEBOOK_PART = notebook_template("notebook_part");
 
-// The size of the figures, whose fractions the outputs round up.
-const FIGURE_SIZE = { width: 700.25, height: 450.5 } as const;
+// The size of the figures.
+const FIGURE_SIZE = { width: 700, height: 450 } as const;
 
 // Short stand-ins for the contents, as the page fixture has for its scripts. A filler doesn't read them.
 const PNG = Buffer.from("\x89PNG\r\n\x1a\n a stand-in of a PNG", "latin1").toString("base64");
 const OTHER_PNG = Buffer.from("\x89PNG\r\n\x1a\n another PNG", "latin1").toString("base64");
 const PDF = Buffer.from("%PDF-1.7 a stand-in of a PDF", "latin1").toString("base64");
-const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="700.25" height="450.5"><g id="graph"></g></svg>';
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="700" height="450"><g id="graph"></g></svg>';
 // A page for a notebook, with each character which the output escapes, and a placeholder which it mustn't replace.
 const NOTEBOOK_PAGE =
     "<!doctype html>\n<html>\n<body>\n" +
@@ -250,11 +250,16 @@ function figure_size_of(shown: NotebookDrawing): NotebookFigureSize {
     return shown.figure_size;
 }
 
-// The replacements of the width and the height of a figure, rounded up to integers.
+// The replacements of the width and the height of a figure, which are whole pixels.
 function size_replacements(figure_size: NotebookFigureSize): [string, string][] {
+    const width = String(figure_size.width);
+    const height = String(figure_size.height);
+    if (!Number.isInteger(figure_size.width) || !Number.isInteger(figure_size.height)) {
+        throw new Error(`a figure size of ${width} by ${height}, which isn't whole pixels`);
+    }
     return [
-        ["<!--SOMEGRAPHS_WIDTH-->", String(Math.ceil(figure_size.width))],
-        ["<!--SOMEGRAPHS_HEIGHT-->", String(Math.ceil(figure_size.height))],
+        ["<!--SOMEGRAPHS_WIDTH-->", width],
+        ["<!--SOMEGRAPHS_HEIGHT-->", height],
     ];
 }
 

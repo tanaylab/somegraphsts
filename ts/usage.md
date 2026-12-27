@@ -589,8 +589,8 @@ replaces every one.
 | -------------------------- | -------------------------------------------------------------------------------------- |
 | `<!--SOMEGRAPHS_ID-->`     | The output's id: a hash of its PNG and its page (see below).                           |
 | `<!--SOMEGRAPHS_IMAGE-->`  | The image's bytes as a base64 data URI, of the type `image/png` or `image/svg+xml`.    |
-| `<!--SOMEGRAPHS_WIDTH-->`  | The figure's width in pixels, rounded up to an integer.                                |
-| `<!--SOMEGRAPHS_HEIGHT-->` | The figure's height in pixels, rounded up to an integer.                               |
+| `<!--SOMEGRAPHS_WIDTH-->`  | The figure's width, in whole pixels, as the figure of the drawing's sizes.             |
+| `<!--SOMEGRAPHS_HEIGHT-->` | The figure's height, in whole pixels, as the figure of the drawing's sizes.            |
 | `<!--SOMEGRAPHS_PAGE-->`   | The page, with `&`, `<`, `>`, `"`, `'` as `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&#x27;`. |
 | `<!--SOMEGRAPHS_BASE64-->` | The base64 of the PDF's bytes.                                                         |
 

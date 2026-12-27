@@ -4,8 +4,8 @@
             "format": "PdfFormat",
             "content": "JVBERi0xLjcgYSBzdGFuZC1pbiBvZiBhIFBERg==",
             "figure_size": {
-                "width": 700.25,
-                "height": 450.5
+                "width": 700,
+                "height": 450
             },
             "notebook_png": null,
             "notebook_page": null
