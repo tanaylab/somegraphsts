@@ -1,7 +1,7 @@
 import "./plotly_globals.ts";
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 
@@ -50,9 +50,10 @@ describe("VERSION", () => {
         );
     });
 
+    // The folder isn't committed (`make docs` builds it, and `make publish_docs` publishes it), so a fresh checkout
+    // doesn't have it.
     it("names the folder of the documentation", () => {
         assert.equal(read_json("ts/typedoc.json").out, `../docs/v${VERSION}/ts`);
         assert.equal(matched_value("c/Doxyfile", /^OUTPUT_DIRECTORY += +(.*)$/), `docs/v${VERSION}`);
-        assert.ok(existsSync(join(ROOT, "docs", `v${VERSION}`)));
     });
 });

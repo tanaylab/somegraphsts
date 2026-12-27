@@ -838,7 +838,7 @@ $(TODO_X):
 
 # The generated outputs which are committed are staged here, after everything is built. Parallel `git add`s would race.
 staged: ci
-	@git add -A docs dist ts/src/schema julia/src
+	@git add -A dist ts/src/schema julia/src
 	@changes=$$(git status --porcelain); status=0; grep -E '^(.[^ ]|\?\?)' <<< "$$changes" || status=$$?; \
 	if [ $$status -eq 0 ]; then echo "not everything is staged" >&2; exit 1; fi; \
 	if [ $$status -ne 1 ]; then exit $$status; fi
