@@ -96,10 +96,12 @@ PDF_ENTRY = dist/js/somegraphs.pdf.js
 SUBSET_ENTRY = dist/js/somegraphs.subset.js
 JULIA_SCHEMA = dist/julia/SomeGraphsSchema.jl
 PYTHON_SCHEMA = dist/python/somegraphs_schema.py
+# The list of the enums, which the Python package vendors as its `enums` module. It is generated with the schema's.
+PYTHON_ENUMS = dist/python/somegraphs_enums.py
 R_SCHEMA = dist/r/somegraphs_schema.R
 DIST = $(WASM) $(BUNDLE) $(MODULE) $(DECLARATIONS) $(IIFE) $(STANDALONE_TEMPLATE) $(SMALL_TEMPLATE) \
     $(NOTEBOOK_TEMPLATES) $(PLOTLY) $(EXPORT_PAGE) $(EXPORT_ENTRY) $(EXPORT_TEST_PAGE) $(EXPORT_TEST_ENTRY) \
-    $(EXPORT_TEST_FONT) $(PDF_ENTRY) $(SUBSET_ENTRY) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(R_SCHEMA)
+    $(EXPORT_TEST_FONT) $(PDF_ENTRY) $(SUBSET_ENTRY) $(JULIA_SCHEMA) $(PYTHON_SCHEMA) $(PYTHON_ENUMS) $(R_SCHEMA)
 # julia/ is SomeGraphsSchemaHarness, the Julia package of the real schema's module, with the Julia packages' toolchain
 # in julia/deps. Its source includes the module (`src/schema.jl`, a link to the module in dist/), re-exports it, and
 # runs the module's workload, as a package which uses the module does. The golden module of the fixture schema is
@@ -234,10 +236,12 @@ build/.did.lint-c: $(C_ALL) c/.clang-tidy | build
 	clang-tidy --config-file=c/.clang-tidy --quiet $(C_SOURCES) $(C_TESTS) -- $(C_NATIVE)
 	@touch $@
 
-build/.did.lint-python: $(SCRIPTS) $(PYTHON_SCHEMA) | build
-	flake8 --max-line-length 120 $(PYTHON_TESTS) $(PYTHON_GOLDEN) $(PYTHON_SCHEMA) $(PYTHON_SCRIPTS)
-	$(PYTHON_ENV) $(PYLINT) $(PYTHON_TESTS) $(PYTHON_GOLDEN)
+# The lists of the enums import the schema's module relative to their package, which they are linted outside of.
+build/.did.lint-python: $(SCRIPTS) $(PYTHON_SCHEMA) $(PYTHON_ENUMS) | build
+	flake8 --max-line-length 120 $(PYTHON_TESTS) $(PYTHON_GOLDEN) $(PYTHON_SCHEMA) $(PYTHON_ENUMS) $(PYTHON_SCRIPTS)
+	$(PYTHON_ENV) $(PYLINT) --ignore=somegraphs_enums.py $(PYTHON_TESTS) $(PYTHON_GOLDEN)
 	$(PYLINT) $(PYTHON_SCHEMA) $(PYTHON_SCRIPTS)
+	$(PYLINT) --disable=relative-beyond-top-level $(PYTHON_GOLDEN)/somegraphs_enums.py $(PYTHON_ENUMS)
 	@touch $@
 
 build/.did.lint-r: $(SCRIPTS) $(R_SCHEMA) .lintr | build
@@ -292,8 +296,8 @@ $(SCHEMA_TS) &: $(SCHEMAS) $(SCRIPTS)
 $(JULIA_SCHEMA): $(SCHEMAS) $(SCRIPTS) $(JULIA_FORMAT_ENV)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) julia $(dir $@)
 
-# The Python code of the schema, which the Python package vendors.
-$(PYTHON_SCHEMA): $(SCHEMAS) $(SCRIPTS)
+# The Python code of the schema and the list of its enums, which the Python package vendors.
+$(PYTHON_SCHEMA) $(PYTHON_ENUMS) &: $(SCHEMAS) $(SCRIPTS)
 	$(NODE) scripts/generator/generate.ts $(SCHEMAS) python $(dir $@)
 
 # The R code of the schema, which the R package vendors.

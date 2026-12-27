@@ -6,7 +6,9 @@ tested by ``test_wire``.
 
 # pylint: disable=missing-function-docstring
 
+import importlib
 import json
+import shutil
 from pathlib import Path
 
 import fixture_somegraphs_schema as schema
@@ -96,6 +98,30 @@ def test_bare_graph_prints_its_kind_and_a_hint() -> None:
     assert repr(somegraphs_schema.HeatmapGraph()) == "HeatmapGraph (use .show() to show the graph)"
     assert not hasattr(somegraphs_schema.PointsGraph(), "_repr_mimebundle_")
     assert repr(somegraphs_schema.PointsGraphConfiguration()).startswith("PointsGraphConfiguration(")
+
+
+def test_enums_module_lists_every_enum(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A package which vendors the 2 modules, as the Python package does, with the list of the enums as its `enums`.
+    package = tmp_path / "vendoring"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    directory = Path(somegraphs_schema.__file__).parent
+    shutil.copy(directory / "somegraphs_schema.py", package / "somegraphs_schema.py")
+    shutil.copy(directory / "somegraphs_enums.py", package / "enums.py")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    vendored_schema = importlib.import_module("vendoring.somegraphs_schema")
+    enums = importlib.import_module("vendoring.enums")
+    base = vendored_schema.SchemaEnum
+    expected = sorted(
+        name
+        for name, value in vars(vendored_schema).items()
+        if isinstance(value, type) and issubclass(value, base) and value is not base
+    )
+    assert enums.__all__ == expected
+    assert all(getattr(enums, name) is getattr(vendored_schema, name) for name in expected)
+    assert sorted(_completions("from vendoring import enums\nenums.", tmp_path)) == expected
+    values = _completions("from vendoring import enums\nenums.LineStyle.", tmp_path)
+    assert sorted(member.name for member in enums.LineStyle) == sorted(set(values) & set(vars(enums.LineStyle)))
 
 
 def test_builders() -> None:

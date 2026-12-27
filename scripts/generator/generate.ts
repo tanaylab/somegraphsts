@@ -12,7 +12,7 @@ import { basename, join, relative } from "node:path";
 
 import { formatted } from "../typescript_tools.ts";
 import { JULIA_MODULE, julia_module } from "./emit_julia.ts";
-import { PYTHON_MODULE, python_module } from "./emit_python.ts";
+import { PYTHON_ENUMS_MODULE, python_enums_module, PYTHON_MODULE, python_module } from "./emit_python.ts";
 import { R_MODULE, r_module } from "./emit_r.ts";
 import {
     typescript_checks,
@@ -103,7 +103,12 @@ const GENERATORS: Readonly<
     julia: (_inputs, _outputs, model) =>
         Promise.resolve(new Map([[`${JULIA_MODULE}.jl`, formatted_julia(julia_module(model), `${JULIA_MODULE}.jl`)]])),
     python: (_inputs, _outputs, model) =>
-        Promise.resolve(new Map([[`${PYTHON_MODULE}.py`, formatted_python(python_module(model))]])),
+        Promise.resolve(
+            new Map([
+                [`${PYTHON_MODULE}.py`, formatted_python(python_module(model))],
+                [`${PYTHON_ENUMS_MODULE}.py`, formatted_python(python_enums_module(model))],
+            ]),
+        ),
     r: (_inputs, _outputs, model) => Promise.resolve(new Map([[`${R_MODULE}.R`, r_module(model)]])),
 };
 
